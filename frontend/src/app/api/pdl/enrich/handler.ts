@@ -29,6 +29,7 @@ import {
   type UnverifiedPossibleMatch,
   readContactMatchProvenance,
   readUnverifiedPossibleMatch,
+  readSearchbugError,
   parsePersonNameForSearch,
 } from "@/lib/people-search-match";
 
@@ -41,6 +42,8 @@ interface SearchbugPhone {
   carrier_type: string;
   carrier: string;
   is_subject_phone: boolean;
+  /** Last date SearchBug saw the number with this person, YYYY-MM-DD. */
+  last_seen?: string | null;
 }
 
 interface SearchbugResult {
@@ -405,6 +408,55 @@ function buildUnavailablePDLSummary(reason: string | null): PDLEnrichmentSummary
   };
 }
 
+/** SearchBug phone dates are `{year, month, day}`; address dates are "MM/DD/YYYY". */
+export function searchbugDate(value: unknown): string | null {
+  if (value && typeof value === "object") {
+    const rec = value as JsonRecord;
+    const year = String(rec.year ?? "").trim();
+    if (!/^\d{4}$/.test(year)) return null;
+    const month = String(rec.month ?? "01").trim().padStart(2, "0");
+    const day = String(rec.day ?? "01").trim().padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+  const match = typeof value === "string" ? value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/) : null;
+  return match ? `${match[3]}-${match[1].padStart(2, "0")}-${match[2].padStart(2, "0")}` : null;
+}
+
+function isMobileType(type: string): boolean {
+  return /mobile|wireless|cell/i.test(type);
+}
+
+const STALE_PHONE_YEARS = 3;
+
+function phoneIsStale(phone: SearchbugPhone, now = Date.now()): boolean {
+  const seen = phone.last_seen ? Date.parse(phone.last_seen) : NaN;
+  return Number.isFinite(seen) && now - seen > STALE_PHONE_YEARS * 365.25 * 24 * 3600 * 1000;
+}
+
+/**
+ * Best-first order for a person's SearchBug phones: a phone SearchBug marks as
+ * the subject's, then numbers seen in the last 3 years, then mobile before
+ * landline, then SearchBug's own order. SearchBug's order is kept over pure
+ * recency on purpose: graded with Trestle Real Contact on paid hits
+ * (2026-11-17), SearchBug's first mobile was grade A in every case, while a
+ * more recently seen second mobile graded C. Landlines and numbers last seen
+ * years ago graded C or F.
+ */
+export function rankSearchbugPhones(phones: SearchbugPhone[]): SearchbugPhone[] {
+  const now = Date.now();
+  return phones
+    .map((phone, index) => ({ phone, index, stale: phoneIsStale(phone, now) }))
+    .sort((a, b) => {
+      const subject = Number(b.phone.is_subject_phone) - Number(a.phone.is_subject_phone);
+      if (subject) return subject;
+      const fresh = Number(a.stale) - Number(b.stale);
+      if (fresh) return fresh;
+      const mobile = Number(isMobileType(b.phone.type)) - Number(isMobileType(a.phone.type));
+      return mobile || a.index - b.index;
+    })
+    .map(({ phone }) => phone);
+}
+
 function searchbugContactsFor(person: unknown): {
   phones: SearchbugPhone[];
   emails: string[];
@@ -431,7 +483,8 @@ function searchbugContactsFor(person: unknown): {
         "unknown",
       carrier_type: typeof item.carrierType === "string" ? item.carrierType : "",
       carrier: typeof item.carrier === "string" ? item.carrier : "",
-      is_subject_phone: item.possibleSubjectPhone === "Yes",
+      is_subject_phone: /^(yes|true)$/i.test(String(item.possibleSubjectPhone ?? "")),
+      last_seen: searchbugDate(item.lastDate),
     });
   }
 
@@ -454,7 +507,7 @@ function searchbugContactsFor(person: unknown): {
     emailSeen.add(key);
     emails.push(address);
   }
-  return { phones, emails };
+  return { phones: rankSearchbugPhones(phones), emails };
 }
 
 async function callSearchBug(params: {
@@ -465,10 +518,15 @@ async function callSearchBug(params: {
   state: string;
 }): Promise<SearchbugResult> {
   const endpoint = "https://data.searchbug.com/api/search.aspx";
+  // A multi-word middle ("Harris Jerome") is usually extra given names from a
+  // filing, not what the records hold, so only a single middle name or
+  // initial narrows the search. Hit rates with and without MNAME were the
+  // same (82%) on 178 prod calls before Nov 2026.
+  const mname = /^\S+$/.test(params.mname.trim()) ? params.mname.trim() : "";
   const requestPayload: Record<string, unknown> = {
     FNAME: params.fname,
     LNAME: params.lname,
-    MNAME: params.mname || null,
+    MNAME: mname || null,
     CITY: params.city || null,
     STATE: params.state || null,
   };
@@ -504,7 +562,7 @@ async function callSearchBug(params: {
   searchParams.set("FORMAT", "JSON");
   searchParams.set("FNAME", params.fname);
   searchParams.set("LNAME", params.lname);
-  if (params.mname) searchParams.set("MNAME", params.mname);
+  if (mname) searchParams.set("MNAME", mname);
   if (params.city) searchParams.set("CITY", params.city);
   if (params.state) searchParams.set("STATE", params.state);
 
@@ -518,6 +576,7 @@ async function callSearchBug(params: {
     const elapsed = Date.now() - startMs;
     if (!response.ok) {
       const text = await response.text();
+      console.error("[ContactEnrichment] SearchBug HTTP", response.status, text.slice(0, 200));
       return {
         phones: [],
         emails: [],
@@ -539,6 +598,31 @@ async function callSearchBug(params: {
     }
 
     const data = (await response.json().catch(() => null)) as JsonRecord | null;
+    // SearchBug answers account and input errors with HTTP 200. Reading those
+    // as "no rows" hid a suspended account as 33 straight "not found" misses
+    // (Nov 2 - Nov 17 2026).
+    const providerError = readSearchbugError(data);
+    if (providerError) {
+      console.error("[ContactEnrichment] SearchBug error:", providerError);
+      return {
+        phones: [],
+        emails: [],
+        people: [],
+        candidates: [],
+        attempt: {
+          strategy: "fname_lname_city_state",
+          endpoint,
+          request_payload: requestPayload,
+          response_status: response.status,
+          provider_status: "provider_error",
+          matched: false,
+          likelihood: null,
+          matched_fields: [],
+          latency_ms: elapsed,
+          error: providerError,
+        },
+      };
+    }
     const rowCount = Number.parseInt(String(data?.rows || "0"), 10) || 0;
     const peopleNode =
       data && typeof data.people === "object" && data.people
@@ -571,6 +655,7 @@ async function callSearchBug(params: {
     };
   } catch (error) {
     const elapsed = Date.now() - startMs;
+    console.error("[ContactEnrichment] SearchBug request failed:", error);
     return {
       phones: [],
       emails: [],
@@ -1468,9 +1553,11 @@ export function createEnrichmentPostHandler(
           personOnLead: Boolean(found),
         })
       );
-      searchbugSelected = searchbugContactsFor(
-        searchbugResult.people[searchbugAssessment.candidateIndex ?? 0]
-      );
+      if (searchbugAssessment.candidateIndex !== null) {
+        searchbugSelected = searchbugContactsFor(
+          searchbugResult.people[searchbugAssessment.candidateIndex]
+        );
+      }
     }
     const searchbugVerified = searchbugAssessment?.status === "verified";
     const acceptedSearchbug = searchbugVerified
@@ -1554,17 +1641,22 @@ export function createEnrichmentPostHandler(
 
       // Calculate SearchBug-specific confidence (not flat 0.52)
       let sbConfidence = 0.35; // base
-      const isMobile = /mobile|wireless|cell/i.test(phone.type || "");
-      if (isMobile) sbConfidence += 0.15;
+      if (isMobileType(phone.type || "")) sbConfidence += 0.15;
       if (phone.is_subject_phone) sbConfidence += 0.10;
       // Fewer total results = more confident in each
       const totalSbPhones = acceptedSearchbug.phones.length || 1;
       if (totalSbPhones === 1) sbConfidence += 0.10;
       else if (totalSbPhones <= 3) sbConfidence += 0.05;
+      // A number last seen with the person 3+ years ago is likely
+      // reassigned or dead (Trestle graded those F).
+      if (phoneIsStale(phone)) sbConfidence -= 0.15;
+      // SearchBug's first phone for the person is its best (graded A on every
+      // paid hit checked); keep it first when the scores tie.
+      if (phone === acceptedSearchbug.phones[0]) sbConfidence += 0.05;
 
       scoredMap.set(key, {
         number: phone.number,
-        confidence: Math.min(1, Number(sbConfidence.toFixed(2))),
+        confidence: Math.min(1, Math.max(0, Number(sbConfidence.toFixed(2)))),
         type: phone.type || "unknown",
         sources: ["searchbug"],
         isSubjectPhone: phone.is_subject_phone,
@@ -1626,6 +1718,9 @@ export function createEnrichmentPostHandler(
     let verificationGrade: TrestleContactGrade = "unknown";
     let verificationLatency = 0;
     let verificationError: string | null = null;
+    let verificationCalls = 0;
+    let verificationBilledCalls = 0;
+    let verificationNameMatch: boolean | null = null;
 
     if (shouldCallTrestle && scoredPhones.length > 0) {
       // Verify top candidate(s) — try up to 2 if first fails
@@ -1637,12 +1732,16 @@ export function createEnrichmentPostHandler(
           lastName: lname,
         });
         verificationLatency += verifyResult.latency_ms;
+        verificationCalls += 1;
 
         if (verifyResult.error) {
+          console.error("[ContactEnrichment] Trestle Real Contact error:", verifyResult.error);
           verificationError = verifyResult.error;
           break; // Don't retry on API errors
         }
+        verificationBilledCalls += 1;
 
+        verificationNameMatch = verifyResult.phone_name_match;
         const adjustment = trestleGradeConfidenceAdjustment(verifyResult.grade);
         candidate.confidence = Math.min(1, Math.max(0, Number((candidate.confidence + adjustment).toFixed(2))));
         verificationGrade = verifyResult.grade;
@@ -1782,14 +1881,26 @@ export function createEnrichmentPostHandler(
       });
     }
 
-    // Log Trestle verification if it ran
-    const trestleWasUsed = shouldCallTrestle && verificationGrade !== "unknown";
+    // Log every Trestle call, including errors. Before Nov 2026 only graded
+    // calls were logged, which hid that Real Contact was called on a version
+    // path (3.2) that does not exist and returned 403 on every lookup.
+    const trestleValidationErrors = trestleValidationResults
+      .map(({ result }) => result.error)
+      .filter((error): error is string => Boolean(error));
+    const trestleWasUsed =
+      shouldCallTrestle && (trestleValidationResults.length > 0 || verificationCalls > 0);
     if (trestleWasUsed) {
-      const trestleCost = trestleValidationResults.length * 0.015 + 0.03;
+      if (!verificationError && trestleValidationErrors.length > 0) {
+        verificationError = trestleValidationErrors[0];
+      }
+      // Only answered calls bill: $0.015 per validation, $0.03 per Real Contact.
+      const trestleCost =
+        (trestleValidationResults.length - trestleValidationErrors.length) * 0.015 +
+        verificationBilledCalls * 0.03;
       usageRows.push({
         ...baseLog,
         provider: "trestle",
-        endpoint: "https://api.trestleiq.com/3.2/real_contact",
+        endpoint: "https://api.trestleiq.com/1.1/real_contact",
         request_strategy: "phone_validation_and_real_contact",
         request_payload: {
           phone: bestPhone || null,
@@ -1813,13 +1924,36 @@ export function createEnrichmentPostHandler(
             ? "searchbug"
             : "pdl",
           verification_grade: verificationGrade,
+          phone_name_match: verificationNameMatch,
+          real_contact_calls: verificationCalls,
           provider_agreement: providerAgreement,
           phones_validated: trestleValidationResults.length,
+          validation_errors: trestleValidationErrors,
         },
       });
     }
 
     await insertUsageLogs(supabase, usageRows, serviceClient);
+
+    // A failed provider call is not "no contact found". Say so, so the user
+    // is not told the owner has no phone when the lookup never ran.
+    const searchbugFailed = Boolean(
+      searchbugResult &&
+        ["provider_error", "http_error", "network_error"].includes(
+          searchbugResult.attempt.provider_status
+        )
+    );
+    if (searchbugFailed && !pdlReturnedDirectContact) {
+      return NextResponse.json(
+        {
+          error: "Contact lookup is unavailable right now. You were not charged.",
+          code: "CONTACT_PROVIDER_UNAVAILABLE",
+          lookupCount: currentCount,
+          lookupLimit,
+        },
+        { status: 503 }
+      );
+    }
 
     const lookedUpAt = new Date().toISOString();
     const isVerified = verificationGrade === "A" || verificationGrade === "B";

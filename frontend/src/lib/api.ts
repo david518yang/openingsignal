@@ -730,6 +730,14 @@ export class ContactEnrichmentTimeoutError extends Error {
   }
 }
 
+/** The lookup provider failed (account, outage). The user was not charged. */
+export class ContactEnrichmentUnavailableError extends Error {
+  constructor() {
+    super("CONTACT_PROVIDER_UNAVAILABLE");
+    this.name = "ContactEnrichmentUnavailableError";
+  }
+}
+
 const CONTACT_ENRICHMENT_TIMEOUT_MS = 45000;
 
 export async function enrichContact(
@@ -776,10 +784,14 @@ export async function enrichContact(
       if (parsed.code === "CONTACT_ENRICHMENT_REQUIRES_PRO") {
         throw new ContactEnrichmentUpgradeRequiredError();
       }
+      if (parsed.code === "CONTACT_PROVIDER_UNAVAILABLE") {
+        throw new ContactEnrichmentUnavailableError();
+      }
     } catch (e) {
       if (
         e instanceof LookupLimitError ||
-        e instanceof ContactEnrichmentUpgradeRequiredError
+        e instanceof ContactEnrichmentUpgradeRequiredError ||
+        e instanceof ContactEnrichmentUnavailableError
       ) {
         throw e;
       }

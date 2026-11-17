@@ -9,6 +9,7 @@ import {
   LookupLimitError,
   ContactEnrichmentUpgradeRequiredError,
   ContactEnrichmentTimeoutError,
+  ContactEnrichmentUnavailableError,
 } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
@@ -691,6 +692,7 @@ export function DetailPanelContacts({
       }
       const isLimitReached = err instanceof LookupLimitError;
       const isTimeout = err instanceof ContactEnrichmentTimeoutError;
+      const isUnavailable = err instanceof ContactEnrichmentUnavailableError;
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
@@ -699,7 +701,9 @@ export function DetailPanelContacts({
             ? "Phone lookup limit reached"
             : isTimeout
               ? "Enrichment is taking too long. Try again."
-              : "Enrichment failed - try again later."
+              : isUnavailable
+                ? "Lookup is unavailable right now. You were not charged."
+                : "Enrichment failed - try again later."
         );
         return next;
       });

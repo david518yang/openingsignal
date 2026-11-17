@@ -1397,7 +1397,8 @@ export type TrestleContactGrade = "A" | "B" | "C" | "D" | "F" | "unknown";
 export interface TrestleRealContactResult {
   grade: TrestleContactGrade;
   activity_score: number;
-  phone_name_match: boolean;
+  /** Trestle's phone-to-name check; null when Trestle gave no answer. */
+  phone_name_match: boolean | null;
   line_type: string;
   is_connected: boolean;
   carrier: string;
@@ -1441,14 +1442,15 @@ export async function verifyWithTrestleRealContact(params: {
   }
 
   try {
+    // Real Contact is v1.1 for this key: /3.2/ never existed (403 on every
+    // call until Nov 2026) and /2.0/ is not licensed for it. v1.1 takes
+    // `name` + `phone` + `api_key` and answers with flat dotted keys.
     const searchParams = new URLSearchParams({
+      name: `${cleanString(params.firstName)} ${cleanString(params.lastName)}`.trim(),
       phone: normalized,
-      phone_country_code: "US",
-      first_name: cleanString(params.firstName),
-      last_name: cleanString(params.lastName),
       api_key: apiKey,
     });
-    const url = `${TRESTLE_BASE}/3.2/real_contact?${searchParams.toString()}`;
+    const url = `${TRESTLE_BASE}/1.1/real_contact?${searchParams.toString()}`;
     const response = await fetch(url, { method: "GET" });
     const elapsed = Date.now() - startMs;
 
@@ -1460,7 +1462,7 @@ export async function verifyWithTrestleRealContact(params: {
         line_type: "unknown",
         is_connected: true,
         carrier: "",
-        error: `Trestle Real Contact HTTP ${response.status}`,
+        error: `Trestle Real Contact HTTP ${response.status}: ${(await response.text().catch(() => "")).slice(0, 160)}`,
         latency_ms: elapsed,
       };
     }
@@ -1479,23 +1481,8 @@ export async function verifyWithTrestleRealContact(params: {
       };
     }
 
-    const rawGrade = cleanString(data.contact_grade || data.grade).toUpperCase();
-    const grade: TrestleContactGrade =
-      rawGrade === "A" || rawGrade === "B" || rawGrade === "C" ||
-      rawGrade === "D" || rawGrade === "F"
-        ? rawGrade
-        : "unknown";
-
-    return {
-      grade,
-      activity_score: typeof data.activity_score === "number" ? data.activity_score : -1,
-      phone_name_match: data.phone_name_match === true || data.name_match === true,
-      line_type: cleanString(data.line_type) || "unknown",
-      is_connected: data.is_connected !== false,
-      carrier: cleanString(data.carrier) || "",
-      error: null,
-      latency_ms: elapsed,
-    };
+    const parsed = parseTrestleRealContact(data);
+    return { ...parsed, latency_ms: elapsed };
   } catch (err) {
     return {
       grade: "unknown",
@@ -1511,6 +1498,41 @@ export async function verifyWithTrestleRealContact(params: {
 }
 
 /** Confidence adjustment based on Trestle Real Contact grade */
+/**
+ * Read a Real Contact response. v1.1 is flat with dotted keys
+ * (`phone.contact_grade`, `phone.name_match`, `phone.activity_score`,
+ * `phone.linetype`, `phone.is_valid`); v2.0 nests them under `phone`.
+ */
+export function parseTrestleRealContact(
+  data: Record<string, unknown>
+): Omit<TrestleRealContactResult, "latency_ms"> {
+  const nested =
+    data.phone && typeof data.phone === "object" ? (data.phone as Record<string, unknown>) : {};
+  const field = (key: string): unknown => data[`phone.${key}`] ?? nested[key];
+  const rawGrade = cleanString(field("contact_grade") ?? data.contact_grade ?? data.grade).toUpperCase();
+  const grade: TrestleContactGrade =
+    rawGrade === "A" || rawGrade === "B" || rawGrade === "C" ||
+    rawGrade === "D" || rawGrade === "F"
+      ? rawGrade
+      : "unknown";
+  const activity = field("activity_score") ?? data.activity_score;
+  const nameMatch = field("name_match") ?? data.phone_name_match ?? data.name_match;
+  const errors = data.errors ?? data.error;
+  const errorText =
+    errors && typeof errors === "object"
+      ? cleanString((errors as Record<string, unknown>).message) || JSON.stringify(errors)
+      : cleanString(errors) || null;
+  return {
+    grade,
+    activity_score: typeof activity === "number" ? activity : -1,
+    phone_name_match: typeof nameMatch === "boolean" ? nameMatch : null,
+    line_type: cleanString(field("linetype") ?? field("line_type") ?? data.line_type) || "unknown",
+    is_connected: field("is_valid") !== false && data.is_connected !== false,
+    carrier: cleanString(data.carrier) || "",
+    error: grade === "unknown" ? errorText : null,
+  };
+}
+
 export function trestleGradeConfidenceAdjustment(
   grade: TrestleContactGrade
 ): number {

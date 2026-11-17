@@ -47,6 +47,8 @@ export interface PeopleSearchCandidate {
   addresses: PeopleSearchAddress[];
   phones: string[];
   emails: string[];
+  /** SearchBug `deceased: "Yes"` or a deceased record. Never the lead's owner. */
+  deceased: boolean;
 }
 
 export interface LeadIdentityContext {
@@ -233,10 +235,12 @@ function readCandidateNames(person: JsonRecord): string[] {
 }
 
 /**
- * Parse every person in a SearchBug `api_ppl` JSON response. The phone/email
- * paths are the ones the handler has used in production since May 2026; the
- * address/name paths are read defensively because SearchBug's JSON shape for
- * them was never captured (the handler discarded the raw response).
+ * Parse every person in a SearchBug `api_ppl` JSON response. Shape (from
+ * stored prod responses, Oct 2026): `people.person` is one object or a list;
+ * each person has `names.name`, `addresses.address` (fullStreet, city, state,
+ * zip, firstDate/lastDate "MM/DD/YYYY"), `phones.phone` (phoneNumber,
+ * phoneType, carrier, firstDate/lastDate {year,month,day}),
+ * `emailRecords.emailRecord[].email.emailAddress`, `DOBs`, `deceased`.
  */
 export function parseSearchbugPeople(data: unknown): PeopleSearchCandidate[] {
   const root = asRecord(data);
@@ -262,9 +266,26 @@ export function parseSearchbugPeople(data: unknown): PeopleSearchCandidate[] {
     ]
       .map((row) => readCandidateAddress(asRecord(row)?.address ?? row))
       .filter((row): row is PeopleSearchAddress => Boolean(row));
-    candidates.push({ names: readCandidateNames(person), addresses, phones, emails });
+    const deceased =
+      str(person.deceased).toLowerCase() === "yes" ||
+      wrappedList(person, "deceasedRecords", "deceasedRecord").length > 0;
+    candidates.push({ names: readCandidateNames(person), addresses, phones, emails, deceased });
   }
   return candidates;
+}
+
+/**
+ * SearchBug reports account and request failures as HTTP 200 with
+ * `{"Status":"Error","Data":null,"Error":"Account is suspended. ..."}`.
+ * Returns the error text, or null for a normal (hit or no-hit) response.
+ */
+export function readSearchbugError(data: unknown): string | null {
+  const root = asRecord(data);
+  if (!root) return "SearchBug returned a non-JSON response";
+  const message = str(root.Error) || str(root.error);
+  if (message) return message;
+  if (str(root.Status).toLowerCase() === "error") return "SearchBug returned Status=Error";
+  return null;
 }
 
 function nameTokens(value: string): string[] {
@@ -369,19 +390,26 @@ export function assessPeopleSearchMatch(
 ): PeopleSearchMatchAssessment {
   const usable = candidates
     .map((candidate, index) => scoreCandidate(candidate, index, ctx))
-    // A candidate whose name is present and different is never the person.
-    .filter((score) => score.nameMatch !== false);
+    // A candidate whose name is present and different is never the person,
+    // and a deceased person is never a lead's current owner.
+    .filter((score) => score.nameMatch !== false && !candidates[score.index].deceased);
 
   const candidateCount = candidates.length;
   if (usable.length === 0) {
+    const allDeceased = candidateCount > 0 && candidates.every((c) => c.deceased);
     return {
       status: "unverified_possible_match",
       basis: [],
       reasons: [
-        candidateCount === 0 ? "no_candidates" : "candidate_name_mismatch",
+        candidateCount === 0
+          ? "no_candidates"
+          : allDeceased
+            ? "candidate_deceased"
+            : "candidate_name_mismatch",
       ],
       candidateCount,
-      candidateIndex: candidateCount > 0 ? 0 : null,
+      // A deceased person's phone is never offered, even as a possible match.
+      candidateIndex: candidateCount > 0 && !allDeceased ? 0 : null,
     };
   }
 

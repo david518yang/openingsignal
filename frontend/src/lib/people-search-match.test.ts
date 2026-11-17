@@ -5,6 +5,7 @@ import {
   assessPeopleSearchMatch,
   parsePersonNameForSearch,
   parseSearchbugPeople,
+  readSearchbugError,
   type LeadIdentityContext,
 } from "./people-search-match";
 
@@ -174,5 +175,52 @@ describe("parsePersonNameForSearch", () => {
 
   it("drops generational suffixes instead of using them as the last name", () => {
     assert.equal(parsePersonNameForSearch("Charles Franklin Mikell Jr").lname, "Mikell");
+  });
+});
+
+describe("SearchBug response errors", () => {
+  it("reads the HTTP-200 error body SearchBug sends for a suspended account", () => {
+    assert.equal(
+      readSearchbugError({ Status: "Error", Data: null, Error: "Account is suspended." }),
+      "Account is suspended.",
+    );
+    assert.equal(readSearchbugError({ Status: "Error" }), "SearchBug returned Status=Error");
+    assert.equal(readSearchbugError(null), "SearchBug returned a non-JSON response");
+  });
+
+  it("treats a hit and a no-hit as normal answers", () => {
+    assert.equal(readSearchbugError({ rows: "0" }), null);
+    assert.equal(readSearchbugError({ rows: "1", people: { person: {} } }), null);
+  });
+});
+
+describe("deceased SearchBug candidates", () => {
+  it("parses the deceased flag and never picks a deceased person", () => {
+    const candidates = parseSearchbugPeople({
+      rows: "1",
+      people: {
+        person: {
+          deceased: "Yes",
+          names: { name: { firstName: "ANA", lastName: "RUIZ" } },
+          addresses: { address: { fullStreet: "1 MAIN ST", city: "FRESNO", state: "CA", zip: "93721" } },
+          phones: { phone: { phoneNumber: "5595550100", phoneType: "Residential" } },
+        },
+      },
+    });
+    assert.equal(candidates[0].deceased, true);
+    const result = assessPeopleSearchMatch(candidates, {
+      requestedName: "Ana Ruiz",
+      personOnLead: true,
+      leadCity: "Fresno",
+      leadState: "CA",
+      leadZip: "93721",
+      leadAddress: "1 Main St, Fresno, CA 93721",
+      personAddresses: [],
+      knownPhones: [],
+      knownEmails: [],
+    });
+    assert.equal(result.status, "unverified_possible_match");
+    assert.deepEqual(result.reasons, ["candidate_deceased"]);
+    assert.equal(result.candidateIndex, null);
   });
 });
