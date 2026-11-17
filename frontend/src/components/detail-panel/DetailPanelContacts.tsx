@@ -24,7 +24,7 @@ import { faviconUrlForHost } from "@/lib/article-source";
 import { contactRolePresentation, contactSourceLabel, plainContactSource, sourceWord } from "@/lib/contact-presentation";
 import { attributeContacts, contactKey, type ContactSource } from "@/lib/contact-attribution";
 import { customerSourceUrl, linkableUrl, personDisplaySources } from "@/lib/customer-source-links";
-import { cardSourceLine, roleNotes, type CardSourceLine } from "@/lib/contact-card-facts";
+import { cardSourceLine, type CardSourceLine } from "@/lib/contact-card-facts";
 import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
 import type { ContactFrom } from "@/lib/contact-roles";
 import { contactQuality, leadContactStatus } from "@/lib/contact-quality";
@@ -578,7 +578,7 @@ export function DetailPanelContacts({
   const heldSection = thirdParties.length > 0 && (
     <details className="mt-2 rounded-lg border border-gray-200 bg-white px-2.5 py-2">
       <summary className="cursor-pointer text-[11px] font-semibold text-gray-600">
-        Other people on file (not the owner) ({thirdParties.length})
+        Other people on file ({thirdParties.length})
       </summary>
       <div className="mt-1.5 space-y-1.5">
         {thirdParties.map((row, index) => <HeldPersonCard key={`${row.name}-${index}`} row={row} />)}
@@ -767,7 +767,6 @@ export function DetailPanelContacts({
           );
           // A bare number on the person record came with that record.
           const personOrigins = [...(mergedPerson.sources || []), ...(mergedPerson.contact_sources || [])];
-          const notes = roleNotes(mergedPerson.role_evidence, sourceLine.linked);
           const confidence = typeof mergedPerson.confidence === "number" ? mergedPerson.confidence : undefined;
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
@@ -943,16 +942,6 @@ export function DetailPanelContacts({
                   )}
 
                   <SourceLine line={sourceLine} className="mt-1" />
-                  {notes.length > 0 && (
-                    <div className="mt-0.5 space-y-0.5 text-[10.5px] text-gray-500">
-                      {notes.map(note => (
-                        <p key={`${note.kind}:${note.label}`}>
-                          <span className="font-medium">{note.label}</span>
-                          {note.kind === "review" ? " · role needs review" : " · no linked record"}
-                        </p>
-                      ))}
-                    </div>
-                  )}
 
                   {/* Enriched but no contact. "Checked <date>" on its own read
                       as a bare fact with no verdict; say what the check

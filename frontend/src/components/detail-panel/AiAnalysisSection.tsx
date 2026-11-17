@@ -123,7 +123,7 @@ function getIdentityState(restaurant: Restaurant): {
 
   if (entityOnly || legalNameOnly) {
     return {
-      label: "Public DBA may be missing",
+      label: null,
       missing: true,
       resolvedName: null,
     };

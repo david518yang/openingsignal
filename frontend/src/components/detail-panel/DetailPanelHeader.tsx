@@ -79,7 +79,7 @@ function getZoningMeta(restaurant: Restaurant): {
     const label = kindLabel[v.site_kind];
     if (!label) return null;
     return {
-      label: v.confidence === "low" ? `${label} (unverified)` : label,
+      label,
       title,
       tone:
         v.site_kind === "commercial"

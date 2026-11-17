@@ -48,7 +48,7 @@ test("ambiguous review methods and unlinked announcements remain uncertain",()=>
   const r={...base,operational_status:"newly_operational",opening_estimate_method:"review_based",estimated_opening_start:"2026-12-05",opening_estimate_json:{primary_basis}} as Restaurant;
   const result=timingPresentation(r,now);
   assert.equal(result.conflictingFuture,false);
-  assert.match(result.label,/unverified/);
+  assert.equal(result.label,"Opening timing");
   assert.doesNotMatch(result.detail,/not an announced/);
   assert.equal(result.start,null);
   assert.equal(result.end,null);

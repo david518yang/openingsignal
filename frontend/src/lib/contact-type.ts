@@ -139,7 +139,7 @@ export function contactLineParts(input: {
   if ([...input.roles, ...(input.contactTypes ?? [])].some(role => /other[ _]location/i.test(role)))
     return { type: "Other location", title: titleFor("Other location", input.kind), source, ...linked };
   if (input.roles.some(role => /not an outreach contact|held|excluded/i.test(role)))
-    return { type: "Unverified", title: `${Noun} · not an outreach contact`, source, ...linked };
+    return { type: "Unverified", title: Noun, source, ...linked };
   const stored = typeFromStored(input.contactTypes ?? []);
   // A shared business, recruiting, agent or project channel stays in that role,
   // even when the filing also names a restaurant owner.

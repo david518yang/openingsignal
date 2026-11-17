@@ -105,7 +105,7 @@ export function contactSourceLabel(source: ContactSource): string {
   if (host && kind !== "public record") return host;
   // A filing mirror / lead seller (NO_LINK_HOSTS) gets no link and no host name.
   if (kind === "directory" || isNoLinkUrl(source.url)) return "Business directory";
-  if (/^(official website|business website|website)$/i.test(source.label.trim())) return "Website source not verified";
+  if (/^(official website|business website|website)$/i.test(source.label.trim())) return "Website";
   return source.label;
 }
 

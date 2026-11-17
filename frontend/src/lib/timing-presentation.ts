@@ -63,7 +63,7 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
     start: hidden ? null : start,
     end: hidden ? null : end,
     label: announced ? (token === "grand_opening_announcement" ? "Announced grand opening" : "Announced opening")
-      : sourceReported ? "Source-reported timing" : model ? "Model estimate" : "Opening timing · unverified",
+      : sourceReported ? "Source-reported timing" : model ? "Model estimate" : "Opening timing",
     detail: announced ? "Date reported in the linked announcement"
       : sourceReported ? "Timing reported in the linked source"
       : model ? "Estimated from available records; not an announced opening date"

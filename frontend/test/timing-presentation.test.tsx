@@ -35,7 +35,7 @@ test("Mad Arts no longer pairs operational with a future model first-opening ran
  const r=prepared("Mad Arts");
  assert.doesNotMatch(header(r),/Dec 2026|Mar 2027|Model estimate:/);
  assert.doesNotMatch(timeline(r),/Est\. Opening|Model estimate/);
- assert.match(JSON.stringify(getLeadAnalysisFacts(r)),/Needs review/);
+ assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Needs review/);
  assert.equal(r.operational_status,"newly_operational");
  assert.equal((r.evidence as {google_maps:{category:string}}).google_maps.category,"Art museum");
 });

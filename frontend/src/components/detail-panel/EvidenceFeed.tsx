@@ -5268,7 +5268,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       headline: healthFacilityName,
       summary: healthNote,
       address: healthFacilityAddr,
-      chips: healthRelevant ? [] : [{ label: "Needs review", tone: "amber" }],
+      chips: [],
     }, -1);
   }
 
@@ -6368,9 +6368,6 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                       {isInstagram && instagramProfileKey(finalUrl) ? (
                         <span className="font-medium">
                           @{instagramProfileKey(finalUrl)}
-                          {!igVerification.isVerified(instagramProfileKey(finalUrl)) && (
-                            <span className="ml-1 font-normal opacity-90">· Unverified</span>
-                          )}
                         </span>
                       ) : (
                         <span className="font-medium capitalize">{platform}</span>
