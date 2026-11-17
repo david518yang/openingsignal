@@ -805,10 +805,22 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       license.license_type_label ??
       license.license_type ??
       license.description;
+    // "47 - On-Sale General restaurant (Type 47)" names the type twice.
     const licenseType =
       typeof licenseTypeRaw === "string"
-        ? licenseTypeRaw.replace(/^(\d+)\s*-\s*/, "Type $1 ")
+        ? licenseTypeRaw
+            .replace(/^(\d+)\s*-\s*/, "Type $1 ")
+            .replace(/^(Type (\d+)\b.*?)\s*\(Type \2\)\s*$/i, "$1")
+            // A bare class code ("21") reads as a stray number.
+            .replace(/^(\d+)$/, "Type $1")
         : null;
+    // The headline already says "Application Filed"; "PENDING" repeats it.
+    const licenseStatusText =
+      isPending && /^pending$/i.test(licenseStatus.trim())
+        ? null
+        : licenseStatus && licenseStatus === licenseStatus.toUpperCase()
+          ? licenseStatus.charAt(0) + licenseStatus.slice(1).toLowerCase()
+          : licenseStatus;
     const recordNumber = evidenceRecordIdentifier(license);
     const href = sourceRecordUrl("abc_licenses", license) ?? undefined;
     const indianaDetail = indiana ? indianaAtcTimelineDetail(license) : undefined;
@@ -817,7 +829,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       : [
           recordNumber ? `#${recordNumber}` : null,
           licenseType,
-          licenseStatus ? `Status: ${licenseStatus}` : null,
+          licenseStatusText ? `Status: ${licenseStatusText}` : null,
         ].filter(Boolean);
     const dateDisplay =
       dates.dateGrain === "month"
@@ -1341,11 +1353,12 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : null;
     const detailBits: string[] = [];
     if (rating) {
-      detailBits.push(`★ ${rating}${reviewCount ? ` (${reviewCount} reviews)` : ''}`);
+      detailBits.push(`★ ${rating}${reviewCount ? ` (${reviewCount} ${Number(reviewCount) === 1 ? "review" : "reviews"})` : ''}`);
     } else if (reviewCount) {
-      detailBits.push(`${reviewCount} reviews`);
+      detailBits.push(`${reviewCount} ${Number(reviewCount) === 1 ? "review" : "reviews"}`);
     }
-    if (gmapsStatus && gmapsStatus !== "OPERATIONAL") {
+    // "unknown" is the absence of a Maps business status, not a status.
+    if (gmapsStatus && gmapsStatus !== "OPERATIONAL" && gmapsStatus.toUpperCase() !== "UNKNOWN") {
       detailBits.push(gmapsStatus.toLowerCase().replace(/_/g, " "));
     }
 

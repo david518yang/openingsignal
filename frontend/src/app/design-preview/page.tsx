@@ -1,14 +1,13 @@
 "use client";
 
 /**
- * Dev-only before/after gallery for the redesigned lead card. Not linked from
- * the app and returns 404 in production — exists so card states can be
- * reviewed without an authed session against live data.
+ * Dev-only gallery of lead card states. Not linked from the app and returns
+ * 404 in production — exists so card states can be reviewed without an
+ * authed session against live data.
  */
 
 import { notFound } from "next/navigation";
 import { RestaurantCardCompact } from "@/components/RestaurantCardCompact";
-import { RestaurantCardCompactLegacy } from "./RestaurantCardCompactLegacy";
 import type { Restaurant } from "@/lib/api";
 
 const mockLeads = [
@@ -139,35 +138,21 @@ export default function DesignPreviewPage() {
 
   return (
     <div className="min-h-screen bg-gray-100 px-6 py-10">
-      <div className="mx-auto max-w-[920px]">
+      <div className="mx-auto max-w-[460px]">
         <p className="mb-1 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-gray-400">
           Design preview
         </p>
         <h1 className="mb-6 text-lg font-semibold text-gray-900">
-          Lead card — before / after
+          Lead card states
         </h1>
-        <div className="grid grid-cols-2 gap-x-8">
-          <p className="mb-3 text-[0.75rem] font-semibold uppercase tracking-[0.1em] text-gray-500">
-            Before
-          </p>
-          <p className="mb-3 text-[0.75rem] font-semibold uppercase tracking-[0.1em] text-gray-500">
-            After
-          </p>
-        </div>
         <div className="space-y-6">
           {mockLeads.map((lead) => (
-            <div className="grid grid-cols-2 items-start gap-x-8" key={lead.id}>
-              <RestaurantCardCompactLegacy
-                restaurant={lead}
-                isSaved={lead.id === "preview-3"}
-                onToggleSaved={() => {}}
-              />
-              <RestaurantCardCompact
-                restaurant={lead}
-                isSaved={lead.id === "preview-3"}
-                onToggleSaved={() => {}}
-              />
-            </div>
+            <RestaurantCardCompact
+              key={lead.id}
+              restaurant={lead}
+              isSaved={lead.id === "preview-3"}
+              onToggleSaved={() => {}}
+            />
           ))}
         </div>
       </div>
