@@ -1,4 +1,5 @@
 import type { RestaurantEmail, RestaurantPhoneNumber } from "@/lib/restaurant-contacts";
+import type { SavedContactPhone } from "@/lib/contact-enrichment-access";
 import { InactiveLeadError, parseInactiveLeadNotice } from "@/lib/inactive-lead";
 
 // The app no longer depends on an external backend base URL.
@@ -703,6 +704,10 @@ export interface ContactEnrichmentResult {
   match_basis?: string[];
   match_reasons?: string[];
   match_provider?: string | null;
+  /** Every phone a verified SearchBug hit returned, best first. */
+  phones?: SavedContactPhone[];
+  /** Every email a verified SearchBug hit returned. */
+  emails?: string[];
 }
 
 export class LookupLimitError extends Error {
@@ -727,6 +732,14 @@ export class ContactEnrichmentTimeoutError extends Error {
   constructor() {
     super("CONTACT_ENRICHMENT_TIMEOUT");
     this.name = "ContactEnrichmentTimeoutError";
+  }
+}
+
+/** The lookup provider failed (account, outage). The user was not charged. */
+export class ContactEnrichmentUnavailableError extends Error {
+  constructor() {
+    super("CONTACT_PROVIDER_UNAVAILABLE");
+    this.name = "ContactEnrichmentUnavailableError";
   }
 }
 
@@ -776,10 +789,14 @@ export async function enrichContact(
       if (parsed.code === "CONTACT_ENRICHMENT_REQUIRES_PRO") {
         throw new ContactEnrichmentUpgradeRequiredError();
       }
+      if (parsed.code === "CONTACT_PROVIDER_UNAVAILABLE") {
+        throw new ContactEnrichmentUnavailableError();
+      }
     } catch (e) {
       if (
         e instanceof LookupLimitError ||
-        e instanceof ContactEnrichmentUpgradeRequiredError
+        e instanceof ContactEnrichmentUpgradeRequiredError ||
+        e instanceof ContactEnrichmentUnavailableError
       ) {
         throw e;
       }

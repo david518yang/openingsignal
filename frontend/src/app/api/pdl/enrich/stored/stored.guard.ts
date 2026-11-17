@@ -102,6 +102,11 @@ const verifiedRow = {
     provider_agreement: "single_source",
     contact_sources: ["searchbug", "provider_lookup"],
     contact_match: { status: "verified", provider: "searchbug", basis: ["address"], reasons: [] },
+    phones: [
+      { number: "+13105550100", type: "Mobile", carrier: "Carrier", carrier_type: "wireless", last_seen: "2026-09-01", stale: false },
+      { number: "+13105550199", type: "Residential", carrier: null, carrier_type: null, last_seen: "2018-01-01", stale: true },
+    ],
+    emails: ["sadie@example.com", "s.newman@example.com"],
   },
 };
 
@@ -129,6 +134,10 @@ describe("GET /api/pdl/enrich/stored (FM-OS-241-B)", () => {
     assert.equal(row.email, "sadie@example.com");
     assert.equal(row.verification_grade, "B");
     assert.equal(row.match_status, "verified");
+    // Every number the paid lookup returned is revealed, not just the best one.
+    assert.deepEqual(row.phones.map((p: { number: string }) => p.number), ["+13105550100", "+13105550199"]);
+    assert.equal(row.phones[1].stale, true);
+    assert.deepEqual(row.emails, ["sadie@example.com", "s.newman@example.com"]);
     for (const field of ["provider_response", "user_id", "lookup_id", "contact_sources", "contact_match"]) {
       assert.equal(field in row, false, `${field} must not be returned`);
     }

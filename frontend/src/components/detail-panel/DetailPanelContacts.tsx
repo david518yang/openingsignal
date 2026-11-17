@@ -9,6 +9,7 @@ import {
   LookupLimitError,
   ContactEnrichmentUpgradeRequiredError,
   ContactEnrichmentTimeoutError,
+  ContactEnrichmentUnavailableError,
 } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { trackEvent } from "@/lib/mixpanel";
@@ -17,6 +18,7 @@ import {
   hasSavedDirectContact,
   normalizeEnrichmentName,
   normalizeEnrichmentSources,
+  savedContactLists,
   type UserContactEnrichment,
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
@@ -411,6 +413,16 @@ function mergeSavedAccess(person: Person, savedAccess?: UserContactEnrichment): 
     provider_agreement: savedAccess.provider_agreement ?? person.provider_agreement,
     unverified_possible_match:
       savedAccess.unverified_possible_match ?? person.unverified_possible_match,
+    ...withSavedLists(person, savedAccess),
+  };
+}
+
+/** Adds every phone and email of an unlocked lookup to the person's lists. */
+function withSavedLists(person: Person, saved: { phones?: unknown; emails?: unknown; sources?: unknown }) {
+  const lists = savedContactLists(saved);
+  return {
+    phone_numbers: [...(person.phone_numbers || []), ...lists.phone_numbers],
+    emails: [...(person.emails || []), ...lists.emails],
   };
 }
 
@@ -655,6 +667,7 @@ export function DetailPanelContacts({
           retrieved_at: result.retrieved_at,
           verification_grade: result.verification_grade ?? undefined,
           provider_agreement: result.provider_agreement,
+          ...withSavedLists(person, result),
         });
         return next;
       });
@@ -691,6 +704,7 @@ export function DetailPanelContacts({
       }
       const isLimitReached = err instanceof LookupLimitError;
       const isTimeout = err instanceof ContactEnrichmentTimeoutError;
+      const isUnavailable = err instanceof ContactEnrichmentUnavailableError;
       setSearchErrors((prev) => {
         const next = new Map(prev);
         next.set(
@@ -699,7 +713,9 @@ export function DetailPanelContacts({
             ? "Phone lookup limit reached"
             : isTimeout
               ? "Enrichment is taking too long. Try again."
-              : "Enrichment failed - try again later."
+              : isUnavailable
+                ? "Lookup is unavailable right now. You were not charged."
+                : "Enrichment failed - try again later."
         );
         return next;
       });

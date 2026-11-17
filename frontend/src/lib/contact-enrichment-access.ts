@@ -17,6 +17,61 @@ export interface UserContactEnrichment {
   match_status?: "verified" | "unverified_possible_match" | null;
   /** Stored people-search hit that did not match the lead; shown labelled. */
   unverified_possible_match?: UnverifiedPossibleMatch | null;
+  /** Every phone the verified people-search hit returned, best first. */
+  phones?: SavedContactPhone[];
+  /** Every email the verified people-search hit returned. */
+  emails?: string[];
+}
+
+/** One phone a paid people-search returned for a person. */
+export interface SavedContactPhone {
+  number: string;
+  type: string | null;
+  carrier: string | null;
+  carrier_type: string | null;
+  /** Last date the provider saw the number with this person, YYYY-MM-DD. */
+  last_seen: string | null;
+  /** Last seen more than 3 years ago. */
+  stale: boolean;
+}
+
+function textOrNull(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function readSavedPhones(value: unknown): SavedContactPhone[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Record<string, unknown>;
+    const number = textOrNull(row.number);
+    if (!number) return [];
+    return [{
+      number,
+      type: textOrNull(row.type),
+      carrier: textOrNull(row.carrier),
+      carrier_type: textOrNull(row.carrier_type),
+      last_seen: textOrNull(row.last_seen),
+      stale: row.stale === true,
+    }];
+  });
+}
+
+export function readSavedEmails(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(textOrNull).filter((email): email is string => Boolean(email));
+}
+
+/**
+ * The extra phones and emails of an unlocked lookup, in the shape the contact
+ * card lists under a person. Each carries the provider as its source.
+ */
+export function savedContactLists(row: { phones?: unknown; emails?: unknown; sources?: unknown }) {
+  const source = normalizeEnrichmentSources(row.sources).includes("searchbug") ? "searchbug" : "provider_lookup";
+  return {
+    phone_numbers: readSavedPhones(row.phones).map((phone) => ({ number: phone.number, source })),
+    emails: readSavedEmails(row.emails).map((address) => ({ address, source })),
+  };
 }
 
 export function normalizeEnrichmentName(value: string | null | undefined): string {
@@ -93,6 +148,8 @@ export function contactEnrichmentFromResult(
     retrieved_at: result.retrieved_at,
     verification_grade: result.verification_grade ?? null,
     provider_agreement: result.provider_agreement ?? null,
+    phones: readSavedPhones(result.phones),
+    emails: readSavedEmails(result.emails),
     has_direct_contact: Boolean(result.has_direct_contact ?? hasDirectContactValue(result)),
   };
 }
