@@ -17,12 +17,16 @@ import {
 import { getLeadAnalysisFacts, type LeadAnalysisFact } from "@/lib/lead-analysis-facts";
 import { parseInlineLinks } from "@/lib/inline-links";
 import { getLeadTopLinks } from "@/lib/lead-links";
+import { selectLeadPhone } from "@/lib/lead-phone-selection";
+import { normalizeOutreachEmails } from "@/lib/restaurant-contacts";
 import { Badge } from "../ui/badge";
 import {
   Flag,
   Globe,
   Hammer,
   Layers,
+  Mail,
+  Phone,
   UserRound,
   Wine,
   type LucideIcon,
@@ -340,30 +344,58 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
       (signal) => ({ label: signal, tone: "gray" } satisfies SnapshotTag)
     ),
   ].slice(0, 7);
+  // The same phone the list card shows, and the first outreach email.
+  const phone = selectLeadPhone(restaurant).phone;
+  const email = normalizeOutreachEmails(restaurant.emails)
+    .find((entry) => entry.address?.trim())?.address?.trim() ?? null;
 
   return (
     <div className="px-3.5 md:px-5">
       <section className="rounded-lg border border-slate-200 bg-white p-3">
-        {/* Heading, tags and concept share one wrapping row to save height. */}
-        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 text-xs font-semibold text-slate-800">
+        {/* Heading and pills share one row. The pills scroll sideways and fade at the right edge. */}
+        <div className="mb-1.5 flex min-w-0 items-center gap-2">
+          <span className="flex-shrink-0 text-xs font-semibold text-slate-800">
             AI Analysis
           </span>
-          {tags.map((tag, index) => (
-            <Badge
-              key={`${tag.label}-${index}`}
-              variant="outline"
-              className={cn(
-                "h-auto max-w-full whitespace-normal px-1.5 py-0.5 text-[10px] font-medium leading-tight",
-                TAG_CLASS[tag.tone]
+          {(phone || email || tags.length > 0) && (
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-1rem),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {phone && (
+                <a
+                  href={`tel:${phone}`}
+                  title={`Call ${phone}`}
+                  aria-label={`Call ${phone}`}
+                  className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:text-blue-700"
+                >
+                  <Phone className="h-3 w-3" />
+                </a>
               )}
-              title={tag.title}
-            >
-              {tag.label}
-            </Badge>
-          ))}
+              {email && (
+                <a
+                  href={`mailto:${email}`}
+                  title={`Email ${email}`}
+                  aria-label={`Email ${email}`}
+                  className="inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:text-blue-700"
+                >
+                  <Mail className="h-3 w-3" />
+                </a>
+              )}
+              {tags.map((tag, index) => (
+                <Badge
+                  key={`${tag.label}-${index}`}
+                  variant="outline"
+                  className={cn(
+                    "h-auto max-w-[11rem] flex-shrink-0 px-1.5 py-0.5 text-[10px] font-medium leading-tight",
+                    TAG_CLASS[tag.tone]
+                  )}
+                  title={tag.title ?? tag.label}
+                >
+                  <span className="min-w-0 truncate">{tag.label}</span>
+                </Badge>
+              ))}
+            </div>
+          )}
           {conceptLabel && (
-            <span className="ml-auto truncate text-[11px] text-slate-400" title={conceptLabel}>
+            <span className="ml-auto max-w-[35%] flex-shrink-0 truncate text-[11px] text-slate-400" title={conceptLabel}>
               {conceptLabel}
             </span>
           )}
