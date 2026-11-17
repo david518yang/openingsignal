@@ -18,10 +18,9 @@ test("actual Loveland fragment aliases and generic press copy share one display 
   assert.equal(groups.length, 1);
   assert.equal(groups[0].length, 3, "all saved observations remain accessible");
   assert.equal(groups[0][0].date, "2026-10-01T19:06:23+00:00", "dated article stays primary over the generic undated copy");
+  // The timeline links the article, so Sources & details does not repeat it.
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={loveland as Restaurant} />);
-  assert.equal((html.match(/Additional source details/g) || []).length, 1);
-  assert.ok(html.includes("6,897 square feet"));
-  assert.ok(html.includes("#modified-2026-10-01"), "original source destination retained");
+  assert.ok(!html.includes("6,897 square feet"));
   assert.equal((renderTimeline(loveland).match(/href="https:\/\/whatnow.com\//g) || []).length, 1);
   assert.equal(JSON.stringify(loveland), original, "presentation does not rewrite either source proof");
 });
@@ -48,10 +47,9 @@ test("real Vatan press and RSS copies share one source with both excerpts retain
   const groups = groupEvidenceSources(cards);
   assert.equal(groups.length, 1);
   assert.equal(groups[0].length, 2);
+  // The timeline links the article, so Sources & details does not repeat it.
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={fixture as Restaurant} />);
-  assert.ok(html.includes("Additional source details"));
-  assert.ok(html.includes("giant banner hanging"));
-  assert.ok(html.includes("No service or date claim"));
+  assert.ok(!html.includes("giant banner hanging"));
   assert.equal(articleLinks(renderTimeline(fixture)), 1);
   assert.equal(JSON.stringify(fixture), original, "display never mutates source history");
 });

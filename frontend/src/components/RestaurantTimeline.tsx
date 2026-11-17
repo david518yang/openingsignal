@@ -39,7 +39,6 @@ import {
   type BucketedTimelineEvent,
 } from "@/components/detail-panel/evidenceTimeline";
 import { getEvidenceTheme } from "@/components/detail-panel/evidenceThemes";
-import { bucketForSource } from "@/components/detail-panel/evidenceSourceBuckets";
 import {
   FileText,
   HardHat,
@@ -335,32 +334,17 @@ function themeTypeForIcon(icon: TimelineEvent["icon"]): string {
   return "other";
 }
 
-/** "YYYY-MM-DD" for a parseable date, else null. */
-export function timelineDayKey(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const iso = /^(\d{4}-\d{2}-\d{2})/.exec(value);
-  if (iso) return iso[1];
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
-}
-
-/** The source family a record belongs to: "bucket:x" cards and raw evidence keys alike. */
-export function timelineSourceFamily(type: string): string {
-  return type.startsWith("bucket:") ? type.slice("bucket:".length) : bucketForSource(type);
-}
-
 /**
- * "family|day" for every dated timeline event. The evidence feed drops a card
- * with the same key, so one record is not shown twice.
+ * Normalized links of every timeline event. The evidence feed hides a card
+ * that links to the same page, so one record is not shown twice.
  */
-export function timelineEventKeys(restaurant: Restaurant): Set<string> {
-  const keys = new Set<string>();
+export function timelineEventUrls(restaurant: Restaurant): Set<string> {
+  const urls = new Set<string>();
   for (const event of getTimelineEvents(restaurant)) {
-    const day = timelineDayKey(event.isoDate);
-    if (!day) continue;
-    keys.add(`${timelineSourceFamily(event.themeType ?? themeTypeForIcon(event.icon ?? ScrollText))}|${day}`);
+    const key = evidenceUrlKey(event.href);
+    if (key) urls.add(key);
   }
-  return keys;
+  return urls;
 }
 
 function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
