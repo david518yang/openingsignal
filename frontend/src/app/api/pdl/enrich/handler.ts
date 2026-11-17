@@ -864,6 +864,13 @@ export function buildLeadIdentityContext(params: {
 // cannot gate a paid contact either. Only the service role reads this table.
 export const LOOKUP_RESULTS_TABLE = "contact_enrichment_results";
 
+/**
+ * A completed lookup that found no contact is reused for this long, so a
+ * repeat click does not pay for the same people search again. After that the
+ * person is searched again, since people-search data changes.
+ */
+export const NOT_FOUND_RECHECK_MS = 90 * 24 * 60 * 60 * 1000;
+
 function serviceClientOrNull(factory: () => SupabaseClient): SupabaseClient | null {
   try {
     return factory();
@@ -1456,6 +1463,45 @@ export function createEnrichmentPostHandler(
         match_basis: cachedPossibleMatch.basis,
         match_reasons: cachedPossibleMatch.reasons,
         match_provider: cachedPossibleMatch.provider,
+      });
+    }
+
+    // A recent lookup on this person found no contact. Give the same answer
+    // without a new provider call. Nothing was delivered, so no quota is used.
+    const storedRetrievedAt =
+      storedLookup && typeof storedLookup.retrieved_at === "string"
+        ? Date.parse(storedLookup.retrieved_at)
+        : NaN;
+    if (
+      !cachedHasDirectContact &&
+      !cachedPossibleMatch &&
+      Number.isFinite(storedRetrievedAt) &&
+      Date.now() - storedRetrievedAt < NOT_FOUND_RECHECK_MS
+    ) {
+      const match = readContactMatchProvenance(person.contact_match);
+      return NextResponse.json({
+        cached: true,
+        matched: false,
+        has_direct_contact: false,
+        phone: null,
+        email: null,
+        phone_type: null,
+        carrier: null,
+        carrier_type: null,
+        sources: [],
+        confidence: 0,
+        retrieved_at: String(storedLookup?.retrieved_at),
+        lookupCount: currentCount,
+        lookupLimit,
+        verified: false,
+        verification_grade: null,
+        provider_agreement: null,
+        match_status: null,
+        match_basis: match?.basis ?? [],
+        match_reasons: match?.reasons ?? [],
+        match_provider: match?.provider ?? null,
+        phones: [],
+        emails: [],
       });
     }
 
@@ -2146,9 +2192,11 @@ export function createEnrichmentPostHandler(
         ? ["searchbug_unverified"]
         : responseSources;
 
-    // Store any paid answer before the per-user access write, which can
-    // throw. A failed store costs a repeat lookup, so log it and carry on.
-    if (searchbugMatched || foundDirectContact) {
+    // Store every completed answer, including "no contact found", before the
+    // per-user access write, which can throw. A failed provider call returned
+    // 503 above and is never stored. A failed store costs a repeat lookup, so
+    // log it and carry on.
+    if (searchbugMatched || foundDirectContact || (searchbugResult && !searchbugFailed)) {
       const { error: storeError } = serviceClient
         ? await serviceClient.from(LOOKUP_RESULTS_TABLE).upsert(
             {

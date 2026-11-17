@@ -118,12 +118,16 @@ function searchbugPerson(street: string, city: string, zip: string, phone: strin
   };
 }
 
-function setup(t: { mock: { method: typeof import("node:test").mock.method } }, person: Record<string, unknown>) {
+function setup(
+  t: { mock: { method: typeof import("node:test").mock.method } },
+  person: Record<string, unknown>,
+  rawBody?: Record<string, unknown>
+) {
   const { db, client } = prodLikeDb(lead);
   const providerUrls: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: unknown) => {
     providerUrls.push(String(url));
-    return new Response(JSON.stringify({ rows: "1", people: { person } }), { status: 200 });
+    return new Response(JSON.stringify(rawBody ?? { rows: "1", people: { person } }), { status: 200 });
   });
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => client) as never,
@@ -200,5 +204,51 @@ describe("POST /api/pdl/enrich paid result persistence (FM-OS-241)", () => {
     assert.equal(again.body.match_status, "unverified_possible_match");
     assert.equal(again.body.phone, "+13235550100");
     assert.equal(providerUrls.length, 1);
+  });
+
+  it("serves a repeat 'no contact found' from the stored result without a provider call or quota", async (t) => {
+    const { db, providerUrls, enrich } = setup(t as never, {}, { Status: "NORESULTS" });
+
+    const first = await enrich("user-a");
+    assert.equal(first.status, 200);
+    assert.equal(first.body.cached, false);
+    assert.equal(first.body.matched, false);
+    assert.equal(providerUrls.length, 1);
+    const stored = db.results.get("lead-1|sadie newman");
+    assert.ok(stored, "a completed not-found lookup is stored");
+    assert.equal(stored.phone, null);
+    assert.equal(stored.email, null);
+
+    for (const user of ["user-a", "user-b"]) {
+      const again = await enrich(user);
+      assert.equal(again.status, 200);
+      assert.equal(again.body.cached, true);
+      assert.equal(again.body.matched, false);
+      assert.equal(again.body.has_direct_contact, false);
+      assert.equal(again.body.phone, null);
+      assert.equal(again.body.lookupCount, 0);
+    }
+    assert.equal(providerUrls.length, 1);
+    assert.equal(db.unlocks.size, 0);
+  });
+
+  it("searches again when the stored 'no contact found' is older than the recheck window", async (t) => {
+    const { db, providerUrls, enrich } = setup(t as never, {}, { Status: "NORESULTS" });
+    await enrich("user-a");
+    const stored = db.results.get("lead-1|sadie newman") as { person_patch: Record<string, unknown> };
+    stored.person_patch.retrieved_at = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
+
+    const again = await enrich("user-a");
+    assert.equal(again.body.cached, false);
+    assert.equal(providerUrls.length, 2);
+  });
+
+  it("does not store a failed provider call as 'no contact found'", async (t) => {
+    const { db, providerUrls, enrich } = setup(t as never, {}, { Status: "Error", Error: "Account is suspended" });
+    const first = await enrich("user-a");
+    assert.equal(first.status, 503);
+    assert.equal(db.results.size, 0);
+    await enrich("user-a");
+    assert.equal(providerUrls.length, 2);
   });
 });
