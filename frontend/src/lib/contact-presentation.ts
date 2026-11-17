@@ -53,7 +53,8 @@ export function contactRolePresentation(rawRoles: string[], context: ContactRole
       .map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(" · ") || (agentOnly ? "Agent listed in source" : ""),
     external,
     uncertain: qualification.qualified,
-    note: external ? "Operator relationship not confirmed" : qualification.note,
+    // No hedge text on the card: the amber role label already marks a non-owner.
+    note: external ? "" : qualification.note,
   };
 }
 
@@ -104,7 +105,7 @@ export function contactSourceLabel(source: ContactSource): string {
   if (host && kind !== "public record") return host;
   // A filing mirror / lead seller (NO_LINK_HOSTS) gets no link and no host name.
   if (kind === "directory" || isNoLinkUrl(source.url)) return "Business directory";
-  if (/^(official website|business website|website)$/i.test(source.label.trim())) return "Website source not verified";
+  if (/^(official website|business website|website)$/i.test(source.label.trim())) return "Website";
   return source.label;
 }
 

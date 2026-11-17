@@ -172,7 +172,7 @@ function getAlcoholFact(analysis: Record<string, unknown>): LeadAnalysisFact | n
  */
 function getTimingBasisFact(restaurant: Restaurant): LeadAnalysisFact | null {
   const timing = timingPresentation(restaurant);
-  if (timing.conflictingFuture) return { label: "Opening timing", value: "Needs review" };
+  if (timing.conflictingFuture) return null;
   return timing.basis ? { label: "Timing based on", value: timing.basis } : null;
 }
 

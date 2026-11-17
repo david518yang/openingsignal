@@ -48,8 +48,8 @@ test("1428 W Glenoaks: the landlord and the design firm are on file, labelled, s
   const html = contacts(served("glenoaks_1428", "labelled"));
   const after = text(html);
   assert.match(before, /Enrich/);
-  assert.match(after, /Other people on file \(not the owner\) \(2\)/);
-  assert.match(after, /Landlord Listed as: Permit owner Owns the property, not the restaurant Source: Building permit/);
+  assert.match(after, /Other people on file \(2\)/);
+  assert.match(after, /Landlord Listed as: Permit owner Source: Building permit/);
   assert.match(after, /Architect \/ designer phone · Source:/);
   assert.doesNotMatch(after, /\bEnrich\b/);
 });

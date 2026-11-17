@@ -4,12 +4,12 @@ import test from "node:test";
 import { contactQuality, leadContactStatus, isFilingRecordLink } from "@/lib/contact-quality";
 import { normalizePhoneNumbers, normalizeEmails } from "@/lib/restaurant-contacts";
 test("detail summary does not turn an unknown or filing recipient into a business line", () => {
-  assert.equal(leadContactStatus(contactQuality({phone_numbers: ["4155551212"]})).text, "Contact type not confirmed");
+  assert.equal(leadContactStatus(contactQuality({phone_numbers: ["4155551212"]})).text, "Contact available");
   // Kaia Bowls - Lutz has a DBPR licensee number, not a verified business line.
   const licensee = {number: "8135057619", contact_type: "licensee", source: "health_permit:fl_state_dbpr_new_food_establishment"};
-  assert.equal(leadContactStatus(contactQuality({phone_numbers: [licensee], latest_official_filing_date: "2026-09-01"})).text, "Owner not found in filing yet · Filing contact only");
+  assert.equal(leadContactStatus(contactQuality({phone_numbers: [licensee], latest_official_filing_date: "2026-09-01"})).text, "Filing contact only");
   const business = {...licensee, contact_type: "business"};
-  assert.equal(leadContactStatus(contactQuality({phone_numbers: [business], latest_official_filing_date: "2026-09-01"})).text, "Owner not found in filing yet · Business contact only");
+  assert.equal(leadContactStatus(contactQuality({phone_numbers: [business], latest_official_filing_date: "2026-09-01"})).text, "Business contact only");
 });
 test("official owner filter excludes property owners, contractors and unnamed records", () => {
   for (const role of ["property_owner", "contractor", "registered_agent", "applicant"]) assert.equal(contactQuality({people:[{name:"Maria Garcia", role, sources:["business_license"]}]}).ownerFromFiling,false);

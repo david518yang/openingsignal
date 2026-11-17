@@ -5,7 +5,6 @@ import {
   contactFrom,
   contactRoleLabel,
   isOwnerRoleClass,
-  isUncertainRole,
   readContactRole,
   type ContactFrom,
   type ContactRole,
@@ -31,18 +30,6 @@ export interface PersonRoleDisplay {
   listedAs: string | null;
   roleClass: ContactRoleClass | null;
 }
-
-const NON_OWNER_NOTES: Partial<Record<ContactRoleClass, string>> = {
-  registered_agent: "Files for the company; not the owner",
-  filer: "Signed or submitted a filing; not the owner",
-  applicant: "Submitted the permit; may be an architect or expediter, not the owner",
-  expediter: "Files permits for many businesses; not the owner",
-  architect: "Designed or filed the project; not the owner",
-  contractor: "Builds the project; not the owner",
-  landlord: "Owns the property, not the restaurant",
-  realtor: "Brokered the space; not the owner",
-  prior_tenant: "Named on another business's record at this address",
-};
 
 /** Who a person is, from the backend role class when stored, else from the stored role text. */
 export function personRoleDisplay(person: Person): PersonRoleDisplay {
@@ -70,7 +57,7 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
       && /(^|\.)abc\.ca\.gov$/i.test(new URL(role.provenance?.url || "").hostname);
   } catch { /* retain the recorded class */ }
   const classLabel = liquorApplicant ? "Filing contact" : contactRoleLabel(role);
-  const label = classLabel + (isUncertainRole(role) ? " (unconfirmed)" : "");
+  const label = classLabel;
   // The backend writes its own label into an empty `role`; that is not the source's wording.
   // Source words that only restate the class ("Founder · Owner" for Owner) are not repeated.
   const sourceWords = person.role_filled?.includes("role") ? "" : legacy.label;
@@ -78,15 +65,9 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
   const listedAs = sourceWords && !sourceWords.toLowerCase().split(/\s*·\s*/).includes(classWord) ? sourceWords : null;
   const owner = isOwnerRoleClass(role.roleClass);
   const external = !owner && role.roleClass !== "press_mention";
-  const note = external
-    ? (liquorApplicant
-      ? "Named in the liquor-licence application; ownership not confirmed"
-      : NON_OWNER_NOTES[role.roleClass] ?? "Not the owner")
-    : role.roleClass === "press_mention"
-      ? "Named in an article; role not stated"
-      // The class already says owner / principal; only a stated limit on the
-      // role (historical, brand-level) still needs saying.
-      : qualification.displayNote;
+  // The class label says who this is. Only a stated limit on the role
+  // (historical, brand-level) still needs saying; no "not the owner" hedges.
+  const note = external ? "" : qualification.displayNote;
   return { label, external, note, listedAs, roleClass: role.roleClass };
 }
 
@@ -148,8 +129,7 @@ export function businessLineDisplay(line: BusinessLine, context: { website?: str
     return {
       parts,
       external,
-      note: external ? NON_OWNER_NOTES[role.roleClass] ?? "Not the owner's line"
-        : "",
+      note: "",
       from: parts.source ? { label: sourceWord(String(parts.source), parts.sourceUrl), url: parts.sourceUrl ?? null } : null,
     };
   }
@@ -215,7 +195,7 @@ export function heldPeopleRows(restaurant: { held_people?: unknown; people?: unk
       const from = personFrom(person) ?? recordedPersonSource(person);
       if (thirdParty) {
         return { name: person.name, isOrganization, from, thirdParty,
-          role: role.external ? role : { ...role, external: true, note: role.note || "Not the owner" } };
+          role: { ...role, external: true } };
       }
       // A held "Owner" class may be a stale or other-business owner, so the
       // ownership word shows as what the record listed, not as a settled label.

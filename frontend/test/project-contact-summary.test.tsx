@@ -30,7 +30,7 @@ test("retained Watershed detail preserves all names, exact roles and source link
   assert.match(html, /Development partner \(Verified Hospitality\)/);
   assert.match(html, /Development partner \(Lost Herd Enterprises\)/);
   assert.match(html, /Property owner · Landlord/);
-  assert.match(html, /Operator relationship not confirmed/);
+  assert.doesNotMatch(html, /Operator relationship not confirmed/);
   assert.match(html, /href="https:\/\/austin.culturemap.com\/news\/restaurants-bars\/watershed-opening-muy-yum-thoroughbread\/"/);
   assert.doesNotMatch(html, /Owner identified/);
 });

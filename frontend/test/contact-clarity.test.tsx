@@ -22,7 +22,7 @@ test("directory number has usable provenance without an unknown-role label", () 
   assert.equal((html.match(/love-notes-1160/g) || []).length, 1, "the directory page is cited once");
   assert.match(html, /tel:\+19175017567/);
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
-  assert.match(html, /Contact type not confirmed<\/p>/);
+  assert.match(html, /Contact available<\/p>/);
   assert.doesNotMatch(html, /Business contact only/);
 });
 
@@ -37,7 +37,7 @@ test("a contractor company remains visible without becoming a person or owner", 
   const html = render(normalizePhoneNumbers([{number:"3525143163", company_name:"Beechwood Contracting, Inc.", contact_type:"contractor", source_title:"Jupiter permit", source_url:"https://city.gov/permit/26-097307"}]));
   assert.match(html, /Beechwood Contracting, Inc\./);
   assert.match(html, /Contractor/);
-  assert.match(html, /Operator relationship not confirmed/);
+  assert.doesNotMatch(html, /Operator relationship not confirmed/);
   assert.match(html, /https:\/\/city.gov\/permit\/26-097307/);
   assert.doesNotMatch(html, /Person source:|>Enrich</);
   const email = normalizeEmails([{address:"eric@beechwoodbuilt.com",company_name:"Beechwood Contracting, Inc."}])[0];
@@ -55,7 +55,7 @@ test("specific operator roles render before clearly qualified project contacts",
   assert.match(html, /Founder/);
   assert.match(html, /Managing member/);
   assert.match(html, /City planner/);
-  assert.match(html, /Operator relationship not confirmed/);
+  assert.doesNotMatch(html, /Operator relationship not confirmed/);
   assert.match(html, /Project &amp; filing contacts/);
   assert.match(html, /Source: <a href="https:\/\/whatnow.com\/story"/);
   assert.equal((html.match(/whatnow\.com\/story/g) || []).length, 1, "one article is cited once per card");
@@ -74,7 +74,7 @@ test("a named permit phone and its source appear once on the person card", () =>
   const person = {name:"Tsehay Muhe", role:"General Contractor / Applicant", phone_numbers:[phone], attribution_sources:[{label:"Austin permit",url:source_url}]};
   const html = render([phone], [person]);
   assert.equal((html.match(/href="tel:\+15127731527"/g)||[]).length, 1);
-  assert.match(html, /Operator relationship not confirmed/);
+  assert.doesNotMatch(html, /Operator relationship not confirmed/);
   assert.doesNotMatch(html, /Source unavailable/);
 });
 
@@ -116,7 +116,7 @@ test("a filing with no owner and no contact still says so under Contacts", () =>
     <DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
   assert.match(html, /Contacts<\/h3>/);
-  assert.match(html, /Owner not found in filing yet · No direct contact yet/);
+  assert.match(html, /No direct contact yet/);
 });
 
 test("a filing owner without a record link is listed, never called missing", () => {

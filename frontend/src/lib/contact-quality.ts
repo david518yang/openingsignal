@@ -216,11 +216,11 @@ export function leadContactStatus(quality: ReturnType<typeof contactQuality>): {
     return { text: quality.label, tone: "text-sky-700" };
   }
   const reach = quality.hasOperatorChannel ? "Business contact only"
-    : quality.hasUnconfirmedChannel ? "Contact type not confirmed"
+    : quality.hasUnconfirmedChannel ? "Contact available"
     : quality.hasFilingChannel ? "Filing contact only"
     : quality.hasPhoneEmail ? "Project contact only" : "No direct contact yet";
   return {
-    text: quality.filingOnRecord ? `Owner not found in filing yet · ${reach}` : reach,
+    text: reach,
     tone: quality.hasPhoneEmail ? "text-amber-800" : "text-gray-600",
   };
 }

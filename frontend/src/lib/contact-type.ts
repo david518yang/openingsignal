@@ -1,6 +1,6 @@
 import { contactRolePresentation, plainContactSource, type PlainContactSource } from "@/lib/contact-presentation";
 import type { ContactSource } from "@/lib/contact-attribution";
-import { contactChannelRoleTitle, isUncertainRole, type ContactRole, type ContactRoleClass } from "@/lib/contact-roles";
+import { contactChannelRoleTitle, type ContactRole, type ContactRoleClass } from "@/lib/contact-roles";
 
 export type ContactType =
   | "Owner" | "Owner/registrant" | "Business" | "Brand/HQ line" | "Registered agent"
@@ -90,7 +90,7 @@ const ROLE_CLASS_TYPES: Partial<Record<ContactRoleClass, ContactType>> = {
 function partsFromRole(role: ContactRole, kind: "phone" | "email", inferredSource: PlainContactSource | null, sources: ContactSource[]): ContactLineParts {
   const stored = role.provenance?.sourceLabel;
   const source = stored && stored !== "Public web" ? stored : inferredSource ?? stored ?? null;
-  const title = contactChannelRoleTitle(role, kind) + (isUncertainRole(role) ? " (unconfirmed)" : "");
+  const title = contactChannelRoleTitle(role, kind);
   return {
     type: ROLE_CLASS_TYPES[role.roleClass] ?? null,
     title,
@@ -139,7 +139,7 @@ export function contactLineParts(input: {
   if ([...input.roles, ...(input.contactTypes ?? [])].some(role => /other[ _]location/i.test(role)))
     return { type: "Other location", title: titleFor("Other location", input.kind), source, ...linked };
   if (input.roles.some(role => /not an outreach contact|held|excluded/i.test(role)))
-    return { type: "Unverified", title: `${Noun} · not an outreach contact`, source, ...linked };
+    return { type: "Unverified", title: Noun, source, ...linked };
   const stored = typeFromStored(input.contactTypes ?? []);
   // A shared business, recruiting, agent or project channel stays in that role,
   // even when the filing also names a restaurant owner.
