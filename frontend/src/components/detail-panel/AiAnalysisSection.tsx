@@ -343,42 +343,38 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
 
   return (
     <div className="px-3.5 md:px-5">
-      <section className="rounded-lg border border-slate-200 bg-white p-3.5">
-        <div className="mb-2 flex items-baseline justify-between gap-2">
-          <span className="text-xs font-semibold text-slate-800">
+      <section className="rounded-lg border border-slate-200 bg-white p-3">
+        {/* Heading, tags and concept share one wrapping row to save height. */}
+        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+          <span className="mr-0.5 text-xs font-semibold text-slate-800">
             AI Analysis
           </span>
+          {tags.map((tag, index) => (
+            <Badge
+              key={`${tag.label}-${index}`}
+              variant="outline"
+              className={cn(
+                "h-auto max-w-full whitespace-normal px-1.5 py-0.5 text-[10px] font-medium leading-tight",
+                TAG_CLASS[tag.tone]
+              )}
+              title={tag.title}
+            >
+              {tag.label}
+            </Badge>
+          ))}
           {conceptLabel && (
-            <span className="truncate text-[11px] text-slate-400" title={conceptLabel}>
+            <span className="ml-auto truncate text-[11px] text-slate-400" title={conceptLabel}>
               {conceptLabel}
             </span>
           )}
         </div>
-
-        {tags.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {tags.map((tag, index) => (
-              <Badge
-                key={`${tag.label}-${index}`}
-                variant="outline"
-                className={cn(
-                  "h-auto max-w-full whitespace-normal px-1.5 py-0.5 text-[10px] font-medium leading-tight",
-                  TAG_CLASS[tag.tone]
-                )}
-                title={tag.title}
-              >
-                {tag.label}
-              </Badge>
-            ))}
-          </div>
-        )}
 
         <div className="text-xs">
           <TruncatedBrief text={summary} />
         </div>
 
         {analysisFacts.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2.5">
+          <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
             {analysisFacts.map((fact, index) => {
               const Icon = factIcon(fact.label);
               return (
@@ -396,7 +392,7 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
         )}
 
         {topLinks.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
             <Globe className="h-3.5 w-3.5 flex-shrink-0 text-slate-400" />
             {topLinks.map((link) => (
               <a
