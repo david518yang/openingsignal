@@ -4,6 +4,8 @@ import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RestaurantTimeline } from "../src/components/RestaurantTimeline";
 import type { Restaurant } from "../src/lib/api";
+import { existsSync } from "node:fs";
+import { allAgencyIconPaths, brandForSource } from "../src/lib/evidence-brands";
 
 const render = (row: unknown) =>
   renderToStaticMarkup(<RestaurantTimeline restaurant={row as Restaurant} />);
@@ -53,4 +55,30 @@ test("LA City planning case shows the city seal", () => {
     },
   });
   assert.match(html, /src="\/icons\/city-of-los-angeles-seal.webp"/);
+});
+
+test("generic sources resolve their department from the record's portal", () => {
+  const cases: Array<[string, Record<string, unknown>, string | null, string]> = [
+    ["abc_licenses", { source_portal: "ny_state_sla_pending_licenses" }, null, "/icons/agencies/ny-seal.png"],
+    ["business_license", { source_portal: "sf_registered_business_locations" }, null, "/icons/agencies/sf-seal.png"],
+    ["building_permits", { source_portal: "ladbs" }, null, "/icons/city-of-los-angeles-seal.webp"],
+    ["health_plan_check", { portal: "fl_state_dbpr_plan_review" }, null, "/icons/agencies/fl-seal.png"],
+    ["san_mateo_county_ehs_food_plan_check", { source_portal: "cpra_san_mateo_county_ehs_food_plan_check" }, null, "/icons/agencies/san-mateo-county.png"],
+    ["tx_sales_tax", {}, null, "/icons/agencies/tx-seal.png"],
+    ["tx_tabc_pending", {}, null, "/icons/agencies/tabc.png"],
+    ["abc_licenses", {}, "FL", "/icons/agencies/fl-seal.png"],
+    ["abc_licenses", {}, "CA", "/icons/caabc.png"],
+  ];
+  for (const [source, record, leadState, icon] of cases) {
+    assert.equal(brandForSource(source, null, record, leadState)?.iconSrc, icon, `${source} ${JSON.stringify(record)}`);
+  }
+  // A county or city with no free icon keeps the glyph.
+  assert.equal(brandForSource("maricopa_county_food_permits", null, {}), null);
+  assert.equal(brandForSource("abc_licenses", null, {}, "GA"), null);
+});
+
+test("every mapped agency icon ships in public/", () => {
+  for (const icon of allAgencyIconPaths()) {
+    assert.ok(existsSync(new URL(`../public${icon}`, import.meta.url)), icon);
+  }
 });

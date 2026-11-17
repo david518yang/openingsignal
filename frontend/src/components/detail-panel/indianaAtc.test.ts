@@ -69,7 +69,8 @@ describe("Indiana ATC alcohol chip (FM-OS-016)", () => {
     assert.equal(sourceRecordUrl("abc_licenses", FLOWER_CHILD), null);
     assert.equal(resolvedPublicRecordUrl("abc_licenses", FLOWER_CHILD, [FLOWER_CHILD.source_url]), null);
     assert.equal(abcLicenseUrl(FLOWER_CHILD), null);
-    assert.equal(brandForSource("abc_licenses", FLOWER_CHILD.source_url, FLOWER_CHILD), null);
+    // Never the CA ABC badge; the Indiana seal names the right regulator.
+    assert.equal(brandForSource("abc_licenses", FLOWER_CHILD.source_url, FLOWER_CHILD)?.label, "Indiana ATC");
   });
 
   it("does not stuff RR* permits into an abc.ca.gov lookup", () => {

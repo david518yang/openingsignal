@@ -40,7 +40,6 @@ import {
 } from "@/components/detail-panel/evidenceTimeline";
 import { getEvidenceTheme } from "@/components/detail-panel/evidenceThemes";
 import { brandForSource, isSquareBrand, type EvidenceBrand } from "@/lib/evidence-brands";
-import { evidenceState } from "@/lib/evidence-jurisdiction";
 import {
   FileText,
   HardHat,
@@ -318,6 +317,7 @@ function toTimelineEvent(event: BucketedTimelineEvent, now: number): TimelineEve
     sourceLabel: event.portal ?? undefined,
     icon: BUCKET_TIMELINE_ICONS[event.bucket] ?? ScrollText,
     themeType: event.source,
+    brandRecord: event.record,
     status: bucketedEventStatus(event, now),
     href: event.href,
   };
@@ -478,6 +478,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       detail: fbnNumber ? `#${fbnNumber}` : undefined,
       icon: ScrollText,
       brandSource: fbn?.la_county_fbn ? "la_county_fbn" : undefined,
+      brandRecord: fbn ?? undefined,
       status: ts <= now ? "completed" : "upcoming",
     });
   }
@@ -755,6 +756,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         // The scope of work is the part a rep reads out loud on a call.
         note: description || undefined,
         icon: HardHat,
+        brandRecord: p,
         status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
         href:
           typeof p.portal_url === "string"
@@ -838,12 +840,6 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           : licenseStatus;
     const recordNumber = evidenceRecordIdentifier(license);
     const href = sourceRecordUrl("abc_licenses", license) ?? undefined;
-    // Most CA ABC rows carry no state of their own. The lead's state decides
-    // whether the CA ABC mark applies; a record that names a state keeps it.
-    const abcBrandRecord: Record<string, unknown> =
-      evidenceState(license) || !restaurant.state
-        ? license
-        : { ...license, state: restaurant.state };
     const indianaDetail = indiana ? indianaAtcTimelineDetail(license) : undefined;
     const detailParts = indianaDetail
       ? [indianaDetail]
@@ -874,7 +870,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
         brandSource: "abc_licenses",
-        brandRecord: abcBrandRecord,
+        brandRecord: license,
         status: isActive ? "completed" : isPending ? "pending" : "upcoming",
         href,
       });
@@ -887,7 +883,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         detail: indianaDetail ?? (recordNumber ? `#${recordNumber}` : undefined),
         icon: Wine,
         brandSource: "abc_licenses",
-        brandRecord: abcBrandRecord,
+        brandRecord: license,
         status: "completed",
         href,
       });
@@ -901,7 +897,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
         brandSource: "abc_licenses",
-        brandRecord: abcBrandRecord,
+        brandRecord: license,
         status: "pending",
         href,
       });
@@ -915,6 +911,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   if (businessLicenseEvent) {
     events.push({
       ...businessLicenseEvent,
+      brandSource: "business_license",
+      brandRecord: (restaurant.evidence as any)?.business_license,
       date: businessLicenseEvent.date === "Active" || businessLicenseEvent.date === "Filed"
         ? businessLicenseEvent.date
         : formatTimelineDate(businessLicenseEvent.date),
@@ -943,6 +941,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     events.push({
       id: "plan_check",
       label: planCheck?.approved_date ? "Plan Check Approved" : "Plan Check Filed",
+      brandRecord: planCheck,
       date: formatTimelineDate(planCheckDate),
       detail: [program, stage].filter(Boolean).join(" · ") || undefined,
       icon: ClipboardCheck,
@@ -1501,7 +1500,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // Joined evidence can repeat the same event. Keep distinct dates, statuses,
   // and record details even when they share a portal URL.
   const seen = new Set<string>();
-  return visible.map(withBrand).filter((event) => {
+  return visible.map((event) => withBrand(event, restaurant.state)).filter((event) => {
     const articleUrl = evidenceUrlKey(event.href);
     // A publication event can arrive through press and RSS with different
     // outlet labels. Keep different dates/titles/notes (including revisions)
@@ -1519,12 +1518,13 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
  * The issuing agency's mark (CA ABC, CA SOS, LA City, …) says where an event
  * came from faster than a generic glyph. Press rows keep their favicon.
  */
-function withBrand(event: TimelineEvent): TimelineEvent {
+function withBrand(event: TimelineEvent, leadState: string | null | undefined): TimelineEvent {
   if (event.faviconSrc) return event;
   const brand = brandForSource(
     event.brandSource ?? event.themeType ?? null,
     event.href,
-    event.brandRecord ?? null
+    event.brandRecord ?? null,
+    leadState
   );
   return isSquareBrand(brand) ? { ...event, brand: brand! } : event;
 }

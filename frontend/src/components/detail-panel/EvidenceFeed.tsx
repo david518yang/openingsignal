@@ -976,6 +976,8 @@ function StatusPill({ label: rawLabel }: { label: string }) {
 
 /** The lead's address, so a card can skip repeating it (the header shows it). */
 const LeadAddressContext = createContext<string | null>(null);
+/** The lead's state, for records that do not name their own (most CA ABC rows). */
+const LeadStateContext = createContext<string | null>(null);
 
 function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }) {
   const leadAddress = useContext(LeadAddressContext);
@@ -1042,7 +1044,8 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // bucket glyph — the portal is the whole reason the record is credible.
   const recordUrl =
     item.links?.find((link) => link.url)?.url ?? bucketedRecordUrl(item.source, item.record);
-  const resolvedBrand = brandForSource(item.source, recordUrl, item.record);
+  const leadState = useContext(LeadStateContext);
+  const resolvedBrand = brandForSource(item.source, recordUrl, item.record, leadState);
   // Wide lockups are unreadable in a 20px tile; those keep the bucket glyph.
   const brand = isSquareBrand(resolvedBrand) ? resolvedBrand : null;
   const hostFavicon = !brand ? faviconUrlForArticle(recordUrl) : null;
@@ -7709,6 +7712,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
 
   return (
     <LeadAddressContext.Provider value={restaurant.address ?? null}>
+    <LeadStateContext.Provider value={restaurant.state ?? null}>
     <div className="space-y-2.5 px-3.5 md:px-5">
       <h3 className="text-xs font-semibold text-slate-800">Sources & details</h3>
       {instagramGroups.length > 0 && (
@@ -7742,6 +7746,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
         </div>
       ))}
     </div>
+    </LeadStateContext.Provider>
     </LeadAddressContext.Provider>
   );
 }
