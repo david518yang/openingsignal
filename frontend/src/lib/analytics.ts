@@ -12,6 +12,7 @@ import {
   toGa4EventName,
   toGa4Params,
 } from "@/lib/analytics-core";
+import { isInternalDevice } from "@/lib/internal-users";
 
 const ANONYMOUS_ID_KEY = "os_anonymous_id";
 const MAX_QUEUE = 200;
@@ -80,7 +81,8 @@ export function getAnonymousId() {
 
 export function trackingEnabled() {
   return typeof window !== "undefined" && analyticsEnabled(window.location.hostname,
-    process.env.NEXT_PUBLIC_VERCEL_ENV, process.env.NEXT_PUBLIC_ANALYTICS_ENABLED);
+    process.env.NEXT_PUBLIC_VERCEL_ENV, process.env.NEXT_PUBLIC_ANALYTICS_ENABLED) &&
+    !isInternalDevice();
 }
 
 export function setAnalyticsAuthToken(token: string | null, userId: string | null = null) {

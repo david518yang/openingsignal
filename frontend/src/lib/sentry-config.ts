@@ -1,5 +1,6 @@
-import type { ErrorEvent } from "@sentry/core";
+import type { ErrorEvent, TransactionEvent } from "@sentry/core";
 import { omitSalesforceTelemetry } from "./salesforce-telemetry";
+import { isInternalDevice, isInternalUser } from "./internal-users";
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -50,7 +51,18 @@ function messageMatchesIgnore(msg: string | undefined): boolean {
   );
 }
 
+/** Staff sessions (David, Matt) are not customer errors. The device flag covers signed-out staff browsers. */
+function isInternalEvent(event: { user?: { id?: string | number } }): boolean {
+  return isInternalDevice() || isInternalUser(event.user?.id);
+}
+
+function commonBeforeTransaction(event: TransactionEvent): TransactionEvent | null {
+  if (isInternalEvent(event)) return null;
+  return omitSalesforceTelemetry(event);
+}
+
 function commonBeforeSend(event: ErrorEvent): ErrorEvent | null {
+  if (isInternalEvent(event)) return null;
   if (!omitSalesforceTelemetry(event)) return null;
   // Drop noisy events in production. In dev we want to see everything.
   if (!isProduction) return event;
@@ -95,7 +107,7 @@ export function getSentryServerInitOptions() {
     // Capture request headers + IP for better debugging. No bodies are sent.
     sendDefaultPii: true,
     beforeSend: commonBeforeSend,
-    beforeSendTransaction: omitSalesforceTelemetry,
+    beforeSendTransaction: commonBeforeTransaction,
     beforeBreadcrumb: omitSalesforceTelemetry,
     debug: false,
   };
@@ -113,7 +125,7 @@ export function getSentryClientInitOptions() {
     replaysOnErrorSampleRate: 1.0,
     sendDefaultPii: true,
     beforeSend: commonBeforeSend,
-    beforeSendTransaction: omitSalesforceTelemetry,
+    beforeSendTransaction: commonBeforeTransaction,
     beforeBreadcrumb: omitSalesforceTelemetry,
     debug: false,
   };

@@ -2,6 +2,7 @@
 
 import mixpanel from "mixpanel-browser";
 import { analyticsContext, fanOutAnalytics, trackingEnabled, randomId } from "@/lib/analytics";
+import { markInternalDevice } from "@/lib/internal-users";
 import {
   ATTRIBUTION_KEYS,
   extractAttributionFromSearch,
@@ -184,6 +185,13 @@ export function setOnceUserProps(props: Record<string, unknown>) {
 export function resetMixpanelIdentity() {
   if (!isInitialized) return;
   if (mixpanel.get_property("user_id") || mixpanel.get_property("$user_id")) mixpanel.reset();
+}
+
+/** Staff signed in: mark this browser (trackingEnabled() is false from now on) and stop any recording. */
+export function stopInternalTracking() {
+  markInternalDevice();
+  if (!isInitialized) return;
+  try { mixpanel.stop_session_recording(); } catch { /* recorder not running */ }
 }
 
 export default mixpanel;

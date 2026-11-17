@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Mixpanel from "mixpanel";
+import { trackServerEvent } from "@/lib/mixpanel-server";
 import { createServerClient } from "@/lib/supabase-server";
 import { render } from "@react-email/components";
 import { getResendClient } from "@/lib/resend";
@@ -143,7 +144,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (mixpanelServer) {
-      mixpanelServer.track("Team Invites Sent", {
+      await trackServerEvent(mixpanelServer, "Team Invites Sent", {
         distinct_id: user.id,
         team_id: team.id,
         team_name: teamName,

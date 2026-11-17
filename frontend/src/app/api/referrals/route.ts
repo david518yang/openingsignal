@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import Mixpanel from "mixpanel";
+import { trackServerEvent } from "@/lib/mixpanel-server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { render } from "@react-email/components";
 import { getResendClient } from "@/lib/resend";
@@ -182,7 +183,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (mixpanelServer) {
-      mixpanelServer.track("Referral Created", {
+      await trackServerEvent(mixpanelServer, "Referral Created", {
         distinct_id: user.id,
         referred_email: referredEmail,
         referral_token: referralToken,

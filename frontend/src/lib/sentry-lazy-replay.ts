@@ -1,4 +1,5 @@
 import { getClient, replayIntegration } from "@sentry/nextjs";
+import { isInternalDevice } from "./internal-users";
 
 /**
  * Attach Sentry Session Replay after the page is idle.
@@ -11,7 +12,7 @@ import { getClient, replayIntegration } from "@sentry/nextjs";
  */
 export function addReplay(): void {
   const client = getClient();
-  if (!client) return;
+  if (!client || isInternalDevice()) return; // no replays of staff sessions
   if (client.getIntegrationByName?.("Replay")) return; // already attached
   client.addIntegration(
     replayIntegration({ maskAllText: true, blockAllMedia: true })
