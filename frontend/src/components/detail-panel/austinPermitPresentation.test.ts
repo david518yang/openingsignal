@@ -47,7 +47,7 @@ test("event-date wording requires the explicit Austin issue event", () => {
   assert.equal(austinPermitEventPresentation(fixture.source, withoutEventType, "Final"), null);
 });
 
-test("the customer evidence card keeps issue, current status, completion, and exact record link distinct", () => {
+test("a permit on the timeline is not repeated as a Sources & details card", () => {
   Object.assign(globalThis, { React });
   const restaurant = {
     id: "austin-permit-fixture",
@@ -59,14 +59,13 @@ test("the customer evidence card keeps issue, current status, completion, and ex
     evidence: { [fixture.source]: fixture.raw_data },
   } as unknown as Restaurant;
   const html = renderToStaticMarkup(React.createElement(EvidenceFeed, { restaurant }));
+  const timelineHtml = renderToStaticMarkup(React.createElement(RestaurantTimeline, { restaurant }));
 
-  assert.match(html, /Building permit issued/);
-  assert.match(html, /Current Permit Status: Final/);
-  assert.match(html, /Permit Completed Oct 1, 2026/);
-  assert.match(html, /dateTime="2026-06-11T00:00:00\+00:00" title="June 11, 2026/);
-  assert.match(html, /abc\.austintexas\.gov\/web\/permit\/public-search-other/);
-  assert.doesNotMatch(html, /data\.austintexas\.gov\/resource\/3syk-w9eu\.json/);
-  assert.doesNotMatch(html, /finaled.*Jun 11, 2026/i);
+  assert.doesNotMatch(html, /Building permit issued|Current Permit Status/);
+  assert.match(timelineHtml, /Building permit issued/);
+  assert.match(timelineHtml, /Permit completed Oct 1, 2026/);
+  assert.match(timelineHtml, /abc\.austintexas\.gov\/web\/permit\/public-search-other/);
+  assert.doesNotMatch(timelineHtml, /finaled.*Jun 11, 2026/i);
 });
 
 test("actual Chuanbei production-shaped row keeps issue and completion dates distinct in timeline and source card", () => {
@@ -91,8 +90,7 @@ test("actual Chuanbei production-shaped row keeps issue and completion dates dis
   assert.match(timelineHtml, /dateTime="2026-06-11T00:00:00\+00:00"/);
   assert.match(timelineHtml, /Final/);
   assert.doesNotMatch(timelineHtml, /Building permit finaled/);
-  assert.match(evidenceHtml, /Current Permit Status: Final/);
-  assert.match(evidenceHtml, /Permit Completed Oct 1, 2026/);
-  assert.match(evidenceHtml, /abc\.austintexas\.gov\/web\/permit\/public-search-other/);
-  assert.doesNotMatch(evidenceHtml, /data\.austintexas\.gov\/resource\/3syk-w9eu\.json/);
+  assert.match(timelineHtml, /abc\.austintexas\.gov\/web\/permit\/public-search-other/);
+  // The timeline carries this permit, so the feed does not repeat it.
+  assert.doesNotMatch(evidenceHtml, /Current Permit Status: Final/);
 });

@@ -128,6 +128,7 @@ import {
   socialPlatformForUrl,
   socialUrlKind,
 } from "@/lib/social-links";
+import { timelineDayKey, timelineEventKeys, timelineSourceFamily } from "@/components/RestaurantTimeline";
 import {
   FileText,
   Gavel,
@@ -7642,12 +7643,20 @@ function EvidenceSourceGroup({ cards }: { cards: EvidenceCard[] }) {
   );
 }
 
+const filingTypes = new Set(["ca_sos", "abc_license", "gov_decision_letter", "business_entity"]);
+
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  const cards = buildEvidenceFeed(restaurant).filter((card) => !isWhatsOpeningSourceValue(card.type) && !isWhatsOpeningSourceValue(card.evidenceKey));
+  // A filing the timeline already shows (same source family, same day) is not repeated here.
+  const onTimeline = timelineEventKeys(restaurant);
+  const shownOnTimeline = (card: EvidenceCard) => {
+    if (!(filingTypes.has(card.type) || isTimelineEventCard(card))) return false;
+    const day = timelineDayKey(card.date);
+    return Boolean(day) && onTimeline.has(`${timelineSourceFamily(card.type)}|${day}`);
+  };
+  const cards = buildEvidenceFeed(restaurant).filter((card) => !isWhatsOpeningSourceValue(card.type) && !isWhatsOpeningSourceValue(card.evidenceKey) && !shownOnTimeline(card));
   const sourceGroups = groupEvidenceSources(cards);
   const isInstagramGroup = (group: EvidenceCard[]) => group.some((card) => card.type.startsWith("instagram"));
   const instagramGroups = sourceGroups.filter(isInstagramGroup);
-  const filingTypes = new Set(["ca_sos", "abc_license", "gov_decision_letter", "business_entity"]);
   const isFilingGroup = (group: EvidenceCard[]) => group.every((card) => (filingTypes.has(card.type) || isTimelineEventCard(card)) && Boolean(card.date));
   const filingGroups = sourceGroups.filter(isFilingGroup);
   const otherGroups = sourceGroups.filter((group) => !isInstagramGroup(group) && !isFilingGroup(group));

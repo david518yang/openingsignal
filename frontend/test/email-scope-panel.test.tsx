@@ -40,7 +40,7 @@ test("unverified metadata qualifies the role without hiding an otherwise usable 
  const html=render([{...inbox,verification_status:"unverified"}]);
  assert.match(html,/mailto:castlerock@ramirezhg.com/);
  assert.doesNotMatch(html,/Business email|Unverified|role not verified/);
- assert.match(html,/Contact available/);
+ assert.doesNotMatch(html,/Contact available/);
 });
 
 test("independent verified business proof does not borrow rejected person names or sources",()=>{

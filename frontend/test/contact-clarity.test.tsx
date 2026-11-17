@@ -22,7 +22,7 @@ test("directory number has usable provenance without an unknown-role label", () 
   assert.equal((html.match(/love-notes-1160/g) || []).length, 1, "the directory page is cited once");
   assert.match(html, /tel:\+19175017567/);
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
-  assert.match(html, /Contact available<\/p>/);
+  assert.doesNotMatch(html, /Contact available/);
   assert.doesNotMatch(html, /Business contact only/);
 });
 

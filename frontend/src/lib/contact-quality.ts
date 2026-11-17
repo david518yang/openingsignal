@@ -216,7 +216,7 @@ export function leadContactStatus(quality: ReturnType<typeof contactQuality>): {
     return { text: quality.label, tone: "text-sky-700" };
   }
   const reach = quality.hasOperatorChannel ? "Business contact only"
-    : quality.hasUnconfirmedChannel ? "Contact available"
+    : quality.hasUnconfirmedChannel ? ""
     : quality.hasFilingChannel ? "Filing contact only"
     : quality.hasPhoneEmail ? "Project contact only" : "No direct contact yet";
   return {
