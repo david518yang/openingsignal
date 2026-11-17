@@ -193,11 +193,11 @@ export function contactQuality(input: Input) {
     filingOnRecord: hasFilingOnRecord(input, people),
     hasOperatorChannel, hasUnconfirmedChannel, hasFilingChannel,
     label: ownerFromFiling ? "Owner identified · filing" : owners.length ? "Owner identified"
-      : supportedPeople.some(p => !qualifiedRole(p) && isOwnershipRole([...(p.roles || []), p.role || ""])) ? "Owner listed · source needed"
+      : supportedPeople.some(p => !qualifiedRole(p) && isOwnershipRole([...(p.roles || []), p.role || ""])) ? "Owner listed"
       : organizations.length ? "Operator organization identified"
       : namedInternalContact ? "Named contact identified" : namedRole ? `${namedRole.label} identified` : externalOnly ? (externalRoleLabel || "Contact available")
-      : businessOnly ? "Business contact only" : hasDirect ? channelLabel
-      : people.length ? "Named contact · no phone/email" : "No direct contact yet",
+      : businessOnly ? "Business contact" : hasDirect ? channelLabel
+      : people.length ? "Named contact, no phone or email" : "No contact yet",
     tone: owners.length ? "text-emerald-700" : externalOnly ? "text-amber-800" : hasDirect ? "text-sky-700" : "text-gray-500" };
 }
 
@@ -215,10 +215,10 @@ export function leadContactStatus(quality: ReturnType<typeof contactQuality>): {
   if (quality.label === "Named contact identified") {
     return { text: quality.label, tone: "text-sky-700" };
   }
-  const reach = quality.hasOperatorChannel ? "Business contact only"
+  const reach = quality.hasOperatorChannel ? "Business contact"
     : quality.hasUnconfirmedChannel ? ""
-    : quality.hasFilingChannel ? "Filing contact only"
-    : quality.hasPhoneEmail ? "Project contact only" : "No direct contact yet";
+    : quality.hasFilingChannel ? "Filing contact"
+    : quality.hasPhoneEmail ? "Project contact" : "No contact yet";
   return {
     text: reach,
     tone: quality.hasPhoneEmail ? "text-amber-800" : "text-gray-600",

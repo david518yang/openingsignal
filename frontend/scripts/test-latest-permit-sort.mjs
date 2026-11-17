@@ -61,7 +61,7 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${baseUrl}/restaurantmap`);
-    const pill = page.getByRole('button', { name: 'Recently Updated', exact: true });
+    const pill = page.getByRole('button', { name: 'Newest filings', exact: true });
     await pill.waitFor({ timeout: 15000 }).catch(async error => { console.log('Page:', page.url(), (await page.locator('body').innerText()).slice(0,1600), 'Errors:', errors); throw error; });
     if (width < 768) await page.getByRole('button', { name: 'List', exact: true }).click();
     const headings = () => page.locator('h3[title]:visible').allTextContents();
@@ -88,7 +88,7 @@ try {
     await waitOrder(expected);
     assert.equal(await pill.getAttribute('aria-pressed'), 'false');
     await select.click();
-    await page.getByRole('option', { name: 'Recently updated', exact: true }).click();
+    await page.getByRole('option', { name: 'Newest filings', exact: true }).click();
     await waitOrder(expected);
     assert.equal(await pill.getAttribute('aria-pressed'), 'true');
     await pill.click();

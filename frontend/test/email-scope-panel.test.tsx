@@ -22,8 +22,8 @@ for (const flags of [{is_outreach_contact:false},{verification_status:"held"},{v
  test(`saved exclusion has no active mail link or positive summary: ${JSON.stringify(flags)}`,()=>{
   const email={...inbox,...flags};
   const html=render([email]);
-  assert.doesNotMatch(html,/mailto:castlerock@ramirezhg.com|Business contact only/);
-  assert.match(html,/No direct contact yet/);
+  assert.doesNotMatch(html,/mailto:castlerock@ramirezhg.com|Business contact/);
+  assert.match(html,/No contact yet/);
   assert.doesNotMatch(renderToStaticMarkup(<RestaurantEmails value={[email]}/>),/mailto:/);
  });
 }

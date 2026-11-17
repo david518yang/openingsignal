@@ -23,14 +23,14 @@ test("directory number has usable provenance without an unknown-role label", () 
   assert.match(html, /tel:\+19175017567/);
   assert.doesNotMatch(html, /Contact type unknown|Owner not yet identified|323.*292/);
   assert.doesNotMatch(html, /Contact available/);
-  assert.doesNotMatch(html, /Business contact only/);
+  assert.doesNotMatch(html, /Business contact/);
 });
 
 test("a Florida licensee channel keeps its filing scope in the summary and row", () => {
   const html = render([{number: "8135057619", contact_type: "licensee", source: "health_permit:fl_state_dbpr_new_food_establishment", source_url: "https://www2.myfloridalicense.com/sto/file_download/extracts/newfood.csv"}]);
-  assert.match(html, /Filing contact only/);
+  assert.match(html, /Filing contact/);
   assert.match(html, /Licensee phone/);
-  assert.doesNotMatch(html, /Business contact only|Owner phone/);
+  assert.doesNotMatch(html, /Business contact|Owner phone/);
 });
 
 test("a contractor company remains visible without becoming a person or owner", () => {
@@ -116,7 +116,7 @@ test("a filing with no owner and no contact still says so under Contacts", () =>
     <DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
   assert.match(html, /Contacts<\/h3>/);
-  assert.match(html, /No direct contact yet/);
+  assert.match(html, /No contact yet/);
 });
 
 test("a filing owner without a record link is listed, never called missing", () => {
