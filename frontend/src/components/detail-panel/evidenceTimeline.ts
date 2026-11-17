@@ -124,6 +124,8 @@ export interface BucketedTimelineEvent {
   portal?: string | null;
   note?: string | null;
   href?: string;
+  /** The source record, so the timeline can name its agency. */
+  record?: Record<string, unknown>;
 }
 
 export function isOfficialTimelineBucket(bucket: EvidenceBucket): boolean {
@@ -274,6 +276,7 @@ export function collectBucketedTimelineEvents(
         portal: portal && portal !== headline.text ? portal : null,
         note: description && description.length > 8 ? description : null,
         href: url ?? undefined,
+        record,
       };
       const fingerprint = eventFingerprint(event);
       if (seen.has(fingerprint)) return;

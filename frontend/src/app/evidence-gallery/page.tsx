@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import type { Restaurant } from "@/lib/api";
 import { EvidenceFeed } from "@/components/detail-panel/EvidenceFeed";
 import { RestaurantTimeline } from "@/components/RestaurantTimeline";
@@ -51,6 +52,9 @@ export default function EvidenceGalleryPage({
 }: {
   searchParams?: { group?: string };
 }) {
+  // Real lead evidence and agency seals stay behind the paid map, like the
+  // other preview pages.
+  if (process.env.NODE_ENV === "production") notFound();
   const selectedGroup = searchParams?.group;
   // The JSON snapshot contains nullable fields (e.g. business_entity_name)
   // that don't structurally match the Restaurant type's `string | undefined`.

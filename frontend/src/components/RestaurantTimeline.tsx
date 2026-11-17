@@ -39,6 +39,7 @@ import {
   type BucketedTimelineEvent,
 } from "@/components/detail-panel/evidenceTimeline";
 import { getEvidenceTheme } from "@/components/detail-panel/evidenceThemes";
+import { brandForSource, isSquareBrand, type EvidenceBrand } from "@/lib/evidence-brands";
 import {
   FileText,
   HardHat,
@@ -73,6 +74,12 @@ interface TimelineEvent {
   themeType?: string;
   /** Site favicon for press / media / referred-url rows. */
   faviconSrc?: string;
+  /** Evidence source key that names the issuing agency, for its mark. */
+  brandSource?: string;
+  /** The record behind the event, so the mark respects its jurisdiction. */
+  brandRecord?: Record<string, unknown>;
+  /** Agency or platform mark, resolved after the events are built. */
+  brand?: EvidenceBrand;
   // completed/recent = done · upcoming = dated future occurrence · pending =
   // real in-progress evidence (e.g. ABC application pending).
   // Synthetic pipeline placeholders are NOT timeline events.
@@ -310,6 +317,7 @@ function toTimelineEvent(event: BucketedTimelineEvent, now: number): TimelineEve
     sourceLabel: event.portal ?? undefined,
     icon: BUCKET_TIMELINE_ICONS[event.bucket] ?? ScrollText,
     themeType: event.source,
+    brandRecord: event.record,
     status: bucketedEventStatus(event, now),
     href: event.href,
   };
@@ -364,6 +372,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       date: formatTimelineDate(sosFilingDate),
       detail: sosStatus ? `Status: ${sosStatus}` : undefined,
       icon: FileText,
+      brandSource: "ca_sos",
       status: filingTs <= now ? "completed" : "upcoming",
     });
   }
@@ -468,6 +477,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       date: formatTimelineDate(fbnFiledDate),
       detail: fbnNumber ? `#${fbnNumber}` : undefined,
       icon: ScrollText,
+      brandSource: fbn?.la_county_fbn ? "la_county_fbn" : undefined,
+      brandRecord: fbn ?? undefined,
       status: ts <= now ? "completed" : "upcoming",
     });
   }
@@ -539,6 +550,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         date: formatTimelineDate(hearingDate),
         detail: detailParts.join(" · ").slice(0, 180),
         icon: Gavel,
+        brandSource: "la_city_planning_hearing",
         status: ts <= now ? "completed" : "upcoming",
         href: document?.hearing_doc_url || laPlanningHearing.hearing_doc_url,
       });
@@ -577,6 +589,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         date: formatTimelineDate(filingDate),
         detail: detailParts.join(" · "),
         icon: Gavel,
+        brandSource: "la_city_planning_case",
         status: ts <= now ? "completed" : "upcoming",
       });
     }
@@ -605,6 +618,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         date: formatTimelineDate(dehDate),
         detail: `${recordId} · ${status}`,
         icon: ClipboardCheck,
+        brandSource: "sd_deh_permit",
         status: ts <= now ? (isLive ? "completed" : "recent") : "upcoming",
       });
     }
@@ -628,6 +642,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           ? String(sbOfficial.pe_description).slice(0, 40)
           : `Facility ${sbOfficial.facility_id}`,
         icon: HeartPulse,
+        brandSource: "san_bernardino_dph",
         status: ts <= now ? "completed" : "upcoming",
       });
     }
@@ -651,6 +666,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         date: formatTimelineDate(permitDate),
         detail: `${sdCityPermit.approval_id || sdCityPermit.permit_number} · ${status}`,
         icon: HardHat,
+        brandSource: "sd_city_dev_permit",
         status: ts <= now ? "completed" : "upcoming",
       });
     }
@@ -740,6 +756,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         // The scope of work is the part a rep reads out loud on a call.
         note: description || undefined,
         icon: HardHat,
+        brandRecord: p,
         status: permitTs <= now ? (isRecent ? "recent" : "completed") : "upcoming",
         href:
           typeof p.portal_url === "string"
@@ -852,6 +869,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         date: dateDisplay,
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
+        brandSource: "abc_licenses",
+        brandRecord: license,
         status: isActive ? "completed" : isPending ? "pending" : "upcoming",
         href,
       });
@@ -863,6 +882,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         date: "Active",
         detail: indianaDetail ?? (recordNumber ? `#${recordNumber}` : undefined),
         icon: Wine,
+        brandSource: "abc_licenses",
+        brandRecord: license,
         status: "completed",
         href,
       });
@@ -875,6 +896,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         date: "Filed",
         detail: detailParts.length ? detailParts.join(" · ") : undefined,
         icon: Wine,
+        brandSource: "abc_licenses",
+        brandRecord: license,
         status: "pending",
         href,
       });
@@ -888,6 +911,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   if (businessLicenseEvent) {
     events.push({
       ...businessLicenseEvent,
+      brandSource: "business_license",
+      brandRecord: (restaurant.evidence as any)?.business_license,
       date: businessLicenseEvent.date === "Active" || businessLicenseEvent.date === "Filed"
         ? businessLicenseEvent.date
         : formatTimelineDate(businessLicenseEvent.date),
@@ -916,6 +941,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     events.push({
       id: "plan_check",
       label: planCheck?.approved_date ? "Plan Check Approved" : "Plan Check Filed",
+      brandRecord: planCheck,
       date: formatTimelineDate(planCheckDate),
       detail: [program, stage].filter(Boolean).join(" · ") || undefined,
       icon: ClipboardCheck,
@@ -939,6 +965,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       date: formatTimelineDate(sdDehDate),
       detail: detailParts.length ? detailParts.join(" · ") : undefined,
       icon: HeartPulse,
+      brandSource: "sd_deh_permit",
       status: ts <= now ? "completed" : "upcoming",
     });
   }
@@ -1473,7 +1500,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // Joined evidence can repeat the same event. Keep distinct dates, statuses,
   // and record details even when they share a portal URL.
   const seen = new Set<string>();
-  return visible.filter((event) => {
+  return visible.map((event) => withBrand(event, restaurant.state)).filter((event) => {
     const articleUrl = evidenceUrlKey(event.href);
     // A publication event can arrive through press and RSS with different
     // outlet labels. Keep different dates/titles/notes (including revisions)
@@ -1485,6 +1512,21 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     seen.add(key);
     return true;
   });
+}
+
+/**
+ * The issuing agency's mark (CA ABC, CA SOS, LA City, …) says where an event
+ * came from faster than a generic glyph. Press rows keep their favicon.
+ */
+function withBrand(event: TimelineEvent, leadState: string | null | undefined): TimelineEvent {
+  if (event.faviconSrc) return event;
+  const brand = brandForSource(
+    event.brandSource ?? event.themeType ?? null,
+    event.href,
+    event.brandRecord ?? null,
+    leadState
+  );
+  return isSquareBrand(brand) ? { ...event, brand: brand! } : event;
 }
 
 export function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
@@ -1530,6 +1572,21 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
 
             const inner = (
               <>
+                {event.brand ? (
+                  // The mark sits on the panel colour, with no tinted tile.
+                  // The fill only hides the rail line behind the mark.
+                  <div className="relative z-10 flex h-8 w-8 flex-none items-center justify-center bg-white transition-colors group-hover:bg-slate-50">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={event.brand.iconSrc}
+                      alt={event.brand.label}
+                      title={event.brand.label}
+                      className="h-7 w-7 object-contain"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                ) : (
                 <div
                   className="relative z-10 flex h-8 w-8 flex-none items-center justify-center rounded-lg ring-1 ring-inset ring-black/5"
                   style={{
@@ -1553,6 +1610,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                   ) : null}
                   <Icon className={event.faviconSrc ? "hidden h-4 w-4" : "h-4 w-4"} />
                 </div>
+                )}
 
                 <div className="min-w-0 flex-1 pt-0.5">
                   <div className="flex items-start justify-between gap-3">
@@ -1604,7 +1662,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
                 href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="relative flex items-start gap-3 -mx-1 rounded-md px-1 py-0.5 transition-colors hover:bg-slate-50"
+                className="group relative flex items-start gap-3 -mx-1 rounded-md px-1 py-0.5 transition-colors hover:bg-slate-50"
               >
                 {inner}
               </a>
