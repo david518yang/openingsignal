@@ -19,7 +19,7 @@ function recordingClient(lead: Record<string, unknown>, calls: Call[]) {
           if (table === "profiles" && prop === "maybeSingle") {
             return Promise.resolve({ data: { tier: "pro", subscription_status: "active" }, error: null });
           }
-          if (table === "restaurants_prod" && prop === "single") {
+          if (table === "restaurants_prod" && (prop === "single" || prop === "maybeSingle")) {
             return Promise.resolve({ data: lead, error: null });
           }
           if (prop === "maybeSingle" || prop === "single") return Promise.resolve(result);

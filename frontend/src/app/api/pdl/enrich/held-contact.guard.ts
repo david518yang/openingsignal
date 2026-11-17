@@ -16,7 +16,7 @@ function routeClient(people: readonly unknown[]) {
     auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
     from(table: string) {
       if (table === "profiles") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { tier: "pro", subscription_status: "active" } }) }) }) };
-      if (table === "restaurants_prod") return { select: () => ({ eq: () => ({ eq: () => ({ single: async () => ({ data: { people }, error: null }) }) }) }) };
+      if (table === "restaurants_prod") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { people }, error: null }) }) }) }) };
       throw new Error(`Unexpected table: ${table}`);
     },
   };

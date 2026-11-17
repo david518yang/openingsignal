@@ -24,7 +24,7 @@ function organizationRouteClient() {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                single: async () => ({
+                maybeSingle: async () => ({
                   data: {
                     people: [{
                       name: "Two Hands",
@@ -108,7 +108,7 @@ function quotaRouteClient(profile: Record<string, unknown>) {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                single: async () => ({
+                maybeSingle: async () => ({
                   data: {
                     restaurant_name: "Test Kitchen",
                     people: [{ name: "Jane Owner", role: "owner", entity_type: "person" }],

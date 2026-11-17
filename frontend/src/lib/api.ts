@@ -746,7 +746,7 @@ export class ContactEnrichmentUnavailableError extends Error {
 const CONTACT_ENRICHMENT_TIMEOUT_MS = 45000;
 
 export async function enrichContact(
-  params: { restaurantId: string | number; personName: string },
+  params: { restaurantId: string | number; personName: string; leadKind?: "food" | "retail" | null },
   accessToken?: string,
   options: { timeoutMs?: number } = {}
 ): Promise<ContactEnrichmentResult> {
@@ -768,6 +768,7 @@ export async function enrichContact(
       body: JSON.stringify({
         restaurantId: params.restaurantId,
         personName: params.personName,
+        leadKind: params.leadKind ?? null,
       }),
     });
   } catch (err) {
