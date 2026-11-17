@@ -406,3 +406,66 @@ test("permit tags and an analysis basis do not manufacture public permit proof",
   assert.equal(getEvidenceSignals(row).includes("Permit"), false);
   assert.equal(getEvidenceSignals(lead({ signal_building_permit: "issued" })).includes("Permit"), true);
 });
+
+describe("buildSummary — retail leads", () => {
+  const retail = (overrides: Partial<Restaurant> = {}): Restaurant =>
+    lead({
+      restaurant_name: "Atunus Furniture",
+      city: "West Covina",
+      address: "728 S Orange Ave",
+      lead_kind: "retail",
+      signal_web_presence: true,
+      ...overrides,
+    });
+
+  test("never calls a retail lead food & beverage", () => {
+    for (const row of [
+      retail(),
+      retail({ restaurant_type: "food_retail_unknown" }),
+      retail({ restaurant_type: "restaurant" }),
+    ]) {
+      const summary = summaryFor(row);
+      assert.doesNotMatch(summary, /food & beverage|restaurant/i, summary);
+      assert.match(summary, /retail store/, summary);
+    }
+  });
+
+  test("uses the retail category label", () => {
+    const row = retail({
+      lead_analysis_json: { retail_category: "home_furniture" } as unknown as LeadAnalysisJson,
+    });
+    assert.match(summaryFor(row), /^Atunus Furniture is a home & furniture store in West Covina\./);
+  });
+
+  test("an analyzer type label still wins", () => {
+    const row = retail({
+      lead_analysis_json: {
+        retail_category: "home_furniture",
+        establishment_type_label: "Furniture showroom",
+      } as unknown as LeadAnalysisJson,
+    });
+    assert.match(summaryFor(row), /is a furniture showroom in West Covina/);
+  });
+
+  test("business_description stands in for an empty retail brief", () => {
+    const description =
+      "Furniture showroom in a former Sears building at Plaza West Covina. Lease signed May 2026 (CoStar); no opening date yet.";
+    assert.equal(summaryFor(retail({ business_description: description })), description);
+  });
+
+  test("lead_analysis_json.brief still wins over business_description", () => {
+    const brief = pad("Furniture showroom opening at Plaza West Covina.");
+    const row = retail({
+      business_description: "Old note.",
+      lead_analysis_json: { brief } as LeadAnalysisJson,
+    });
+    assert.equal(summaryFor(row), brief);
+  });
+
+  test("food rows never show business_description (the SOS purpose)", () => {
+    const row = lead({ business_description: "Any lawful purpose.", signal_web_presence: true });
+    const summary = summaryFor(row);
+    assert.doesNotMatch(summary, /lawful/);
+    assert.match(summary, /food & beverage/);
+  });
+});
