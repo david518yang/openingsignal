@@ -9,6 +9,7 @@
 import type { Restaurant } from "@/lib/api";
 import { sanitizeCustomerAnalysisText, toCleanText } from "@/lib/customer-analysis-text";
 import { evidenceRecordIdentifier } from "@/lib/evidence-identifiers";
+import { isRetailLead } from "@/lib/lead-kind";
 import { isPrivatePressPayload } from "@/lib/private-press";
 
 export function asRecord(value: unknown): Record<string, unknown> {
@@ -278,6 +279,43 @@ export function cleanEstablishmentType(value: unknown): string | null {
   return label;
 }
 
+/** Backend `retail_status.RETAIL_CATEGORIES`; `other` falls back to "retail store". */
+const RETAIL_CATEGORY_LABELS: Record<string, string> = {
+  apparel_accessories: "apparel & accessories store",
+  health_beauty: "health & beauty store",
+  home_furniture: "home & furniture store",
+  electronics: "electronics store",
+  hobby_gifts: "hobby & gift store",
+  sporting_outdoor: "sporting goods store",
+  pet: "pet store",
+  grocery_market: "grocery market",
+  liquor_store: "liquor store",
+  fitness: "fitness studio",
+  entertainment: "entertainment venue",
+  general_merchandise: "general merchandise store",
+  specialty_retail: "specialty retail store",
+  education_childcare: "education & childcare center",
+};
+
+/**
+ * Concept noun for the assembled sentence. A retail lead never falls back to
+ * food: `restaurant_type` on retail rows holds food-pipeline values
+ * ("food_retail_unknown", "restaurant"), so retail uses its own category.
+ */
+function summaryType(restaurant: Restaurant): string {
+  const leadAnalysis = asRecord(restaurant.lead_analysis_json);
+  const label = cleanEstablishmentType(leadAnalysis.establishment_type_label);
+  if (label) return label;
+  if (isRetailLead(restaurant)) {
+    return RETAIL_CATEGORY_LABELS[normalizeToken(leadAnalysis.retail_category)] ?? "retail store";
+  }
+  return (
+    (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
+      ? cleanEstablishmentType(restaurant.restaurant_type)
+      : null) || "food & beverage"
+  );
+}
+
 /**
  * A county health plan check is one of the strongest pre-open signals we hold:
  * a kitchen cannot open without clearing it. But the record is filed against a
@@ -334,15 +372,11 @@ export function buildEvidenceBackedSummary(
   restaurant: Restaurant,
   evidenceSignals: string[]
 ): string | null {
-  const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const evidence = asRecord(restaurant.evidence);
   const abcLicense = getPendingAbcLicense(restaurant);
   const name = getStoredName(restaurant);
   const city = restaurant.city ? ` in ${restaurant.city}` : "";
-  const type =
-    cleanEstablishmentType(leadAnalysis.establishment_type_label) ||
-    cleanEstablishmentType(restaurant.restaurant_type) ||
-    "food & beverage";
+  const type = summaryType(restaurant);
   const businessLicense = asRecord(evidence.business_license);
 
   if (abcLicense) {
@@ -410,13 +444,7 @@ function buildNeutralSummary(
   evidenceSignals: string[],
   statusLabel: string
 ): string {
-  const leadAnalysis = asRecord(restaurant.lead_analysis_json);
-  const type =
-    cleanEstablishmentType(leadAnalysis.establishment_type_label) ||
-    (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
-      ? cleanEstablishmentType(restaurant.restaurant_type)
-      : null) ||
-    "food & beverage";
+  const type = summaryType(restaurant);
   const city = restaurant.city ? ` in ${restaurant.city}` : "";
   const evidence = mentionSentence(evidenceSignals.slice(0, 3), "it");
   const statusPhrase = statusLabel && statusLabel !== "Lead" ? `${statusLabel} ` : "";
@@ -469,7 +497,13 @@ export function buildSummary(
   statusLabel: string
 ): string {
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
-  const brief = sanitizeCustomerAnalysisText(leadAnalysis.brief);
+  // Retail hand cards kept their brief in business_description; on food rows
+  // that column is the SOS purpose statement, so it is retail-only.
+  const brief =
+    sanitizeCustomerAnalysisText(leadAnalysis.brief) ||
+    (isRetailLead(restaurant)
+      ? sanitizeCustomerAnalysisText(restaurant.business_description)
+      : null);
 
   if (brief && isSubstantiveBrief(brief)) {
     return brief;
