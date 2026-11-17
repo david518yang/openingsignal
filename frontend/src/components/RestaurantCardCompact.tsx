@@ -388,7 +388,7 @@ export function RestaurantCardCompact({
       aria-pressed={isSelected}
       data-testid="lead-list-item"
       className={cn(
-        "group relative overflow-hidden rounded-lg border transition-all duration-200 cursor-pointer bg-white hover:shadow-md active:scale-[0.995] active:shadow-sm",
+        "group relative overflow-hidden rounded-lg border bg-white shadow-surface transition-[border-color,background-color] duration-fast ease-standard cursor-pointer active:scale-[0.995] motion-reduce:transform-none",
         isSelected
           ? cn(
               leadStatusAccent.selectedBorder,
@@ -400,13 +400,7 @@ export function RestaurantCardCompact({
         className
       )}
     >
-      {/* Status rail — the card's only persistent color */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-[3px]", leadStatusAccent.marker)}
-        aria-hidden
-      />
-
-      <div className="py-3 pl-[1.125rem] pr-3.5">
+      <div className="px-3.5 py-3">
         {/* Row 1: Name + operational status */}
         <div className="flex items-baseline justify-between gap-3">
           <h3

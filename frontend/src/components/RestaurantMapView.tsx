@@ -228,6 +228,16 @@ export function RestaurantMapView({
     return restaurants.filter(isMappable);
   }, [restaurants]);
 
+  const hasDetectedPins = useMemo(
+    () =>
+      validRestaurants.some(
+        (r) =>
+          !isRetailDisplay(r) &&
+          getLeadStatusTone(r, getRestaurantOperationalStatusPill(r).status) === "detected"
+      ),
+    [validRestaurants]
+  );
+
   // Keep ref updated for event handlers
   const validRestaurantsRef = useRef(validRestaurants);
   useEffect(() => {
@@ -1173,14 +1183,17 @@ export function RestaurantMapView({
       {validRestaurants.length === 0 && mapReady && (
         <div className="absolute top-4 left-4 bg-white p-3 rounded-lg shadow-lg">
           <p className="text-sm text-gray-600">
-            No restaurants with location data
+            No leads to show on the map
           </p>
         </div>
       )}
 
       <div className="absolute bottom-4 left-4 z-40 rounded-lg border border-slate-200 bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur-sm">
         <div className="flex flex-col gap-1.5">
-          {MAP_STATUS_LEGEND_ITEMS.map((statusTone) => (
+          {MAP_STATUS_LEGEND_ITEMS.filter(
+            // "Detected" only appears when a visible pin uses it.
+            (statusTone) => statusTone !== "detected" || hasDetectedPins
+          ).map((statusTone) => (
             <div key={statusTone} className="flex items-center gap-2">
               <span
                 className="h-2.5 w-2.5 rounded-full ring-2 ring-white"

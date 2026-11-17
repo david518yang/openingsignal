@@ -144,6 +144,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const [loading, setLoading] = useState(true);
   const [loadingTooLong, setLoadingTooLong] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Bumped by Retry: re-runs the lead fetch in place, keeping search and filters.
+  const [reloadKey, setReloadKey] = useState(0);
   const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] =
@@ -201,30 +203,34 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const [sortBy, setSortBy] = useState<string>("lead_priority");
   const sortOptions = [
     { value: "lead_priority", label: "Best leads" },
-    { value: "added_this_week", label: "Added this week" },
+    { value: "added_this_week", label: "Filed this week" },
     { value: "opening_soonest", label: "Opening soonest" },
     { value: "strongest_signal", label: "Strongest signal" },
     { value: "recently_added", label: "Recently added" },
-    { value: "recently_updated", label: "Recently updated" },
+    { value: "recently_updated", label: "Newest filings" },
     { value: "name_asc", label: "Name A-Z" },
     { value: "name_desc", label: "Name Z-A" },
   ];
 
   const usesOfficialFilingSort =
     isOfficialFilingSort(sortBy);
-  // "Added this week" also asks the server for newest-filing-first rows, so
+  // "Filed this week" also asks the server for newest-filing-first rows, so
   // this week's filings arrive in the first pages with their filing dates.
   const serverSort =
     usesOfficialFilingSort || sortBy === "added_this_week" ? "recently_updated" : undefined;
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
+  const retryLoad = useCallback(() => {
+    loadedPinsScope.current = null;
+    setReloadKey((key) => key + 1);
+  }, []);
 
   const sortPills = [
     {
       value: "recently_updated",
-      label: "Recently Updated",
+      label: "Newest filings",
       icon: Clock,
-      tooltip: "Newest official filing, application, or permit issue date first",
+      tooltip: "Sort: newest official filing, application, or permit date first. Same as \"Newest filings\" in the sort menu.",
     },
   ];
 
@@ -246,8 +252,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   // Filter button configuration with explanations
   const primaryFilters = [
-    { key: 'notOpenYet' as const, label: 'Not Open', icon: Store, tooltip: 'Restaurants not yet operational - your best leads' },
-    { key: 'nowOpen' as const, label: 'Newly Open', icon: DoorOpen, tooltip: 'Newly opened - may still need vendors' },
+    { key: 'notOpenYet' as const, label: 'Pre Open', icon: Store, tooltip: 'Pre-open: not open yet. Your best leads.' },
+    { key: 'nowOpen' as const, label: 'Newly Operational', icon: DoorOpen, tooltip: 'Opened recently. May still need vendors.' },
     { key: 'hasContact' as const, label: 'Has Contact', icon: UserRound, tooltip: 'Has a phone number or email address from any source' },
     { key: 'saved' as const, label: 'Saved', icon: Bookmark, tooltip: 'Locations you saved for follow-up' },
   ];
@@ -613,8 +619,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   // Count active quick filters for badge
   const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length;
+  // A ZIP selection is one filter, however many ZIPs it holds.
   const activeFilterCount =
-    selectedFilters.zip_code.length +
+    (selectedFilters.zip_code.length > 0 ? 1 : 0) +
     selectedFilters.concept_type.length +
     selectedFilters.cuisine.length +
     selectedFilters.operator.length +
@@ -686,9 +693,14 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           .catch((err) => {
             if (isCancelled) return;
             console.error("❌ Error fetching map pins:", err);
-            setError(
-              `Failed to load map pins: ${err instanceof Error ? err.message : "Unknown error"}`
-            );
+            // The list can still work without pins: say so, offer a retry.
+            toast.error({
+              title: "Map pins didn't load",
+              description: "The lead list still works.",
+              actionLabel: "Retry",
+              onAction: retryLoad,
+              duration: 8000,
+            });
           });
 
         const cardsData = await api.getRestaurants(
@@ -737,7 +749,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         const errorMessage =
           err instanceof Error ? err.message : "Unknown error";
         console.error("❌ Error fetching restaurants:", err);
-        setError(`Failed to fetch restaurants: ${errorMessage}`);
+        console.error("Lead fetch failed:", errorMessage);
+        setError("We couldn't load your leads. Check your connection and try again.");
         setLoading(false);
       }
     };
@@ -748,7 +761,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       isCancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, leadVertical, serverSort]);
+  }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, leadVertical, serverSort, reloadKey]);
 
   // Deep-link: auto-select restaurant from ?id= query param. The detail
   // request starts at mount, in parallel with the list and pins.
@@ -805,7 +818,6 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     const generation = requestGeneration.current;
     setIsLoadingMore(true);
-    setError(null);
 
     try {
       const supabase = getSupabaseClient();
@@ -837,7 +849,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
       if (generation === requestGeneration.current) {
-        setError(`Failed to load more restaurants: ${errorMessage}`);
+        console.error("Load more failed:", errorMessage);
+        toast.error({
+          title: "Couldn't load more leads",
+          actionLabel: "Retry",
+          onAction: () => { void handleLoadMore(); },
+        });
       }
     } finally {
       setIsLoadingMore(false);
@@ -1200,6 +1217,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     } catch (err) {
       console.error("Failed to update saved location:", err);
       updateSavedState(restaurant.id, currentlySaved, originalSavedAt);
+      toast.error({
+        title: nextSaved ? "Lead not saved" : "Lead still saved",
+        description: "That change didn't go through. Try again.",
+      });
     } finally {
       setSavingRestaurantIds((prev) => {
         const next = new Set(prev);
@@ -1246,14 +1267,17 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       });
     } catch (err) {
       console.error("Failed to update pipeline stage:", err);
-      // Revert optimistic update on error
+      // Revert the optimistic update everywhere it was applied, and say so.
+      const revert = { pipeline_stage: restaurant.pipeline_stage, pipeline_stage_updated_at: restaurant.pipeline_stage_updated_at };
       setRestaurants((prevRestaurants) =>
-        prevRestaurants.map((r) =>
-          r.id === restaurant.id
-            ? { ...r, pipeline_stage: restaurant.pipeline_stage, pipeline_stage_updated_at: restaurant.pipeline_stage_updated_at }
-            : r
-        )
+        prevRestaurants.map((r) => (r.id === restaurant.id ? { ...r, ...revert } : r))
       );
+      setDetailPanelRestaurant((prev) => (prev?.id === restaurant.id ? { ...prev, ...revert } : prev));
+      setSelectedRestaurant((prev) => (prev?.id === restaurant.id ? { ...prev, ...revert } : prev));
+      toast.error({
+        title: "Stage not saved",
+        description: `${restaurantLabel(restaurant)} is back to its previous stage. Try again.`,
+      });
     }
   };
 
@@ -1410,7 +1434,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     // Apply quick filters - Primary
     if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
-    // "Added this week": latest official filing dated in the last 7 days.
+    // "Filed this week": latest official filing dated in the last 7 days.
     if (sortBy === "added_this_week" && !isFiledWithinDays(restaurant.latest_official_filing_date, 7)) return false;
     if (quickFilters.notOpenYet) {
       // Same pill as the list card: pre_open, opening_soon, emerging, unsure.
@@ -1836,8 +1860,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                           Loading restaurants...
                         </div>
                       ) : error ? (
-                        <div className="px-2 py-3 text-center text-sm text-red-500">
-                          {error}
+                        <div className="px-2 py-3 text-center text-sm text-red-600">
+                          <p>{error}</p>
+                          <Button onClick={retryLoad} variant="outline" size="sm" className="mt-2">
+                            Try again
+                          </Button>
                         </div>
                       ) : mobileMapPreviewRestaurants.length === 0 ? (
                         <div className="px-2 py-3 text-center text-sm text-gray-600">
@@ -1921,23 +1948,23 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                     </div>
                     {loadingTooLong && (
                       <button
-                        onClick={() => window.location.reload()}
+                        onClick={retryLoad}
                         className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700"
                       >
                         <RefreshCw className="w-4 h-4" />
-                        Taking too long? Refresh
+                        Taking too long? Try again
                       </button>
                     )}
                   </div>
                 ) : error ? (
                   <div className="text-center py-8">
-                    <p className="text-red-500 mb-2">{error}</p>
+                    <p className="mb-3 text-sm text-red-600">{error}</p>
                     <Button
-                      onClick={() => window.location.reload()}
+                      onClick={retryLoad}
                       variant="outline"
                       size="sm"
                     >
-                      Retry
+                      Try again
                     </Button>
                   </div>
                 ) : sortedRestaurants.length === 0 ? (
@@ -2200,11 +2227,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                   </p>
                   {loadingTooLong && (
                     <button
-                      onClick={() => window.location.reload()}
+                      onClick={retryLoad}
                       className="mt-4 flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700"
                     >
                       <RefreshCw className="w-4 h-4" />
-                      Taking too long? Refresh
+                      Taking too long? Try again
                     </button>
                   )}
                 </div>
@@ -2213,6 +2240,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                   <p className="text-destructive text-sm font-medium">
                     {error}
                   </p>
+                  <Button onClick={retryLoad} variant="outline" size="sm" className="mt-3">
+                    Try again
+                  </Button>
                 </div>
               ) : sortedRestaurants.length === 0 ? (
                 <div className="text-center py-12">

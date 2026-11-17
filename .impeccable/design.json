@@ -1,0 +1,569 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-17T17:48:41+00:00",
+  "title": "Design System: OpeningSignal",
+  "extensions": {
+    "colorMeta": {
+      "desk-ink": {
+        "role": "neutral",
+        "displayName": "Desk Ink",
+        "tonalRamp": [
+          "#22252b",
+          "#383e48",
+          "#485670",
+          "#526e9e",
+          "#6f8ab8",
+          "#9fadc6",
+          "#cdd2da",
+          "#f1f2f4"
+        ],
+        "canonical": "hsl(218 34% 13%)",
+        "hexApprox": "#161e2c"
+      },
+      "desk-background": {
+        "role": "neutral",
+        "displayName": "Desk Mist",
+        "tonalRamp": [
+          "#22262a",
+          "#394047",
+          "#4a5c6e",
+          "#577899",
+          "#7494b4",
+          "#a1b2c4",
+          "#ced4d9",
+          "#f1f2f4"
+        ],
+        "canonical": "hsl(210 30% 97%)",
+        "hexApprox": "#f5f7fa"
+      },
+      "desk-card": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "tonalRamp": [
+          "#282525",
+          "#423d3d",
+          "#5f5858",
+          "#7d7373",
+          "#989090",
+          "#b6afaf",
+          "#d5d2d2",
+          "#f3f2f2"
+        ],
+        "canonical": "hsl(0 0% 100%)",
+        "hexApprox": "#ffffff"
+      },
+      "desk-primary": {
+        "role": "primary",
+        "displayName": "Desk Blue",
+        "tonalRamp": [
+          "#192833",
+          "#294357",
+          "#236395",
+          "#0d86e2",
+          "#2da2fb",
+          "#7bbaea",
+          "#c2d6e5",
+          "#eef3f7"
+        ],
+        "canonical": "hsl(206 96% 34%)",
+        "hexApprox": "#0362aa"
+      },
+      "desk-primary-foreground": {
+        "role": "neutral",
+        "displayName": "Desk Blue Foreground",
+        "tonalRamp": [
+          "#21262c",
+          "#364049",
+          "#445c74",
+          "#4c78a4",
+          "#6994bf",
+          "#9cb2c9",
+          "#ccd4db",
+          "#f0f2f4"
+        ],
+        "canonical": "hsl(210 40% 98%)",
+        "hexApprox": "#f8fafc"
+      },
+      "desk-secondary": {
+        "role": "neutral",
+        "displayName": "Slate Wash",
+        "tonalRamp": [
+          "#23262a",
+          "#394046",
+          "#4b5c6d",
+          "#597897",
+          "#7694b2",
+          "#a2b2c3",
+          "#ced4d9",
+          "#f1f2f3"
+        ],
+        "canonical": "hsl(210 28% 93%)",
+        "hexApprox": "#e8edf2"
+      },
+      "desk-muted": {
+        "role": "neutral",
+        "displayName": "Slate Muted",
+        "tonalRamp": [
+          "#232629",
+          "#3a4045",
+          "#4e5c6a",
+          "#5e7891",
+          "#7b94ad",
+          "#a5b2c0",
+          "#cfd4d8",
+          "#f1f2f3"
+        ],
+        "canonical": "hsl(210 23% 92%)",
+        "hexApprox": "#e6ebef"
+      },
+      "desk-muted-foreground": {
+        "role": "neutral",
+        "displayName": "Slate Whisper",
+        "tonalRamp": [
+          "#0f172a",
+          "#1e293b",
+          "#334155",
+          "#475569",
+          "#64748b",
+          "#94a3b8",
+          "#cbd5e1",
+          "#f1f5f9"
+        ],
+        "canonical": "hsl(218 18% 39%)",
+        "hexApprox": "#525f75"
+      },
+      "desk-border": {
+        "role": "neutral",
+        "displayName": "Slate Rule",
+        "tonalRamp": [
+          "#232629",
+          "#3a3f45",
+          "#4d5a6a",
+          "#5d7492",
+          "#7a90ae",
+          "#a5b1c0",
+          "#cfd3d8",
+          "#f1f2f3"
+        ],
+        "canonical": "hsl(214 24% 86%)",
+        "hexApprox": "#d3dae4"
+      },
+      "desk-destructive": {
+        "role": "tertiary",
+        "displayName": "Alarm Red",
+        "tonalRamp": [
+          "#311b1b",
+          "#532c2c",
+          "#8d2b2b",
+          "#d31d1d",
+          "#ec3c3c",
+          "#e28383",
+          "#e3c5c5",
+          "#f6efef"
+        ],
+        "canonical": "hsl(0 82% 56%)",
+        "hexApprox": "#eb3333"
+      },
+      "signal-emerald": {
+        "role": "primary",
+        "displayName": "Signal Emerald",
+        "tonalRamp": [
+          "#064e3b",
+          "#065f46",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#34d399",
+          "#a7f3d0",
+          "#ecfdf5"
+        ]
+      },
+      "signal-emerald-deep": {
+        "role": "primary",
+        "displayName": "Deep Field Emerald",
+        "tonalRamp": [
+          "#1a332c",
+          "#295649",
+          "#249474",
+          "#10e0a5",
+          "#30f8bf",
+          "#7de8ca",
+          "#c2e5db",
+          "#eef6f4"
+        ]
+      },
+      "signal-emerald-deeper": {
+        "role": "primary",
+        "displayName": "Deeper Field Emerald",
+        "tonalRamp": [
+          "#1a322b",
+          "#2b5549",
+          "#279073",
+          "#16daa3",
+          "#36f2bd",
+          "#80e5c9",
+          "#c3e4db",
+          "#eef6f4"
+        ]
+      },
+      "signal-warning": {
+        "role": "tertiary",
+        "displayName": "Signal Amber",
+        "tonalRamp": [
+          "#332a1a",
+          "#56462a",
+          "#936a25",
+          "#de9312",
+          "#f6ae31",
+          "#e7c17e",
+          "#e5d8c3",
+          "#f6f3ee"
+        ],
+        "canonical": "hsl(38 92% 55%)",
+        "hexApprox": "#f6a823"
+      },
+      "brand-ink": {
+        "role": "neutral",
+        "displayName": "Brand Ink",
+        "tonalRamp": [
+          "#242926",
+          "#3b4440",
+          "#51665c",
+          "#648c78",
+          "#81a794",
+          "#a8bdb2",
+          "#d0d7d4",
+          "#f1f3f2"
+        ]
+      },
+      "paper-cream": {
+        "role": "neutral",
+        "displayName": "Cream Paper",
+        "tonalRamp": [
+          "#2c2821",
+          "#4a4236",
+          "#756243",
+          "#a68349",
+          "#c19e67",
+          "#cbb89a",
+          "#dbd5cc",
+          "#f4f3f0"
+        ]
+      },
+      "paper-sheet": {
+        "role": "neutral",
+        "displayName": "Fresh Sheet",
+        "tonalRamp": [
+          "#342c19",
+          "#584a28",
+          "#977520",
+          "#e7a709",
+          "#ffc229",
+          "#eccb79",
+          "#e6dcc1",
+          "#f7f4ee"
+        ]
+      },
+      "paper-rule": {
+        "role": "neutral",
+        "displayName": "Paper Rule",
+        "tonalRamp": [
+          "#292723",
+          "#45413a",
+          "#6a604e",
+          "#92805e",
+          "#ad9b7b",
+          "#c0b7a5",
+          "#d8d5cf",
+          "#f3f3f1"
+        ]
+      },
+      "forest-moss": {
+        "role": "secondary",
+        "displayName": "Forest Moss",
+        "tonalRamp": [
+          "#232a27",
+          "#394641",
+          "#4b6c5f",
+          "#59977e",
+          "#76b29a",
+          "#a2c3b6",
+          "#cfd9d5",
+          "#f1f3f3"
+        ]
+      },
+      "forest-deep": {
+        "role": "secondary",
+        "displayName": "Forest Floor",
+        "tonalRamp": [
+          "#222a25",
+          "#39473e",
+          "#4a6d58",
+          "#589871",
+          "#75b38d",
+          "#a2c3af",
+          "#ced9d2",
+          "#f1f4f2"
+        ]
+      },
+      "map-sage": {
+        "role": "neutral",
+        "displayName": "Map Sage",
+        "tonalRamp": [
+          "#242924",
+          "#3d453b",
+          "#546850",
+          "#698e62",
+          "#86a97e",
+          "#abbea7",
+          "#d1d7d0",
+          "#f2f3f1"
+        ]
+      },
+      "paper-muted-text": {
+        "role": "neutral",
+        "displayName": "Paper Muted Text",
+        "tonalRamp": [
+          "#252825",
+          "#3d423e",
+          "#585f59",
+          "#717f73",
+          "#8d9a8f",
+          "#afb6b0",
+          "#d2d5d2",
+          "#f2f3f2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Landing hero headline with TextPrism; one per page."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Marketing section heads."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Lead names on desk cards."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default app and marketing text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Stage chips, eyebrows, section labels."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Tabular dates, counts, and source meta on cards."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Code and identifiers only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "surface",
+        "value": "0 1px 2px hsl(218 34% 13% / 0.06)",
+        "purpose": "App cards, inputs, buttons at rest."
+      },
+      {
+        "name": "raised",
+        "value": "0 10px 30px hsl(150 18% 11% / 0.10)",
+        "purpose": "Hovered or selected app elements."
+      },
+      {
+        "name": "overlay",
+        "value": "0 24px 64px hsl(218 34% 13% / 0.18)",
+        "purpose": "Popovers, sheets, dialogs."
+      },
+      {
+        "name": "paper-lift",
+        "value": "0 24px 70px rgba(36,42,38,0.08)",
+        "purpose": "Marketing cards."
+      },
+      {
+        "name": "stage-lift",
+        "value": "0 26px 76px rgba(36,42,38,0.14)",
+        "purpose": "Hero map stage on desktop."
+      },
+      {
+        "name": "cta-lift",
+        "value": "0 16px 26px rgba(4,120,87,0.26)",
+        "purpose": "Emerald marketing CTAs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Control state changes."
+      },
+      {
+        "name": "duration-standard",
+        "value": "200ms",
+        "purpose": "Card and panel transitions."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Default easing."
+      },
+      {
+        "name": "marker-ping",
+        "value": "1.5s ease-out infinite",
+        "purpose": "Live map pin pulse."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1400px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (desk)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Default action inside the logged-in app.",
+      "html": "<button class=\"ds-btn-primary\">Save lead</button>",
+      "css": ".ds-btn-primary{font-family:Inter,system-ui,-apple-system,sans-serif;display:inline-flex;align-items:center;gap:8px;height:40px;padding:8px 16px;border:0;border-radius:0.625rem;background:hsl(206 96% 34%);color:hsl(210 40% 98%);font-size:14px;font-weight:500;box-shadow:0 1px 2px hsl(218 34% 13% / 0.06);cursor:pointer;transition:background-color 150ms cubic-bezier(0.2,0,0,1),transform 150ms cubic-bezier(0.2,0,0,1)}.ds-btn-primary:hover{background:hsl(206 96% 34% / 0.9)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(210 30% 97%),0 0 0 4px hsl(206 96% 34%)}.ds-btn-primary:active{transform:scale(0.99)}"
+    },
+    {
+      "name": "Outline Button (desk)",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary app action.",
+      "html": "<button class=\"ds-btn-outline\">Export</button>",
+      "css": ".ds-btn-outline{font-family:Inter,system-ui,-apple-system,sans-serif;height:40px;padding:8px 16px;border:1px solid hsl(214 24% 86%);border-radius:0.625rem;background:hsl(210 30% 97%);color:hsl(218 34% 13%);font-size:14px;font-weight:500;box-shadow:0 1px 2px hsl(218 34% 13% / 0.06);cursor:pointer;transition:background-color 150ms cubic-bezier(0.2,0,0,1)}.ds-btn-outline:hover{background:hsl(210 28% 92%)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px hsl(210 30% 97%),0 0 0 4px hsl(206 96% 34%)}.ds-btn-outline:active{transform:scale(0.99)}"
+    },
+    {
+      "name": "CTA Button (brand)",
+      "kind": "button",
+      "refersTo": "button-cta",
+      "description": "Main marketing action on cream pages.",
+      "html": "<button class=\"ds-btn-cta\">Start free trial <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-cta{font-family:Inter,system-ui,-apple-system,sans-serif;display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border:0;border-radius:0.9rem;background:#047857;color:#fff;font-size:14px;font-weight:600;box-shadow:0 16px 26px rgba(4,120,87,0.26);cursor:pointer;transition:all 200ms ease}.ds-btn-cta:hover{background:#065f46;transform:translateY(-2px);box-shadow:0 20px 32px rgba(4,120,87,0.3)}.ds-btn-cta:focus-visible{outline:2px solid rgba(4,120,87,0.6);outline-offset:2px}.ds-btn-cta:active{transform:scale(0.98)}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text field in the app.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search leads or ZIP\" />",
+      "css": ".ds-input{font-family:Inter,system-ui,-apple-system,sans-serif;height:40px;width:260px;padding:8px 12px;border:1px solid hsl(214 24% 86%);border-radius:0.625rem;background:hsl(210 30% 97%);color:hsl(218 34% 13%);font-size:14px;box-shadow:0 1px 2px hsl(218 34% 13% / 0.06);transition:border-color 150ms,box-shadow 150ms}.ds-input::placeholder{color:hsl(218 18% 39% / 0.9)}.ds-input:focus-visible{outline:none;border-color:hsl(206 96% 34%);box-shadow:0 0 0 2px hsl(206 96% 34% / 0.25)}"
+    },
+    {
+      "name": "Stage Chips",
+      "kind": "chip",
+      "refersTo": "chip-stage",
+      "description": "Lead stage told with tinted pills.",
+      "html": "<div class=\"ds-chips\"><span class=\"ds-chip ds-urgent\">Opening soon</span><span class=\"ds-chip ds-progress\">In buildout</span><span class=\"ds-chip ds-pending\">Name pending</span><span class=\"ds-chip ds-early\">Early</span></div>",
+      "css": ".ds-chips{display:flex;gap:6px;flex-wrap:wrap}.ds-chip{font-family:Inter,system-ui,-apple-system,sans-serif;display:inline-flex;align-items:center;border:1px solid;border-radius:9999px;padding:2px 8px;font-size:11px;font-weight:600}.ds-urgent{background:#fff1f2;color:#be123c;border-color:#fecdd3}.ds-progress{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe}.ds-pending{background:#fffbeb;color:#b45309;border-color:#fde68a}.ds-early{background:#f8fafc;color:#334155;border-color:#e2e8f0}"
+    },
+    {
+      "name": "Lead Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "The signature compact lead card on the desk.",
+      "html": "<article class=\"ds-lead\"><div class=\"ds-lead-top\"><h3>Casa Verde Taqueria</h3><span class=\"ds-chip-s\">In buildout</span></div><p class=\"ds-lead-addr\">1420 Abbot Kinney Blvd, Venice, CA</p><p class=\"ds-lead-date\">Est. opening Feb – Mar 2027</p><div class=\"ds-lead-facts\"><span>2 contacts</span><span>5 records</span></div></article>",
+      "css": ".ds-lead{font-family:Inter,system-ui,-apple-system,sans-serif;width:320px;padding:12px 14px 12px 18px;background:#fff;border:1px solid hsl(214 24% 86%);border-radius:0.75rem;box-shadow:0 1px 2px hsl(218 34% 13% / 0.06);transition:box-shadow 200ms}.ds-lead:hover{box-shadow:0 10px 30px hsl(150 18% 11% / 0.10)}.ds-lead-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.ds-lead h3{margin:0;font-size:13px;font-weight:600;color:#111827;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-chip-s{flex-shrink:0;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:9999px;padding:2px 8px;font-size:11px;font-weight:600}.ds-lead-addr{margin:4px 0 0;font-size:12px;color:#6b7280}.ds-lead-date{margin:4px 0 0;font-size:11px;color:#4b5563;font-variant-numeric:tabular-nums}.ds-lead-facts{margin-top:10px;display:flex;gap:12px;font-size:12.5px;font-weight:500;color:#111827}"
+    },
+    {
+      "name": "Paper Card (brand)",
+      "kind": "card",
+      "refersTo": "paper-card",
+      "description": "Lifted cream sheet for marketing sections.",
+      "html": "<section class=\"ds-paper\"><h2>Reach owners during buildout</h2><p>One lead per restaurant, merged from permits, filings and licenses.</p></section>",
+      "css": ".ds-paper{font-family:Inter,system-ui,-apple-system,sans-serif;max-width:420px;padding:32px 28px;text-align:center;background:#fffdf8;color:#17211c;border:1px solid #ded7ca;border-radius:1.35rem;box-shadow:0 24px 70px rgba(36,42,38,0.08)}.ds-paper h2{margin:0;font-size:24px;font-weight:600;line-height:1.25}.ds-paper p{margin:12px 0 0;font-size:15px;line-height:1.45;color:#4e584f}"
+    },
+    {
+      "name": "Sidebar (desk)",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Fixed left icon rail in the app.",
+      "html": "<nav class=\"ds-rail\"><a class=\"ds-rail-i ds-on\" href=\"#\" aria-label=\"Map\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg></a><a class=\"ds-rail-i\" href=\"#\" aria-label=\"Settings\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3\"/></svg></a></nav>",
+      "css": ".ds-rail{width:80px;padding:24px 0;display:flex;flex-direction:column;align-items:center;gap:8px;background:hsl(210 30% 97%);border-right:1px solid hsl(214 24% 86%)}.ds-rail-i{display:grid;place-items:center;width:44px;height:44px;border-radius:0.625rem;color:hsl(218 18% 39%);transition:background-color 150ms,color 150ms}.ds-rail-i:hover{background:hsl(210 28% 92%);color:hsl(218 34% 13%)}.ds-rail-i:focus-visible{outline:2px solid hsl(206 96% 34% / 0.6);outline-offset:2px}.ds-on{background:hsl(210 28% 92%);color:hsl(218 34% 13%)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Field Desk",
+    "overview": "OpeningSignal is a focused sales intelligence desk. A rep sits down with calm paper surfaces, dense readable records, and one green signal that says what to act on. The system is quiet so the lead can be loud: the opening stage, the window, the evidence, the contact.\n\nThe system has two registers that share Inter, emerald, and restraint. The **brand register** (landing, pricing, coverage, guides) is warm paper: cream ground, ink type, soft lifted sheets, and a live map stage behind a centered hero. The **desk register** (the logged-in app: map, lead list, detail panel, settings) is cool and flat: slate neutrals, white cards with hairline borders, a blue action color, and pastel status chips. Both are deliberate. Neither should borrow the other's surfaces.\n\nDensity is a feature on the desk. Lead cards carry five or six facts in 10 to 13px type with tabular numbers, and they still scan in a glance. The brand register breathes more, but it stays plain: no serif display faces, no editorial left-aligned heroes, no gradient buttons, no decorative accent bars.",
+    "keyCharacteristics": [
+      "Inter for everything; JetBrains Mono only for code and IDs.",
+      "Light mode only. Dark tokens exist in CSS but are unused.",
+      "Emerald means signal and action; it is never decoration.",
+      "Desk register is flat and dense; brand register is warm and lifted.",
+      "Status is told with tinted chips and small colored dots, not big fills."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Emerald marks a live opening or the next action. If emerald appears on something that is neither, remove it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Register Rule",
+        "body": "Cream, paper, and forest tones stay on marketing pages. Slate, white cards, and Desk Blue stay in the app. A surface uses one register.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Serif Rule",
+        "body": "Display type is Inter. A serif or \"editorial\" display face was tried and rejected.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Any number a rep compares (dates, counts, windows, prices) uses tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Centered Hero Rule",
+        "body": "The landing hero stays centered over the live map. Do not move it to a left-aligned editorial layout.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Desk Rule",
+        "body": "In the app, a resting surface never gets more than `shadow-surface`. Bigger shadows mean \"this floats\".",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep Inter for all UI and display type, and use tabular numbers for dates, counts, and windows.",
+      "**Do** keep the landing hero centered over the live map, with the TextPrism headline.",
+      "**Do** use emerald only for live signals, the brand mark, and the main marketing action.",
+      "**Do** tell status with 50/200/700 tinted pill chips and small dots.",
+      "**Do** keep app surfaces flat: hairline border plus `shadow-surface` at rest.",
+      "**Do** fix existing controls in place before adding new ones to the customer UI."
+    ],
+    "donts": [
+      "**Don't** use a serif or \"editorial\" display font, or a left-aligned editorial hero with stat blocks.",
+      "**Don't** use gradient buttons or thick colored accent bars on cards.",
+      "**Don't** add new badges, filter pills, or sort modes to the lead list unless asked.",
+      "**Don't** ship a dark theme; the product is light mode only.",
+      "**Don't** bring cream and forest tones into the app, or slate and Desk Blue into marketing pages."
+    ]
+  }
+}

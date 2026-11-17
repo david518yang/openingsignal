@@ -7,9 +7,9 @@ test("detail summary does not turn an unknown or filing recipient into a busines
   assert.equal(leadContactStatus(contactQuality({phone_numbers: ["4155551212"]})).text, "");
   // Kaia Bowls - Lutz has a DBPR licensee number, not a verified business line.
   const licensee = {number: "8135057619", contact_type: "licensee", source: "health_permit:fl_state_dbpr_new_food_establishment"};
-  assert.equal(leadContactStatus(contactQuality({phone_numbers: [licensee], latest_official_filing_date: "2026-09-01"})).text, "Filing contact only");
+  assert.equal(leadContactStatus(contactQuality({phone_numbers: [licensee], latest_official_filing_date: "2026-09-01"})).text, "Filing contact");
   const business = {...licensee, contact_type: "business"};
-  assert.equal(leadContactStatus(contactQuality({phone_numbers: [business], latest_official_filing_date: "2026-09-01"})).text, "Business contact only");
+  assert.equal(leadContactStatus(contactQuality({phone_numbers: [business], latest_official_filing_date: "2026-09-01"})).text, "Business contact");
 });
 test("official owner filter excludes property owners, contractors and unnamed records", () => {
   for (const role of ["property_owner", "contractor", "registered_agent", "applicant"]) assert.equal(contactQuality({people:[{name:"Maria Garcia", role, sources:["business_license"]}]}).ownerFromFiling,false);
@@ -18,10 +18,10 @@ test("official owner filter excludes property owners, contractors and unnamed re
 });
 test("channel role is preserved through list normalization and remains honest when unknown", () => {
  const phone = normalizePhoneNumbers([{number:"4155551212",contact_type:"business",role:"business",source:"google_maps"}]);
- assert.equal(contactQuality({phone_numbers:phone}).label,"Business contact only");
+ assert.equal(contactQuality({phone_numbers:phone}).label,"Business contact");
  assert.equal(normalizeEmails([{address:"a@example.com",role:"contractor"}])[0].role,"contractor");
  assert.equal(contactQuality({phone_numbers:["4155551212"]}).label,"Phone available");
- assert.equal(contactQuality({}).label,"No direct contact yet");
+ assert.equal(contactQuality({}).label,"No contact yet");
 });
 
 test("detail summary recognizes sourced founders without claiming ownership or personal channels", () => {
@@ -31,8 +31,8 @@ test("detail summary recognizes sourced founders without claiming ownership or p
    assert.equal(quality.ownerIdentified,false);
    assert.equal(leadContactStatus(quality).text,"Named contact identified");
  }
- assert.equal(leadContactStatus(contactQuality({people:[{...people[0],is_outreach_contact:false}]})).text,"No direct contact yet");
- assert.equal(leadContactStatus(contactQuality({people:[{...people[0],source_url:null}]})).text,"No direct contact yet");
+ assert.equal(leadContactStatus(contactQuality({people:[{...people[0],is_outreach_contact:false}]})).text,"No contact yet");
+ assert.equal(leadContactStatus(contactQuality({people:[{...people[0],source_url:null}]})).text,"No contact yet");
 });
 
 test("owner-from-filing never borrows another record's filing source", () => {
@@ -60,7 +60,7 @@ test("organization-only contacts are not presented as named owners", () => {
   );
   assert.equal(
     contactQuality({ people: [{ name: "Maya Chen", role: "owner" }] }).label,
-    "Owner listed · source needed"
+    "Owner listed"
   );
 });
 

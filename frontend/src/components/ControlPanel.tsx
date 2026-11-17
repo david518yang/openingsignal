@@ -455,6 +455,10 @@ function ToggleButtonRow({ buttons, label }: { buttons: ToggleButtonSpec[]; labe
   );
 }
 
+function formatShortDate(date: string): string {
+  return new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 function formatRecentDate(date: string): string {
   return new Date(date).toLocaleDateString("en-US", {
     year: "numeric",
@@ -594,7 +598,7 @@ export function ControlPanel({
       ? [
           {
             key: "recent",
-            label: `Recently added (${recentlyAddedCount})`,
+            label: `Added ${formatShortDate(mostRecentDate)} (${recentlyAddedCount})`,
             icon: Sparkles,
             active: showRecentlyAdded,
             onClick: () => onRecentlyAddedChange?.(!showRecentlyAdded),
