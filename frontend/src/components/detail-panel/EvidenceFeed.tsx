@@ -128,7 +128,7 @@ import {
   socialPlatformForUrl,
   socialUrlKind,
 } from "@/lib/social-links";
-import { timelineDayKey, timelineEventKeys, timelineSourceFamily } from "@/components/RestaurantTimeline";
+import { timelineEventUrls } from "@/components/RestaurantTimeline";
 import {
   FileText,
   Gavel,
@@ -173,6 +173,8 @@ interface EvidenceCard {
   evidenceKey?: string;
   sourceUrl?: string | null;
   contentKey?: string;
+  /** The card's main record link, used only to spot a timeline repeat (not for grouping). */
+  recordUrl?: string | null;
 }
 
 
@@ -1528,6 +1530,7 @@ function pushRegulatoryCard(
     date: item.date,
     sortOrder,
     evidenceKey: item.source,
+    recordUrl: item.links?.[0]?.url ?? null,
     render: () => <RegulatoryEvidenceCard item={item} />,
   });
 }
@@ -7646,12 +7649,13 @@ function EvidenceSourceGroup({ cards }: { cards: EvidenceCard[] }) {
 const filingTypes = new Set(["ca_sos", "abc_license", "gov_decision_letter", "business_entity"]);
 
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
-  // A filing the timeline already shows (same source family, same day) is not repeated here.
-  const onTimeline = timelineEventKeys(restaurant);
+  // A card that links to the same page as a timeline event is not repeated here.
+  const onTimeline = timelineEventUrls(restaurant);
   const shownOnTimeline = (card: EvidenceCard) => {
-    if (!(filingTypes.has(card.type) || isTimelineEventCard(card))) return false;
-    const day = timelineDayKey(card.date);
-    return Boolean(day) && onTimeline.has(`${timelineSourceFamily(card.type)}|${day}`);
+    return [card.sourceUrl, card.recordUrl].some((url) => {
+      const key = evidenceUrlKey(url);
+      return Boolean(key && onTimeline.has(key));
+    });
   };
   const cards = buildEvidenceFeed(restaurant).filter((card) => !isWhatsOpeningSourceValue(card.type) && !isWhatsOpeningSourceValue(card.evidenceKey) && !shownOnTimeline(card));
   const sourceGroups = groupEvidenceSources(cards);
