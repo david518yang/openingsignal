@@ -133,6 +133,12 @@ describe("POST /api/pdl/enrich people-search identity check", () => {
     assert.equal(sadie.phone, undefined);
     assert.equal((sadie.unverified_possible_match as { phone: string }).phone, "+13235550100");
     assert.equal((sadie.contact_match as { status: string }).status, "unverified_possible_match");
+    // A namesake's numbers are kept for audit but never listed as the owner's.
+    assert.equal(sadie.phones, undefined);
+    assert.deepEqual(body.phones, []);
+    const all = sadie.searchbug_contacts as { status: string; phones: Array<{ number: string }> };
+    assert.equal(all.status, "unverified_possible_match");
+    assert.equal(all.phones[0].number, "+13235550100");
     // The raw SearchBug answer is kept for accuracy audits.
     const raw = stored.provider_response as { people: unknown[]; request: { FNAME: string } };
     assert.equal(raw.people.length, 1);

@@ -1,4 +1,5 @@
 import type { RestaurantEmail, RestaurantPhoneNumber } from "@/lib/restaurant-contacts";
+import type { SavedContactPhone } from "@/lib/contact-enrichment-access";
 import { InactiveLeadError, parseInactiveLeadNotice } from "@/lib/inactive-lead";
 
 // The app no longer depends on an external backend base URL.
@@ -703,6 +704,10 @@ export interface ContactEnrichmentResult {
   match_basis?: string[];
   match_reasons?: string[];
   match_provider?: string | null;
+  /** Every phone a verified SearchBug hit returned, best first. */
+  phones?: SavedContactPhone[];
+  /** Every email a verified SearchBug hit returned. */
+  emails?: string[];
 }
 
 export class LookupLimitError extends Error {

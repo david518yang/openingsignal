@@ -32,6 +32,7 @@ import {
   readSearchbugError,
   parsePersonNameForSearch,
 } from "@/lib/people-search-match";
+import type { SavedContactPhone } from "@/lib/contact-enrichment-access";
 
 type JsonRecord = Record<string, unknown>;
 type ProviderName = "pdl" | "searchbug" | "trestle";
@@ -1997,10 +1998,31 @@ export function createEnrichmentPostHandler(
           }
         : null;
 
+    // Every phone and email of the chosen SearchBug person, best first. A hit
+    // costs $0.79, so all of it is kept, not just the best number.
+    const searchbugContacts = {
+      phones: searchbugSelected.phones.map((phone): SavedContactPhone => ({
+        number: phone.number,
+        type: phone.type && phone.type !== "unknown" ? phone.type : null,
+        carrier: phone.carrier || null,
+        carrier_type: phone.carrier_type || null,
+        last_seen: phone.last_seen ?? null,
+        stale: phoneIsStale(phone),
+      })),
+      emails: searchbugSelected.emails,
+    };
+    // Only a verified hit's lists are the owner's contacts.
+    const deliveredLists = foundDirectContact && searchbugVerified
+      ? searchbugContacts
+      : { phones: [] as SavedContactPhone[], emails: [] as string[] };
+
     // The person fields a later lookup reveals from the stored result.
     const lookupPatch: JsonRecord = {
       retrieved_at: lookedUpAt,
       ...(contactMatch ? { contact_match: contactMatch } : {}),
+      ...(searchbugAssessment?.candidateIndex != null
+        ? { searchbug_contacts: { status: searchbugAssessment.status, ...searchbugContacts } }
+        : {}),
       ...(foundDirectContact
         ? {
             phone: bestPhone || null,
@@ -2014,6 +2036,8 @@ export function createEnrichmentPostHandler(
               verificationGrade !== "unknown" ? verificationGrade : null,
             provider_agreement: providerAgreement,
             contact_sources: [...responseSources, "provider_lookup"],
+            phones: deliveredLists.phones,
+            emails: deliveredLists.emails,
           }
         : {}),
       ...(possibleMatch ? { unverified_possible_match: possibleMatch } : {}),
@@ -2144,6 +2168,8 @@ export function createEnrichmentPostHandler(
       match_basis: contactMatch?.basis ?? [],
       match_reasons: contactMatch?.reasons ?? [],
       match_provider: contactMatch?.provider ?? null,
+      phones: deliveredLists.phones,
+      emails: deliveredLists.emails,
     });
     } catch (e) {
     console.error("Lookup error:", e);

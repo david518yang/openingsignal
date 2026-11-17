@@ -18,6 +18,7 @@ import {
   hasSavedDirectContact,
   normalizeEnrichmentName,
   normalizeEnrichmentSources,
+  savedContactLists,
   type UserContactEnrichment,
 } from "@/lib/contact-enrichment-access";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
@@ -412,6 +413,16 @@ function mergeSavedAccess(person: Person, savedAccess?: UserContactEnrichment): 
     provider_agreement: savedAccess.provider_agreement ?? person.provider_agreement,
     unverified_possible_match:
       savedAccess.unverified_possible_match ?? person.unverified_possible_match,
+    ...withSavedLists(person, savedAccess),
+  };
+}
+
+/** Adds every phone and email of an unlocked lookup to the person's lists. */
+function withSavedLists(person: Person, saved: { phones?: unknown; emails?: unknown; sources?: unknown }) {
+  const lists = savedContactLists(saved);
+  return {
+    phone_numbers: [...(person.phone_numbers || []), ...lists.phone_numbers],
+    emails: [...(person.emails || []), ...lists.emails],
   };
 }
 
@@ -656,6 +667,7 @@ export function DetailPanelContacts({
           retrieved_at: result.retrieved_at,
           verification_grade: result.verification_grade ?? undefined,
           provider_agreement: result.provider_agreement,
+          ...withSavedLists(person, result),
         });
         return next;
       });

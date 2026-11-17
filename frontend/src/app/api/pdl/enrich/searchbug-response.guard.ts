@@ -135,6 +135,21 @@ describe("POST /api/pdl/enrich SearchBug responses", () => {
     assert.equal(body.email, "RENE.MEGER@GMAIL.COM");
   });
 
+  it("saves and returns every phone and email SearchBug returned, not just the best", async (t) => {
+    const { body, stored } = await enrich(() => json({ rows: "1", people: { person: atLeadAddress } }), t as never);
+
+    assert.deepEqual(body.phones.map((p: { number: string }) => p.number), ["+18187474206", "+18182420000"]);
+    assert.deepEqual(body.phones.map((p: { stale: boolean }) => p.stale), [false, true]);
+    assert.equal(body.phones[0].last_seen, "2026-09-15");
+    assert.equal(body.phones[1].carrier, "PACIFIC BELL");
+    assert.deepEqual(body.emails, ["RENE.MEGER@GMAIL.COM"]);
+    const patch = (stored?.args[0] as { person_patch: Record<string, unknown> }).person_patch;
+    assert.equal((patch.phones as unknown[]).length, 2);
+    const all = patch.searchbug_contacts as { status: string; phones: unknown[] };
+    assert.equal(all.status, "verified");
+    assert.equal(all.phones.length, 2);
+  });
+
   it("never offers a deceased person's phone, even as a possible match", async (t) => {
     const { body, stored } = await enrich(
       () => json({ rows: "1", people: { person: { ...atLeadAddress, deceased: "Yes" } } }),

@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
-import type { UserContactEnrichment } from "@/lib/contact-enrichment-access";
+import {
+  readSavedEmails,
+  readSavedPhones,
+  type UserContactEnrichment,
+} from "@/lib/contact-enrichment-access";
 import {
   parsePersonNameForSearch,
   readContactMatchProvenance,
@@ -48,6 +52,8 @@ function storedContactFields(patch: JsonRecord): Partial<UserContactEnrichment> 
         ? (patch.provider_agreement as UserContactEnrichment["provider_agreement"])
         : null,
       match_status: readContactMatchProvenance(patch.contact_match)?.status ?? null,
+      phones: readSavedPhones(patch.phones),
+      emails: readSavedEmails(patch.emails),
     };
   }
   // Only an unverified people-search hit: the panel labels it as such.
