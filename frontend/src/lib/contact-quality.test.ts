@@ -4,7 +4,7 @@ import test from "node:test";
 import { contactQuality, leadContactStatus, isFilingRecordLink } from "@/lib/contact-quality";
 import { normalizePhoneNumbers, normalizeEmails } from "@/lib/restaurant-contacts";
 test("detail summary does not turn an unknown or filing recipient into a business line", () => {
-  assert.equal(leadContactStatus(contactQuality({phone_numbers: ["4155551212"]})).text, "Contact available");
+  assert.equal(leadContactStatus(contactQuality({phone_numbers: ["4155551212"]})).text, "");
   // Kaia Bowls - Lutz has a DBPR licensee number, not a verified business line.
   const licensee = {number: "8135057619", contact_type: "licensee", source: "health_permit:fl_state_dbpr_new_food_establishment"};
   assert.equal(leadContactStatus(contactQuality({phone_numbers: [licensee], latest_official_filing_date: "2026-09-01"})).text, "Filing contact only");

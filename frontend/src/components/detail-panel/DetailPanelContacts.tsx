@@ -333,6 +333,12 @@ function HeldPersonCard({ row }: { row: HeldPersonRow }) {
   );
 }
 
+/** A small phone or envelope mark before a contact value. */
+function ChannelIcon({ kind }: { kind: "phone" | "email" }) {
+  const Icon = kind === "phone" ? Phone : Mail;
+  return <Icon className="h-3 w-3 flex-shrink-0 text-gray-400" aria-hidden="true" />;
+}
+
 function BusinessLineRow({ line, website, ownerNames }: { line: BusinessLine; website?: string | string[] | null; ownerNames: string[] }) {
   const display = businessLineDisplay(line, { website, ownerNames });
   const parts = display.parts;
@@ -357,9 +363,12 @@ function BusinessLineRow({ line, website, ownerNames }: { line: BusinessLine; we
         className={cn("mb-1 block text-[11px] font-medium", display.external ? "text-amber-800" : "text-gray-700")} />
       {display.note && <p className="mb-1 text-[10.5px] text-amber-800">{display.note}</p>}
       <a href={line.href} className={cn(
-        "block truncate text-xs text-blue-600 hover:underline",
+        "flex min-w-0 items-center gap-1 text-xs text-blue-600 hover:underline",
         line.kind === "phone" && "tabular-nums"
-      )}>{line.value}</a>
+      )}>
+        <ChannelIcon kind={line.kind} />
+        <span className="truncate">{line.value}</span>
+      </a>
       {more.sources.length > 0 && <SourceLine line={more} className="mt-1" />}
     </div>
   );
@@ -565,7 +574,8 @@ export function DetailPanelContacts({
   const contactCount = allPeople.length + businessLines.length + filingPeople.length;
   // One line on what is known about the owner and how to reach the lead, even
   // when nothing is reachable yet, so an empty section never reads as a failure.
-  const statusLine = <p className={cn("mb-2 text-[11px] font-medium", status.tone)}>{status.text}</p>;
+  // An empty status (a reachable lead with no settled contact type) takes no line.
+  const statusLine = status.text ? <p className={cn("mb-2 text-[11px] font-medium", status.tone)}>{status.text}</p> : null;
   const header = (
     <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
       <Users className="h-3.5 w-3.5" />
@@ -916,8 +926,9 @@ export function DetailPanelContacts({
                             return (
                               <div key={`${contact.kind}-${contact.value}`} className="min-w-0">
                                 <a href={contact.kind === "phone" ? `tel:${formatPhoneForTel(contact.value)}` : `mailto:${contact.value}`}
-                                  className="block truncate text-blue-600 hover:underline">
-                                  {contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}
+                                  className="flex min-w-0 items-center gap-1 text-blue-600 hover:underline">
+                                  <ChannelIcon kind={contact.kind} />
+                                  <span className="truncate">{contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}</span>
                                 </a>
                                 <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" showSource={ownOrigin}
                                   from={lineSourceUrl && parts.source ? { label: sourceWord(String(parts.source), lineSourceUrl), url: lineSourceUrl } : null} parts={parts} />
