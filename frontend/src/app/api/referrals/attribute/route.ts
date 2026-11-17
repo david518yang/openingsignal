@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Mixpanel from "mixpanel";
+import { trackServerEvent } from "@/lib/mixpanel-server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { isReferralToken } from "@/lib/referrals";
 import { attributeReferralToUser } from "@/lib/referral-server";
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
     }
 
     const serviceClient = createServiceRoleClient();
-    const { referral, error } = await attributeReferralToUser(
+    const { referral, error, newlyClaimed } = await attributeReferralToUser(
       serviceClient,
       referralToken,
       user.id
@@ -53,8 +54,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (mixpanelServer) {
-      mixpanelServer.track("Referral Account Created", {
+    // The profile hook re-posts the stored token on every load; count the claim once.
+    if (mixpanelServer && newlyClaimed) {
+      await trackServerEvent(mixpanelServer, "Referral Account Created", {
         distinct_id: user.id,
         referral_token: referralToken,
         referrer_user_id: referral.referrer_user_id,

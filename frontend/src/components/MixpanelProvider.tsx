@@ -22,8 +22,10 @@ import {
   captureSource,
   identifyUser,
   resetMixpanelIdentity,
+  stopInternalTracking,
   trackEvent,
 } from "@/lib/mixpanel";
+import { isInternalUser } from "@/lib/internal-users";
 
 export default function MixpanelProvider() {
   const pathname = usePathname();
@@ -110,11 +112,22 @@ export default function MixpanelProvider() {
 
       latestIdentity = session.user.id;
       setAnalyticsAuthToken(session.access_token, session.user.id);
+      if (isInternalUser(session.user.id)) {
+        // Staff (e.g. Matt previewing newsletter links): no profile, events, or replays.
+        stopInternalTracking();
+        Sentry.getReplay()?.stop();
+        Sentry.setUser(null);
+        setIsAuthenticated(true);
+        return;
+      }
       identifyUser(session.user.id, session.user.email ? { $email: session.user.email } : undefined);
       void supabase.from("profiles").select("tier,subscription_status").eq("user_id", session.user.id).maybeSingle()
         .then(({ data }) => {
           if (!isMounted || latestIdentity !== session.user.id) return;
-          if (data) identifyUser(session.user.id, { tier: data.tier, subscription_status: data.subscription_status });
+          if (isInternalUser(session.user.id, data?.tier)) {
+            stopInternalTracking();
+            Sentry.getReplay()?.stop();
+          } else if (data) identifyUser(session.user.id, { tier: data.tier, subscription_status: data.subscription_status });
           setIsAuthenticated(true);
         }, () => { if (isMounted && latestIdentity === session.user.id) setIsAuthenticated(true); });
       Sentry.setUser({

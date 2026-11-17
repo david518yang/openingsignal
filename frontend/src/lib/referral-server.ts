@@ -119,7 +119,7 @@ export async function attributeReferralToUser(
   supabase: SupabaseClient,
   token: string,
   userId: string
-): Promise<{ referral: ReferralRow | null; error?: string }> {
+): Promise<{ referral: ReferralRow | null; error?: string; newlyClaimed?: boolean }> {
   const referral = await getReferralByToken(supabase, token);
   if (!referral) {
     return { referral: null, error: "Token not found" };
@@ -150,7 +150,7 @@ export async function attributeReferralToUser(
     opened_at: referral.opened_at ?? now,
   });
 
-  return { referral: updated };
+  return { referral: updated, newlyClaimed: !referral.referred_user_id };
 }
 
 export async function markReferralFreeTrial(
