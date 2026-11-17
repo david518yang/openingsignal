@@ -826,6 +826,7 @@ const DEPARTMENT_TOKENS = new Set([
 const ACQUISITION_TOKENS = new Set([
   "cpra", "serper", "firecrawl", "tavily", "apify", "brightdata", "zenrows",
   "scrape", "scraped", "export", "pdf", "api", "socrata", "arcgis", "fs", "v1", "v2",
+  "summary", "name", "places",
 ]);
 
 const ACRONYMS: Record<string, string> = {
@@ -921,7 +922,7 @@ export function portalLabel(
   }
 
   const place = base
-    .split(/[_\s-]+/)
+    .split(/[_\s.-]+/)
     .filter(
       (token) =>
         token && !DEPARTMENT_TOKENS.has(token) && !ACQUISITION_TOKENS.has(token)
@@ -963,6 +964,10 @@ function withDepartment(
     : BUCKET_DEPARTMENT_SUFFIX[bucket];
   if (!place) return suffix;
   const lower = place.toLowerCase();
+  // "Irvine Company Retail Directory" already names its kind; appending
+  // "Leasing Directory" printed "Directory Leasing Directory".
+  const lastWord = (value: string) => value.toLowerCase().split(/\s+/).pop();
+  if (lastWord(place) === lastWord(suffix)) return place;
   if (
     lower.includes(suffix.toLowerCase()) ||
     suffix

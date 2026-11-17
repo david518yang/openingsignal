@@ -9,7 +9,7 @@ import Image from "next/image";
 import { instagramHandle, normalizeInstagramEvidence, instagramPostUrl, type InstagramEvidence } from "@/lib/instagram-evidence";
 import { InstagramEvidenceCard } from "./InstagramEvidenceCard";
 import { evidenceState } from "@/lib/evidence-jurisdiction";
-import { useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import type {
   LeadPhoto,
   MediaFeedEvidence,
@@ -76,6 +76,7 @@ import {
   filingHeadline,
 } from "@/lib/evidence-phrasing";
 import { austinPermitEventPresentation } from "./austinPermitPresentation";
+import { isEmptyResearchSummary, isLeadStreetAddress, isOpaqueRecordId, monthTokenDisplay } from "./evidenceCardText";
 import {
   alcoholRecordIdentifier,
   evidenceRecordIdentifier,
@@ -767,7 +768,9 @@ function isRegulatoryEvidenceRenderable(item: NormalizedRegulatoryEvidence): boo
       item.actor ||
       item.date ||
       item.chips?.length ||
-      item.metrics?.length
+      item.metrics?.length ||
+      // A record link alone (a Facebook page) is still something to open.
+      item.links?.some((link) => Boolean(customerSourceUrl(link.url)))
   );
 }
 
@@ -913,12 +916,19 @@ function recencyInk(value: string | null): number {
  * differently ("ACTIVE", "IntakeComplete", "Under Review"). The dot carries the
  * meaning; the agency's own word rides beside it so nothing is paraphrased.
  */
+/** Portal status words, minus storage tokens: `coming_soon` → "Coming Soon". */
+function statusDisplay(value: string): string {
+  if (/_/.test(value)) return formatSnakeCaseLabel(value) ?? value;
+  return value === value.toLowerCase() ? value.charAt(0).toUpperCase() + value.slice(1) : value;
+}
+
 /** Record numbers are selectable text, never clipboard controls. */
 function PermitNumber({ code, label }: { code: string; label: string }) {
   return <span className="inline-flex max-w-full items-baseline gap-1 text-xs text-slate-600"><span>{label}</span><span className="select-text font-mono tabular-nums">{code}</span></span>;
 }
 
-function StatusPill({ label }: { label: string }) {
+function StatusPill({ label: rawLabel }: { label: string }) {
+  const label = statusDisplay(rawLabel);
   const token = label.toLowerCase();
   // Order matters, because agencies build their in-progress words out of their
   // finished ones. "IntakeComplete" and "Incomplete" both contain "complete",
@@ -964,10 +974,20 @@ function StatusPill({ label }: { label: string }) {
   );
 }
 
+/** The lead's address, so a card can skip repeating it (the header shows it). */
+const LeadAddressContext = createContext<string | null>(null);
+
 function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }) {
+  const leadAddress = useContext(LeadAddressContext);
   const rawChips = item.chips?.filter((chip) => chip.label) ?? [];
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
-  const meta = item.secondaryMeta?.filter(Boolean) ?? [];
+  // "Web" under a "Web presence" title tells the reader nothing new.
+  const titleKey = item.title.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const meta =
+    item.secondaryMeta?.filter(
+      (entry): entry is string =>
+        Boolean(entry) && !titleKey.includes(entry.toLowerCase().replace(/[^a-z0-9]/g, ""))
+    ) ?? [];
   const links = item.links?.flatMap((link) => {
     const url = customerSourceUrl(link.url);
     return url ? [{ ...link, url }] : [];
@@ -990,16 +1010,26 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // line when it is genuinely new next to the headline and the body.
   const rawBody = item.summary ?? item.description ?? null;
   const rawSubject = item.headline ?? null;
+  // A listing that headlines its street address says it again on the address
+  // line, which carries the city too.
   const subject =
-    rawSubject && !alreadySaid(rawSubject, item.title, item.leadName)
+    rawSubject &&
+    !alreadySaid(rawSubject, item.title, item.leadName) &&
+    !(item.address && alreadySaid(rawSubject, item.address))
       ? softenPortalCaps(rawSubject)
       : null;
   const body = rawBody
     ? softenPortalCaps(stripLeadingSubject(rawBody, subject ?? rawSubject))
     : null;
-  // A body that only restates the subject is not worth its own line.
-  const bodyText = body && !alreadySaid(body, subject, item.title) ? body : null;
-  const address = item.address ? softenPortalCaps(item.address) : null;
+  const address =
+    item.address && !isLeadStreetAddress(item.address, leadAddress)
+      ? softenPortalCaps(item.address)
+      : null;
+  // A body that only restates the subject or the status is not worth its own
+  // line ("Coming Soon" under a "Coming Soon" chip).
+  const statusText = item.status ? statusDisplay(String(item.status)) : null;
+  const bodyText =
+    body && !alreadySaid(body, subject, item.title, statusText) ? body : null;
 
   // The panel is 416px of content (`md:max-w-md` less its padding), so the old
   // layout spent 69px — a sixth of the row — on a date gutter and a rail that
@@ -1041,7 +1071,13 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
       label: "bar",
       value: alcoholProgramLabel(rec.license_type, rec.license_type_label) ?? "",
     },
-  ]).concat(metrics.filter((m) => !/valuation|sq ft|square|seats/i.test(m.label)));
+  ]);
+  // The normalizer's metrics restate these under their own labels ("Size").
+  for (const metric of metrics) {
+    if (/valuation|sq ft|square|size|seats/i.test(metric.label)) continue;
+    if (valueFacts.some((fact) => fact.value === metric.value)) continue;
+    valueFacts.push(metric);
+  }
   return (
     <div
       key={item.key}
@@ -1204,7 +1240,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
                 <span className="text-[12px] font-semibold leading-none tabular-nums text-slate-800">
                   {fact.value}
                 </span>
-                <span className="text-[9.5px] uppercase leading-none tracking-[0.05em] text-slate-400">
+                <span className="text-[10px] uppercase leading-none tracking-[0.05em] text-slate-500">
                   {fact.label}
                 </span>
               </span>
@@ -1688,7 +1724,7 @@ function normalizeBucketedRecord(
   const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
   const facts = officialFacts(record);
   if (bucket === "press_media" && isGovOpenDataPressItem(record)) return null;
-  const headline =
+  let headline =
     bucket === "press_media"
       ? pressArticleTitle(record, leadName)
       : (ndAgents.length ? firstDisplayValue(record.entity_name) : null) ??
@@ -1698,11 +1734,12 @@ function normalizeBucketedRecord(
         facts.dba ??
         facts.entity ??
         null;
-  const identifier =
+  const rawIdentifier =
     (ndAgents.length ? firstDisplayValue(record.control_number) : null) ??
     official?.licenseNumber ??
     facts.identifier ??
     lookupAlias(fields, aliases.identifier);
+  const identifier = isOpaqueRecordId(rawIdentifier) ? null : rawIdentifier;
   const status =
     (ndAgents.length ? firstDisplayValue(record.entity_status) : null) ??
     // State filing writers also store a fetch status such as "success".
@@ -1742,6 +1779,10 @@ function normalizeBucketedRecord(
   // twice reads as two facts.
   let address = rawAddress && rawAddress === headline ? null : rawAddress;
   if (!address) address = indianaAtcAddress(record, leadAddress);
+  // The panel header already shows the lead's address. Only a different
+  // address is news on a card.
+  if (isLeadStreetAddress(address, leadAddress)) address = null;
+  if (isLeadStreetAddress(headline, leadAddress)) headline = null;
 
   const kind =
     official?.licenseType ?? facts.kind ?? lookupAlias(fields, aliases.kind);
@@ -1789,14 +1830,15 @@ function normalizeBucketedRecord(
   // `isRegulatoryEvidenceRenderable` field for field; anything narrower
   // silently discards rows the renderer would have drawn fine, because a
   // status, an address or a chip is a fact too.
+  const url = bucketedRecordUrl(source, record);
+  // A link to the record is a fact too: a Facebook page with no other field
+  // still earns its card.
   if (
-    !headline && !identifier && !date && !description &&
+    !headline && !identifier && !date && !description && !url &&
     !status && !actor && !address && chips.length === 0 && metrics.length === 0
   ) {
     return null;
   }
-
-  const url = bucketedRecordUrl(source, record);
 
   return {
     type: `bucket:${bucket}`,
@@ -2777,6 +2819,9 @@ function isLowValueSocialSentence(value: string): boolean {
 
 function formatWebResearchSummaryForDisplay(value: string): string {
   const cleaned = value
+    // Markdown from the research writer: "# Heading", "**bold**".
+    .replace(/(^|\n)\s*#{1,6}\s+/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
     .replace(/\s+/g, " ")
     .replace(/\s*[·•]\s*/g, ". ")
     .replace(/\bRight now\s+\.{2,}\s*/gi, "")
@@ -2975,12 +3020,9 @@ function formatWebSourceChipLabel(
     return host || brand.label;
   }
 
-  if (url) {
-    const destinationLabel = websiteLinkLabel(url, "community");
-    if (!destinationLabel.endsWith(" source")) return destinationLabel;
-  }
+  if (url) return websiteLinkLabel(url, "community");
 
-  return `${brand.label} source`;
+  return brand.label;
 }
 
 function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
@@ -2990,7 +3032,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   const primarySource = group.sources.find((source) => customerSourceUrl(source.url));
   const chipLabel = group.sources[0]
     ? formatWebSourceChipLabel(group.sources[0], brand)
-    : `${brand.label} source`;
+    : brand.label;
   const triggerLabel = primarySource?.url
     ? `Open ${chipLabel} in a new tab`
     : `Show ${chipLabel} details`;
@@ -3175,10 +3217,6 @@ type OnlineEvidenceLink = {
   unverified?: boolean;
 };
 
-function websiteDisplayLabel(url: string): string {
-  return canonicalDomainFromValue(url) ?? url;
-}
-
 const THIRD_PARTY_WEBSITE_LABELS: Record<string, string> = {
   "redfin.com": "Redfin property listing",
   "homes.com": "Homes.com property listing",
@@ -3240,12 +3278,14 @@ function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string
     ([candidate]) => domain === candidate || domain.endsWith(`.${candidate}`)
   )?.[1];
   if (thirdPartyLabel) return thirdPartyLabel;
-  if (kind === "press") return websiteDisplayLabel(url);
+  // The hostname alone, as the press chips beside it print theirs: a
+  // "tdlr.texas.gov source" suffix adds a word and no information.
+  const host = canonicalDomainFromValue(url) ?? url;
   if (kind === "official") {
     const path = new URL(url).pathname.replace(/\/$/, "");
-    return path ? `${websiteDisplayLabel(url)}${path}` : "Official website";
+    return path ? `${host}${path}` : "Official website";
   }
-  return `${websiteDisplayLabel(url)} source`;
+  return host;
 }
 
 function addWebsiteLink(
@@ -4251,7 +4291,7 @@ function SocialPostChips({
     <div className="flex flex-wrap gap-1">
       {chips.slice(0, 6).map((chip, idx) => {
         const chipBase =
-          "inline-flex items-center gap-1 rounded-full px-1.5 py-[1px] text-[9px] max-w-[150px]";
+          "inline-flex items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] max-w-[150px]";
         const cls =
           chip.kind === "opening_date"
             ? `${chipBase} bg-indigo-50 text-indigo-700 border border-indigo-100`
@@ -4264,7 +4304,7 @@ function SocialPostChips({
                   : `${chipBase} bg-slate-100 text-slate-700`;
         return (
           <span key={`${chip.kind}-${idx}`} className={cls} title={chip.label}>
-            <span className="truncate">{chip.label}</span>
+            <span className="truncate tabular-nums">{monthTokenDisplay(chip.label)}</span>
           </span>
         );
       })}
@@ -5520,7 +5560,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 {(typeof gmaps.user_rating_count === "number" || typeof gmaps.user_rating_count === "string") && gmaps.user_rating_count && (
                   <span className="text-gray-500">
                     {" "}
-                    ({gmaps.user_rating_count} reviews)
+                    ({gmaps.user_rating_count} {Number(gmaps.user_rating_count) === 1 ? "review" : "reviews"})
                   </span>
                 )}
               </span>
@@ -5653,7 +5693,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
     const verdictLabel: Record<string, string> = {
       predecessor_closed: "Predecessor closed — positive turnover signal",
-      match_open: "Match (open)",
+      match_open: "Listing matches this lead",
       match_closed: "Lead listing closed",
       predecessor_active: "Different tenant active at address",
       predecessor_dormant: "Yelp listing at address is dormant (no recent reviews)",
@@ -5725,7 +5765,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               <span className="text-gray-700">
                 ★ {yelpRating}
                 {yelpReviewCount !== null && (
-                  <span className="text-gray-500"> ({yelpReviewCount} reviews)</span>
+                  <span className="text-gray-500"> ({yelpReviewCount} {Number(yelpReviewCount) === 1 ? "review" : "reviews"})</span>
                 )}
               </span>
             )}
@@ -5758,9 +5798,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 )}
               </span>
               {yelpAgeDays !== null && (
-                <span className="text-gray-400">
+                <span className="text-gray-500">
                   ({(yelpAgeDays / 365).toFixed(1)} yr
-                  {yelpVeryEstablished ? ", established 5yr+" : yelpEstablished ? ", established 1yr+" : " — fresh"})
+                  {yelpVeryEstablished ? ", established 5yr+" : yelpEstablished ? ", established 1yr+" : ""})
                 </span>
               )}
             </div>
@@ -5795,7 +5835,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const instagramNote = Array.from(new Set(savedEvidenceRecords(evidence?.instagram).map((record) => toStringValue(record.note)).filter(Boolean))).join(" · ");
   const hasWebResearchContent =
     onlineWebsiteLinks.length > 0 || onlineSocialLinks.length > 0 || Boolean(instagramNote) ||
-    Boolean(normalizedWebResearch.summary) ||
+    (Boolean(normalizedWebResearch.summary) && !isEmptyResearchSummary(normalizedWebResearch.summary)) ||
     Boolean(normalizedWebResearch.website) ||
     Boolean(normalizedWebResearch.openingDateText) ||
     normalizedWebResearch.socialMediaPages.length > 0 ||
@@ -5872,9 +5912,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         const communityAndPressCount = communityLinks.length + sourceGroups.length;
         const visibleCommunityAndPressCount =
           visibleCommunityLinks.length + visibleSourceGroups.length;
-        const displayedSummary = normalizedWebResearch.summary
-          ? formatWebResearchSummaryForDisplay(normalizedWebResearch.summary)
-          : null;
+        const displayedSummary =
+          normalizedWebResearch.summary && !isEmptyResearchSummary(normalizedWebResearch.summary)
+            ? formatWebResearchSummaryForDisplay(normalizedWebResearch.summary)
+            : null;
 
         return (
           <div key="web-research" className="space-y-2">
@@ -7667,6 +7708,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   if (cards.length === 0) return null;
 
   return (
+    <LeadAddressContext.Provider value={restaurant.address ?? null}>
     <div className="space-y-2.5 px-3.5 md:px-5">
       <h3 className="text-xs font-semibold text-slate-800">Sources & details</h3>
       {instagramGroups.length > 0 && (
@@ -7700,5 +7742,6 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
         </div>
       ))}
     </div>
+    </LeadAddressContext.Provider>
   );
 }
