@@ -25,7 +25,7 @@ test("operator roles remain specific and external project roles are conspicuous"
   for (const role of ["city planner", "Plan review contact", "Filing contact", "contractor", "architect", "registered_agent", "property_owner", "agent"]) {
     const result = contactRolePresentation([role]);
     assert.equal(result.external, true, role);
-    assert.equal(result.note, "Operator relationship not confirmed");
+    assert.equal(result.note, "");
     assert.notEqual(result.label, "Contact type unknown");
   }
   assert.equal(contactRolePresentation(["owner"]).external, false);

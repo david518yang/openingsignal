@@ -53,7 +53,8 @@ export function contactRolePresentation(rawRoles: string[], context: ContactRole
       .map(role => role.charAt(0).toUpperCase() + role.slice(1)).join(" · ") || (agentOnly ? "Agent listed in source" : ""),
     external,
     uncertain: qualification.qualified,
-    note: external ? "Operator relationship not confirmed" : qualification.note,
+    // No hedge text on the card: the amber role label already marks a non-owner.
+    note: external ? "" : qualification.note,
   };
 }
 

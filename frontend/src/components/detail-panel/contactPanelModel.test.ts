@@ -20,7 +20,7 @@ test("Panini Valencia ABC officer stays a filing contact without invented permit
   assert.equal(display.label, "Filing contact");
   assert.equal(display.listedAs, "President · CEO (ABC applicant)");
   assert.equal(display.external, true);
-  assert.equal(display.note, "Named in the liquor-licence application; ownership not confirmed");
+  assert.equal(display.note, "");
   assert.doesNotMatch(display.note, /architect|expediter|building permit/i);
   for (const source_url of ["https://city.example/permit/123", "https://abc.ca.gov.example.com/record/123"]) {
     const permit = personRoleDisplay({ ...mike, provenance: { source_url } });
