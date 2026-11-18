@@ -67,6 +67,7 @@ export const HANDWRITTEN_TIMELINE_KEYS: ReadonlySet<string> = new Set([
   "chula_vista_planning",
   "anaheim_planning",
   "building_permits",
+  "tx_tdlr_tabs",
   "abc_licenses",
   "business_license",
   "plan_check",
