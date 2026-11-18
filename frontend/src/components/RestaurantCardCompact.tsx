@@ -4,6 +4,7 @@ import { selectLeadPhone } from "@/lib/lead-phone-selection";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { isRetailDisplay } from "@/lib/lead-kind";
+import { operatorLabel, retailSubcategory, retailSubcategoryLabel } from "@/lib/retail-subcategory";
 import {
   normalizeOutreachEmails,
   normalizePhoneNumberText,
@@ -360,7 +361,10 @@ export function RestaurantCardCompact({
   const fitTags = (() => {
     const tags: Array<{ label: string; title: string; tone?: "retail" }> = [];
     if (isRetailDisplay(restaurant)) {
-      tags.push({ label: "Retail", title: "Retail lead", tone: "retail" });
+      const category = retailSubcategoryLabel(retailSubcategory(restaurant));
+      tags.push({ label: category ?? "Retail", title: category ? `Retail · ${category}` : "Retail lead", tone: "retail" });
+      const operator = operatorLabel(restaurant);
+      if (operator) tags.push({ label: operator, title: `Operator: ${operator}` });
     }
     if (restaurant.has_alcohol_license) {
       tags.push({ label: "Alcohol", title: "Alcohol" });

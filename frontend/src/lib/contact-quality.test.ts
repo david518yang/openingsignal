@@ -29,7 +29,8 @@ test("detail summary recognizes sourced founders without claiming ownership or p
  for(const phone_numbers of [[],[{number:"4243781015",role:"Business phone",contact_type:"business"}]]) {
    const quality=contactQuality({people,phone_numbers});
    assert.equal(quality.ownerIdentified,false);
-   assert.equal(leadContactStatus(quality).text,"Named contact identified");
+   // A named non-owner contact gets no status line of its own (David, 2026-11-18).
+   assert.notEqual(leadContactStatus(quality).text,"Named contact identified");
  }
  assert.equal(leadContactStatus(contactQuality({people:[{...people[0],is_outreach_contact:false}]})).text,"No contact yet");
  assert.equal(leadContactStatus(contactQuality({people:[{...people[0],source_url:null}]})).text,"No contact yet");

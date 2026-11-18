@@ -82,6 +82,7 @@ import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { matchesCategoryFilters } from "@/lib/lead-category-filters";
 import { isRetailLead } from "@/lib/lead-kind";
+import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
 /** Territory fields RestaurantMapGuard already read from `profiles`. */
@@ -181,11 +182,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     concept_type: string[];
     cuisine: string[];
     operator: string[];
+    retail_subcategory: string[];
   }>({
     zip_code: [],
     concept_type: [],
     cuisine: [],
     operator: [],
+    retail_subcategory: [],
   });
   const [filterOptions, setFilterOptions] = useState<{
     zip_code_options: string[];
@@ -285,6 +288,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const leadVertical: string | undefined =
     isAdmin && showRetailLeads ? (showRestaurantLeads ? "all" : "retail") : undefined;
   const retailMode = leadVertical !== undefined;
+  // Each lead type's pills apply only while that type is on (hidden pills never filter).
+  const restaurantFiltersOn = !retailMode || showRestaurantLeads;
+  const conceptFilter = restaurantFiltersOn ? selectedFilters.concept_type : [];
+  const cuisineFilter = restaurantFiltersOn ? selectedFilters.cuisine : [];
+  const retailFilter = retailMode ? selectedFilters.retail_subcategory : [];
   const [showLookupBanner, setShowLookupBanner] = useState(false);
 
   // Analytics refs
@@ -611,6 +619,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     selectedFilters.concept_type.length > 0 ||
     selectedFilters.cuisine.length > 0 ||
     selectedFilters.operator.length > 0 ||
+    retailFilter.length > 0 ||
     showRecentlyAdded ||
     retailMode ||
     excludeResidential ||
@@ -625,6 +634,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     selectedFilters.concept_type.length +
     selectedFilters.cuisine.length +
     selectedFilters.operator.length +
+    retailFilter.length +
     activeQuickFilterCount +
     (showRecentlyAdded ? 1 : 0) +
     (excludeResidential ? 1 : 0) +
@@ -867,6 +877,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       concept_type: [],
       cuisine: [],
       operator: [],
+      retail_subcategory: [],
     }));
     setQuickFilters({
       notOpenYet: false,
@@ -1419,10 +1430,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     if (
       !matchesCategoryFilters(
         restaurant,
-        selectedFilters.concept_type,
-        selectedFilters.cuisine,
+        conceptFilter,
+        cuisineFilter,
         selectedFilters.operator
-      )
+      ) ||
+      !matchesRetailFilter(restaurant, retailFilter)
     ) {
       return false;
     }
@@ -1458,7 +1470,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     if (excludeResidential && isResidentialLead(restaurant)) return false;
 
     return true;
-  }), [restaurants, deferredSearchTerm, selectedFilters, showRecentlyAdded, recentlyAddedIds, sortBy, quickFilters, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [restaurants, deferredSearchTerm, selectedFilters, retailMode, showRestaurantLeads, showRecentlyAdded, recentlyAddedIds, sortBy, quickFilters, excludeResidential]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Search Performed — debounced on searchTerm changes
   // Placed after filteredRestaurants so result_count is available
@@ -1550,9 +1562,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // cards, so without it the header reported the unfiltered server total while
   // the list showed fewer.
   const hasCategoryFilters =
-    selectedFilters.concept_type.length > 0 ||
-    selectedFilters.cuisine.length > 0 ||
-    selectedFilters.operator.length > 0;
+    conceptFilter.length > 0 ||
+    cuisineFilter.length > 0 ||
+    selectedFilters.operator.length > 0 ||
+    retailFilter.length > 0;
   const hasClientSideLeadFilters =
     searchTerm.trim().length > 0 ||
     showRecentlyAdded ||
@@ -1747,6 +1760,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           cuisine={selectedFilters.cuisine}
           onCuisineChange={(values) =>
             setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
+          }
+          retailSubcategory={selectedFilters.retail_subcategory}
+          onRetailSubcategoryChange={(values) =>
+            setSelectedFilters((prev) => ({ ...prev, retail_subcategory: values }))
           }
           operator={selectedFilters.operator}
           onOperatorChange={(values) =>
@@ -2118,12 +2135,14 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                         selectedFilters.concept_type.length > 0 ||
                         selectedFilters.cuisine.length > 0 ||
                         selectedFilters.operator.length > 0 ||
+                        retailFilter.length > 0 ||
                         showRecentlyAdded) && (
                         <span className="inline-flex items-center justify-center px-1.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-medium ml-auto">
                           {selectedFilters.zip_code.length +
                             selectedFilters.concept_type.length +
                             selectedFilters.cuisine.length +
                             selectedFilters.operator.length +
+                            retailFilter.length +
                             (showRecentlyAdded ? 1 : 0)}
                         </span>
                       )}
@@ -2153,6 +2172,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                       cuisine={selectedFilters.cuisine}
                       onCuisineChange={(values) =>
                         setSelectedFilters((prev) => ({ ...prev, cuisine: values }))
+                      }
+                      retailSubcategory={selectedFilters.retail_subcategory}
+                      onRetailSubcategoryChange={(values) =>
+                        setSelectedFilters((prev) => ({ ...prev, retail_subcategory: values }))
                       }
                       operator={selectedFilters.operator}
                       onOperatorChange={(values) =>

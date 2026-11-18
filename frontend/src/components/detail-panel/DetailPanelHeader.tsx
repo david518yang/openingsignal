@@ -21,6 +21,7 @@ import { Badge } from "../ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { formatDate, formatMonthYear, getDisplayName } from "./helpers";
 import { retailCategoryOf } from "./retailCategory";
+import { operatorLabel, retailSubcategory, retailSubcategoryLabel } from "@/lib/retail-subcategory";
 import {
   MapPin,
   Copy,
@@ -32,6 +33,7 @@ import {
   BookmarkCheck,
   CheckCircle2,
   Clock,
+  Store,
 } from "lucide-react";
 
 interface DetailPanelHeaderProps {
@@ -229,7 +231,13 @@ export function DetailPanelHeader({
   };
 
   const saveButtonLabel = isSaved ? "Saved" : "Save";
-  const retailCategory = isRetailDisplay(restaurant) ? retailCategoryOf(restaurant) : null;
+  const RetailIcon = (isRetailDisplay(restaurant) ? retailCategoryOf(restaurant)?.icon : null) ?? Store;
+  // One retail chip: the Toast subcategory (else the coarse category) and the operator scale.
+  const retailChipText = isRetailDisplay(restaurant)
+    ? [retailSubcategoryLabel(retailSubcategory(restaurant)), operatorLabel(restaurant)]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   return (
     <div
@@ -249,20 +257,15 @@ export function DetailPanelHeader({
           >
             {displayName}
           </h2>
-          {isRetailDisplay(restaurant) &&
-            (retailCategory ? (
-              <span
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-violet-700"
-                title={`Retail · ${retailCategory.label}`}
-              >
-                <retailCategory.icon className="h-3 w-3" aria-hidden />
-                {retailCategory.label}
-              </span>
-            ) : (
-              <span className="inline-flex shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-700">
-                Retail
-              </span>
-            ))}
+          {isRetailDisplay(restaurant) && (
+            <span
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-violet-700"
+              title={`Retail · ${retailChipText}`}
+            >
+              <RetailIcon className="h-3 w-3" aria-hidden />
+              {retailChipText}
+            </span>
+          )}
         </div>
         {restaurant.updated_at && (
           <span className="flex-shrink-0 whitespace-nowrap text-right text-[10px] font-medium leading-none text-gray-400">
