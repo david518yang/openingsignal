@@ -12,6 +12,7 @@
  */
 
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
+import { siteIconForHost } from "@/lib/site-icons";
 import { isPrivatePressUrl } from "@/lib/private-press";
 import { isWhatsOpeningUrl } from "@/lib/whatsopening-source";
 import { isNoLinkUrl } from "@/lib/customer-source-links";
@@ -25,29 +26,11 @@ export interface LeadLink {
   /** Short label: page title when it is meaningful, else the bare domain. */
   label: string;
   domain: string;
-  /** Path under /public for a recognizable brand, else null. */
+  /** Bundled mark (/public) for a known platform, else the site's favicon URL. */
   icon: string | null;
   /** Longer text for the title attribute. */
   detail?: string;
 }
-
-/** Brands with a bundled mark. Keyed by the domain fragment to match. */
-const BRAND_ICONS: Array<[string, string]> = [
-  ["instagram.com", "/icons/Instagram_icon.webp"],
-  ["facebook.com", "/icons/facebook.png"],
-  ["yelp.com", "/icons/yelp_icon.svg"],
-  ["whatnow.com", "/icons/whatnow.png"],
-  ["eater.com", "/icons/eater.svg"],
-  ["theinfatuation.com", "/icons/infatuation.png"],
-  ["doordash.com", "/icons/doordash.png"],
-  ["ubereats.com", "/icons/ubereats.png"],
-  ["grubhub.com", "/icons/grubhub.png"],
-  ["tripadvisor.com", "/icons/tripadvisor.png"],
-  ["loopnet.com", "/logos/loopnet.png"],
-  ["cbre.com", "/logos/cbre.png"],
-  ["costar.com", "/logos/costar.webp"],
-  ["showcase.com", "/logos/costar.webp"],
-];
 
 /** Titles the research pass writes when it had nothing better to say. */
 const GENERIC_TITLES = new Set([
@@ -88,9 +71,9 @@ function domainOf(url: string): string {
   }
 }
 
+/** Bundled mark for a known platform, else the site's favicon. */
 export function iconForDomain(domain: string): string | null {
-  const match = BRAND_ICONS.find(([fragment]) => domain.includes(fragment));
-  return match ? match[1] : null;
+  return siteIconForHost(domain);
 }
 
 function labelFor(url: string, title: string | null): string {

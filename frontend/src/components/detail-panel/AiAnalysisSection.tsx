@@ -412,11 +412,19 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
                   <img
                     src={link.icon}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="h-3 w-3 flex-shrink-0 rounded-[3px] object-contain"
+                    onError={(event) => {
+                      // A favicon that fails to load shows the globe instead.
+                      event.currentTarget.style.display = "none";
+                      event.currentTarget.nextElementSibling?.classList.remove("hidden");
+                    }}
                   />
-                ) : (
-                  <Globe className="h-3 w-3 flex-shrink-0 text-blue-300" />
-                )}
+                ) : null}
+                <Globe
+                  className={cn("h-3 w-3 flex-shrink-0 text-blue-300", link.icon && "hidden")}
+                />
                 <span className="truncate">{link.label}</span>
               </a>
             ))}

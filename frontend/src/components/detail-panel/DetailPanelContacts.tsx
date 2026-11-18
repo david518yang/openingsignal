@@ -32,7 +32,6 @@ import type { ContactFrom } from "@/lib/contact-roles";
 import { contactQuality, leadContactStatus } from "@/lib/contact-quality";
 import { isOrganizationContact } from "@/lib/person-contacts";
 import { getContactCardPresentation } from "@/lib/contact-card-presentation";
-import { iconForDomain } from "@/lib/lead-links";
 import { resolveVerifiedLeadWebsites } from "@/lib/web-presence-resolved";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/sonner";
@@ -253,7 +252,7 @@ function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]):
 function SourceFavicon({ url }: { url: string }) {
   let host: string | null = null;
   try { host = new URL(url).hostname; } catch { /* unlinked */ }
-  const icon = host ? iconForDomain(host) ?? faviconUrlForHost(host) : null;
+  const icon = host ? faviconUrlForHost(host) : null;
   if (!icon) return null;
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={icon} alt="" className="mr-1 inline-block h-3 w-3 flex-shrink-0 rounded-[2px] object-contain align-[-2px]" />;

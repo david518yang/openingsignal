@@ -72,20 +72,25 @@ test("falls back to the domain when the title carries no information", () => {
   assert.equal(link.label, "fluffyfluffy.com");
 });
 
-test("attaches a bundled mark for recognizable brands only", () => {
+test("uses a bundled mark for known platforms and the site favicon otherwise", () => {
   const links = getLeadTopLinks({
     evidence: {
       web_research: {
         results: [
           { url: "https://whatnow.com/article", title: "Opening", relevance_score: 0.9 },
           { url: "https://example-landlord.com/space", title: "Suite C10", relevance_score: 0.8 },
+          { url: "https://order.toasttab.com/online/fluffy", title: "Order online", relevance_score: 0.7 },
         ],
       },
     },
   });
 
   assert.equal(links[0].icon, "/icons/whatnow.png");
-  assert.equal(links[1].icon, null);
+  assert.equal(
+    links[1].icon,
+    "https://www.google.com/s2/favicons?domain=example-landlord.com&sz=32"
+  );
+  assert.equal(links[2].icon, "/icons/sites/toast.png");
 });
 
 test("ignores non-http urls", () => {
