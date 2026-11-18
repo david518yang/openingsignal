@@ -46,7 +46,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
       R("jewelry_luggage", "Jewelry / luggage", /\b(jewel\w*|diamonds?|watch(es)?|luggage|handbags?)\b/),
       R("shoes", "Shoes", /\b(shoes?|footwear|sneakers?|sandals?|boots)\b/),
       R("clothing", "Clothing", /\b(apparel|cloth\w*|fashion|boutique|wear|streetwear|vintage|formalwear|bridal|denim|lingerie|thrift)\b/),
-      R("beauty", "Beauty / cosmetics", /\b(beauty|cosmetic\w*|makeup|perfume\w*|fragrance|skin ?care|salon|nails?|lash\w*|brows?|barber\w*|hair|spa|aesthetic\w*|wax\w*)\b/),
+      R("beauty", "Beauty / cosmetics", /\b(beauty supply|beauty (store|retail|products)|cosmetic\w*|makeup|perfume\w*|fragrance|skin ?care (products|store|retail))\b/),
       R("cards_games", "Trading cards / video games", /\b(trading cards?|cards and collectibles|tcg|collectibles|video games?|gaming|game store|pok[eé]mon)\b/),
       R("gifts_toys", "Gifts / toys / hobby", /\b(gifts?|toys?|hobby|novelty|candles?|souvenir|party supply|pop culture|stationery|crafts?)\b/),
       R("florist", "Florist / garden", /\b(florist|flowers?|floral|garden|nursery|plants?)\b/),
@@ -64,6 +64,19 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
       R("general_merch", "General merchandise", /\b(general (store|merchandise)|department store|variety store|dollar (store|tree|general)|discount (store|retail)|off-price|bin store)\b/),
     ],
   },
+  {
+    // Storefronts outside the Toast retail table, so every lead still has one category.
+    title: "Services & Other",
+    rules: [
+      R("salon_spa", "Salon / spa", /\b(salon|nails?|lash\w*|brows?|barber\w*|hair|spa|med ?spa|aesthetic\w*|wax\w*|massage|tanning|beauty|skin ?care|skin)\b/),
+      R("fitness", "Fitness studio / gym", /\b(fitness|gym|pilates|yoga|barre|crossfit|boxing|cycling studio|training (facility|studio|club)|athletic club|athletics|lagree|bootcamp)\b/),
+      R("recreation", "Entertainment / recreation", /\b(entertainment|arcade|escape room|pickleball|golf|cinema|theater|theatre|bowling|trampoline|playground|playhouse|claw|vr|virtual reality|sim racing|paint(ing)? studio|pottery studio|recreation)\b/),
+      R("medical", "Medical / wellness", /\b(clinic|medical|dental|dentist|therapy|chiropract\w*|urgent care|emergency|er|pediatric|dermatology|orthopedic|physicians?|health ?care|wellness|pharmacy|optometr\w*|vet(erinary)?|psych\w*|spine|gastro\w*)\b/),
+      R("cannabis", "Cannabis dispensary", /\b(cannabis|dispensary|marijuana)\b/),
+      R("classes", "Classes / education", /\b(martial arts?|taekwondo|karate|jiu[- ]?jitsu|dance|ballet|cheer|music lessons|tutoring|academy|school|ninja)\b/),
+      R("other", "Other retail", /(?!)/),
+    ],
+  },
 ];
 
 /** Leads of these kinds are hidden from the retail feed (David, 2026-11-18). */
@@ -77,13 +90,7 @@ const HIDDEN_RULES: Rule[] = [
   R("childcare", "Childcare", /\b(daycare|day care|child ?care|preschool|pre-school|learning cent(er|re)|montessori|early learning|nursery school|infants?|toddlers?)\b/),
 ];
 
-/** Shown in the feed but outside the Toast groups: services and cannabis. */
-const NO_GROUP = "none";
-const NO_GROUP_RULES: Rule[] = [
-  R(NO_GROUP, "", /\b(cannabis|dispensary|marijuana|fitness|gym|pilates|yoga|martial arts?|taekwondo|karate|jiu[- ]?jitsu|boxing|dance|ballet|cheer|clinic|medical|dental|dentist|therapy|physical therapy|chiropract\w*|urgent care|pediatric|dermatology|orthopedic|entertainment|arcade|escape room|pickleball|cinema)\b/),
-];
-
-const RULES: Rule[] = [...HIDDEN_RULES, ...NO_GROUP_RULES, ...GROUPS.flatMap((group) => group.rules)];
+const RULES: Rule[] = [...HIDDEN_RULES, ...GROUPS.flatMap((group) => group.rules)];
 const GAS_RE = GROUPS[0].rules[0].re;
 const HIDDEN = new Set(HIDDEN_RULES.map((rule) => rule.value));
 
@@ -96,7 +103,10 @@ const CATEGORY_FALLBACK: Record<string, string> = {
   sporting_outdoor: "sporting",
   electronics: "electronics",
   hobby_gifts: "gifts_toys",
-  education_childcare: "childcare",
+  education_childcare: "classes",
+  health_beauty: "salon_spa",
+  fitness: "fitness",
+  entertainment: "recreation",
   home_furniture: "home_decor",
   general_merchandise: "general_merch",
 };
@@ -128,7 +138,7 @@ function earliest(text: string): string | null {
 const clean = (value: unknown) =>
   typeof value === "string" ? value.toLowerCase().replace(/_/g, " ").trim() : "";
 
-export function retailSubcategory(lead: RetailLead): string | null {
+export function retailSubcategory(lead: RetailLead): string {
   const analysis = (lead.lead_analysis_json ?? {}) as Record<string, unknown>;
   for (const text of [
     clean(analysis.establishment_type_label) || clean(analysis.establishment_type),
@@ -138,10 +148,10 @@ export function retailSubcategory(lead: RetailLead): string | null {
     let value = text ? earliest(text) : null;
     // "Convenience store / gasoline station" is a fuel site first.
     if (value === "convenience" && GAS_RE.test(text)) value = "gas_station";
-    if (value) return value === NO_GROUP ? null : value;
+    if (value) return value;
   }
   const category = clean(analysis.retail_category) || clean(lead.retail_category);
-  return CATEGORY_FALLBACK[category.replace(/ /g, "_")] ?? null;
+  return CATEGORY_FALLBACK[category.replace(/ /g, "_")] ?? "other";
 }
 
 export function retailSubcategoryLabel(value: string | null): string | null {

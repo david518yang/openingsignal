@@ -14,8 +14,11 @@ test("the earliest kind in the label wins, and fuel beats convenience", () => {
   assert.equal(retailSubcategory(lead("Convenience store with off-sale beer and wine")), "convenience");
   assert.equal(retailSubcategory(lead("Convenience store / gasoline station")), "gas_station");
   assert.equal(retailSubcategory(lead("Latino grocery market and deli")), "international_grocery");
-  assert.equal(retailSubcategory(lead("Licensed cannabis dispensary", { retail_category: "home_furniture" })), null);
+  assert.equal(retailSubcategory(lead("Licensed cannabis dispensary", { retail_category: "home_furniture" })), "cannabis");
+  assert.equal(retailSubcategory(lead("Barbershop")), "salon_spa");
   assert.equal(retailSubcategory(lead("", { retail_category: "grocery_market" })), "grocery");
+  // Every lead lands in one category.
+  assert.equal(retailSubcategory(lead("Unspecified retail storefront")), "other");
 });
 
 test("hidden kinds drop from the retail feed; a selection keeps only its subcategories", () => {
@@ -23,6 +26,7 @@ test("hidden kinds drop from the retail feed; a selection keeps only its subcate
   assert.equal(matchesRetailFilter(lead("Furniture showroom"), []), false);
   assert.equal(matchesRetailFilter(lead("Cannabis dispensary"), []), true);
   assert.equal(matchesRetailFilter(lead("Cannabis dispensary"), ["liquor"]), false);
+  assert.equal(matchesRetailFilter(lead("Cannabis dispensary"), ["cannabis"]), true);
   assert.equal(matchesRetailFilter(lead("Off-sale liquor store"), ["liquor"]), true);
   // A food-feed lead is never hidden and drops only when a retail pill is on.
   assert.equal(matchesRetailFilter({ lead_kind: "food", restaurant_name: "Smoke BBQ" }, []), true);
