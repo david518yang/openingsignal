@@ -11,7 +11,7 @@
  */
 
 import { notFound } from "next/navigation";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Restaurant } from "@/lib/api";
 import { collectAllPeople } from "@/components/detail-panel/helpers";
 import { DetailPanelHeader } from "@/components/detail-panel/DetailPanelHeader";
@@ -21,6 +21,7 @@ import { EvidenceFeed } from "@/components/detail-panel/EvidenceFeed";
 import { LeadPhotoHero } from "@/components/detail-panel/LeadPhotoHero";
 import { RestaurantTimeline } from "@/components/RestaurantTimeline";
 import fixtureData from "./fixtures.json";
+import retailFixtureData from "./retail-fixtures.json";
 import chistaLead from "../../../test/fixtures/chista-owner-source.json";
 import locoLemonLead from "../../../test/fixtures/loco-lemon-brand-owner.json";
 
@@ -34,6 +35,8 @@ interface Fixture {
 }
 
 const fixtures = (fixtureData.fixtures ?? []) as unknown as Fixture[];
+/** Real retail_leads_prod payloads from the shipping hydrate path. */
+const retailFixtures = (retailFixtureData.fixtures ?? []) as unknown as Fixture[];
 
 /** Reviewed brand founder/owner (The Loco Lemon): shown as the owner, no hedges. */
 const LOCO_BRAND_OWNER_FIXTURE: Fixture = {
@@ -151,8 +154,21 @@ function PanelPreview({ fixture }: { fixture: Fixture }) {
   );
 }
 
+type PreviewSet = "food" | "retail";
+
 export default function DetailPanelPreviewPage() {
   if (process.env.NODE_ENV === "production") notFound();
+  // `?set=retail` opens the retail set; the capture script uses it.
+  const [set, setSet] = useState<PreviewSet>("food");
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("set") === "retail") {
+      setSet("retail");
+    }
+  }, []);
+  const shown =
+    set === "retail"
+      ? retailFixtures
+      : [LOCO_BRAND_OWNER_FIXTURE, CHISTA_PRESS_TEAM_FIXTURE, KAEN_PRESS_FIXTURE, ...fixtures];
 
   return (
     <main className="min-h-screen bg-gray-50 px-8 py-10">
@@ -169,12 +185,30 @@ export default function DetailPanelPreviewPage() {
           <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-xs">
             node scripts/build-detail-panel-fixtures.mjs
           </code>
+          . Retail fixtures:{" "}
+          <code className="rounded bg-gray-100 px-1 py-0.5 font-mono text-xs">
+            scripts/build-retail-panel-fixtures.mts
+          </code>
           .
         </p>
+        <div className="mt-4 inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-xs font-medium">
+          {(["food", "retail"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setSet(option)}
+              className={`rounded-md px-3 py-1 capitalize ${
+                set === option ? "bg-gray-900 text-white" : "text-gray-600"
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="flex items-start gap-10 overflow-x-auto pb-8">
-        {[LOCO_BRAND_OWNER_FIXTURE, CHISTA_PRESS_TEAM_FIXTURE, KAEN_PRESS_FIXTURE, ...fixtures].map((fixture) => (
+      <div className="flex flex-wrap items-start gap-10 pb-8">
+        {shown.map((fixture) => (
           <PanelPreview key={fixture.key} fixture={fixture} />
         ))}
       </div>

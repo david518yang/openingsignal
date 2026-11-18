@@ -129,7 +129,7 @@ import {
   socialPlatformForUrl,
   socialUrlKind,
 } from "@/lib/social-links";
-import { timelineEventUrls } from "@/components/RestaurantTimeline";
+import { timelineCoversGovernmentRecord, timelineEventUrls } from "@/components/RestaurantTimeline";
 import {
   FileText,
   Gavel,
@@ -4477,6 +4477,9 @@ function ExpandableDescription({ text }: { text: string }) {
 }
 
 export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
+  // A licence already shown as the entity card ("Business License Filing")
+  // must not render a second regulatory card for the same number.
+  const licenseNumbersShownAsEntity = new Set<string>();
   // UI backstop: the API already filters soft-revoked evidence
   // (raw_data.revoked_at, hide-don't-delete), but never render a revoked
   // payload that slips through another fetch path.
@@ -4687,6 +4690,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         "account_number",
         "account_num",
       ]);
+      if (licenseNumber) licenseNumbersShownAsEntity.add(String(licenseNumber).trim());
       const licenseType = lookupAlias(licenseFields, [
         "license_type",
         "business_type",
@@ -5449,6 +5453,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // supported as fallbacks for any unmigrated rows.
   if (evidence?.business_license) {
     asRecordArray(evidence.business_license)
+      .filter((license) => {
+        const number = license.license_number ?? license.account_num;
+        return !(number && licenseNumbersShownAsEntity.has(String(number).trim()));
+      })
       .slice(0, 2)
       .forEach((license, idx) => {
         pushRegulatoryCard(cards, normalizeBusinessLicenseRecord(license), idx);
@@ -7695,7 +7703,9 @@ const filingTypes = new Set(["ca_sos", "abc_license", "gov_decision_letter", "bu
 export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   // A card that links to the same page as a timeline event is not repeated here.
   const onTimeline = timelineEventUrls(restaurant);
+  const governmentRecordOnTimeline = timelineCoversGovernmentRecord(restaurant);
   const shownOnTimeline = (card: EvidenceCard) => {
+    if (governmentRecordOnTimeline && card.evidenceKey?.split(":")[0] === "government_record") return true;
     return [card.sourceUrl, card.recordUrl].some((url) => {
       const key = evidenceUrlKey(url);
       return Boolean(key && onTimeline.has(key));

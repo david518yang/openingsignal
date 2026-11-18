@@ -158,6 +158,9 @@ const PORTAL_BRANDS: Array<[string, EvidenceBrand]> = [
   ["tx_fw_", AGENCY("fort-worth-seal", "City of Fort Worth")],
   // New York
   ["ny_sla", AGENCY("ny-seal", "NY State Liquor Authority")],
+  ["ny_dos", AGENCY("ny-seal", "NY Department of State")],
+  ["ny_ocm", AGENCY("ny-seal", "NY Office of Cannabis Management")],
+  ["ny office of cannabis management", AGENCY("ny-seal", "NY Office of Cannabis Management")],
   ["ny_state_sla", AGENCY("ny-seal", "NY State Liquor Authority")],
   ["nyc_cb_sla", AGENCY("nyc-seal", "NYC Community Board")],
   ["nyc_dohmh", AGENCY("nyc-seal", "NYC Health")],
@@ -168,6 +171,9 @@ const PORTAL_BRANDS: Array<[string, EvidenceBrand]> = [
   ["fl_sunbiz", AGENCY("fl-seal", "Florida Division of Corporations")],
   ["orlando_", AGENCY("orlando-seal", "City of Orlando")],
   ["boca_raton", AGENCY("boca-raton-seal", "City of Boca Raton")],
+  // California: state boards (the state seal; no agency marks bundled)
+  ["ca_dcc", { iconSrc: "/icons/california-sos-seal.png", label: "CA Dept. of Cannabis Control" }],
+  ["ca_bbc", { iconSrc: "/icons/california-sos-seal.png", label: "CA Board of Barbering & Cosmetology" }],
   // California: cities and counties
   ["sf_", AGENCY("sf-seal", "City & County of San Francisco")],
   ["la_city_naics", { iconSrc: "/icons/city-of-los-angeles-seal.webp", label: "City of Los Angeles" }],
@@ -246,7 +252,8 @@ const STATE_ALCOHOL_BRANDS: Record<string, EvidenceBrand> = {
   DC: AGENCY("dc-seal", "DC ABCA"),
 };
 
-const PORTAL_FIELDS = ["source_portal", "catalog_key", "portal", "source_tag"] as const;
+// `registry` names the roll on NY OCM cannabis rows, which carry no portal.
+const PORTAL_FIELDS = ["source_portal", "catalog_key", "portal", "source_tag", "registry"] as const;
 
 function portalTokens(record: Record<string, unknown> | null | undefined): string[] {
   if (!record) return [];

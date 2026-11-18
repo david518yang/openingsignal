@@ -16,6 +16,8 @@ import puppeteer from "puppeteer";
 
 const baseUrl = process.env.DETAIL_PANEL_BASE_URL ?? "http://127.0.0.1:3100";
 const phase = process.env.DETAIL_PANEL_PHASE ?? "before";
+// "retail" captures the retail_leads_prod fixture set.
+const previewSet = process.env.DETAIL_PANEL_SET ?? "food";
 const outDir = path.resolve(
   process.cwd(),
   process.env.DETAIL_PANEL_OUTPUT ?? `../docs/detail-panel/${phase}`
@@ -26,11 +28,12 @@ await fs.mkdir(outDir, { recursive: true });
 const browser = await puppeteer.launch({
   headless: "new",
   args: ["--no-sandbox", "--disable-setuid-sandbox"],
+  protocolTimeout: 120_000,
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1600, height: 1200, deviceScaleFactor: 2 });
 
-const response = await page.goto(`${baseUrl}/detail-panel-preview`, {
+const response = await page.goto(`${baseUrl}/detail-panel-preview?set=${previewSet}`, {
   waitUntil: "networkidle0",
   timeout: 90_000,
 });
@@ -42,7 +45,9 @@ if (!response?.ok()) {
 // an empty letterbox in the screenshot.
 await page.evaluate(async () => {
   const images = Array.from(document.images);
-  await Promise.all(
+  // A stalled favicon or logo must not hang the capture.
+  const settle = new Promise((resolve) => setTimeout(resolve, 10_000));
+  await Promise.race([settle, Promise.all(
     images.map((img) =>
       img.complete
         ? Promise.resolve()
@@ -51,7 +56,7 @@ await page.evaluate(async () => {
             img.addEventListener("error", resolve, { once: true });
           })
     )
-  );
+  )]);
 });
 await new Promise((resolve) => setTimeout(resolve, 1500));
 
