@@ -1,5 +1,6 @@
 import { evidenceRecordIdentifier, isPendingApplicationRecord } from "@/lib/evidence-identifiers";
 import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
+import { retailLicenseKind, retailLicenseTradingNote } from "@/lib/retail-license";
 
 type RecordData = Record<string, any>;
 
@@ -22,12 +23,37 @@ export function businessLicenseTimelineEvent(record: RecordData | null | undefin
   }) : null;
   const identifier = applicationIdentifier || evidenceRecordIdentifier(record) || record.account_num;
   const type = record.license_type || record.business_type || record.naics_description;
+  // Retail rolls (cannabis, salon, sales tax) name the licence and agency
+  // instead of the generic "Business License" + portal description.
+  const retailKind = retailLicenseKind(record);
+  const tradingNote = retailLicenseTradingNote(record);
+  const detailParts = retailKind
+    ? [
+        identifier ? `#${identifier}` : null,
+        retailKind.agency,
+        retailKind.note ? `${retailKind.note.label} ${formatNoteDate(retailKind.note.date)}` : null,
+        tradingNote ?? (statusText ? `Status: ${statusText}` : null),
+      ]
+    : [identifier ? `#${identifier}` : null, type, statusText ? `Status: ${statusText}` : null];
   return {
     id: "business_license",
-    label: pending ? (date ? "Business Application Filed" : "Business Application Pending") : "Business License",
+    label: pending
+      ? (date ? "Business Application Filed" : "Business Application Pending")
+      : retailKind?.title ?? "Business License",
     date: date || (active ? "Active" : "Filed"),
-    detail: [identifier ? `#${identifier}` : null, type, statusText ? `Status: ${statusText}` : null].filter(Boolean).join(" · ") || undefined,
+    detail: detailParts.filter(Boolean).join(" · ") || undefined,
     status: (pending ? "pending" : !date || new Date(date).getTime() <= now ? "completed" : "upcoming") as "pending" | "completed" | "upcoming",
     href: sourceRecordUrl("business_license", record) ?? undefined,
   };
+}
+
+function formatNoteDate(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }

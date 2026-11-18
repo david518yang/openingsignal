@@ -124,6 +124,23 @@ export function getStoredName(restaurant: Restaurant): string {
   );
 }
 
+/**
+ * A ca_sos row records a lookup, not a filing. Retail leads outside
+ * California carry an empty one (no entity, no number), which must not
+ * claim an SOS signal.
+ */
+function hasSosFiling(value: unknown): boolean {
+  const record = asRecord(value);
+  if (Object.keys(record).length === 0) return false;
+  return Boolean(
+    record.entity_name ||
+      record.entity_number ||
+      record.filing_date ||
+      record.status ||
+      asArray(record.entities).length > 0
+  );
+}
+
 export function getEvidenceSignals(restaurant: Restaurant): string[] {
   const evidence = asRecord(restaurant.evidence);
   const signals: string[] = [];
@@ -141,7 +158,7 @@ export function getEvidenceSignals(restaurant: Restaurant): string[] {
         Boolean(evidence.dekalb_hansen_building_permits)
     )
   );
-  add("SOS", Boolean(restaurant.signal_sos || evidence.ca_sos));
+  add("SOS", Boolean(restaurant.signal_sos || hasSosFiling(evidence.ca_sos)));
   add(
     "Health inspection",
     Boolean(

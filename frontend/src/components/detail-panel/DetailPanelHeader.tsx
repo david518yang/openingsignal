@@ -20,6 +20,7 @@ import { PipelineStageBadge } from "../PipelineStageBadge";
 import { Badge } from "../ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { formatDate, formatMonthYear, getDisplayName } from "./helpers";
+import { retailCategoryOf } from "./retailCategory";
 import {
   MapPin,
   Copy,
@@ -228,6 +229,7 @@ export function DetailPanelHeader({
   };
 
   const saveButtonLabel = isSaved ? "Saved" : "Save";
+  const retailCategory = isRetailDisplay(restaurant) ? retailCategoryOf(restaurant) : null;
 
   return (
     <div
@@ -242,16 +244,25 @@ export function DetailPanelHeader({
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-baseline gap-2">
           <h2
-            className="min-w-0 truncate text-base font-semibold leading-tight text-gray-900 md:text-[16px]"
+            className="line-clamp-2 min-w-0 break-words text-base font-semibold leading-tight text-gray-900 md:text-[16px]"
             title={displayName}
           >
             {displayName}
           </h2>
-          {isRetailDisplay(restaurant) && (
-            <span className="inline-flex shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-700">
-              Retail
-            </span>
-          )}
+          {isRetailDisplay(restaurant) &&
+            (retailCategory ? (
+              <span
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-violet-700"
+                title={`Retail · ${retailCategory.label}`}
+              >
+                <retailCategory.icon className="h-3 w-3" aria-hidden />
+                {retailCategory.label}
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-700">
+                Retail
+              </span>
+            ))}
         </div>
         {restaurant.updated_at && (
           <span className="flex-shrink-0 whitespace-nowrap text-right text-[10px] font-medium leading-none text-gray-400">

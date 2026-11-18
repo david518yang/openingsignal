@@ -355,6 +355,20 @@ export function timelineEventUrls(restaurant: Restaurant): Set<string> {
   return urls;
 }
 
+/**
+ * True when the timeline shows every item of the reviewed government record.
+ * Its links are often API endpoints that Sources & details cannot link, so
+ * the link match above misses them; this lets the feed drop the repeat.
+ */
+export function timelineCoversGovernmentRecord(restaurant: Restaurant): boolean {
+  const items = (restaurant.evidence as any)?.government_record?.items;
+  if (!Array.isArray(items) || items.length === 0) return false;
+  const shown = getTimelineEvents(restaurant).filter((event) =>
+    event.id.startsWith("government_record-")
+  ).length;
+  return shown >= items.length;
+}
+
 function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const now = Date.now();
   const events: TimelineEvent[] = [];
@@ -1001,6 +1015,73 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       });
     }
   }
+
+  // Texas TDLR TABS — every Texas build-out over $50k registers an
+  // accessibility review before work starts, so a registered project is an
+  // early, dated construction signal (often months before a city permit).
+  const tabs = (restaurant.evidence as any)?.tx_tdlr_tabs;
+  const tabsProjects: any[] = Array.isArray(tabs?.permits) ? tabs.permits : [];
+  tabsProjects
+    .filter((project) => typeof project?.date === "string" && project.date)
+    .slice(0, 2)
+    .forEach((project, idx) => {
+      const ts = new Date(project.date).getTime();
+      const projectNumber = project.permit_number ?? project.record_id;
+      events.push({
+        id: `tdlr_tabs-${idx}`,
+        label: "Build-out Registered",
+        date: formatTimelineDate(project.date),
+        isoDate: project.date,
+        detail: [projectNumber ? `#${projectNumber}` : null, project.status]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+        note: typeof project.description === "string" ? project.description : undefined,
+        sourceLabel: "TDLR accessibility review",
+        icon: HardHat,
+        brandSource: "tx_tdlr_tabs",
+        status: Number.isFinite(ts) && ts > now ? "upcoming" : "completed",
+        href: typeof project.source_url === "string" ? project.source_url : undefined,
+      });
+    });
+
+  // Reviewed government records (lead_ops overlays): a dated licence or
+  // permit line from a public roll or PDF that no structured source carries,
+  // e.g. an LA City business-tax registration or a county "plans filed" list.
+  // Undated items stay in Sources & details; ingestion time is not an event.
+  const governmentRecord = (restaurant.evidence as any)?.government_record;
+  const governmentItems: any[] = Array.isArray(governmentRecord?.items)
+    ? governmentRecord.items
+    : [];
+  const shownHrefs = new Set(events.map((event) => event.href).filter(Boolean));
+  governmentItems
+    .filter(
+      (item) =>
+        typeof item?.published === "string" &&
+        /^\d{4}-\d{2}-\d{2}/.test(item.published) &&
+        !shownHrefs.has(item.url)
+    )
+    .slice(0, 2)
+    .forEach((item, idx) => {
+      const ts = new Date(item.published).getTime();
+      const kind = String(item.kind ?? "").toLowerCase();
+      events.push({
+        id: `government_record-${idx}`,
+        label:
+          kind === "license"
+            ? "License Record"
+            : kind === "permit"
+              ? "Permit Record"
+              : "Public Record",
+        date: formatTimelineDate(item.published),
+        isoDate: item.published,
+        detail: typeof item.title === "string" ? item.title : undefined,
+        note: typeof item.quote === "string" ? item.quote : undefined,
+        icon: ScrollText,
+        brandSource: "government_record",
+        status: Number.isFinite(ts) && ts > now ? "upcoming" : "completed",
+        href: typeof item.url === "string" ? item.url : undefined,
+      });
+    });
 
   // Instagram grand-opening post — an explicit public "we're open"
   // announcement, often before the Google listing flips to OPERATIONAL.

@@ -547,8 +547,11 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     // `commercial_real_estate` listings often carry no business name at all —
     // 293 of 423 prod rows. The property they describe IS the headline, so a
     // LoopNet row reads "5077 N Lincoln Ave, Chicago, IL" instead of nothing.
-    headline: ["business_name", "title", "name", "center_name", "property", "address"],
+    // A mall directory row names the store (the lead itself) and the centre;
+    // the centre is the new fact, so it leads.
+    headline: ["center_name", "business_name", "title", "name", "property", "address"],
     description: [OPENING_SIGNAL, "snippet", "summary", "description", "page_title"],
+    actor: ["operator", "landlord"],
     // Broad-enrichment listings date themselves by when we pulled them.
     date: [...COMMON_DATE_ALIASES, "extracted_at"],
     actorLabel: "Listed by",
