@@ -51,7 +51,6 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
     basis = Object.keys(inspection).length > 0 && inspection.found !== false
       ? "Inspection-based estimate" : null;
   } else if (token === "license_based") basis = "Licence-based estimate";
-  else if (model) basis = "Model estimate";
   else if (announced) basis = "Source-linked announcement";
   else if (sourceReported) basis = "Source-reported timing";
   else if (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement") {
@@ -63,7 +62,7 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
     start: hidden ? null : start,
     end: hidden ? null : end,
     label: announced ? (token === "grand_opening_announcement" ? "Announced grand opening" : "Announced opening")
-      : sourceReported ? "Source-reported timing" : model ? "Model estimate" : "Opening timing",
+      : sourceReported ? "Source-reported timing" : model ? "Estimated opening" : "Opening timing",
     detail: announced ? "Date reported in the linked announcement"
       : sourceReported ? "Timing reported in the linked source"
       : model ? "Estimated from available records; not an announced opening date"

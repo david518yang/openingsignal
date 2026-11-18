@@ -25,7 +25,8 @@
 
 import { timingPresentation } from "@/lib/timing-presentation";
 import type { Restaurant } from "@/lib/api";
-import { getSupportedOperatorProfile } from "@/lib/lead-category-filters";
+import { classifyOperator, getSupportedOperatorProfile } from "@/lib/lead-category-filters";
+import { isRetailDisplay } from "@/lib/lead-kind";
 import { asArray, asRecord, toCleanString } from "@/lib/lead-summary";
 
 export interface LeadAnalysisFact {
@@ -89,6 +90,8 @@ export function cleanFactValue(value: unknown, maxWords = 14): string | null {
   if (!text) return null;
   if (UNKNOWN_TOKENS.has(factToken(text))) return null;
   if (ABSENCE_RE.test(text)) return null;
+  // "Unspecified retail storefront", "Unknown scale", "Operator scale not verified".
+  if (/\b(unknown|unspecified|unconfirmed|unclassified|unidentified|not verified)\b/i.test(text)) return null;
   // Free-text escapees ("Owner Joey Acromwell (first venture unknown)") are
   // fine up to a point; past it the field is prose that belongs in the brief.
   if (text.split(/\s+/).length > maxWords) return null;
@@ -271,11 +274,13 @@ export function getCuisineFact(analysis: Record<string, unknown>): LeadAnalysisF
  */
 export function getLeadAnalysisFacts(restaurant: Restaurant): LeadAnalysisFact[] {
   const analysis = asRecord(restaurant.lead_analysis_json);
-  const operatorScale = getOperatorScaleFact(analysis);
+  // Retail headers already carry the operator scale in their category chip.
+  const retailOperatorShown = isRetailDisplay(restaurant) && classifyOperator(restaurant) !== null;
+  const operatorScale = retailOperatorShown ? null : getOperatorScaleFact(analysis);
 
   const simple: Array<[string, unknown]> = [
     ["Format", analysis.establishment_type_label ?? analysis.establishment_type],
-    ["Scale", operatorScale ? null : (analysis.scale_scope_label ?? analysis.scale_scope)],
+    ["Scale", operatorScale || retailOperatorShown ? null : (analysis.scale_scope_label ?? analysis.scale_scope)],
     ["Investment", analysis.investment_level],
     ["Operator", analysis.operator_experience],
     ["Previously", analysis.prior_location_use],

@@ -35,6 +35,7 @@ import {
   OPERATOR_FILTER_OPTIONS,
   TYPE_FILTER_OPTIONS,
 } from "@/lib/lead-category-filters";
+import { RETAIL_FILTER_GROUPS } from "@/lib/retail-subcategory";
 import {
   resolveZipLimit,
   ZIP_LIMIT_BASIS,
@@ -85,6 +86,8 @@ interface ControlPanelProps {
   onCuisineChange?: (values: string[]) => void;
   operator?: string[];
   onOperatorChange?: (values: string[]) => void;
+  retailSubcategory?: string[];
+  onRetailSubcategoryChange?: (values: string[]) => void;
   showMobileFloatingTrigger?: boolean;
   /** sheet = mobile bottom drawer. inline = desktop popover body. */
   presentation?: "sheet" | "inline";
@@ -496,6 +499,8 @@ export function ControlPanel({
   onCuisineChange,
   operator = [],
   onOperatorChange,
+  retailSubcategory = [],
+  onRetailSubcategoryChange,
   showMobileFloatingTrigger = true,
   presentation,
 }: ControlPanelProps) {
@@ -531,22 +536,45 @@ export function ControlPanel({
       ? `${zipCode.length}/${zipLimit} selected`
       : `${zipCode.length} selected · ${uniqueZipCount}/${zipLimit} unique`;
 
+  // Restaurant pills while restaurants are on; the retail breakdown while retail is on.
+  const restaurantRowsOn = !showRetailLeads || showRestaurantLeads;
   const categoryRows = (layout: "menu" | "picker") => (
     <>
-      <CategoryPillRow
-        title="Concept"
-        layout={layout}
-        options={TYPE_FILTER_OPTIONS}
-        selected={conceptType}
-        onChange={(values) => onConceptTypeChange?.(values)}
-      />
-      <CategoryPillRow
-        title="Cuisine"
-        layout={layout}
-        options={CUISINE_FILTER_OPTIONS}
-        selected={cuisine}
-        onChange={(values) => onCuisineChange?.(values)}
-      />
+      {restaurantRowsOn && (
+        <>
+          <CategoryPillRow
+            title="Concept"
+            layout={layout}
+            options={TYPE_FILTER_OPTIONS}
+            selected={conceptType}
+            onChange={(values) => onConceptTypeChange?.(values)}
+          />
+          <CategoryPillRow
+            title="Cuisine"
+            layout={layout}
+            options={CUISINE_FILTER_OPTIONS}
+            selected={cuisine}
+            onChange={(values) => onCuisineChange?.(values)}
+          />
+        </>
+      )}
+      {showRetailLeads &&
+        RETAIL_FILTER_GROUPS.map((group) => (
+          <CategoryPillRow
+            key={group.title}
+            title={group.title}
+            layout={layout}
+            options={group.options}
+            // Each row edits only its own values; the selection spans all groups.
+            selected={retailSubcategory.filter((value) => group.options.some((option) => option.value === value))}
+            onChange={(values) =>
+              onRetailSubcategoryChange?.([
+                ...retailSubcategory.filter((value) => !group.options.some((option) => option.value === value)),
+                ...values,
+              ])
+            }
+          />
+        ))}
       <CategoryPillRow
         title="Operator"
         layout={layout}

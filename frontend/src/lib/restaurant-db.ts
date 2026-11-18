@@ -159,6 +159,7 @@ export const LIST_LEAD_ANALYSIS_KEYS = [
   "alcohol_detail",
   "scale_scope",
   "operator_profile",
+  "retail_category",
   "instagram",
   "facebook",
   "yelp",

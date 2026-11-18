@@ -22,19 +22,21 @@ test("Watershed does not claim an absent health inspection as its timing source"
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Health inspection/);
  // #236 dropped the "Basis not verified" chip on purpose: an unexplained basis shows no chip.
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Basis not verified/);
- assert.doesNotMatch(header(r),/Model estimate:/);
+ assert.doesNotMatch(header(r),/Estimated opening:/);
 });
 test("Bagels plan-review range is labeled as a model estimate, not a building permit or announcement",()=>{
  const r=prepared("Bagels With Deli");
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Building permit/);
- assert.match(header(r),/Model estimate:/);
- assert.match(timeline(r),/Model estimate/);
+ assert.match(header(r),/Estimated opening:/);
+ assert.match(timeline(r),/Estimated opening/);
+ // The pill and timeline already say it is an estimate; no third "Timing based on" chip.
+ assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Model estimate|Estimated opening/);
  assert.match(timeline(r),/not an announced opening date/);
 });
 test("Mad Arts no longer pairs operational with a future model first-opening range",()=>{
  const r=prepared("Mad Arts");
- assert.doesNotMatch(header(r),/Dec 2026|Mar 2027|Model estimate:/);
- assert.doesNotMatch(timeline(r),/Est\. Opening|Model estimate/);
+ assert.doesNotMatch(header(r),/Dec 2026|Mar 2027|Estimated opening:/);
+ assert.doesNotMatch(timeline(r),/Est\. Opening|Estimated opening/);
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Needs review/);
  assert.equal(r.operational_status,"newly_operational");
  assert.equal((r.evidence as {google_maps:{category:string}}).google_maps.category,"Art museum");
@@ -48,14 +50,14 @@ test("an independently represented announcement survives suppression of conflict
  assert.match(html,/Instagram Announcement/);
  assert.match(html,/Grand opening celebration on December 5, 2026/);
  assert.match(html,/https:\/\/www.instagram.com\/p\/ExactCeremony\//);
- assert.doesNotMatch(html,/Model estimate/);
+ assert.doesNotMatch(html,/Estimated opening/);
 });
 
 test("a past inferred window is not represented as a completed opening",()=>{
  const r=prepared("Bagels With Deli");
  r.estimated_opening_start="2026-01-01";r.estimated_opening_end="2026-03-31";
  const html=timeline(r);
- assert.match(html,/Model estimate/);
+ assert.match(html,/Estimated opening/);
  assert.match(html,/not an announced opening date/);
  assert.doesNotMatch(html,/Est\. Opening/);
 });
@@ -67,8 +69,8 @@ test("raw source-linked announcement timing remains visible beside operating sta
   const preparedRow={...r,...deriveLegacyOpeningEstimate({...r,estimated_opening_start:null,estimated_opening_end:null,opening_estimate_method:null},r.opening_estimate_json)} as unknown as Restaurant;
   const h=header(preparedRow),t=timeline(preparedRow);
   assert.match(h,/Dec 2026/);
-  assert.doesNotMatch(h,/Model estimate/);
+  assert.doesNotMatch(h,/Estimated opening/);
   assert.match(t,/https:\/\/restaurant.example\/celebration/);
-  assert.doesNotMatch(t,/not an announced opening date|Model estimate/);
+  assert.doesNotMatch(t,/not an announced opening date|Estimated opening/);
  }
 });

@@ -21,6 +21,7 @@ import { Badge } from "../ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
 import { formatDate, formatMonthYear, getDisplayName } from "./helpers";
 import { retailCategoryOf } from "./retailCategory";
+import { operatorLabel, retailSubcategory, retailSubcategoryLabel } from "@/lib/retail-subcategory";
 import {
   MapPin,
   Copy,
@@ -230,6 +231,12 @@ export function DetailPanelHeader({
 
   const saveButtonLabel = isSaved ? "Saved" : "Save";
   const retailCategory = isRetailDisplay(restaurant) ? retailCategoryOf(restaurant) : null;
+  // One retail chip: the Toast subcategory (else the coarse category) and the operator scale.
+  const retailChipText = isRetailDisplay(restaurant)
+    ? [retailSubcategoryLabel(retailSubcategory(restaurant)) ?? retailCategory?.label, operatorLabel(restaurant)]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   return (
     <div
@@ -253,14 +260,14 @@ export function DetailPanelHeader({
             (retailCategory ? (
               <span
                 className="inline-flex shrink-0 items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-violet-700"
-                title={`Retail · ${retailCategory.label}`}
+                title={`Retail · ${retailChipText}`}
               >
                 <retailCategory.icon className="h-3 w-3" aria-hidden />
-                {retailCategory.label}
+                {retailChipText}
               </span>
             ) : (
               <span className="inline-flex shrink-0 items-center rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-violet-700">
-                Retail
+                {retailChipText ? `Retail · ${retailChipText}` : "Retail"}
               </span>
             ))}
         </div>
