@@ -328,22 +328,8 @@ export function getSourceIconAndDomain(
 ): { icon: string | null; domain: string } {
   try {
     const hostname = articleHostFromUrl(url) || new URL(url).hostname.replace("www.", "");
-    const iconMap: Record<string, string> = {
-      "facebook.com": "/icons/facebook.png",
-      "instagram.com": "/icons/Instagram_icon.webp",
-      "yelp.com": "/icons/yelp_icon.svg",
-      "google.com": "/icons/google.webp",
-      "maps.google.com": "/icons/google-maps.png",
-      "eater.com": "/icons/eater.svg",
-      "theinfatuation.com": "/icons/infatuation.png",
-      "whatnow.com": "/icons/whatnow.png",
-    };
-
-    const matchedKey = Object.keys(iconMap).find((key) =>
-      hostname.includes(key.replace(".com", ""))
-    );
     return {
-      icon: matchedKey ? iconMap[matchedKey] : faviconUrlForHost(hostname),
+      icon: faviconUrlForHost(hostname),
       domain: hostname,
     };
   } catch {

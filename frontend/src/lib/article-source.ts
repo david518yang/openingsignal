@@ -7,6 +7,8 @@
  * source — its hostname and favicon — not the ingest lane that fetched it.
  */
 
+import { siteIconForHost } from "@/lib/site-icons";
+
 const GENERIC_ARTICLE_SLUGS = new Set([
   "web_article",
   "referred_url",
@@ -60,11 +62,14 @@ export function articleHostFromUrl(url: unknown): string {
   }
 }
 
-/** Google's public favicon service. No paid API. */
+/**
+ * Icon for a host: a bundled mark for a known platform (Toast, DoorDash, ...),
+ * else Google's public favicon service. No paid API.
+ */
 export function faviconUrlForHost(host: string): string | null {
   const clean = stripWww(host.trim().toLowerCase());
   if (!clean || !looksLikeHostname(clean)) return null;
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(clean)}&sz=32`;
+  return siteIconForHost(clean);
 }
 
 export function faviconUrlForArticle(url: unknown): string | null {
