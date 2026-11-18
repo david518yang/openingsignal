@@ -61,6 +61,8 @@ export const NON_DISPLAY_SOURCES: ReadonlySet<string> = new Set([
   // describes a different business, so rendering it as evidence about the lead
   // asserts something false. 486 rows carry it in staging.
   "serper_address_predecessor",
+  // LLM output quarantined as unverified (prompt echoes). Not a fact.
+  "llm_enrichment_unverified",
 ]);
 
 /** Researcher/operator overlay sources (`*_nathalia_*`, `keep_*`, `gt_vis_*`).
@@ -101,7 +103,7 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["planning", /sign.?permit|(^|_)planning(_|$)/],
   [
     "building_permit",
-    /building.?permit|trade.?permit|dev.?permit|permits?.?(issued|applications)|energov|dsd_permit|(^|_)permits?(_|$)|hansen|accela/,
+    /building.?permit|trade.?permit|dev.?permit|permits?.?(issued|applications)|energov|dsd_permit|(^|_)permits?(_|$)|hansen|accela|tdlr_tabs/,
   ],
   [
     "planning",
@@ -118,9 +120,9 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["social", /instagram|tiktok|facebook|social|apify|brightdata|bio_link/],
   [
     "web_presence",
-    /web_research|web_presence|web_search|web_enrich|website|serper|tavily|firecrawl|delivery_menu|ordering|google_maps|yelp|maps/,
+    /web_research|web_presence|web_search|web_enrich|website|serper|tavily|firecrawl|delivery_menu|ordering|google_maps|yelp|maps|store_locator|job_postings/,
   ],
-  ["other", /public_records|cpra|nextrequest/],
+  ["other", /public_records|cpra|nextrequest|government_record/],
 ];
 
 export function bucketForSource(source: string): EvidenceBucket {
@@ -418,7 +420,8 @@ const BASE_ALIASES: BucketFieldAliases = {
   // `opening_signal` is the backend's authored one-line summary of why the row
   // matters ("NYS SLA application received 2026-04-20; status: IntakeComplete").
   // It is on 3,992 payloads and rendered nowhere before this, so it leads.
-  description: [OPENING_SIGNAL, "description", "summary", "short_notes", "snippet", "purpose", "work_description", "narrative", "item", "comments"],
+  // `quote` is the reviewed sentence on manual overlays (government_record, web_research:manual_overlay).
+  description: [OPENING_SIGNAL, "description", "summary", "short_notes", "snippet", "purpose", "work_description", "narrative", "item", "comments", "quote"],
   actor: ["owner_name", "applicant_name", "applname", "requester", "contact", "business_owner", "contractor", "applicant", "owner", "agent", "planner", "decision_maker", "case_manager"],
   actorLabel: "Filed by",
   // 239 health_inspection rows carry a phone and none of it reached a card:
@@ -565,12 +568,12 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
   social: {
     headline: ["restaurant_name", "handle", "username", "name"],
     date: ["collected_at", "checked_at", "post_date", "taken_at"],
-    description: [OPENING_SIGNAL, "caption", "summary", "biography", "description"],
+    description: [OPENING_SIGNAL, "caption", "summary", "biography", "description", "snippet"],
     actorLabel: "Account",
   },
   web_presence: {
     headline: ["title", "name", "restaurant_name"],
-    description: [OPENING_SIGNAL, "snippet", "summary", "description"],
+    description: [OPENING_SIGNAL, "snippet", "summary", "description", "quote"],
     actorLabel: "Source",
   },
 };
@@ -794,6 +797,7 @@ export function departmentLabelForSource(source: string): string {
   const base = baseSource(source);
   if (base === "business_filings") return "Secretary of State filing";
   if (base === "tx_sales_tax") return "Sales Tax";
+  if (base === "tx_tdlr_tabs") return "Accessibility Review";
   if (base === "tx_tabc_license" || base === "tx_tabc_pending") {
     return "Liquor License";
   }
@@ -803,6 +807,7 @@ export function departmentLabelForSource(source: string): string {
 function departmentSuffixForSource(source: string, bucket: EvidenceBucket): string {
   const base = baseSource(source);
   if (base === "tx_sales_tax") return "Sales Tax";
+  if (base === "tx_tdlr_tabs") return "Accessibility Review";
   if (base === "tx_tabc_license" || base === "tx_tabc_pending") {
     return "Liquor License";
   }

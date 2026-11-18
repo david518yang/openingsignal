@@ -95,6 +95,7 @@ import {
   isPlainRecord,
   lookupAliasRaw,
   lowercaseFieldIndex,
+  platformForUrl,
   portalLabel,
   departmentLabelForSource,
   type EvidenceBucket,
@@ -1697,6 +1698,11 @@ function bucketedRecordUrl(source: string, record: Record<string, unknown>): str
     record.article_url,
     record.profile_url,
     record.link,
+    // Instagram post found by search, and a Maps place id from Serper.
+    record.post_url,
+    typeof record.cid === "string" && /^\d+$/.test(record.cid)
+      ? `https://maps.google.com/?cid=${record.cid}`
+      : null,
   ]);
 }
 
@@ -1904,6 +1910,9 @@ function pushBucketedCards(
   if (!isPlainRecord(evidence)) return;
   const alreadyRendered = evidenceKeysWithRenderedCards(cards);
   consolidatedKeys.forEach((key) => alreadyRendered.add(key));
+  // What the reader sees, across every key: two cards that read the same are
+  // one card twice, whichever lane or URL they came from.
+  const seen = new Set<string>();
   for (const [key, payload] of Object.entries(evidence)) {
     if (key.startsWith("_")) continue;
     const base = baseSource(key);
@@ -1920,11 +1929,17 @@ function pushBucketedCards(
     // Portals repeat a row per joined child record — every `license_rows`
     // payload we sampled from `tn_abc_rlps_licenses` carried the same licence
     // three times. Keep the first of each rendered shape.
-    const seen = new Set<string>();
     collectBucketRecords(payload).forEach((record, index) => {
       let item = normalizeBucketedRecord(key, record, index, leadName, leadAddress);
       if (!item) return;
-      const fingerprint = renderedRegulatoryFingerprint(item);
+      // Compare what the card shows: link labels, not URLs (manual overlays copy
+      // one quote onto every item; two link-only "Google Maps" cards read the
+      // same), and no headline the card hides for repeating the lead's name.
+      const fingerprint = renderedRegulatoryFingerprint({
+        ...item,
+        headline: alreadySaid(item.headline ?? null, item.title, item.leadName) ? null : item.headline,
+        links: item.links?.map((link) => ({ ...link, url: link.label })),
+      });
       if (seen.has(fingerprint)) return;
       seen.add(fingerprint);
       // Sort by the bucket the record actually rendered as. Two records under
@@ -6846,7 +6861,8 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       posted_days_ago: number;
     }>
       : [];
-    const jobCount = normalizeNumber(evidenceJobPostings.job_count) ?? jobs.length;
+    const postings = Array.isArray(evidenceJobPostings.postings) ? evidenceJobPostings.postings : [];
+    const jobCount = normalizeNumber(evidenceJobPostings.job_count) ?? (jobs.length || postings.length);
     const entityStatus = firstStringValue(evidenceJobPostings.entity_status) ?? undefined;
     const parentGroup = firstStringValue(evidenceJobPostings.parent_group);
     const mostRecentDay = Math.min(...jobs.map((j) => j.posted_days_ago));
@@ -6860,7 +6876,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const platform = firstStringValue(evidenceJobPostings.platform) ?? undefined;
     const sourceName = platform
       ? platform.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
-      : "Culinary Agents";
+      : platformForUrl(evidenceJobPostings.url)?.label ?? (articleHostFromUrl(evidenceJobPostings.url) || "Culinary Agents");
     const sourceUrl = customerSourceUrl(firstStringValue(evidenceJobPostings.url));
     const jobInstagramUrl = firstStringValue(evidenceJobPostings.instagram_url);
     const instagramUrl = jobInstagramUrl && claimInstagramLink(jobInstagramUrl, instagramShown) ? jobInstagramUrl : null;
