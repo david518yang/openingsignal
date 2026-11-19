@@ -85,12 +85,12 @@ test("Article and Nest furniture stay excluded with or without analyst labels", 
     assert.equal(matchesRetailFilter(row, []), false);
     assert.equal(matchesRetailFilter(row, ["home_decor"]), false);
   }
-  assert.equal(matchesRetailFilter(lead("Home decor", { retail_category: "home_furniture" }), []), false);
+  assert.equal(matchesRetailFilter(lead("Home decor", { retail_category: "home_furniture" }), []), true);
   assert.equal(matchesRetailFilter(lead("Home decor"), ["home_decor"]), true);
 });
 
 test("childcare and clinics remain visible while financial services stay excluded", () => {
-  for (const label of ["Childcare center", "Daycare", "Preschool", "Montessori", "Medical clinic", "Dental clinic", "Physical therapy"]) {
+  for (const label of ["Childcare center", "Daycare", "Preschool", "Montessori", "Medical clinic", "Dental clinic", "Physical therapy", "Blood bank clinic"]) {
     assert.equal(matchesRetailFilter(lead(label), []), true, label);
   }
   for (const label of ["Financial services", "Bank branch", "Credit union", "Mortgage office"]) {

@@ -82,7 +82,7 @@ const HIDDEN_RULES: Rule[] = [
   R("appliances", "Appliances", /\b(appliances?|kitchen appliance)\b/),
   R("art_dealer", "Art dealers", /\b(art gallery|fine art|art dealer|galler(y|ies))\b/),
   R("home_center", "Home centers", /\b(home cent(er|re)|home depot|lowe'?s|home improvement)\b/),
-  R("financial", "Financial services", /\b(financial (services?|advis[eo]rs?|planning)|banks?|banking|credit union|mortgage|wealth management|insurance (agency|broker))\b/),
+  R("financial", "Financial services", /\b(financial (services?|advis[eo]rs?|planning)|bank branch|bank of|banking|credit union|mortgage|wealth management|insurance (agency|broker))\b|^banks?$/),
 ];
 
 // Childcare stays visible without adding a new filter pill.
@@ -105,6 +105,7 @@ const CATEGORY_FALLBACK: Record<string, string> = {
   fitness: "fitness",
   entertainment: "recreation",
   home_furniture: "furniture",
+  financial_services: "financial",
   general_merchandise: "general_merch",
 };
 
@@ -216,8 +217,6 @@ export function operatorLabel(lead: Parameters<typeof classifyOperator>[0]): str
 export function matchesRetailFilter(lead: RetailLead & { lead_kind?: string | null }, selected: string[]): boolean {
   const retail = isRetailDisplay(lead);
   const value = retail ? retailSubcategory(lead) : null;
-  const analysis = (lead.lead_analysis_json ?? {}) as Record<string, unknown>;
-  const category = clean(analysis.retail_category) || clean(lead.retail_category);
-  if (isRetailLead(lead) && (category === "home furniture" || category === "financial services" || isHiddenRetailSubcategory(value))) return false;
+  if (isRetailLead(lead) && isHiddenRetailSubcategory(value)) return false;
   return !selected.length || (value !== null && selected.includes(value));
 }
