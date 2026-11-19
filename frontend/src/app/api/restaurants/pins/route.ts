@@ -9,6 +9,7 @@ import {
 } from "@/lib/restaurant-pins";
 import { isRetailFormatRow, resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { computeRecentlyAdded } from "@/lib/recently-added";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
@@ -54,6 +55,8 @@ function normalizePinRow(row: any) {
     llc_name:
       row.llc_name ?? row.business_entity_name ?? row.business_name ?? null,
     restaurant_type: row.restaurant_type ?? row.concept_type ?? null,
+    retail_category: row.retail_category ?? null,
+    lead_analysis_json: row.lead_analysis_json ?? null,
     address: computedAddress,
     zip_code: row.zip_code || zip || null,
     city: row.city ?? city ?? null,
@@ -154,7 +157,7 @@ async function handlePinsRequest(
   const matched = filterRowsByZip(
     filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
     zipCode
-  );
+  ).filter((row) => matchesRetailFilter(row, []));
 
   const normalizedRows = matched.map(normalizePinRow);
   const pins = normalizedRows.filter(

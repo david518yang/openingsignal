@@ -72,3 +72,32 @@ test("every retail filter pill has an emoji", () => {
     for (const option of group.options) assert.ok(option.emoji, `${option.value} has no emoji`);
   }
 });
+
+// Exact public classifier inputs from the 2026-11-19T05:39:22Z prod read.
+// Full original row binding: visibility1195/prod-rows1189.json SHA256
+// 7fec2e60d393d80ed70b484e74646646a36ab0698d6a0a88a80576ed68664e6a.
+test("Article and Nest furniture stay excluded with or without analyst labels", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const rows = JSON.parse(await readFile(new URL("./__tests__/fixtures/retail-visibility1195.json", import.meta.url), "utf8"));
+  assert.deepEqual(rows.map((row: { restaurant_name: string }) => row.restaurant_name), ["Article", "Nest Home & Co."]);
+  for (const row of rows) {
+    assert.equal(retailSubcategory(row), "furniture");
+    assert.equal(matchesRetailFilter(row, []), false);
+    assert.equal(matchesRetailFilter(row, ["home_decor"]), false);
+  }
+  assert.equal(matchesRetailFilter(lead("Home decor", { retail_category: "home_furniture" }), []), false);
+  assert.equal(matchesRetailFilter(lead("Home decor"), ["home_decor"]), true);
+});
+
+test("childcare and clinics remain visible while financial services stay excluded", () => {
+  for (const label of ["Childcare center", "Daycare", "Preschool", "Montessori", "Medical clinic", "Dental clinic", "Physical therapy"]) {
+    assert.equal(matchesRetailFilter(lead(label), []), true, label);
+  }
+  for (const label of ["Financial services", "Bank branch", "Credit union", "Mortgage office"]) {
+    assert.equal(matchesRetailFilter(lead(label), []), false, label);
+  }
+  assert.equal(matchesRetailFilter(lead("", { retail_category: "financial_services" }), []), false);
+  assert.equal(matchesRetailFilter(lead("Medical clinic"), ["medical"]), true);
+  assert.equal(matchesRetailFilter(lead("Childcare center"), ["medical"]), false);
+  assert.equal(matchesRetailFilter({ lead_kind: "food", restaurant_name: "Food Bank Cafe" }, []), true);
+});

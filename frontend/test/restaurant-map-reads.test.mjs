@@ -83,3 +83,34 @@ test('denied sessions cannot use a warm pin cache, and missing sessions fail clo
   assert.equal((await cards(new NextRequest('https://example.test/api/restaurants'))).status, 401);
   await assert.rejects(getEligiblePinRows(''), /verified map session/);
 });
+
+test('default retail pins use the card classifier without collapsing to a loaded card page', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const actual = JSON.parse(await readFile(new URL('../src/lib/__tests__/fixtures/retail-visibility1195.json', import.meta.url), 'utf8'));
+  const labels = [
+    { id: 'childcare', restaurant_name: 'Example Childcare', label: 'Childcare center' },
+    { id: 'clinic', restaurant_name: 'Example Clinic', label: 'Medical clinic' },
+    { id: 'bank', restaurant_name: 'Example Finance', label: 'Financial services' },
+  ].map(({ label, ...row }) => ({ ...food[0], ...row, lead_kind: 'retail', lead_analysis_json: { establishment_type_label: label } }));
+  const inserted = [...actual, ...labels].map(row => ({
+    ...row,
+    lead_analysis_json__establishment_type_label: row.lead_analysis_json?.establishment_type_label,
+    lead_analysis_json__establishment_type: row.lead_analysis_json?.establishment_type,
+    lead_analysis_json__retail_category: row.lead_analysis_json?.retail_category,
+  }));
+  retail.push(...inserted);
+  try {
+    reset();
+    const response = await pins(new NextRequest('https://example.test/api/restaurants/pins?vertical=retail'));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.deepEqual(body.pins.map(row => row.id).sort(), [retail[0].id, 'childcare', 'clinic'].sort());
+    assert.equal(body.total, 3);
+    assert.equal(body.pins.find(row => row.id === 'childcare').lead_analysis_json.establishment_type_label, 'Childcare center');
+    assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
+    assert.ok(selections.filter(s => s.table === 'restaurants_prod').every(s => !s.columns.includes('lead_analysis_json__establishment_type_label')));
+  } finally {
+    retail.splice(1);
+    reset();
+  }
+});

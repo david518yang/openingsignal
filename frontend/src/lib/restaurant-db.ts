@@ -228,6 +228,13 @@ export const PIN_JSON_PROJECTIONS: readonly JsonProjection[] = [
   ADDRESS_FILTER_PROJECTION,
 ];
 
+/** Retail map filtering needs the same identity labels as the card classifier.
+ * Keep this projection off the much larger food scan. */
+export const RETAIL_PIN_CATEGORY_PROJECTION: JsonProjection = {
+  column: "lead_analysis_json",
+  paths: keyPaths(["establishment_type_label", "establishment_type", "retail_category"]),
+};
+
 const PROJECTED_LIST_COLUMNS = new Set(LIST_JSON_PROJECTIONS.map((p) => p.column));
 
 export const RESTAURANT_LIST_SELECT = [
