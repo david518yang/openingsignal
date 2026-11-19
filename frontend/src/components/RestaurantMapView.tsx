@@ -12,6 +12,7 @@ import { isRetailDisplay, RETAIL_PIN_COLOR } from "@/lib/lead-kind";
 import { getRestaurantOperationalStatusPill } from "../lib/opening-estimate";
 import { hasMappableLocation } from "@/lib/location-quality";
 import { cleanEstablishmentType } from "@/lib/lead-summary";
+import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { timingPresentation } from "@/lib/timing-presentation";
 import { useMobile } from "../hooks/useMobile";
 import { Button } from "./ui/button";
@@ -225,7 +226,7 @@ export function RestaurantMapView({
 
   // Memoize valid restaurants
   const validRestaurants = useMemo(() => {
-    return restaurants.filter(isMappable);
+    return restaurants.filter((restaurant) => isMappable(restaurant) && matchesRetailFilter(restaurant, []));
   }, [restaurants]);
 
   const hasDetectedPins = useMemo(
@@ -331,7 +332,7 @@ export function RestaurantMapView({
     return {
       type: "FeatureCollection" as const,
       features:
-        selectedRestaurant && isMappable(selectedRestaurant)
+        selectedRestaurant && isMappable(selectedRestaurant) && matchesRetailFilter(selectedRestaurant, [])
           ? [toFeature(selectedRestaurant, true)]
           : [],
     };

@@ -28,6 +28,8 @@
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import {
   PIN_JSON_PROJECTIONS,
+  RETAIL_PIN_CATEGORY_PROJECTION,
+  projectedJsonSelect,
   RESTAURANT_PIN_SELECT,
   reassembleProjectedJson,
 } from "@/lib/restaurant-db";
@@ -62,7 +64,7 @@ export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
  *  `latest_official_filing_date` is food-only. */
 export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, tags`;
 export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date`;
-export const RETAIL_PIN_CACHE_SELECT = PIN_CACHE_SELECT;
+export const RETAIL_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, retail_category, ${projectedJsonSelect(RETAIL_PIN_CATEGORY_PROJECTION)}`;
 type PinReadContext = { accessToken: string; zips: string[] };
 
 async function fetchEligibleRowsFrom(
@@ -102,7 +104,9 @@ async function fetchEligibleRowsFrom(
   const rows = context.zips.length
     ? await collectPinPages(fetchPage)
     : await collectPinPagesByIdRange(fetchPage);
-  return rows.map((row) => reassembleProjectedJson(row, PIN_JSON_PROJECTIONS));
+  return rows.map((row) => reassembleProjectedJson(row, table === "retail_leads_prod"
+    ? [...PIN_JSON_PROJECTIONS, RETAIL_PIN_CATEGORY_PROJECTION]
+    : PIN_JSON_PROJECTIONS));
 }
 
 const cache = createPinRowCache<PinReadContext>((table, context) => fetchEligibleRowsFrom(

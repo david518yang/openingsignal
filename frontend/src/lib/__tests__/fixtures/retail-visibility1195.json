@@ -1,0 +1,42 @@
+[
+  {
+    "id": "0149bc34-6a8c-4003-b208-53500d96d579",
+    "restaurant_name": "Article",
+    "address": "1189 Howell Mill Rd Suites 1187-1193",
+    "city": "Atlanta",
+    "state": "GA",
+    "zip_code": "30318",
+    "restaurant_type": null,
+    "retail_category": "home_furniture",
+    "latitude": 33.78700721446,
+    "longitude": -84.4116690634,
+    "display_eligible": true,
+    "lead_kind": "retail",
+    "source_table": "retail_leads_prod",
+    "lead_analysis_json": {
+      "establishment_type_label": "Furniture showroom",
+      "establishment_type": "home_furnishings",
+      "retail_category": "home_furniture"
+    }
+  },
+  {
+    "id": "7c936170-c4cd-4cb9-aabd-52430aef795b",
+    "restaurant_name": "Nest Home & Co.",
+    "address": "3515 S Ellsworth Rd Ste 103",
+    "city": "Mesa",
+    "state": "AZ",
+    "zip_code": "85212",
+    "restaurant_type": null,
+    "retail_category": "home_furniture",
+    "latitude": 33.351712,
+    "longitude": -111.634545,
+    "display_eligible": true,
+    "lead_kind": "retail",
+    "source_table": "retail_leads_prod",
+    "lead_analysis_json": {
+      "establishment_type_label": null,
+      "establishment_type": null,
+      "retail_category": "home_furniture"
+    }
+  }
+]
