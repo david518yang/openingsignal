@@ -749,7 +749,7 @@ export function ControlPanel({
                 )}
               </div>
 
-              <div className="space-y-4 rounded-lg border border-border p-3">
+              <div className="space-y-3 rounded-lg border border-border p-3">
                 {categoryRows("picker")}
               </div>
 
@@ -785,7 +785,7 @@ export function ControlPanel({
             />
           </section>
 
-          <section className="space-y-3">{categoryRows("menu")}</section>
+          <section className="space-y-2">{categoryRows("menu")}</section>
 
           <section className="space-y-2">{toggleButtons}</section>
 
