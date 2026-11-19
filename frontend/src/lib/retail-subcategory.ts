@@ -104,7 +104,7 @@ const CATEGORY_FALLBACK: Record<string, string> = {
   health_beauty: "salon_spa",
   fitness: "fitness",
   entertainment: "recreation",
-  home_furniture: "furniture",
+  home_furniture: "home_decor",
   financial_services: "financial",
   general_merchandise: "general_merch",
 };

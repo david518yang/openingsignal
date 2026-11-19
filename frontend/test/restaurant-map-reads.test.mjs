@@ -104,8 +104,8 @@ test('default retail pins use the card classifier without collapsing to a loaded
     const response = await pins(new NextRequest('https://example.test/api/restaurants/pins?vertical=retail'));
     assert.equal(response.status, 200);
     const body = await response.json();
-    assert.deepEqual(body.pins.map(row => row.id).sort(), [retail[0].id, 'childcare', 'clinic'].sort());
-    assert.equal(body.total, 3);
+    assert.deepEqual(body.pins.map(row => row.id).sort(), [retail[0].id, actual[1].id, 'childcare', 'clinic'].sort());
+    assert.equal(body.total, 4);
     assert.equal(body.pins.find(row => row.id === 'childcare').lead_analysis_json.establishment_type_label, 'Childcare center');
     assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
     assert.ok(selections.filter(s => s.table === 'restaurants_prod').every(s => !s.columns.includes('lead_analysis_json__establishment_type_label')));

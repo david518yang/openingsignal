@@ -76,15 +76,20 @@ test("every retail filter pill has an emoji", () => {
 // Exact public classifier inputs from the 2026-11-19T05:39:22Z prod read.
 // Full original row binding: visibility1195/prod-rows1189.json SHA256
 // 7fec2e60d393d80ed70b484e74646646a36ab0698d6a0a88a80576ed68664e6a.
-test("Article and Nest furniture stay excluded with or without analyst labels", async () => {
+test("Article furniture stays hidden; unknown fine home-goods type stays visible", async () => {
   const { readFile } = await import("node:fs/promises");
   const rows = JSON.parse(await readFile(new URL("./__tests__/fixtures/retail-visibility1195.json", import.meta.url), "utf8"));
   assert.deepEqual(rows.map((row: { restaurant_name: string }) => row.restaurant_name), ["Article", "Nest Home & Co."]);
-  for (const row of rows) {
-    assert.equal(retailSubcategory(row), "furniture");
-    assert.equal(matchesRetailFilter(row, []), false);
-    assert.equal(matchesRetailFilter(row, ["home_decor"]), false);
-  }
+  assert.equal(retailSubcategory(rows[0]), "furniture");
+  assert.equal(matchesRetailFilter(rows[0], []), false);
+  assert.equal(matchesRetailFilter(rows[0], ["home_decor"]), false);
+  // Preserve the exact original Nest row. A missing finer type is not furniture proof.
+  assert.equal(retailSubcategory(rows[1]), "home_decor");
+  assert.equal(matchesRetailFilter(rows[1], []), true);
+  const homegoods = JSON.parse(await readFile(new URL("./__tests__/fixtures/retail-homegoods1205.json", import.meta.url), "utf8"));
+  assert.equal(homegoods.restaurant_name, "Boll & Branch");
+  assert.equal(retailSubcategory(homegoods), "home_decor");
+  assert.equal(matchesRetailFilter(homegoods, []), true);
   assert.equal(matchesRetailFilter(lead("Home decor", { retail_category: "home_furniture" }), []), true);
   assert.equal(matchesRetailFilter(lead("Home decor"), ["home_decor"]), true);
 });

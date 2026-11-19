@@ -1,0 +1,13 @@
+{
+  "id": "d1b3458b-01ed-469d-9e41-242e51134a39",
+  "restaurant_name": "Boll & Branch",
+  "restaurant_type": null,
+  "retail_category": "home_furniture",
+  "lead_analysis_json": {
+    "establishment_type_label": null,
+    "establishment_type": null,
+    "retail_category": "home_furniture"
+  },
+  "display_eligible": true,
+  "lead_kind": "retail"
+}
