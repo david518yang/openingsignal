@@ -70,7 +70,7 @@ export function CategoryPillRow({
 }) {
   if (layout === "picker") {
     return (
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <div className="flex items-baseline gap-2">
           <h3 className="text-sm font-semibold text-foreground">{title}</h3>
           {selected.length > 0 ? (
@@ -107,13 +107,13 @@ export function CategoryPillRow({
   const rows = layout === "rail" || singleRow ? [options] : splitIntoRows(options);
 
   return (
-    <div className={layout === "rail" ? "space-y-1" : "space-y-1.5"}>
+    <div className="space-y-1">
       <div className="flex items-baseline gap-2">
         <h3
           className={
             layout === "rail"
               ? "text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"
-              : "text-sm font-semibold text-foreground"
+              : "text-xs font-semibold text-foreground"
           }
         >
           {title}
@@ -129,9 +129,9 @@ export function CategoryPillRow({
         role="group"
         aria-label={title}
       >
-        <div className="flex w-max flex-col gap-1.5">
+        <div className="flex w-max flex-col gap-1">
           {rows.map((row, rowIndex) => (
-            <div key={rowIndex} className="flex gap-1.5">
+            <div key={rowIndex} className="flex gap-1">
               {row.map((option) => (
                 <CategoryPill
                   key={option.value}

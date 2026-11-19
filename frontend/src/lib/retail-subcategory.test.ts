@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { matchesRetailFilter, operatorLabel, retailSubcategory } from "@/lib/retail-subcategory";
+import {
+  matchesRetailFilter,
+  operatorLabel,
+  RETAIL_FILTER_GROUPS,
+  retailSubcategory,
+  retailSubcategoryLabel,
+} from "@/lib/retail-subcategory";
 
 // Labels copied from retail_leads_prod, 2026-11-18.
 const lead = (label: string, extra: Record<string, unknown> = {}) => ({
@@ -37,4 +43,32 @@ test("operator tag reads the supported operator profile", () => {
   const profile = { operator_scale: "regional_chain", ownership_model: "unknown", basis: "brand_registry" };
   assert.equal(operatorLabel({ lead_analysis_json: { operator_profile: profile } }), "Chain");
   assert.equal(operatorLabel({ lead_analysis_json: {} }), null);
+});
+
+test("gas, convenience, bottle shops and food markets share one Market group", () => {
+  assert.deepEqual(
+    RETAIL_FILTER_GROUPS.map((group) => group.title),
+    ["Market", "General Retail", "Services & Other"]
+  );
+  const market = RETAIL_FILTER_GROUPS[0].options.map((option) => option.value);
+  assert.deepEqual(market, [
+    "gas_station",
+    "convenience",
+    "liquor",
+    "international_grocery",
+    "butcher_seafood",
+    "candy",
+    "produce",
+    "specialty_food",
+    "grocery",
+  ]);
+  // Pills use short labels; the lead tag keeps the full one.
+  assert.equal(RETAIL_FILTER_GROUPS[0].options[0].label, "Gas station");
+  assert.equal(retailSubcategoryLabel("gas_station"), "Gas station / truck stop");
+});
+
+test("every retail filter pill has an emoji", () => {
+  for (const group of RETAIL_FILTER_GROUPS) {
+    for (const option of group.options) assert.ok(option.emoji, `${option.value} has no emoji`);
+  }
 });

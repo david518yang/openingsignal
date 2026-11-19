@@ -11,70 +11,65 @@
 import { isRetailDisplay, isRetailLead } from "@/lib/lead-kind";
 import { classifyOperator, OPERATOR_FILTER_OPTIONS, type CategoryOption } from "@/lib/lead-category-filters";
 
-type Rule = { value: string; label: string; re: RegExp };
+type Rule = { value: string; label: string; re: RegExp; short?: string };
 
 export type RetailGroup = { title: string; options: CategoryOption[] };
 
-const R = (value: string, label: string, re: RegExp): Rule => ({ value, label, re });
+/** `short` is the filter-pill label; tags keep the full `label`. */
+const R = (value: string, label: string, re: RegExp, short?: string): Rule => ({ value, label, re, short });
 
 const GROUPS: Array<{ title: string; rules: Rule[] }> = [
   {
-    title: "Convenience Store",
+    // Gas, convenience, bottle shops and food markets are one Market group
+    // (David, 2026-11-18). Rule order is match precedence; keep it.
+    title: "Market",
     rules: [
-      R("gas_station", "Gas station / truck stop", /\b(gas(oline)? station|fuel|truck[- ]?stop|travel (center|plaza)|chevron|shell|arco)\b/),
-      R("convenience", "Convenience store", /\b(convenience|c-store|mini[- ]?mart|minimart|food mart|kwik|quick stop|corner store|bodega)\b/),
-    ],
-  },
-  {
-    title: "Bottle Shop",
-    rules: [R("liquor", "Liquor / beer / wine", /\b(liquor|bottle shop|wine (shop|store|&|and)|wines?\b(?! bar)|spirits|beer (&|and) wine|off[- ]sale|package store|bevmo)\b/)],
-  },
-  {
-    title: "Grocery / Specialty Food",
-    rules: [
-      R("international_grocery", "International grocery", /\b(asian|latin[oa]?|mexican|korean|japanese|chinese|indian|halal|international|mediterranean|persian|african|caribbean|filipino|vietnamese|european|carniceria|tienda|h mart|mercado)\b.*\b(market|grocery|grocer|mart|supermarket|goods)\b|\b(mercado|carniceria|tienda|h mart)\b/),
-      R("butcher_seafood", "Butcher / seafood", /\b(butcher|meat market|meats?\b|seafood market|fish market|poultry|carniceria)\b/),
-      R("candy", "Candy / chocolate", /\b(candy|chocolat\w*|confection\w*|sweets|pick[- ]and[- ]mix)\b/),
-      R("produce", "Produce / farmers market", /\b(produce|farmers?'? market|fruit|farm stand)\b/),
-      R("specialty_food", "Specialty food", /\b(specialty food|gourmet|cheese|olive oil|spice|tea shop|provisions|deli)\b/),
-      R("grocery", "Grocery", /\b(grocery|groceries|grocer|supermarket|market|food store)\b/),
+      R("gas_station", "Gas station / truck stop", /\b(gas(oline)? station|fuel|truck[- ]?stop|travel (center|plaza)|chevron|shell|arco)\b/, "Gas station"),
+      R("convenience", "Convenience store", /\b(convenience|c-store|mini[- ]?mart|minimart|food mart|kwik|quick stop|corner store|bodega)\b/, "Convenience"),
+      R("liquor", "Liquor / beer / wine", /\b(liquor|bottle shop|wine (shop|store|&|and)|wines?\b(?! bar)|spirits|beer (&|and) wine|off[- ]sale|package store|bevmo)\b/, "Liquor & wine"),
+      R("international_grocery", "International grocery", /\b(asian|latin[oa]?|mexican|korean|japanese|chinese|indian|halal|international|mediterranean|persian|african|caribbean|filipino|vietnamese|european|carniceria|tienda|h mart|mercado)\b.*\b(market|grocery|grocer|mart|supermarket|goods)\b|\b(mercado|carniceria|tienda|h mart)\b/, "International"),
+      R("butcher_seafood", "Butcher / seafood", /\b(butcher|meat market|meats?\b|seafood market|fish market|poultry|carniceria)\b/, "Butcher & seafood"),
+      R("candy", "Candy / chocolate", /\b(candy|chocolat\w*|confection\w*|sweets|pick[- ]and[- ]mix)\b/, "Candy"),
+      R("produce", "Produce / farmers market", /\b(produce|farmers?'? market|fruit|farm stand)\b/, "Produce"),
+      R("specialty_food", "Specialty food", /\b(specialty food|gourmet|cheese|olive oil|spice|tea shop|provisions|deli)\b/, "Specialty food"),
+      R("grocery", "Grocery", /\b(grocery|groceries|grocer|supermarket|market|food store)\b/, "Grocery"),
     ],
   },
   {
     title: "General Retail",
     rules: [
-      R("jewelry_luggage", "Jewelry / luggage", /\b(jewel\w*|diamonds?|watch(es)?|luggage|handbags?)\b/),
+      R("jewelry_luggage", "Jewelry / luggage", /\b(jewel\w*|diamonds?|watch(es)?|luggage|handbags?)\b/, "Jewelry"),
       R("shoes", "Shoes", /\b(shoes?|footwear|sneakers?|sandals?|boots)\b/),
       R("clothing", "Clothing", /\b(apparel|cloth\w*|fashion|boutique|wear|streetwear|vintage|formalwear|bridal|denim|lingerie|thrift)\b/),
-      R("beauty", "Beauty / cosmetics", /\b(beauty supply|beauty (store|retail|products)|cosmetic\w*|makeup|perfume\w*|fragrance|skin ?care (products|store|retail))\b/),
-      R("cards_games", "Trading cards / video games", /\b(trading cards?|cards and collectibles|tcg|collectibles|video games?|gaming|game store|pok[eé]mon)\b/),
-      R("gifts_toys", "Gifts / toys / hobby", /\b(gifts?|toys?|hobby|novelty|candles?|souvenir|party supply|pop culture|stationery|crafts?)\b/),
-      R("florist", "Florist / garden", /\b(florist|flowers?|floral|garden|nursery|plants?)\b/),
+      R("beauty", "Beauty / cosmetics", /\b(beauty supply|beauty (store|retail|products)|cosmetic\w*|makeup|perfume\w*|fragrance|skin ?care (products|store|retail))\b/, "Beauty"),
+      R("cards_games", "Trading cards / video games", /\b(trading cards?|cards and collectibles|tcg|collectibles|video games?|gaming|game store|pok[eé]mon)\b/, "Cards & games"),
+      R("gifts_toys", "Gifts / toys / hobby", /\b(gifts?|toys?|hobby|novelty|candles?|souvenir|party supply|pop culture|stationery|crafts?)\b/, "Gifts & toys"),
+      R("florist", "Florist / garden", /\b(florist|flowers?|floral|garden|nursery|plants?)\b/, "Florist"),
       R("pet", "Pet", /\b(pets?|dog|cat|puppy|pups|canine|feline|grooming|feed (&|and) pets?)\b/),
       R("sporting", "Sporting goods", /\b(sporting goods|sports? (store|shop|equipment)|bicycles?|bikes?|cyclery|golf (equipment|shop|store)|outdoor (gear|store)|running company|gear)\b/),
-      R("books_office", "Books / office", /\b(books?|bookshop|bookstore|office supply|stationer)\b/),
+      R("books_office", "Books / office", /\b(books?|bookshop|bookstore|office supply|stationer)\b/, "Books"),
       R("art_supply", "Art supply", /\b(art supply|art supplies)\b/),
       R("fabric", "Fabric", /\b(fabric|quilt\w*|sewing|yarn)\b/),
       R("electronics", "Electronics", /\b(electronics?|wireless|cell ?phones?|computers?|gaming pc|tech store)\b/),
       R("home_decor", "Home decor", /\b(home d[eé]cor|decor|home goods|housewares|kitchen goods|bedding|linens?|antiques?|rugs?)\b/),
-      R("auto", "Auto parts / tires / car wash", /\b(auto parts|tires?|car wash|auto (repair|service|body)|automotive)\b/),
+      R("auto", "Auto parts / tires / car wash", /\b(auto parts|tires?|car wash|auto (repair|service|body)|automotive)\b/, "Auto"),
       R("marine", "Marine", /\b(marine|boats?|tackle|bait)\b/),
-      R("hardware", "Hardware / paint", /\b(hardware|paint store|paint supply|locksmith)\b/),
+      R("hardware", "Hardware / paint", /\b(hardware|paint store|paint supply|locksmith)\b/, "Hardware"),
       R("music", "Music", /\b(music (store|shop)|instruments?|guitars?|records? (store|shop)|vinyl)\b/),
-      R("general_merch", "General merchandise", /\b(general (store|merchandise)|department store|variety store|dollar (store|tree|general)|discount (store|retail)|off-price|bin store)\b/),
+      R("general_merch", "General merchandise", /\b(general (store|merchandise)|department store|variety store|dollar (store|tree|general)|discount (store|retail)|off-price|bin store)\b/, "General merch"),
     ],
   },
   {
     // Storefronts outside the Toast retail table, so every lead still has one category.
     title: "Services & Other",
     rules: [
-      R("salon_spa", "Salon / spa", /\b(salon|nails?|lash\w*|brows?|barber\w*|hair|spa|med ?spa|aesthetic\w*|wax\w*|massage|tanning|beauty|skin ?care|skin)\b/),
-      R("fitness", "Fitness studio / gym", /\b(fitness|gym|pilates|yoga|barre|crossfit|boxing|cycling studio|training (facility|studio|club)|athletic club|athletics|lagree|bootcamp)\b/),
-      R("recreation", "Entertainment / recreation", /\b(entertainment|arcade|escape room|pickleball|golf|cinema|theater|theatre|bowling|trampoline|playground|playhouse|claw|vr|virtual reality|sim racing|paint(ing)? studio|pottery studio|recreation)\b/),
-      R("medical", "Medical / wellness", /\b(clinic|medical|dental|dentist|therapy|chiropract\w*|urgent care|emergency|er|pediatric|dermatology|orthopedic|physicians?|health ?care|wellness|pharmacy|optometr\w*|vet(erinary)?|psych\w*|spine|gastro\w*)\b/),
-      R("cannabis", "Cannabis dispensary", /\b(cannabis|dispensary|marijuana)\b/),
-      R("classes", "Classes / education", /\b(martial arts?|taekwondo|karate|jiu[- ]?jitsu|dance|ballet|cheer|music lessons|tutoring|academy|school|ninja)\b/),
-      R("other", "Other retail", /(?!)/),
+      R("salon_spa", "Salon / spa", /\b(salon|nails?|lash\w*|brows?|barber\w*|hair|spa|med ?spa|aesthetic\w*|wax\w*|massage|tanning|beauty|skin ?care|skin)\b/, "Salon & spa"),
+      R("fitness", "Fitness studio / gym", /\b(fitness|gym|pilates|yoga|barre|crossfit|boxing|cycling studio|training (facility|studio|club)|athletic club|athletics|lagree|bootcamp)\b/, "Fitness"),
+      R("recreation", "Entertainment / recreation", /\b(entertainment|arcade|escape room|pickleball|golf|cinema|theater|theatre|bowling|trampoline|playground|playhouse|claw|vr|virtual reality|sim racing|paint(ing)? studio|pottery studio|recreation)\b/, "Recreation"),
+      R("medical", "Medical / wellness", /\b(clinic|medical|dental|dentist|therapy|chiropract\w*|urgent care|emergency|er|pediatric|dermatology|orthopedic|physicians?|health ?care|wellness|pharmacy|optometr\w*|vet(erinary)?|psych\w*|spine|gastro\w*)\b/, "Medical"),
+      R("cannabis", "Cannabis dispensary", /\b(cannabis|dispensary|marijuana)\b/, "Cannabis"),
+      R("classes", "Classes / education", /\b(martial arts?|taekwondo|karate|jiu[- ]?jitsu|dance|ballet|cheer|music lessons|tutoring|academy|school|ninja)\b/, "Classes"),
+      R("other", "Other retail", /(?!)/, "Other"),
     ],
   },
 ];
@@ -111,9 +106,48 @@ const CATEGORY_FALLBACK: Record<string, string> = {
   general_merchandise: "general_merch",
 };
 
+/** Pill emoji per subcategory, in the style of the Concept and Operator pills. */
+const EMOJI: Record<string, string> = {
+  gas_station: "⛽",
+  convenience: "🏪",
+  liquor: "🍷",
+  international_grocery: "🌏",
+  butcher_seafood: "🥩",
+  candy: "🍬",
+  produce: "🥕",
+  specialty_food: "🧀",
+  grocery: "🛒",
+  jewelry_luggage: "💍",
+  shoes: "👟",
+  clothing: "👕",
+  beauty: "💄",
+  cards_games: "🎮",
+  gifts_toys: "🎁",
+  florist: "💐",
+  pet: "🐾",
+  sporting: "🚲",
+  books_office: "📚",
+  art_supply: "🎨",
+  fabric: "🧵",
+  electronics: "📱",
+  home_decor: "🛋️",
+  auto: "🚗",
+  marine: "⚓",
+  hardware: "🔨",
+  music: "🎸",
+  general_merch: "🛍️",
+  salon_spa: "💅",
+  fitness: "🏋️",
+  recreation: "🎳",
+  medical: "🩺",
+  cannabis: "🌿",
+  classes: "🎓",
+  other: "🏬",
+};
+
 export const RETAIL_FILTER_GROUPS: RetailGroup[] = GROUPS.map((group) => ({
   title: group.title,
-  options: group.rules.map(({ value, label }) => ({ value, label, emoji: "" })),
+  options: group.rules.map(({ value, label, short }) => ({ value, label: short ?? label, emoji: EMOJI[value] ?? "" })),
 }));
 
 const VALUES = new Set(GROUPS.flatMap((group) => group.rules.map((rule) => rule.value)));
