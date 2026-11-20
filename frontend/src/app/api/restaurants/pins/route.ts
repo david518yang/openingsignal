@@ -57,6 +57,7 @@ function normalizePinRow(row: any) {
     restaurant_type: row.restaurant_type ?? row.concept_type ?? null,
     retail_category: row.retail_category ?? null,
     lead_analysis_json: row.lead_analysis_json ?? null,
+    category_keys: Array.isArray(row.category_keys) ? row.category_keys : null,
     address: computedAddress,
     zip_code: row.zip_code || zip || null,
     city: row.city ?? city ?? null,

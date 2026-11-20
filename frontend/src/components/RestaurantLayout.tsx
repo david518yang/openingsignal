@@ -80,7 +80,7 @@ import {
 import { SearchBar } from "@/components/shared/SearchBar";
 import { FilterChip } from "@/components/shared/FilterChip";
 import { UserMenu } from "@/components/shared/UserMenu";
-import { matchesCategoryFilters } from "@/lib/lead-category-filters";
+import { matchesCategoryFilters, matchesCategoryKeys } from "@/lib/lead-category-filters";
 import { isRetailLead } from "@/lib/lead-kind";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
@@ -1602,11 +1602,29 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     ? pins.filter((pin) => !isResidentialLead(pin))
     : pins;
 
-  // Sync map pins with filtered restaurant list when client-side filters are active
+  // Category pills judge each pin on its own `category_keys` (the list's
+  // predicate, computed server-side), like the residential filter above. The
+  // list is paginated and the pins are not, so intersecting with the loaded
+  // list would drop every matching lead past the first page from the map.
+  const pinsJudgedOnOwnCategory =
+    hasCategoryFilters && zoningFilteredPins.every((pin) => Array.isArray(pin.category_keys));
+  const categoryFilteredPins = pinsJudgedOnOwnCategory
+    ? zoningFilteredPins.filter(
+        (pin) =>
+          matchesCategoryKeys(
+            pin.category_keys ?? [],
+            conceptFilter,
+            cuisineFilter,
+            selectedFilters.operator
+          ) && matchesRetailFilter(pin, retailFilter)
+      )
+    : zoningFilteredPins;
+
+  // Other client-side filters still sync map pins with the filtered list.
   const hasActiveClientFilters =
     searchTerm ||
     hasActiveQuickFilters ||
-    hasCategoryFilters ||
+    (hasCategoryFilters && !pinsJudgedOnOwnCategory) ||
     showRecentlyAdded ||
     sortBy === "opening_soonest" ||
     sortBy === "added_this_week";
@@ -1615,9 +1633,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         const filteredIds = new Set(
           filteredRestaurants.map((r) => String(r.id))
         );
-        return zoningFilteredPins.filter((p) => filteredIds.has(String(p.id)));
+        return categoryFilteredPins.filter((p) => filteredIds.has(String(p.id)));
       })()
-    : zoningFilteredPins;
+    : categoryFilteredPins;
 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {

@@ -27,6 +27,7 @@
  */
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import {
+  FOOD_PIN_CATEGORY_PROJECTION,
   PIN_JSON_PROJECTIONS,
   RETAIL_PIN_CATEGORY_PROJECTION,
   projectedJsonSelect,
@@ -35,7 +36,7 @@ import {
 } from "@/lib/restaurant-db";
 import { createPinRowCache } from "@/lib/pin-row-cache";
 import { collectPinPages, collectPinPagesByIdRange } from "@/lib/pin-pagination";
-import { boundedPinZipScope, type PinRow } from "@/lib/restaurant-pins-filters";
+import { boundedPinZipScope, withCategoryKeys, type PinRow } from "@/lib/restaurant-pins-filters";
 
 export {
   filterRowsByCategory,
@@ -63,7 +64,7 @@ export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
  *  `latitude`/`longitude`; do not select a `lat`/`lng` column.
  *  `latest_official_filing_date` is food-only. */
 export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, tags`;
-export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date`;
+export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date, ${projectedJsonSelect(FOOD_PIN_CATEGORY_PROJECTION)}`;
 export const RETAIL_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, retail_category, ${projectedJsonSelect(RETAIL_PIN_CATEGORY_PROJECTION)}`;
 type PinReadContext = { accessToken: string; zips: string[] };
 
@@ -104,9 +105,13 @@ async function fetchEligibleRowsFrom(
   const rows = context.zips.length
     ? await collectPinPages(fetchPage)
     : await collectPinPagesByIdRange(fetchPage);
-  return rows.map((row) => reassembleProjectedJson(row, table === "retail_leads_prod"
-    ? [...PIN_JSON_PROJECTIONS, RETAIL_PIN_CATEGORY_PROJECTION]
-    : PIN_JSON_PROJECTIONS));
+  const retail = table === "retail_leads_prod";
+  const projections = [
+    ...PIN_JSON_PROJECTIONS,
+    retail ? RETAIL_PIN_CATEGORY_PROJECTION : FOOD_PIN_CATEGORY_PROJECTION,
+  ];
+  // Classify once per cache fill; routes then filter on `category_keys`.
+  return rows.map((row) => withCategoryKeys(reassembleProjectedJson(row, projections), retail));
 }
 
 const cache = createPinRowCache<PinReadContext>((table, context) => fetchEligibleRowsFrom(
