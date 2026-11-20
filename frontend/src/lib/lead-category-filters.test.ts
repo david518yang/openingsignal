@@ -319,3 +319,47 @@ describe("operator pills", () => {
     assert.equal(classifyOperator({tags: ["scale:independent", "scale:franchise"]}), null);
   });
 });
+
+describe("filter contract: visible leads each reach a pill (nov20c C3)", () => {
+  it("puts bakery, dessert and ice cream shops under Cafe", () => {
+    for (const type of ["bakery", "dessert", "ice_cream"]) {
+      assert.equal(matchesCategoryFilters({ restaurant_type: type }, ["cafe"], []), true, type);
+    }
+    assert.equal(
+      matchesCategoryFilters({ restaurant_type: null, lead_analysis_json: { establishment_type: "bakery" } }, ["cafe"], []),
+      true
+    );
+    assert.equal(matchesCategoryFilters({ restaurant_type: null, tags: ["concept:ice-cream"] }, ["cafe"], []), true);
+  });
+
+  it("puts an analyzer bar with no restaurant_type under Bar", () => {
+    assert.equal(
+      matchesCategoryFilters({ restaurant_type: null, lead_analysis_json: { establishment_type: "bar" } }, ["bar"], []),
+      true
+    );
+    // A stored wine bar type still wins over the analyzer's bar.
+    assert.equal(
+      matchesCategoryFilters({ restaurant_type: "wine_bar", lead_analysis_json: { establishment_type: "bar" } }, ["bar"], []),
+      false
+    );
+  });
+
+  it("puts delis, prepared food and ghost kitchens under Restaurant", () => {
+    for (const type of ["deli", "prepared_food", "ghost_kitchen"]) {
+      assert.equal(matchesCategoryFilters({ restaurant_type: type }, ["restaurant"], []), true, type);
+      assert.equal(matchesCategoryFilters({ restaurant_type: type }, ["cafe"], []), false, type);
+    }
+  });
+
+  it("reads scale_scope single_location as Independent", () => {
+    assert.equal(classifyOperator({ lead_analysis_json: { scale_scope: "single_location" } }), "independent");
+  });
+});
+
+describe("snack bar vs restaurant (nov20c C3)", () => {
+  it("keeps a restaurant with a dessert concept tag under Restaurant", () => {
+    const lead = { restaurant_type: "restaurant", tags: ["concept:dessert"], lead_analysis_json: { establishment_type: "bakery" } };
+    assert.equal(matchesCategoryFilters(lead, ["restaurant"], []), true);
+    assert.equal(matchesCategoryFilters(lead, ["cafe"], []), false);
+  });
+});
