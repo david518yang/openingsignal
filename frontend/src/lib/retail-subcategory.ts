@@ -156,10 +156,14 @@ export const RETAIL_FILTER_GROUPS: RetailGroup[] = GROUPS.map((group) => ({
 const VALUES = new Set(GROUPS.flatMap((group) => group.rules.map((rule) => rule.value)));
 const LABELS = new Map(RULES.map((rule) => [rule.value, rule.label]));
 
+// Every value the retail analyzer may store in retail_subcategory (backend SUBCATEGORY_DEFINITIONS).
+const KNOWN = new Set([...RULES.map((rule) => rule.value), "other"]);
+
 type RetailLead = {
   restaurant_name?: string | null;
   restaurant_type?: string | null;
   retail_category?: unknown;
+  retail_subcategory?: unknown;
   lead_analysis_json?: object | null;
 };
 
@@ -177,6 +181,11 @@ const clean = (value: unknown) =>
 
 export function retailSubcategory(lead: RetailLead): string {
   const analysis = (lead.lead_analysis_json ?? {}) as Record<string, unknown>;
+  // The retail analysis picks the subcategory from evidence; the keyword rules below only fill a null.
+  const stored = [lead.retail_subcategory, analysis.retail_subcategory].find(
+    (value): value is string => typeof value === "string" && KNOWN.has(value),
+  );
+  if (stored) return stored;
   for (const text of [
     clean(analysis.establishment_type_label) || clean(analysis.establishment_type),
     clean(lead.restaurant_type),

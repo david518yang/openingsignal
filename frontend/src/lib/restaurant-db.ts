@@ -160,6 +160,7 @@ export const LIST_LEAD_ANALYSIS_KEYS = [
   "scale_scope",
   "operator_profile",
   "retail_category",
+  "retail_subcategory",
   "instagram",
   "facebook",
   "yelp",
@@ -232,7 +233,7 @@ export const PIN_JSON_PROJECTIONS: readonly JsonProjection[] = [
  * Keep this projection off the much larger food scan. */
 export const RETAIL_PIN_CATEGORY_PROJECTION: JsonProjection = {
   column: "lead_analysis_json",
-  paths: keyPaths(["establishment_type_label", "establishment_type", "retail_category"]),
+  paths: keyPaths(["establishment_type_label", "establishment_type", "retail_category", "retail_subcategory"]),
 };
 
 const PROJECTED_LIST_COLUMNS = new Set(LIST_JSON_PROJECTIONS.map((p) => p.column));
