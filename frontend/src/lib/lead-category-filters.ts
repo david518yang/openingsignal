@@ -24,7 +24,12 @@ export const TYPE_FILTER_OPTIONS: CategoryOption[] = [
     emoji: "🍴",
     hint: "Only when analysis or type says full-service, fine dining, or casual dining",
   },
-  { value: "cafe", label: "Cafe", emoji: "☕" },
+  {
+    value: "cafe",
+    label: "Cafe",
+    emoji: "☕",
+    hint: "Coffee, tea, juice, bakery, dessert and ice cream shops",
+  },
   { value: "bar", label: "Bar", emoji: "🍸" },
   { value: "club", label: "Club", emoji: "🪩" },
   { value: "wine_bar", label: "Wine Bar", emoji: "🍷" },
@@ -171,6 +176,11 @@ const WINE_BAR_LABEL = /\bwine[\s-]?bar\b/i;
 const CLUB_LABEL = /\b(night[\s-]?club|dance[\s-]?club)\b/i;
 const CAFE_LABEL = /\b(coffee shop|coffeehouse|caf[eé]|tea house|tea shop|juice bar|acai|smoothie bar)\b/i;
 const CAFE_FALSE = /\bcafeteria\b/i;
+// Bakery, dessert, ice cream and donut shops are snack bars (NAICS 722515),
+// the same group as coffee and juice, so they share the Cafe pill. A lead
+// typed as a restaurant stays a restaurant even with a dessert menu focus.
+const SNACK_BAR_TYPES = new Set(["bakery", "dessert", "ice cream", "donut", "donut shop"]);
+const SNACK_BAR_TAGS = ["concept:bakery", "concept:dessert", "concept:ice-cream", "concept:donut"];
 const FOOD_TRUCK_TYPE = /\b(food[\s_-]?truck|mobile[\s_-]?food)\b/i;
 
 type LeadForCategory = {
@@ -290,7 +300,14 @@ function operatorFromScope(value: unknown): "independent" | "local_expansion" | 
   if (scope === "franchise" || scope === "franchisee" || scope === "franchise_expansion") return "franchise";
   if (CHAIN_SCOPES.has(scope)) return "chain";
   if (EXPANSION_SCOPES.has(scope)) return "local_expansion";
-  if (scope === "independent" || scope === "independent_operator" || scope === "first_location") return "independent";
+  if (
+    scope === "independent" ||
+    scope === "independent_operator" ||
+    scope === "first_location" ||
+    scope === "single_location"
+  ) {
+    return "independent";
+  }
   return null;
 }
 
@@ -420,9 +437,17 @@ function conceptSignals(restaurant: LeadForCategory) {
     establishment === "cafe" ||
     establishment === "coffee shop" ||
     establishment === "juice bar" ||
+    ((SNACK_BAR_TYPES.has(type) ||
+      SNACK_BAR_TYPES.has(establishment) ||
+      hasAnyTag(tags, SNACK_BAR_TAGS)) &&
+      !isGenericRestaurantType(type, establishment)) ||
     hasAnyTag(tags, TYPE_TAGS.cafe) ||
     (CAFE_LABEL.test(label) && !CAFE_FALSE.test(label));
-  const isBar = (type === "bar" || type === "bar lounge") && !isWineBar && !isClub;
+  // The analyzer's establishment_type counts when restaurant_type is empty.
+  const isBar =
+    (type === "bar" || type === "bar lounge" || (!type && establishment === "bar")) &&
+    !isWineBar &&
+    !isClub;
   const isBrewery = type === "brewery" || establishment === "brewery";
   const isFoodTruck =
     type === "food truck" ||
@@ -432,6 +457,8 @@ function conceptSignals(restaurant: LeadForCategory) {
   return { tags, type, label, isWineBar, isClub, isCafe, isBar, isBrewery, isFoodTruck, isCatering };
 }
 
+const GENERIC_RESTAURANT_FORMATS = new Set(["deli", "prepared food", "ghost kitchen"]);
+
 function isGenericRestaurantType(type: string, establishment: string): boolean {
   return (
     type === "restaurant" ||
@@ -439,6 +466,9 @@ function isGenericRestaurantType(type: string, establishment: string): boolean {
     type === "eating place" ||
     type.includes("eating places") ||
     type === "serv restaurant" ||
+    // Limited-service formats with no service style of their own.
+    GENERIC_RESTAURANT_FORMATS.has(type) ||
+    GENERIC_RESTAURANT_FORMATS.has(establishment) ||
     establishment === "restaurant"
   );
 }
