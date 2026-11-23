@@ -160,6 +160,7 @@ export const LIST_LEAD_ANALYSIS_KEYS = [
   "scale_scope",
   "operator_profile",
   "retail_category",
+  "retail_subcategory",
   "instagram",
   "facebook",
   "yelp",
@@ -248,7 +249,7 @@ export const FOOD_PIN_CATEGORY_PROJECTION: JsonProjection = {
 /** Retail map filtering needs the same identity labels as the card classifier. */
 export const RETAIL_PIN_CATEGORY_PROJECTION: JsonProjection = {
   column: "lead_analysis_json",
-  paths: keyPaths([...CATEGORY_ANALYSIS_KEYS, "retail_category"]),
+  paths: keyPaths([...CATEGORY_ANALYSIS_KEYS, "retail_category", "retail_subcategory"]),
 };
 
 const PROJECTED_LIST_COLUMNS = new Set(LIST_JSON_PROJECTIONS.map((p) => p.column));
