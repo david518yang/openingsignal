@@ -106,3 +106,17 @@ test("childcare and clinics remain visible while financial services stay exclude
   assert.equal(matchesRetailFilter(lead("Childcare center"), ["medical"]), false);
   assert.equal(matchesRetailFilter({ lead_kind: "food", restaurant_name: "Food Bank Cafe" }, []), true);
 });
+
+test("the analyzer's retail_subcategory wins over the keyword rules; unknown values fall back", () => {
+  const boutiqueGym = { restaurant_name: "Fred Fitness", lead_analysis_json: { establishment_type_label: "Boutique Fitness Gym" } };
+  assert.equal(retailSubcategory(boutiqueGym), "clothing"); // the keyword miss this fixes
+  assert.equal(retailSubcategory({ ...boutiqueGym, retail_subcategory: "fitness" }), "fitness");
+  assert.equal(
+    retailSubcategory({ ...boutiqueGym, lead_analysis_json: { ...boutiqueGym.lead_analysis_json, retail_subcategory: "fitness" } }),
+    "fitness",
+  );
+  assert.equal(retailSubcategory({ ...boutiqueGym, retail_subcategory: "financial" }), "financial");
+  assert.equal(retailSubcategory({ ...boutiqueGym, retail_subcategory: "other" }), "other");
+  assert.equal(retailSubcategory({ ...boutiqueGym, retail_subcategory: "boutique" }), "clothing");
+  assert.equal(retailSubcategory({ ...boutiqueGym, retail_subcategory: null }), "clothing");
+});
