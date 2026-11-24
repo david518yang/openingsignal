@@ -183,7 +183,7 @@ const SNACK_BAR_TYPES = new Set(["bakery", "dessert", "ice cream", "donut", "don
 const SNACK_BAR_TAGS = ["concept:bakery", "concept:dessert", "concept:ice-cream", "concept:donut"];
 const FOOD_TRUCK_TYPE = /\b(food[\s_-]?truck|mobile[\s_-]?food)\b/i;
 
-type LeadForCategory = {
+export type LeadForCategory = {
   restaurant_type?: string | null;
   tags?: string[] | null;
   lead_analysis_json?: {
@@ -570,6 +570,43 @@ export function matchesCategoryFilters(
   }
 
   return true;
+}
+
+/**
+ * The pills a lead matches, as compact keys: `type:<pill>`, `cuisine:<pill>`,
+ * `operator:<class>`. Built with the list's own predicate, so the map can
+ * filter every pin exactly like the list without shipping tags and analysis
+ * JSON to the browser. Pair with `matchesCategoryKeys`.
+ */
+export function categoryKeys(restaurant: LeadForCategory): string[] {
+  const keys: string[] = [];
+  for (const { value } of TYPE_FILTER_OPTIONS) {
+    if (matchesConceptPill(restaurant, value)) keys.push(`type:${value}`);
+  }
+  for (const { value } of CUISINE_FILTER_OPTIONS) {
+    if (matchesCategoryFilters(restaurant, [], [value])) keys.push(`cuisine:${value}`);
+  }
+  const operator = classifyOperator(restaurant);
+  if (operator) keys.push(`operator:${operator}`);
+  return keys;
+}
+
+/** `matchesCategoryFilters` over keys from `categoryKeys`: any pill within an
+ *  axis, every axis that has a selection. */
+export function matchesCategoryKeys(
+  keys: readonly string[],
+  conceptType: string[],
+  cuisine: string[],
+  operator: string[] = [],
+): boolean {
+  const set = new Set(keys);
+  const axis = (prefix: string, wanted: string[]) =>
+    !wanted.length || wanted.some((value) => set.has(`${prefix}:${value}`));
+  return (
+    axis("operator", sanitizeOperators(operator)) &&
+    axis("type", sanitizeConceptTypes(conceptType)) &&
+    axis("cuisine", sanitizeCuisines(cuisine))
+  );
 }
 
 export function applyCategoryFilters<

@@ -5,9 +5,9 @@
  * they can be unit-tested under node:test.
  */
 import {
-  conceptTypeTags,
-  conceptTypeValues,
-  cuisineStoredTagValues,
+  categoryKeys,
+  matchesCategoryKeys,
+  type LeadForCategory,
 } from "@/lib/lead-category-filters";
 
 export type PinRow = Record<string, unknown> & {
@@ -20,6 +20,8 @@ export type PinRow = Record<string, unknown> & {
   source_table?: "restaurants_prod" | "retail_leads_prod" | null;
   latest_official_filing_date?: string | null;
   signal_abc_license?: string | boolean | null;
+  /** Pills this lead matches; see `withCategoryKeys`. */
+  category_keys?: string[] | null;
 };
 
 /** Bound PostgREST URL size. Unusual or broad filters keep the complete scan
@@ -62,37 +64,36 @@ export function filterRowsByZip<T extends PinRow>(rows: T[], zips: string[]): T[
   });
 }
 
-function overlaps(tags: unknown, wanted: string[]): boolean {
-  if (!Array.isArray(tags) || !wanted.length) return false;
-  const set = new Set(tags.filter((t): t is string => typeof t === "string"));
-  return wanted.some((t) => set.has(t));
+/**
+ * Attach `category_keys` (the list predicate's answer for every pill) to a
+ * cached pin row. Food rows then drop the analysis fields read for it: no pin
+ * consumer needs them, and they would multiply the pins payload.
+ */
+export function withCategoryKeys<T extends PinRow>(row: T, keepAnalysis: boolean): T {
+  const category_keys = categoryKeys(row as LeadForCategory);
+  return keepAnalysis
+    ? { ...row, category_keys }
+    : { ...row, category_keys, lead_analysis_json: null };
 }
 
 /**
- * In-memory twin of `applyCategoryFilters` (lead-category-filters.ts), which
- * builds `restaurant_type IN (...)` / `tags && ARRAY[...]` clauses. Keep the
- * two in step: a pill that matches server-side must match here too.
+ * Type, cuisine and operator pills over pin rows, with the same predicate the
+ * list uses (`matchesCategoryFilters`). Rows without precomputed keys are
+ * classified on the spot.
  */
 export function filterRowsByCategory<T extends PinRow>(
   rows: T[],
   conceptType: string[],
-  cuisine: string[]
+  cuisine: string[],
+  operator: string[] = []
 ): T[] {
-  const typeTokens = conceptTypeValues(conceptType);
-  const typeTags = conceptTypeTags(conceptType);
-  const cuisineTags = cuisineStoredTagValues(cuisine);
-  if (!typeTokens.length && !typeTags.length && !cuisineTags.length) return rows;
-
-  const typeSet = new Set(typeTokens);
-  return rows.filter((row) => {
-    if (typeTokens.length) {
-      if (typeof row.restaurant_type !== "string" || !typeSet.has(row.restaurant_type)) {
-        return false;
-      }
-    } else if (typeTags.length && !overlaps(row.tags, typeTags)) {
-      return false;
-    }
-    if (cuisineTags.length && !overlaps(row.tags, cuisineTags)) return false;
-    return true;
-  });
+  if (!conceptType.length && !cuisine.length && !operator.length) return rows;
+  return rows.filter((row) =>
+    matchesCategoryKeys(
+      row.category_keys ?? categoryKeys(row as LeadForCategory),
+      conceptType,
+      cuisine,
+      operator
+    )
+  );
 }

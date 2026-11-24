@@ -328,6 +328,8 @@ export interface RestaurantPin {
   dba_name: string | null;
   llc_name: string | null;
   restaurant_type: string | null;
+  /** Type/cuisine/operator pills this lead matches (`categoryKeys`). */
+  category_keys?: string[] | null;
   address: string | null;
   zip_code: string | null;
   city: string | null;

@@ -1,7 +1,22 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { filterRowsByCategory, filterRowsByZip, sortNewestFirst, type PinRow } from "@/lib/restaurant-pins-filters";
+import {
+  filterRowsByCategory,
+  filterRowsByZip,
+  sortNewestFirst,
+  withCategoryKeys,
+  type PinRow,
+} from "@/lib/restaurant-pins-filters";
+import {
+  CUISINE_FILTER_OPTIONS,
+  OPERATOR_FILTER_OPTIONS,
+  TYPE_FILTER_OPTIONS,
+  categoryKeys,
+  matchesCategoryFilters,
+  matchesCategoryKeys,
+  type LeadForCategory,
+} from "@/lib/lead-category-filters";
 import { computeRecentlyAdded } from "@/lib/recently-added";
 import {
   PIN_CACHE_PAGE_SIZE,
@@ -96,6 +111,86 @@ describe("filterRowsByCategory", () => {
   test("cuisine matches namespaced and bare legacy tags", () => {
     assert.deepEqual(filterRowsByCategory(rows, [], ["italian"]).map((r) => r.id), ["fsr"]);
     assert.deepEqual(filterRowsByCategory(rows, [], ["mexican"]).map((r) => r.id), ["taco"]);
+  });
+  // C2 (2026-11-20): pins matched `restaurant_type` exactly, so leads the
+  // list shows under a pill had no pin.
+  const listOnly: PinRow[] = [
+    { id: "null-type", zip_code: null, restaurant_type: null, tags: [],
+      lead_analysis_json: { establishment_type: "restaurant", establishment_type_label: "Fast casual taqueria" } },
+    { id: "free-text", zip_code: null, restaurant_type: "Upscale Casual", tags: [] },
+    { id: "caps-bar", zip_code: null, restaurant_type: "Bar", tags: [] },
+    { id: "chain", zip_code: null, restaurant_type: "restaurant", tags: ["scale:national_chain"] },
+  ];
+
+  test("pins follow the list predicate for null, free-text and capitalised types", () => {
+    assert.deepEqual(filterRowsByCategory(listOnly, ["restaurant"], []).map((r) => r.id), ["null-type", "free-text", "chain"]);
+    assert.deepEqual(filterRowsByCategory(listOnly, ["qsr"], []).map((r) => r.id), ["null-type"]);
+    assert.deepEqual(filterRowsByCategory(listOnly, ["fsr"], []).map((r) => r.id), ["free-text"]);
+    assert.deepEqual(filterRowsByCategory(listOnly, ["bar"], []).map((r) => r.id), ["caps-bar"]);
+    assert.deepEqual(filterRowsByCategory(listOnly, [], [], ["chain"]).map((r) => r.id), ["chain"]);
+  });
+
+  test("precomputed category_keys answer the same as classifying on the spot", () => {
+    const keyed = [...rows, ...listOnly].map((r) => withCategoryKeys(r, true));
+    for (const pill of TYPE_FILTER_OPTIONS.map((o) => o.value)) {
+      assert.deepEqual(
+        filterRowsByCategory(keyed, [pill], []).map((r) => r.id),
+        filterRowsByCategory([...rows, ...listOnly], [pill], []).map((r) => r.id),
+        pill
+      );
+    }
+  });
+});
+
+describe("withCategoryKeys", () => {
+  const analysed: PinRow = {
+    id: "x", zip_code: null, restaurant_type: null, tags: ["cuisine:thai"],
+    lead_analysis_json: { establishment_type: "cafe" },
+  };
+
+  test("food rows keep keys and drop analysis; retail rows keep both", () => {
+    const food = withCategoryKeys(analysed, false);
+    assert.deepEqual(food.category_keys, ["type:cafe", "cuisine:thai"]);
+    assert.equal(food.lead_analysis_json, null);
+    assert.deepEqual(withCategoryKeys(analysed, true).lead_analysis_json, { establishment_type: "cafe" });
+  });
+});
+
+describe("matchesCategoryKeys", () => {
+  const leads: LeadForCategory[] = [
+    { restaurant_type: "full_service", tags: ["cuisine:italian", "scale:independent"] },
+    { restaurant_type: null, tags: ["concept:coffee", "mexican"] },
+    { restaurant_type: "Bar", tags: ["scale:national_chain"] },
+    { restaurant_type: "SERV - RESTAURANT", tags: [], lead_analysis_json: { establishment_type_label: "wine bar" } },
+    { restaurant_type: null, tags: [], lead_analysis_json: {
+      establishment_type: "restaurant", establishment_type_label: "Sushi restaurant",
+      operator_profile: { operator_scale: "second_location", basis: "web_research" } } },
+    { restaurant_type: "food truck", tags: ["cuisine:korean"], lead_analysis_json: { scale_scope: "single_location" } },
+  ];
+  const types = TYPE_FILTER_OPTIONS.map((o) => o.value);
+  const cuisines = CUISINE_FILTER_OPTIONS.map((o) => o.value);
+  const operators = OPERATOR_FILTER_OPTIONS.map((o) => o.value);
+
+  test("equals matchesCategoryFilters for every single pill and mixed selections", () => {
+    const selections: [string[], string[], string[]][] = [
+      ...types.map((t): [string[], string[], string[]] => [[t], [], []]),
+      ...cuisines.map((c): [string[], string[], string[]] => [[], [c], []]),
+      ...operators.map((o): [string[], string[], string[]] => [[], [], [o]]),
+      [["restaurant", "cafe"], ["italian", "mexican"], []],
+      [["bar"], [], ["chain"]],
+      [["fsr"], ["japanese"], ["local_expansion", "independent"]],
+      [["not-a-pill"], [], []],
+    ];
+    for (const lead of leads) {
+      const keys = categoryKeys(lead);
+      for (const [t, c, o] of selections) {
+        assert.equal(
+          matchesCategoryKeys(keys, t, c, o),
+          matchesCategoryFilters(lead, t, c, o),
+          `${JSON.stringify(lead)} ${JSON.stringify([t, c, o])}`
+        );
+      }
+    }
   });
 });
 

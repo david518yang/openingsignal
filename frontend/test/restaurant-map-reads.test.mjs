@@ -108,7 +108,12 @@ test('default retail pins use the card classifier without collapsing to a loaded
     assert.equal(body.total, 4);
     assert.equal(body.pins.find(row => row.id === 'childcare').lead_analysis_json.establishment_type_label, 'Childcare center');
     assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
-    assert.ok(selections.filter(s => s.table === 'restaurants_prod').every(s => !s.columns.includes('lead_analysis_json__establishment_type_label')));
+    assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('lead_analysis_json__retail_subcategory')));
+    // Food pins read only the Type/Operator pill keys (#320), never retail keys or the whole object.
+    const foodSelects = selections.filter(s => s.table === 'restaurants_prod');
+    assert.ok(foodSelects.every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
+    assert.ok(foodSelects.every(s => !s.columns.includes('lead_analysis_json__retail_category')));
+    assert.ok(foodSelects.every(s => !/(^|, )lead_analysis_json(,|$)/.test(s.columns)));
   } finally {
     retail.splice(1);
     reset();
