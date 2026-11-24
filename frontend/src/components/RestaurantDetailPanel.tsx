@@ -10,6 +10,7 @@ import {
 import { PipelineStage } from "@/types/pipeline";
 import { collectAllPeople } from "./detail-panel/helpers";
 import CrmExportButton from "@/components/integrations/CrmExportButton";
+import FreshworksCsvButton from "@/components/integrations/FreshworksCsvButton";
 import { DetailPanelHeader } from "./detail-panel/DetailPanelHeader";
 import { AiAnalysisSection } from "./detail-panel/AiAnalysisSection";
 import { RestaurantTimeline } from "./RestaurantTimeline";
@@ -187,7 +188,12 @@ export function RestaurantDetailPanel({
           hydrationError={hydrationError}
           onRetryHydration={onRetryHydration}
           hasPhotoHero={hasPhotoHero}
-          extraAction={isOpen ? <CrmExportButton eligible={crmEligible} key={String(restaurant.id)} leadId={String(restaurant.id)} inline /> : undefined}
+          extraAction={isOpen ? (
+            <>
+              <CrmExportButton eligible={crmEligible} key={String(restaurant.id)} leadId={String(restaurant.id)} inline />
+              <FreshworksCsvButton eligible={crmEligible} key={`fw-${restaurant.id}`} leadId={String(restaurant.id)} />
+            </>
+          ) : undefined}
         />
 
         <ScrollArea

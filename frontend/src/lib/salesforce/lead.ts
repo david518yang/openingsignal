@@ -12,20 +12,26 @@ export async function canonicalLead(
     { ok: true; supabase: SupabaseClient } | { ok: false; response: Response }
   >,
   includeWebPresence = false,
+  extraColumns: readonly string[] = [],
 ) {
   if (!UUID.test(id)) throw new CrmError("not_found", "Lead not found.", 404);
   const access = await requireAccess(request);
   if (!access.ok) return { response: access.response };
-  const { data, error } = await access.supabase
+  const { data: row, error } = await access.supabase
     .from("restaurants_prod")
     .select(
-      "id,restaurant_name,business_entity_name,address,city,state,zip_code,operational_status,people,phone_numbers,emails,lead_analysis_json,instagram_handle,instagram_url",
+      [
+        "id,restaurant_name,business_entity_name,address,city,state,zip_code,operational_status,people,phone_numbers,emails,lead_analysis_json,instagram_handle,instagram_url",
+        ...extraColumns,
+      ].join(","),
     )
     .eq("id", id)
     .eq("display_eligible", true)
     .maybeSingle();
   if (error)
     throw new CrmError("lead_unavailable", "Could not load this lead.", 503);
+  // A built column list types as a parse error; the row is a plain record.
+  const data = row as unknown as Record<string, unknown> | null;
   if (!data) throw new CrmError("not_found", "Lead not found.", 404);
   if (includeWebPresence) {
     const { data: evidence, error: evidenceError } = await access.supabase
