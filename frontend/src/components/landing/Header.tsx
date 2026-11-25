@@ -96,6 +96,7 @@ export default function Header({
             <IndustriesDropdown />
             <Link
               href="/coverage"
+              prefetch={false}
               className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900 whitespace-nowrap"
             >
               Coverage
@@ -173,6 +174,7 @@ export default function Header({
               <IndustriesDropdown variant="inline" onNavigate={() => setMobileMenuOpen(false)} />
               <Link
                 href="/coverage"
+                prefetch={false}
                 className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
                 onClick={() => setMobileMenuOpen(false)}
               >
