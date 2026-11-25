@@ -2,6 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect, useRef, useState } from "react";
+import { readSharedProfile } from "@/lib/shared-profile-read";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -121,7 +122,8 @@ export default function MixpanelProvider() {
         return;
       }
       identifyUser(session.user.id, session.user.email ? { $email: session.user.email } : undefined);
-      void supabase.from("profiles").select("tier,subscription_status").eq("user_id", session.user.id).maybeSingle()
+      // Shared with the paid-status hook and the CRM check (one read per page start).
+      void readSharedProfile(supabase, session.user.id)
         .then(({ data }) => {
           if (!isMounted || latestIdentity !== session.user.id) return;
           if (isInternalUser(session.user.id, data?.tier)) {

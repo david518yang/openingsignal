@@ -11,6 +11,7 @@ import {
 import { isCrmCandidate } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { fetchCrmStatus } from "@/lib/crm-api";
+import { readSharedProfile } from "@/lib/shared-profile-read";
 
 const CrmEligibility = createContext(false);
 export const useCrmEligibility = () => useContext(CrmEligibility);
@@ -37,11 +38,8 @@ export function CrmSessionProvider({ children }: { children: ReactNode }) {
     const client = getSupabaseClient();
     if (!client) return;
     let cancelled = false;
-    void client
-      .from("profiles")
-      .select("tier, team_id")
-      .eq("user_id", userId)
-      .maybeSingle()
+    // Shared with the paid-status hook and Mixpanel (one read per page start).
+    void readSharedProfile(client, userId)
       .then(async ({ data, error }) => {
         if (cancelled) return;
         if (error || !isCrmCandidate(data)) {

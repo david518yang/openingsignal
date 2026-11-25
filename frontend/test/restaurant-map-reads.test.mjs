@@ -12,10 +12,14 @@ let allowed = true;
 let serviceCalls = 0;
 let foodTokens = [];
 let selections = [];
+// False until the zip5s migration runs; then `overlaps` errors like PostgREST.
+let zipIndexReady = true;
+let zipFilters = [];
 function client() {
   return { from(table) {
     let rows = table === 'restaurants_prod' ? [...food] : table === 'retail_leads_prod' ? [...retail] : [];
     let limit = Infinity;
+    let error = null;
     const query = {
       select(columns) { selections.push({ table, columns }); return query; },
       eq(key, value) { rows = rows.filter(row => row[key] === value); return query; },
@@ -26,12 +30,20 @@ function client() {
       or(expression) {
         const zips = expression.split(',').map(term => term.match(/zip_code\.like\.\*(\d{5})\*/)?.[1]);
         assert.ok(zips.every(Boolean));
+        zipFilters.push('like');
         rows = rows.filter(row => zips.some(zip => row.zip_code?.includes(zip)));
+        return query;
+      },
+      overlaps(key, values) {
+        assert.equal(key, 'zip5s');
+        zipFilters.push('index');
+        if (!zipIndexReady) error = { code: '42703', message: `column ${table}.zip5s does not exist` };
+        rows = rows.filter(row => values.some(zip => (row.zip_code ?? '').match(/(?<![0-9])[0-9]{5}/g)?.includes(zip)));
         return query;
       },
       order() { rows.sort((a, b) => a.id.localeCompare(b.id)); return query; },
       limit(value) { limit = value; return query; },
-      then(resolve) { return Promise.resolve({ data: rows.slice(0, limit), error: null }).then(resolve); },
+      then(resolve) { return Promise.resolve(error ? { data: null, error } : { data: rows.slice(0, limit), error: null }).then(resolve); },
     };
     return query;
   } };
@@ -48,7 +60,7 @@ mock.module('@/lib/server-plan-access', { namedExports: {
 const { GET: pins } = await import('../src/app/api/restaurants/pins/route.ts');
 const { GET: cards } = await import('../src/app/api/restaurants/route.ts');
 const { resetPinRowCache, getEligiblePinRows } = await import('../src/lib/restaurant-pins.ts');
-function reset() { resetPinRowCache(); allowed = true; serviceCalls = 0; foodTokens = []; selections = []; }
+function reset() { resetPinRowCache(); allowed = true; serviceCalls = 0; foodTokens = []; selections = []; zipIndexReady = true; zipFilters = []; }
 
 test('food pins and cards use verified user access; recent IDs include unmappable leads', async () => {
   reset();
@@ -65,6 +77,22 @@ test('food pins and cards use verified user access; recent IDs include unmappabl
   assert.ok(foodTokens.length > 0);
   assert.ok(foodTokens.every(token => token === 'verified-user-session'));
   assert.ok(selections.filter(s => s.table === 'restaurants_prod').every(s => s.columns.includes('opening_estimate_json:pin_estimate')));
+});
+
+test('territory reads use the zip5s index, and fall back to LIKE before the migration', async () => {
+  reset();
+  let response = await pins(new NextRequest('https://example.test/api/restaurants/pins?zip_code=90001'));
+  assert.equal((await response.json()).pins.length, 1);
+  assert.deepEqual([...new Set(zipFilters)], ['index']);
+
+  reset();
+  zipIndexReady = false;
+  response = await pins(new NextRequest('https://example.test/api/restaurants/pins?zip_code=90001'));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).pins.length, 1);
+  assert.deepEqual(zipFilters.slice(0, 2), ['index', 'like']);
+  // The missing field is remembered: later pages go straight to LIKE.
+  assert.ok(zipFilters.slice(1).every(kind => kind === 'like'));
 });
 
 test('retail still requires its separate privileged read', async () => {

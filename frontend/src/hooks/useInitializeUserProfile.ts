@@ -25,6 +25,21 @@ import {
  *     return <div>...</div>;
  *   }
  */
+// The hook asks once per user per page load. It used to run twice on every
+// load: once from getSession and once from the auth listener's first event,
+// each time calling oauth-guard and init-profile. Explicit callers (sign-up,
+// auth callback, checkout) still call initializeUserProfile directly.
+const initializedThisLoad = new Set<string>();
+function initializeUserProfileOnce(
+  userId: string,
+  email: string | undefined,
+  accessToken: string
+) {
+  if (initializedThisLoad.has(userId)) return;
+  initializedThisLoad.add(userId);
+  void initializeUserProfile(userId, email, accessToken);
+}
+
 export function useInitializeUserProfile() {
   useEffect(() => {
     const initializeProfile = async () => {
@@ -43,7 +58,7 @@ export function useInitializeUserProfile() {
       const email = session.user.email;
 
       // Root `/?code=` landings mint a session here, not on /auth/callback.
-      initializeUserProfile(userId, email, session.access_token);
+      initializeUserProfileOnce(userId, email, session.access_token);
     };
 
     initializeProfile();
@@ -57,7 +72,7 @@ export function useInitializeUserProfile() {
     } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (event === "SIGNED_IN" && session) {
-          initializeUserProfile(
+          initializeUserProfileOnce(
             session.user.id,
             session.user.email,
             session.access_token

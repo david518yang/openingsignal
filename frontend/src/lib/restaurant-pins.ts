@@ -68,6 +68,13 @@ export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filin
 export const RETAIL_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, retail_category, ${projectedJsonSelect(RETAIL_PIN_CATEGORY_PROJECTION)}`;
 type PinReadContext = { accessToken: string; zips: string[] };
 
+// Tables whose database lacks the `zip5s` field; checked once per instance.
+const zipIndexMissing = new Set<string>();
+
+function isMissingZipIndex(error: { code?: string; message?: string }): boolean {
+  return /zip5s/.test(error.message ?? "") || error.code === "42703" || error.code === "42883";
+}
+
 async function fetchEligibleRowsFrom(
   table: "restaurants_prod" | "retail_leads_prod",
   select: string,
@@ -83,7 +90,7 @@ async function fetchEligibleRowsFrom(
     afterId: string | null,
     limit: number,
     range: { gte: string | null; lt: string | null } = { gte: null, lt: null },
-  ) => {
+  ): Promise<PinRow[]> => {
     let query = supabase
       .from(table)
       .select(select)
@@ -93,12 +100,22 @@ async function fetchEligibleRowsFrom(
     if (afterId !== null) query = query.gt("id", afterId);
     else if (range.gte !== null) query = query.gte("id", range.gte);
     if (range.lt !== null) query = query.lt("id", range.lt);
-    if (context.zips.length) {
+    const useZipIndex = context.zips.length > 0 && !zipIndexMissing.has(table);
+    if (useZipIndex) {
+      // `zip5s` is a computed field over a GIN index (migration
+      // 20261125120000_lead_zip_index.sql): reads only the territory's rows.
+      query = query.overlaps("zip5s", context.zips);
+    } else if (context.zips.length) {
       // Same substring rule as filterRowsByZip, including comma-separated and
       // ZIP+4 values. No count or created_at sort: only matching JSON is read.
       query = query.or(context.zips.map(zip => `zip_code.like.*${zip}*`).join(","));
     }
     const { data, error } = await query;
+    if (error && useZipIndex && isMissingZipIndex(error)) {
+      // The migration has not run on this database yet: use the LIKE filter.
+      zipIndexMissing.add(table);
+      return fetchPage(afterId, limit, range);
+    }
     if (error) throw error;
     return (data ?? []) as unknown as PinRow[];
   };
@@ -130,4 +147,5 @@ export async function getEligiblePinRows(accessToken: string, now = Date.now(), 
 /** Test seam. */
 export function resetPinRowCache(): void {
   cache.reset();
+  zipIndexMissing.clear();
 }
