@@ -35,7 +35,7 @@ function ExportButtonContent({
       <CrmLogo
         provider={provider}
         className={
-          provider === "hubspot" ? "h-4 w-4" : provider ? "!h-auto !w-5" : "h-4 w-4"
+          provider === "salesforce" ? "!h-auto !w-5" : "h-4 w-4"
         }
       />
       <span className="relative inline-flex items-center justify-center">
@@ -159,7 +159,7 @@ export function CrmExportView({
           >
             <CrmLogo
               provider={active}
-              className={active === "hubspot" ? "h-4 w-4" : "h-auto w-5"}
+              className={active === "salesforce" ? "h-auto w-5" : "h-4 w-4"}
             />
             Exported
             <ExternalLink className="h-3 w-3" />
@@ -171,7 +171,7 @@ export function CrmExportView({
           >
             <CrmLogo
               provider={active}
-              className={active === "hubspot" ? "h-4 w-4" : "h-auto w-5"}
+              className={active === "salesforce" ? "h-auto w-5" : "h-4 w-4"}
             />
             Exported
           </span>
@@ -208,7 +208,7 @@ export function CrmExportView({
         >
           <CrmLogo
             provider={active}
-            className={active === "hubspot" ? "h-4 w-4" : "!h-auto !w-5"}
+            className={active === "salesforce" ? "!h-auto !w-5" : "h-4 w-4"}
           />
           Check export
         </Button>

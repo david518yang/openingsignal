@@ -1,4 +1,5 @@
 import React from "react";
+import { FreshworksLogo } from "./FreshworksLogo";
 import { HubSpotLogo } from "./HubSpotLogo";
 import { SalesforceLogo } from "./SalesforceLogo";
 import type { CrmProvider } from "@/lib/crm-api";
@@ -12,6 +13,8 @@ export function CrmLogo({
 }) {
   if (provider === "hubspot")
     return <HubSpotLogo className={className || "h-5 w-5"} />;
+  if (provider === "freshsales")
+    return <FreshworksLogo className={className || "h-5 w-5"} />;
   if (provider === "salesforce")
     return <SalesforceLogo className={className || "h-auto w-5"} />;
   return (

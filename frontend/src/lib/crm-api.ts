@@ -6,7 +6,7 @@ import {
   type SalesforceStatus,
 } from "@/lib/salesforce-api";
 
-export type CrmProvider = "salesforce" | "hubspot";
+export type CrmProvider = "salesforce" | "hubspot" | "freshsales";
 export type CrmActive = CrmProvider | "none";
 
 export type CrmExport = {
@@ -26,7 +26,7 @@ export type CrmProviderStatus = {
   enabled: boolean;
   canManage: boolean;
   requiresReconnect: boolean;
-  connection?: { orgId?: string; portalId?: string } | null;
+  connection?: { orgId?: string; portalId?: string; instanceUrl?: string } | null;
 };
 
 export type CrmStatus = {
@@ -59,6 +59,13 @@ export type CanonicalCrmStatus = {
     requiresReconnect?: boolean;
     connection?: CrmProviderStatus["connection"];
   };
+  freshsales?: {
+    connected: boolean;
+    enabled: boolean;
+    canManage?: boolean;
+    requiresReconnect?: boolean;
+    connection?: CrmProviderStatus["connection"];
+  };
   active: CrmActive | null;
   featureEnabled?: boolean;
   pilotAdmin?: boolean;
@@ -79,6 +86,7 @@ export class CrmRequestError extends Error {
 export const CRM_LABEL: Record<CrmProvider, string> = {
   salesforce: "Salesforce",
   hubspot: "HubSpot",
+  freshsales: "Freshworks",
 };
 
 /**
@@ -144,7 +152,9 @@ function emptyProvider(): CrmProviderStatus {
 }
 
 export function isCrmProvider(value: unknown): value is CrmProvider {
-  return value === "salesforce" || value === "hubspot";
+  return (
+    value === "salesforce" || value === "hubspot" || value === "freshsales"
+  );
 }
 
 export function parseActiveCrm(value: unknown): CrmProvider | null {
@@ -304,11 +314,16 @@ function providerRow(
     rawConnection.portal_id,
     row.portal_id,
   ].find((value): value is string => typeof value === "string" && Boolean(value));
+  const instanceUrl = [
+    rawConnection.instanceUrl,
+    rawConnection.instance_url,
+  ].find((value): value is string => typeof value === "string" && Boolean(value));
   const connection =
-    orgId || portalId
+    orgId || portalId || instanceUrl
       ? {
           ...(orgId ? { orgId } : {}),
           ...(portalId ? { portalId } : {}),
+          ...(instanceUrl ? { instanceUrl } : {}),
         }
       : null;
   return {
@@ -340,6 +355,10 @@ export function normalizeCrmStatus(raw: unknown): CrmStatus {
     data.hubspot ?? nested?.hubspot,
     active === "hubspot",
   );
+  const freshsales = providerRow(
+    data.freshsales ?? nested?.freshsales,
+    active === "freshsales",
+  );
   return {
     featureEnabled:
       data.featureEnabled === undefined && data.feature_enabled === undefined
@@ -355,10 +374,12 @@ export function normalizeCrmStatus(raw: unknown): CrmStatus {
         : Boolean(data.teamAvailable ?? data.team_available),
     canManage:
       data.canManage === undefined && data.can_manage === undefined
-        ? Boolean(salesforce.canManage || hubspot.canManage)
+        ? Boolean(
+            salesforce.canManage || hubspot.canManage || freshsales.canManage,
+          )
         : Boolean(data.canManage ?? data.can_manage),
     activeCrm: active,
-    providers: { salesforce, hubspot },
+    providers: { salesforce, hubspot, freshsales },
     export: (data.export as CrmExport | null) ?? null,
   };
 }
@@ -443,7 +464,7 @@ export function composeCrmStatus(
     teamAvailable: Boolean(salesforce?.teamAvailable),
     canManage: Boolean(salesforce?.canManage),
     activeCrm: resolvedActive,
-    providers: { salesforce: sf, hubspot: hs },
+    providers: { salesforce: sf, hubspot: hs, freshsales: emptyProvider() },
     export: leadExport ?? (salesforce?.export as CrmExport | null) ?? null,
   };
 }
@@ -529,11 +550,24 @@ export function normalizeCrmAuthorization(
 }
 
 export async function disconnectCrm(provider: CrmProvider): Promise<void> {
-  if (provider === "hubspot") {
-    await crmRequest("hubspot/disconnect", {});
-    return;
-  }
-  await crmRequest("salesforce/disconnect", {});
+  await crmRequest(`${provider}/disconnect`, {});
+}
+
+/**
+ * Freshworks CRM has no OAuth app flow: a team owner pastes the org URL and a
+ * user API key. The backend verifies the key, stores it encrypted, and makes
+ * Freshworks the active CRM. The key is never returned.
+ */
+export async function connectFreshsales(
+  bundleUrl: string,
+  apiKey: string,
+): Promise<CrmStatus> {
+  return normalizeCrmStatus(
+    await crmRequest<unknown>("freshsales/connect", {
+      bundleUrl: bundleUrl.trim(),
+      apiKey: apiKey.trim(),
+    }),
+  );
 }
 
 export async function setActiveCrm(
@@ -573,7 +607,35 @@ export function safeCrmRecordUrl(
   value?: string,
 ): string | undefined {
   if (provider === "hubspot") return safeHubSpotRecordUrl(value);
+  if (provider === "freshsales") return safeFreshsalesRecordUrl(value);
   return safeSalesforceRecordUrl(value);
+}
+
+/** A deal page on the org's own Freshworks host, nothing else. */
+export function safeFreshsalesRecordUrl(value?: string): string | undefined {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.search ||
+      url.hash
+    )
+      return undefined;
+    const host = /^[a-z0-9][a-z0-9-]*\.(myfreshworks\.com|freshsales\.io)$/.exec(
+      url.hostname,
+    );
+    const path =
+      host?.[1] === "myfreshworks.com"
+        ? /^\/crm\/sales\/deals\/\d+$/
+        : /^\/deals\/\d+$/;
+    return host && path.test(url.pathname) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function safeHubSpotRecordUrl(value?: string): string | undefined {
