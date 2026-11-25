@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CrmIntegrationsView } from "../src/components/integrations/CrmIntegrations";
+import {
+  CrmIntegrationsView,
+  FreshsalesConnectForm,
+} from "../src/components/integrations/CrmIntegrations";
 import { CrmExportView } from "../src/components/integrations/CrmExportButton";
 import type { CrmStatus } from "../src/lib/crm-api";
 
@@ -70,7 +73,7 @@ function integration(status: CrmStatus, overrides = {}) {
       enabling={null}
       error=""
       onConnect={noop}
-      onConnectFreshsales={noop}
+      onConnectFreshsales={async () => null}
       onDisconnect={noop}
       onEnable={noop}
       onReload={noop}
@@ -114,18 +117,18 @@ test("settings shows one CRM integration heading with no explainer copy", () => 
   const html = integration(none);
   assert.match(html, />CRM integration<\/h2>/);
   assert.doesNotMatch(html, /Only one CRM can be enabled/);
-  assert.match(html, /sm:grid-cols-2/);
+  assert.match(html, /<ul class="divide-y/);
   assert.doesNotMatch(html, /data-locked/);
 });
 
 test("enabling one CRM grays out and disables the other card", () => {
   const html = integration(both);
   const [salesforce, hubspot] = html.split("</li>");
-  assert.match(salesforce, /<li data-locked="true"[^>]*class="[^"]*bg-slate-50 px-3 py-3 opacity-50"/);
+  assert.match(salesforce, /<li data-locked="true"[^>]*class="[^"]*opacity-50"/);
   assert.match(salesforce, /title="Turn off HubSpot to use Salesforce\."/);
   assert.match(salesforce, /role="switch"[^>]*disabled=""[^>]*aria-label="Enable Salesforce"/);
   assert.match(salesforce, /<button[^>]*disabled=""[^>]*>Disconnect<\/button>/);
-  assert.match(hubspot, /<li class="space-y-3 rounded-lg border border-slate-200 px-3 py-3">/);
+  assert.match(hubspot, /<li class="flex [^"]*py-2\.5">/);
   assert.doesNotMatch(hubspot, /role="switch"[^>]*disabled=""[^>]*aria-label="Enable HubSpot"/);
 });
 
@@ -240,15 +243,23 @@ const freshworks: CrmStatus = {
   },
 };
 
-test("settings offers Freshworks with a URL and masked API key form", () => {
+test("Freshworks row has the same Connect button and no inline form", () => {
   const html = integration(none);
-  const card = html.split("</li>")[2];
-  assert.match(card, /freshworks-logo\.png/);
-  assert.match(card, /Freshworks Not connected/);
-  assert.match(card, /aria-label="Freshworks CRM URL"/);
-  assert.match(card, /type="password"[^>]*aria-label="Freshworks API key"|aria-label="Freshworks API key"[^>]*type="password"/);
-  assert.match(card, /autoComplete="off"|autocomplete="off"/);
-  assert.match(card, /<button[^>]*type="submit"[^>]*disabled=""/);
+  const row = html.split("</li>")[2];
+  assert.match(row, /freshworks-logo\.png/);
+  assert.match(row, /Freshworks Not connected/);
+  assert.match(row, />Connect<\/button>/);
+  assert.doesNotMatch(html, /API key/);
+});
+
+test("Freshworks modal form asks for the URL and a masked API key", () => {
+  const html = renderToStaticMarkup(
+    <FreshsalesConnectForm reconnect={false} onSubmit={async () => null} />,
+  );
+  assert.match(html, /<label[^>]*for="freshworks-url"[^>]*>CRM URL<\/label>/);
+  assert.match(html, /id="freshworks-key" type="password"|type="password"[^>]*id="freshworks-key"/);
+  assert.match(html, /Personal Settings &gt; API Settings/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*disabled=""/);
 });
 
 test("connected Freshworks hides the key form and offers Disconnect", () => {
