@@ -21,6 +21,14 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Hero map loop and posters; file names carry a version, so a new
+        // recording must use a new name.
+        source: '/videos/:file*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
+      {
         source: '/:path*',
         headers: [
           {
