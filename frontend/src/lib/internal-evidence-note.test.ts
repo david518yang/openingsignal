@@ -49,3 +49,34 @@ test("ordinary notes are untouched", () => {
   }
   assert.equal(customerEvidenceNote(null), null);
 });
+
+test("agent and lane bookkeeping never reaches a card", () => {
+  for (const note of [
+    "Nov 24 A14 live web-verified operational brief replacing stale pre-open copy",
+    "hc5 brief from live sources",
+    "wave1 backfill: card copy from live-checked sources",
+    "verified by two live sources 2026-10-22",
+    "evidence-based copy polish",
+    "Applied by Claude agent per David's 10-14 docket",
+  ]) {
+    assert.equal(customerEvidenceNote(note), null, note);
+  }
+});
+
+test("an agent label is removed and the fact after it is kept", () => {
+  const cases: Array<[string, string]> = [
+    [
+      "hc1: Fluffy Fluffy's own event page shows the grand opening on 2026-10-16.",
+      "Fluffy Fluffy's own event page shows the grand opening on 2026-10-16.",
+    ],
+    [
+      "Berkeleyside: soft opening planned November 2026. Applied by Claude agent per David's 10-14 docket",
+      "Berkeleyside: soft opening planned November 2026.",
+    ],
+    [
+      "Eater SF says Lucania comes from the A16 team at the Ferry Building.",
+      "Eater SF says Lucania comes from the A16 team at the Ferry Building.",
+    ],
+  ];
+  for (const [note, expected] of cases) assert.equal(customerEvidenceNote(note), expected);
+});

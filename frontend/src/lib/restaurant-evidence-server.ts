@@ -179,10 +179,16 @@ function isInternalProbePayload(payload: unknown): boolean {
   return decision === "kill" || decision === "keep";
 }
 
-/** Drop operator working labels from `note` before any card reads it. */
+/** Drop operator working labels from `note`, and the operator's own `internal_note`, before any card reads it. */
 function withCustomerNote(payload: unknown): unknown {
   const record = asRecord(payload);
-  if (!record || typeof record.note !== "string") return payload;
+  if (!record) return payload;
+  if ("internal_note" in record) {
+    const clean = { ...record };
+    delete clean.internal_note;
+    return withCustomerNote(clean);
+  }
+  if (typeof record.note !== "string") return payload;
   const { note, ...rest } = record;
   const kept = customerEvidenceNote(note);
   return kept ? { ...rest, note: kept } : rest;

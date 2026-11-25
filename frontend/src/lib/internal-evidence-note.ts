@@ -14,6 +14,15 @@ const INTERNAL_LABEL =
 const INTERNAL_ONLY =
   /^(?:(?:(?:muse |sw |co )?pulse(?: research)?|research|sw research|fw permit dump|held-lead web check|[a-z]+-[a-z]+ review \d{4}-\d{2}-\d{2}|audit(?: synthesis)?)(?: \d{4}-\d{2}-\d{2}(?: [a-z]{2,6})?)?(?:\s+|$))?(?:brief(?: from the latest research)?|curated card copy|verified brief|customer-ready pass|plain-english card copy from the verified research notes|brief rewritten from the cited (?:press|source)|round \d+|web-verified|opened|replace brief containing doubt wording|real pre-open; brief missing)?\.?$/i;
 
+/**
+ * Agent and lane bookkeeping: "Nov 24 A14 live web-verified operational brief",
+ * "hc5 brief from live sources", "Applied by Claude agent per David's docket".
+ * The backend twin is `_INTERNAL_CARD_TEXT` in scripts/ops/lead_ops.py. A bare
+ * letter+digit is not here: "the A16 team" is a restaurant group.
+ */
+const AGENT_MARKER =
+  /\b(?:claude|gemini|codex|grok|sonnet|haiku|lead_ops|blind[- ]check|verified by|web-verified|live-verified|live-gated|live-checked|copy polish|applied by|coordinator|docket|backfill|dry[- ]run|wave\d+|hc\d+[\w-]*|te11\d\d|nov\d\d[a-z]?(?:-[a-z0-9]+)?|align-promote|review-resolve|card copy|verify-\d{8}|verifier)\b/i;
+
 /** The customer-facing part of an evidence note, or null when none is left. */
 export function customerEvidenceNote(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -22,5 +31,15 @@ export function customerEvidenceNote(value: unknown): string | null {
   // "held-leads review 2026-10-12: wrong open badge; …" is reviewer reasoning.
   if (label?.[1]) return null;
   const rest = value.slice(label?.[0].length ?? 0).trim();
-  return INTERNAL_ONLY.test(rest) ? null : rest;
+  if (INTERNAL_ONLY.test(rest)) return null;
+  // "hc1: Venue IG says …" — an agent label before the colon; keep the sentence after it.
+  const agentLabel = rest.match(/^([^:\n]{1,90}):\s+/);
+  const text = agentLabel && AGENT_MARKER.test(agentLabel[1]) ? rest.slice(agentLabel[0].length) : rest;
+  // Drop whole sentences that carry agent bookkeeping.
+  const kept = text
+    .split(/(?<=[.;])\s+/)
+    .filter((sentence) => !AGENT_MARKER.test(sentence))
+    .join(" ")
+    .trim();
+  return kept.length >= 12 ? kept : null;
 }
