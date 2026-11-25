@@ -2,6 +2,7 @@ import { contactQuality } from "@/lib/contact-quality";
 import { NextRequest, NextResponse } from "next/server";
 import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { isResidentialLead, type ZoningBearing } from "@/lib/residential-zoning";
 import {
   LIST_JSON_PROJECTIONS,
   RESTAURANT_LIST_SELECT,
@@ -452,6 +453,12 @@ async function handleRestaurantsRequest(
     : sortNewestFirst(matched);
 
   const total = matched.length;
+  // The list hides residential leads by default. Counting them here lets the
+  // first page show the exact default count before the rest of the list loads.
+  const nonResidentialTotal = matched.filter(
+    // Pin rows carry the address_details paths isResidentialLead reads.
+    (row) => !isResidentialLead(row as ZoningBearing)
+  ).length;
   const pagePins = matched.slice(from, to + 1);
   const foodIds = pagePins
     .filter((row) => row.lead_kind !== "retail")
@@ -533,6 +540,7 @@ async function handleRestaurantsRequest(
   return NextResponse.json({
     restaurants: normalizedRestaurants,
     total,
+    non_residential_total: nonResidentialTotal,
     page,
     per_page: perPage,
     total_pages: totalPages,
