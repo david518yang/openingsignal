@@ -39,37 +39,31 @@ Not yet verified against a live Freshsales account: which account and contact
 headers the deal import maps on its own, and whether "Lead source" must match a
 picklist value. Test one import and adjust the headers if needed.
 
-## Phase 2 (not built): direct push with an API key
+## Phase 2: Export button creates a deal
 
-Freshsales has no OAuth app flow for this. Each org connects with a user API key.
+Built in backend PR #2228 and frontend PR #323. Freshsales has no OAuth app
+flow, so each org connects with a user API key.
 
-**What a customer gives us (Settings > Integrations > Freshworks):**
+**Connect (Settings > CRM integration > Freshworks):**
 
-- Bundle URL, for example `https://acme.myfreshworks.com/crm/sales`
-  (Freshsales: profile picture > Profile Settings > API Settings).
-- API key from the same tab ("Your API key"). The key acts as that user, so
-  use an admin or a dedicated integration user.
+- Org URL, for example `acme.myfreshworks.com`.
+- API key: in Freshworks CRM, profile picture > Profile Settings > API
+  Settings. The key acts as that user, so use an admin or integration user.
+- The backend checks the key (`GET /api/selector/owners`), stores it encrypted
+  in `crm_connections.access_token_encrypted` (org URL in `instance_url`), and
+  makes Freshworks the active CRM. No Vercel env is needed.
 
-**Export flow, per lead:**
+**Export, per lead:**
 
 1. `POST /api/sales_accounts/upsert` with `unique_identifier: { name }`.
-2. `POST /api/contacts/upsert` per person with `unique_identifier: { emails }`,
-   linked with `sales_accounts: [{ id, is_primary: true }]`.
-3. `POST /api/deals` with `name`, `amount`, `sales_account_id`,
-   `contacts_added_list`, `expected_close`, and `custom_field: { cf_... }`.
-4. `POST /api/notes` on the deal (`targetable_type: "Deal"`) with the sources.
+2. `POST /api/contacts/upsert` per person with an email
+   (`unique_identifier: { emails }`), linked to the account.
+3. `POST /api/deals` with `name`, `amount: 0`, `sales_account_id`,
+   `contacts_added_list`, and `expected_close` (pre-open leads only).
+4. `POST /api/notes` on the deal with status, opening window, people and
+   sources.
 
-Auth header: `Authorization: Token token=<API key>`. Check the key with
-`GET /api/selector/owners`. Limit: 1000 requests per hour per account.
-
-**Work needed:**
-
-- Supabase migration (prod, David-gated): add `freshsales` to the provider
-  checks on `crm_connections`, `crm_exports` and `crm_settings.active_provider`.
-  The encrypted key goes in `access_token_encrypted`; the bundle URL in
-  `instance_url`.
-- Backend (`scripts/lib/crm/`, the live CRM API behind `CRM_BACKEND_URL`):
-  a Freshsales client, a key connect/disconnect route, and a `freshsales` branch
-  in `export_lead`.
-- Frontend: a key-entry card in `CrmIntegrations.tsx`, `freshsales` in
-  `CrmProvider`, a logo, and a record URL.
+The button opens `https://<org>.myfreshworks.com/crm/sales/deals/<id>` in a new
+tab. A second export returns the same deal. Auth header:
+`Authorization: Token token=<API key>`. Limit: 1000 requests per hour per
+account (about 4 per export).
