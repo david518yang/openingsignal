@@ -7,6 +7,8 @@ import {
 } from "@/lib/onboarding-routing";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { getLeadQueryClient, syncLeadCacheUser } from "@/lib/lead-query-cache";
 import RestaurantLayout, { type MapProfileFields } from "./RestaurantLayout";
 
 // Timeout for Supabase operations (10 seconds)
@@ -172,6 +174,8 @@ export default function RestaurantMapGuard() {
         setLoadError(result.message);
         setIsLoading(false);
       } else {
+        // Before the layout mounts: never show another user's cached leads.
+        syncLeadCacheUser(result.userId);
         setUserId(result.userId);
         setMapProfile(result.profile);
         setIsAccessGranted(true);
@@ -206,6 +210,7 @@ export default function RestaurantMapGuard() {
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
+        if (!session) syncLeadCacheUser(null);
         if (!session && mountedRef.current) {
           routerRef.current.push(`/sign-in?next=${encodeURIComponent(currentPathRef.current)}`);
         }
@@ -285,10 +290,12 @@ export default function RestaurantMapGuard() {
   }
 
   return (
-    <RestaurantLayout
-      jobId={jobId || undefined}
-      deepLinkId={deepLinkId || undefined}
-      initialProfile={mapProfile}
-    />
+    <QueryClientProvider client={getLeadQueryClient()}>
+      <RestaurantLayout
+        jobId={jobId || undefined}
+        deepLinkId={deepLinkId || undefined}
+        initialProfile={mapProfile}
+      />
+    </QueryClientProvider>
   );
 }

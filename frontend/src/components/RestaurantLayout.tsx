@@ -4,6 +4,14 @@ import { contactQuality } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  leadListKey,
+  leadPinsKey,
+  readCached,
+  type LeadListSnapshot,
+  type LeadPinsSnapshot,
+} from "@/lib/lead-query-cache";
 import { compareOfficialFilings, isFiledWithinDays, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { isResidentialLead } from "../lib/residential-zoning";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
@@ -223,6 +231,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     usesOfficialFilingSort || sortBy === "added_this_week" ? "recently_updated" : undefined;
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
+  const queryClient = useQueryClient();
+  // Cache key of the scope whose rows are in `restaurants`; null mid-switch.
+  const listCacheKeyRef = useRef<readonly unknown[] | null>(null);
+  const listCompleteRef = useRef(false);
+  const lastReloadKeyRef = useRef(0);
   const retryLoad = useCallback(() => {
     loadedPinsScope.current = null;
     setReloadKey((key) => key + 1);
@@ -645,21 +658,59 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     requestGeneration.current += 1;
     const pinsScope = JSON.stringify({ zip: selectedFilters.zip_code, vertical: leadVertical ?? "food" });
     const refreshPins = loadedPinsScope.current !== pinsScope;
+    const listKey = leadListKey({ zips: selectedFilters.zip_code, vertical: leadVertical, sort: serverSort });
+    const pinsKey = leadPinsKey({ zips: selectedFilters.zip_code, vertical: leadVertical });
+    // Retry always goes to the network; a scope change may reuse the cache.
+    const isRetry = reloadKey !== lastReloadKeyRef.current;
+    lastReloadKeyRef.current = reloadKey;
+    const cachedList = isRetry ? null : readCached<LeadListSnapshot>(queryClient, listKey);
+    const cachedPins = isRetry ? null : readCached<LeadPinsSnapshot>(queryClient, pinsKey);
+    // The rows in state belong to the new scope only once they are set below.
+    listCacheKeyRef.current = null;
+    listCompleteRef.current = false;
+
+    const applyPins = (snapshot: LeadPinsSnapshot) => {
+      setPins(snapshot.pins);
+      setRecentlyAddedIds(new Set(snapshot.recentlyAddedIds));
+      setMostRecentDate(snapshot.mostRecentDate);
+      loadedPinsScope.current = pinsScope;
+      // Set zip code filter options on initial load
+      if (!hasLoadedInitialZipOptions) {
+        const combinedZipCodes = Array.from(
+          new Set([...snapshot.zipCodeOptions, ...profileZipCodes])
+        ).sort();
+        setFilterOptions({ zip_code_options: combinedZipCodes });
+        setHasLoadedInitialZipOptions(true);
+      }
+    };
 
     const fetchData = async () => {
       if (!isInitialZipcodesResolved) return;
-      setLoading(true);
       setError(null);
       setVisibleCardCount(CARDS_PER_BATCH);
-      if (refreshPins) {
-        // Invalidate when clearing: returning to a previous territory while
-        // its replacement is loading must fetch the now-absent pins again.
-        loadedPinsScope.current = null;
-        setPins([]);
-      }
-      setRestaurants([]);
-      setTotalRestaurants(0);
       setIsLoadingMore(false);
+      if (refreshPins) {
+        if (cachedPins) {
+          applyPins(cachedPins.data);
+        } else {
+          // Invalidate when clearing: returning to a previous territory while
+          // its replacement is loading must fetch the now-absent pins again.
+          loadedPinsScope.current = null;
+          setPins([]);
+        }
+      }
+      if (cachedList) {
+        // A scope seen in the last 10 minutes shows at once; no blank list.
+        setRestaurants(cachedList.data.restaurants);
+        setTotalRestaurants(cachedList.data.total);
+        listCacheKeyRef.current = listKey;
+        listCompleteRef.current = cachedList.data.complete;
+        setLoading(false);
+      } else {
+        setLoading(true);
+        setRestaurants([]);
+        setTotalRestaurants(0);
+      }
 
       if (selectedFilters.zip_code.length === 0) {
         if (!hasLoadedInitialZipOptions) {
@@ -669,6 +720,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         setLoading(false);
         return;
       }
+
+      const needPins = refreshPins && !cachedPins?.fresh;
+      const needList = !(cachedList?.fresh && cachedList.data.complete);
+      if (!needPins && !needList) return;
 
       try {
         const supabase = getSupabaseClient();
@@ -681,28 +736,32 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         // waits for the other: cards render as soon as they arrive, and the
         // map fills in when its pins land. Both endpoints need the user's JWT
         // now that restaurants_prod is RLS-locked to `authenticated`.
-        const pinsRequest = refreshPins
-          ? api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken)
+        // fetchQuery stores the result and joins a request already in flight.
+        const pinsRequest = needPins
+          ? queryClient.fetchQuery({
+              queryKey: pinsKey,
+              staleTime: 0,
+              queryFn: async (): Promise<LeadPinsSnapshot> => {
+                const pinsData = await api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken);
+                return {
+                  pins: pinsData.pins,
+                  recentlyAddedIds: pinsData.recently_added.restaurant_ids,
+                  mostRecentDate: pinsData.recently_added.most_recent_date,
+                  zipCodeOptions: pinsData.zip_code_options ?? [],
+                };
+              },
+            })
           : null;
         pinsRequest
-          ?.then((pinsData) => {
+          ?.then((snapshot) => {
             if (isCancelled) return;
-            setPins(pinsData.pins);
-            setRecentlyAddedIds(new Set(pinsData.recently_added.restaurant_ids));
-            setMostRecentDate(pinsData.recently_added.most_recent_date);
-            loadedPinsScope.current = pinsScope;
-            // Set zip code filter options on initial load
-            if (!hasLoadedInitialZipOptions) {
-              const combinedZipCodes = Array.from(
-                new Set([...(pinsData.zip_code_options ?? []), ...profileZipCodes])
-              ).sort();
-              setFilterOptions({ zip_code_options: combinedZipCodes });
-              setHasLoadedInitialZipOptions(true);
-            }
+            applyPins(snapshot);
           })
           .catch((err) => {
             if (isCancelled) return;
             console.error("❌ Error fetching map pins:", err);
+            // Cached pins are still on the map: a failed refresh stays quiet.
+            if (cachedPins) return;
             // The list can still work without pins: say so, offer a retry.
             toast.error({
               title: "Map pins didn't load",
@@ -713,6 +772,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
             });
           });
 
+        if (!needList) return;
+
         const cardsData = await api.getRestaurants(
           { page: 1, per_page: FIRST_PAINT_LEADS, zip_code: zipFilters, vertical, sort_by: serverSort },
           accessToken
@@ -720,8 +781,59 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
         if (isCancelled) return;
 
+        const fetchRest = () =>
+          api.getRestaurants(
+            {
+              offset: FIRST_PAINT_LEADS,
+              per_page: LEADS_PER_PAGE - FIRST_PAINT_LEADS,
+              zip_code: zipFilters,
+              vertical,
+              sort_by: serverSort,
+            },
+            accessToken
+          );
+        const appendRest = (
+          first: Restaurant[],
+          rest: Restaurant[]
+        ): Restaurant[] => {
+          const seen = new Set(first.map((r) => String(r.id)));
+          const added = rest.filter((r) => !seen.has(String(r.id)));
+          return added.length ? [...first, ...added] : first;
+        };
+
+        if (cachedList) {
+          // Background refresh: swap the whole list once, so it never
+          // shrinks to 50 rows and grows back while the user reads it.
+          let rows = cardsData.restaurants;
+          let total = cardsData.total;
+          let complete = true;
+          if (cardsData.total > FIRST_PAINT_LEADS) {
+            try {
+              const rest = await fetchRest();
+              rows = appendRest(rows, rest.restaurants || []);
+              total = rest.total;
+            } catch (err) {
+              console.warn("Failed to refresh remaining leads:", err);
+              complete = false;
+            }
+          }
+          if (isCancelled) return;
+          queryClient.setQueryData<LeadListSnapshot>(listKey, { restaurants: rows, total, complete });
+          listCompleteRef.current = complete;
+          setRestaurants(rows);
+          setTotalRestaurants(total);
+          return;
+        }
+
         setTotalRestaurants(cardsData.total);
         setRestaurants(cardsData.restaurants);
+        listCacheKeyRef.current = listKey;
+        listCompleteRef.current = cardsData.total <= FIRST_PAINT_LEADS;
+        queryClient.setQueryData<LeadListSnapshot>(listKey, {
+          restaurants: cardsData.restaurants,
+          total: cardsData.total,
+          complete: listCompleteRef.current,
+        });
 
         setLoading(false);
 
@@ -730,23 +842,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         // from asking for them again meanwhile.
         if (cardsData.total <= FIRST_PAINT_LEADS) return;
         setIsLoadingMore(true);
-        api.getRestaurants(
-          {
-            offset: FIRST_PAINT_LEADS,
-            per_page: LEADS_PER_PAGE - FIRST_PAINT_LEADS,
-            zip_code: zipFilters,
-            vertical,
-            sort_by: serverSort,
-          },
-          accessToken
-        )
+        fetchRest()
           .then((rest) => {
             if (isCancelled) return;
-            setRestaurants((prev) => {
-              const seen = new Set(prev.map((r) => String(r.id)));
-              const added = (rest.restaurants || []).filter((r) => !seen.has(String(r.id)));
-              return added.length ? [...prev, ...added] : prev;
-            });
+            listCompleteRef.current = true;
+            setRestaurants((prev) => appendRest(prev, rest.restaurants || []));
             setTotalRestaurants(rest.total);
           })
           // Not fatal: handleLoadMore fetches page 1 again and dedupes.
@@ -760,6 +860,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           err instanceof Error ? err.message : "Unknown error";
         console.error("❌ Error fetching restaurants:", err);
         console.error("Lead fetch failed:", errorMessage);
+        // Cached rows are still on screen: keep them, do not raise the banner.
+        if (cachedList) return;
         setError("We couldn't load your leads. Check your connection and try again.");
         setLoading(false);
       }
@@ -772,6 +874,19 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(selectedFilters.zip_code), isInitialZipcodesResolved, leadVertical, serverSort, reloadKey]);
+
+  // Keep the cached copy of this scope in step with local edits (save,
+  // pipeline stage, hydrated evidence). The write keeps the original fetch
+  // time, so edits never make an old server copy look fresh.
+  useEffect(() => {
+    const key = listCacheKeyRef.current;
+    if (!key || loading || isLoadingMore) return;
+    queryClient.setQueryData<LeadListSnapshot>(
+      key,
+      { restaurants, total: totalRestaurants, complete: listCompleteRef.current },
+      { updatedAt: queryClient.getQueryState(key)?.dataUpdatedAt }
+    );
+  }, [restaurants, totalRestaurants, loading, isLoadingMore, queryClient]);
 
   // Deep-link: auto-select restaurant from ?id= query param. The detail
   // request starts at mount, in parallel with the list and pins.
