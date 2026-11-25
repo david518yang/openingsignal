@@ -13,6 +13,7 @@ import {
   overlaySalesforceStatus,
   safeHubSpotRecordUrl,
   type CrmProviderStatus,
+  safeCrmRecordUrl,
 } from "./crm-api";
 import type { SalesforceStatus } from "./salesforce-api";
 
@@ -300,4 +301,62 @@ test("HubSpot record URLs never allow credentials, tokens, arbitrary domains or 
     safeHubSpotRecordUrl("https://app.hubspot.com/contacts/123/record/0-1/456"),
     "https://app.hubspot.com/contacts/123/record/0-1/456",
   );
+});
+
+test("normalizeCrmStatus reads the Freshworks provider and its org URL", () => {
+  const status = normalizeCrmStatus({
+    salesforce: { connected: false, enabled: false },
+    hubspot: { connected: false, enabled: false },
+    freshsales: {
+      connected: true,
+      enabled: true,
+      canManage: true,
+      connection: { instanceUrl: "https://acme.myfreshworks.com/crm/sales" },
+    },
+    active: "freshsales",
+  });
+  assert.equal(status.activeCrm, "freshsales");
+  assert.equal(status.providers.freshsales.connected, true);
+  assert.equal(status.providers.freshsales.enabled, true);
+  assert.equal(
+    status.providers.freshsales.connection?.instanceUrl,
+    "https://acme.myfreshworks.com/crm/sales",
+  );
+});
+
+test("normalizeCrmExport keeps the Freshworks deal URL", () => {
+  const result = normalizeCrmExport(
+    {
+      ok: true,
+      provider: "freshsales",
+      status: "exported",
+      record_id: "701",
+      recordUrl: "https://acme.myfreshworks.com/crm/sales/deals/701",
+      alreadyExported: true,
+    },
+    undefined,
+    "freshsales",
+  );
+  assert.equal(result.provider, "freshsales");
+  assert.equal(result.recordUrl, "https://acme.myfreshworks.com/crm/sales/deals/701");
+  assert.equal(result.alreadyExported, true);
+});
+
+test("Freshworks record links allow only deal pages on the org host", () => {
+  const ok = "https://acme.myfreshworks.com/crm/sales/deals/701";
+  assert.equal(safeCrmRecordUrl("freshsales", ok), ok);
+  assert.equal(
+    safeCrmRecordUrl("freshsales", "https://acme.freshsales.io/deals/9"),
+    "https://acme.freshsales.io/deals/9",
+  );
+  for (const bad of [
+    "http://acme.myfreshworks.com/crm/sales/deals/701",
+    "https://acme.myfreshworks.com.evil.com/crm/sales/deals/701",
+    "https://evil.com/crm/sales/deals/701",
+    "https://acme.myfreshworks.com/crm/sales/contacts/701",
+    "https://acme.myfreshworks.com/crm/sales/deals/701?x=1",
+    "https://a.b.myfreshworks.com/crm/sales/deals/701",
+    "javascript:alert(1)",
+  ])
+    assert.equal(safeCrmRecordUrl("freshsales", bad), undefined, bad);
 });

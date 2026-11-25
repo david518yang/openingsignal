@@ -5,10 +5,12 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { CrmLogo } from "./CrmLogo";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   CRM_LABEL,
   connectCrm,
+  connectFreshsales,
   disconnectCrm,
   fetchCrmStatus,
   setActiveCrm,
@@ -17,7 +19,75 @@ import {
   type CrmStatus,
 } from "@/lib/crm-api";
 
-const PROVIDERS: CrmProvider[] = ["salesforce", "hubspot"];
+const PROVIDERS: CrmProvider[] = ["salesforce", "hubspot", "freshsales"];
+
+/** Freshworks has no OAuth app flow: the team owner pastes the org URL and an API key. */
+function FreshsalesConnectForm({
+  disabled,
+  busy,
+  reconnect,
+  onSubmit,
+}: {
+  disabled: boolean;
+  busy: boolean;
+  reconnect: boolean;
+  onSubmit: (bundleUrl: string, apiKey: string) => void;
+}) {
+  const [bundleUrl, setBundleUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const ready = Boolean(bundleUrl.trim() && apiKey.trim());
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ready && !disabled) onSubmit(bundleUrl, apiKey);
+      }}
+    >
+      <Input
+        aria-label="Freshworks CRM URL"
+        placeholder="yourcompany.myfreshworks.com"
+        value={bundleUrl}
+        onChange={(event) => setBundleUrl(event.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+        disabled={disabled}
+        className="h-8"
+      />
+      <Input
+        type="password"
+        aria-label="Freshworks API key"
+        placeholder="API key"
+        value={apiKey}
+        onChange={(event) => setApiKey(event.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+        disabled={disabled}
+        className="h-8"
+      />
+      <p className="text-xs text-slate-500">
+        In Freshworks CRM, open your profile picture, then Profile Settings,
+        then API Settings. Use an admin or integration user.
+      </p>
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        disabled={disabled || !ready}
+      >
+        {busy ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" /> Connecting...
+          </>
+        ) : reconnect ? (
+          "Reconnect"
+        ) : (
+          "Connect"
+        )}
+      </Button>
+    </form>
+  );
+}
 
 function statusPill(
   label: string,
@@ -59,6 +129,7 @@ export function CrmIntegrationsView({
   error,
   notice,
   onConnect,
+  onConnectFreshsales,
   onDisconnect,
   onEnable,
   onReload,
@@ -70,6 +141,7 @@ export function CrmIntegrationsView({
   error: string;
   notice?: string;
   onConnect: (provider: CrmProvider) => void;
+  onConnectFreshsales: (bundleUrl: string, apiKey: string) => void;
   onDisconnect: (provider: CrmProvider) => void;
   onEnable: (provider: CrmProvider, enabled: boolean) => void;
   onReload: () => void;
@@ -122,7 +194,7 @@ export function CrmIntegrationsView({
               <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                 <CrmLogo
                   provider={provider}
-                  className={provider === "hubspot" ? "h-7 w-7" : "h-auto w-9"}
+                  className={provider === "salesforce" ? "h-auto w-9" : "h-7 w-7"}
                 />
                 <span className="font-medium text-slate-900">{label}</span>
                 {statusPill(label, connected, loading)}
@@ -141,7 +213,7 @@ export function CrmIntegrationsView({
                       {enabling === provider ? "Updating..." : "Enable"}
                     </span>
                   </div>
-                  {!connected && (
+                  {!connected && provider !== "freshsales" && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -175,6 +247,17 @@ export function CrmIntegrationsView({
                   )}
                 </div>
               )}
+              {status.teamAvailable &&
+                status.canManage &&
+                provider === "freshsales" &&
+                !connected && (
+                  <FreshsalesConnectForm
+                    disabled={idle}
+                    busy={busy === "freshsales:connect"}
+                    reconnect={row.requiresReconnect}
+                    onSubmit={onConnectFreshsales}
+                  />
+                )}
               {row.requiresReconnect && !locked && (
                 <p className="text-amber-700">
                   Reconnect {label} to keep exporting leads.
@@ -293,6 +376,29 @@ export default function CrmIntegrations() {
     }
   }
 
+  async function connectFreshsalesKey(bundleUrl: string, apiKey: string) {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy("freshsales:connect");
+    setError("");
+    setNotice("");
+    setCallbackResults({});
+    try {
+      const next = await connectFreshsales(bundleUrl, apiKey);
+      setStatus(next);
+      setNotice(
+        next.activeCrm === "freshsales"
+          ? "Freshworks connected. It is now the active CRM for export."
+          : "Freshworks connected.",
+      );
+    } catch (e) {
+      setError(toCrmRequestError(e).message);
+    } finally {
+      locked.current = false;
+      setBusy(null);
+    }
+  }
+
   async function enable(provider: CrmProvider, enabled: boolean) {
     if (locked.current) return;
     locked.current = true;
@@ -350,6 +456,9 @@ export default function CrmIntegrations() {
       error={error || verificationError}
       notice={notice || callbackNotice}
       onConnect={(provider) => void perform(provider, "connect")}
+      onConnectFreshsales={(bundleUrl, apiKey) =>
+        void connectFreshsalesKey(bundleUrl, apiKey)
+      }
       onDisconnect={(provider) => void perform(provider, "disconnect")}
       onEnable={(provider, enabled) => void enable(provider, enabled)}
       onReload={() => void reload()}

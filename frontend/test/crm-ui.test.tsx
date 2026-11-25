@@ -27,6 +27,13 @@ const connected: CrmStatus = {
       requiresReconnect: false,
       connection: null,
     },
+    freshsales: {
+      connected: false,
+      enabled: false,
+      canManage: true,
+      requiresReconnect: false,
+      connection: null,
+    },
   },
 };
 const both: CrmStatus = {
@@ -41,6 +48,7 @@ const both: CrmStatus = {
       requiresReconnect: false,
       connection: { portalId: "12345678" },
     },
+    freshsales: connected.providers.freshsales,
   },
 };
 const none: CrmStatus = {
@@ -49,6 +57,7 @@ const none: CrmStatus = {
   providers: {
     salesforce: { ...connected.providers.salesforce, enabled: false },
     hubspot: connected.providers.hubspot,
+    freshsales: connected.providers.freshsales,
   },
 };
 const noop = () => {};
@@ -61,6 +70,7 @@ function integration(status: CrmStatus, overrides = {}) {
       enabling={null}
       error=""
       onConnect={noop}
+      onConnectFreshsales={noop}
       onDisconnect={noop}
       onEnable={noop}
       onReload={noop}
@@ -212,4 +222,61 @@ test("new tab opens only after a successful HubSpot export with a safe record UR
     open,
   );
   assert.deepEqual(calls.at(-1), [companyUrl, "_blank", "noopener,noreferrer"]);
+});
+
+const freshworks: CrmStatus = {
+  ...connected,
+  activeCrm: "freshsales",
+  providers: {
+    salesforce: connected.providers.hubspot,
+    hubspot: connected.providers.hubspot,
+    freshsales: {
+      connected: true,
+      enabled: true,
+      canManage: true,
+      requiresReconnect: false,
+      connection: { instanceUrl: "https://acme.myfreshworks.com/crm/sales" },
+    },
+  },
+};
+
+test("settings offers Freshworks with a URL and masked API key form", () => {
+  const html = integration(none);
+  const card = html.split("</li>")[2];
+  assert.match(card, /freshworks-logo\.png/);
+  assert.match(card, /Freshworks Not connected/);
+  assert.match(card, /aria-label="Freshworks CRM URL"/);
+  assert.match(card, /type="password"[^>]*aria-label="Freshworks API key"|aria-label="Freshworks API key"[^>]*type="password"/);
+  assert.match(card, /autoComplete="off"|autocomplete="off"/);
+  assert.match(card, /<button[^>]*type="submit"[^>]*disabled=""/);
+});
+
+test("connected Freshworks hides the key form and offers Disconnect", () => {
+  const html = integration(freshworks);
+  const card = html.split("</li>")[2];
+  assert.match(card, /Freshworks Connected/);
+  assert.doesNotMatch(card, /Freshworks API key/);
+  assert.match(card, /Disconnect/);
+  assert.match(card, /aria-label="Enable Freshworks"/);
+});
+
+test("Freshworks export shows Exported with a new-tab link to the deal", () => {
+  const html = lead(
+    {
+      ...freshworks,
+      export: {
+        status: "exported",
+        provider: "freshsales",
+        recordUrl: "https://acme.myfreshworks.com/crm/sales/deals/701",
+      },
+    },
+    { inline: true },
+  );
+  assert.match(html, /href="https:\/\/acme\.myfreshworks\.com\/crm\/sales\/deals\/701"/);
+  assert.match(html, /target="_blank"/);
+  assert.match(html, /View exported lead in Freshworks/);
+});
+
+test("Freshworks export button names the CRM", () => {
+  assert.match(lead(freshworks), /aria-label="Export to Freshworks"/);
 });
