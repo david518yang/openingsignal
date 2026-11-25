@@ -107,7 +107,9 @@ export function HeroMapVideo() {
         <img
           src={`/videos/hero-map-desktop-${VIDEO_VERSION}.webp`}
           alt=""
-          decoding="async"
+          // The poster is the mobile LCP element. React 18 only passes the
+          // lowercase attribute through (camelCase fetchPriority warns).
+          {...{ fetchpriority: "high" }}
           className="absolute inset-0 h-full w-full object-cover"
         />
       </picture>
