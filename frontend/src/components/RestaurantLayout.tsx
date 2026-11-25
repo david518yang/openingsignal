@@ -15,6 +15,7 @@ import {
 import { compareOfficialFilings, isFiledWithinDays, isOfficialFilingSort } from "@/lib/official-filing-sort";
 import { isResidentialLead } from "../lib/residential-zoning";
 import { RestaurantCardCompact } from "./RestaurantCardCompact";
+import { VirtualLeadList, type VirtualLeadListHandle } from "./VirtualLeadList";
 import { PipelineStage } from "@/types/pipeline";
 import dynamic from "next/dynamic";
 
@@ -156,6 +157,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // Bumped by Retry: re-runs the lead fetch in place, keeping search and filters.
   const [reloadKey, setReloadKey] = useState(0);
   const [totalRestaurants, setTotalRestaurants] = useState<number>(0);
+  // Server count of the scope minus residential leads (the default filter),
+  // so the header is exact before rows 50-999 arrive.
+  const [nonResidentialTotal, setNonResidentialTotal] = useState<number | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
@@ -163,6 +167,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const [visibleCardCount, setVisibleCardCount] = useState(CARDS_PER_BATCH);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const sentinelRef = useRef<HTMLDivElement | null>(null);
+  // Desktop list: the scroll area and the virtual list inside it.
+  const desktopListScrollRef = useRef<HTMLDivElement | null>(null);
+  const virtualListRef = useRef<VirtualLeadListHandle | null>(null);
 
   // Mobile state
   const { isMobile } = useMobile();
@@ -710,6 +717,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         setLoading(true);
         setRestaurants([]);
         setTotalRestaurants(0);
+        setNonResidentialTotal(null);
       }
 
       if (selectedFilters.zip_code.length === 0) {
@@ -774,24 +782,31 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
         if (!needList) return;
 
-        const cardsData = await api.getRestaurants(
+        // The first 50 cards and rows 50-999 are asked for at the same time.
+        // The first answer paints the cards; the second, usually a moment
+        // later, fills the rest of the list and the count. An empty second
+        // page (a territory under 50 leads) costs one small request.
+        const firstRequest = api.getRestaurants(
           { page: 1, per_page: FIRST_PAINT_LEADS, zip_code: zipFilters, vertical, sort_by: serverSort },
           accessToken
         );
+        const restRequest = api.getRestaurants(
+          {
+            offset: FIRST_PAINT_LEADS,
+            per_page: LEADS_PER_PAGE - FIRST_PAINT_LEADS,
+            zip_code: zipFilters,
+            vertical,
+            sort_by: serverSort,
+          },
+          accessToken
+        );
+        // Handled below; this stops an unhandled rejection if page 1 fails.
+        restRequest.catch(() => undefined);
+        const fetchRest = () => restRequest;
+
+        const cardsData = await firstRequest;
 
         if (isCancelled) return;
-
-        const fetchRest = () =>
-          api.getRestaurants(
-            {
-              offset: FIRST_PAINT_LEADS,
-              per_page: LEADS_PER_PAGE - FIRST_PAINT_LEADS,
-              zip_code: zipFilters,
-              vertical,
-              sort_by: serverSort,
-            },
-            accessToken
-          );
         const appendRest = (
           first: Restaurant[],
           rest: Restaurant[]
@@ -826,6 +841,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         }
 
         setTotalRestaurants(cardsData.total);
+        setNonResidentialTotal(cardsData.non_residential_total ?? null);
         setRestaurants(cardsData.restaurants);
         listCacheKeyRef.current = listKey;
         listCompleteRef.current = cardsData.total <= FIRST_PAINT_LEADS;
@@ -1267,6 +1283,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     // Scroll to the selected card in the list (if visible)
     setTimeout(() => {
+      if (!isMobile && virtualListRef.current?.scrollToId(String(restaurant.id))) return;
       const cardElement = cardRefs.current.get(String(restaurant.id));
       if (cardElement) {
         cardElement.scrollIntoView({
@@ -1681,18 +1698,30 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     cuisineFilter.length > 0 ||
     selectedFilters.operator.length > 0 ||
     retailFilter.length > 0;
-  const hasClientSideLeadFilters =
+  const hasNonDefaultLeadFilters =
     searchTerm.trim().length > 0 ||
     showRecentlyAdded ||
     sortBy === "added_this_week" ||
     hasActiveQuickFilters ||
-    hasCategoryFilters ||
-    excludeResidential;
-  const displayedLeadCount = hasClientSideLeadFilters
-    ? sortedRestaurants.length
-    : totalRestaurants;
+    hasCategoryFilters;
+  const hasClientSideLeadFilters = hasNonDefaultLeadFilters || excludeResidential;
+  // While rows 50-999 load, counting the loaded rows would show "48" before
+  // the real number. The default view uses the server's count instead; any
+  // other filter shows "Counting..." until the whole list is in.
+  const listIsPartial = restaurants.length < totalRestaurants;
+  const displayedLeadCount: number | null = !hasClientSideLeadFilters
+    ? totalRestaurants
+    : !listIsPartial
+      ? sortedRestaurants.length
+      : !hasNonDefaultLeadFilters && nonResidentialTotal !== null
+        ? nonResidentialTotal
+        : null;
+  const leadCountText =
+    displayedLeadCount === null ? "Counting..." : displayedLeadCount.toLocaleString();
 
-  // Incrementally show cards in batches for the left panel
+  const getLeadId = useCallback((restaurant: Restaurant) => String(restaurant.id), []);
+
+  // Phone list: show cards in batches as the user scrolls.
   const visibleRestaurants = sortedRestaurants.slice(
     0,
     Math.min(visibleCardCount, sortedRestaurants.length)
@@ -1703,10 +1732,25 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     String(restaurant.id)
   );
 
+  // Phone list: prefetch evidence for the revealed cards. The desktop list
+  // reports the cards on screen itself (prefetchVisibleDesktopEvidence).
   useEffect(() => {
-    if (loading || visibleRestaurantIds.length === 0) return;
+    if (!isMobile || loading || visibleRestaurantIds.length === 0) return;
     void prefetchRestaurantEvidence(visibleRestaurantIds);
-  }, [loading, prefetchRestaurantEvidence, visibleRestaurantIds.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isMobile, loading, prefetchRestaurantEvidence, visibleRestaurantIds.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const prefetchVisibleDesktopEvidence = useCallback(
+    (ids: string[]) => {
+      if (!isMobile) void prefetchRestaurantEvidence(ids);
+    },
+    [isMobile, prefetchRestaurantEvidence]
+  );
+  // handleLoadMore changes every render; the list needs a stable callback.
+  const handleLoadMoreRef = useRef(handleLoadMore);
+  handleLoadMoreRef.current = handleLoadMore;
+  const loadMoreFromDesktopList = useCallback(() => {
+    void handleLoadMoreRef.current();
+  }, []);
 
   // The residential filter is applied to pins directly, on the pin's own
   // zoning, rather than by intersecting with the loaded lead list. The list is
@@ -1989,7 +2033,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                       <span className="truncate text-sm font-medium text-gray-900">
                         {loading
                           ? "Loading leads..."
-                          : `${displayedLeadCount.toLocaleString()} ${
+                          : `${leadCountText} ${
                               hasClientSideLeadFilters ? "matching " : ""
                             }restaurant${
                               displayedLeadCount !== 1 ? "s" : ""
@@ -2067,7 +2111,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                   <p className="text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${displayedLeadCount.toLocaleString()} ${
+                      : `${leadCountText} ${
                           hasClientSideLeadFilters ? "matching " : ""
                         }restaurants`}
                   </p>
@@ -2373,7 +2417,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           </div>
 
           {/* Restaurant List */}
-          <div className="flex-1 overflow-y-auto bg-white">
+          <div ref={desktopListScrollRef} className="flex-1 overflow-y-auto bg-white">
             <div className="px-3 py-3">
               {loading ? (
                 <div className="flex flex-col items-center justify-center py-12">
@@ -2414,53 +2458,38 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                       className="text-lg font-semibold mt-1"
                       style={{ color: "#0B1215" }}
                     >
-                      {displayedLeadCount.toLocaleString()}{" "}
+                      {leadCountText}{" "}
                       <span className="text-blue-600">
                         {hasClientSideLeadFilters ? "matching restaurants" : "restaurants"}
                       </span>
                     </p>
                   </div>
 
-                  {/* Restaurant Cards */}
-                  <div className="space-y-2">
-                    {visibleRestaurants.map((restaurant, index) => {
-                      return (
-                        <div
-                          key={restaurant.id}
-                          {...hoverPrefetchProps(String(restaurant.id))}
-                          ref={(el) => {
-                            if (el) {
-                              cardRefs.current.set(String(restaurant.id), el);
-                            } else {
-                              cardRefs.current.delete(String(restaurant.id));
-                            }
+                  {/* Restaurant Cards: only the ones near the screen render. */}
+                  <div>
+                    <VirtualLeadList
+                      ref={virtualListRef}
+                      items={sortedRestaurants}
+                      getId={getLeadId}
+                      scrollRef={desktopListScrollRef}
+                      itemProps={hoverPrefetchProps}
+                      onVisibleIdsChange={prefetchVisibleDesktopEvidence}
+                      onNearEnd={loadMoreFromDesktopList}
+                      renderItem={(restaurant) => (
+                        <RestaurantCardCompact
+                          restaurant={restaurant}
+                          showFilingDate={usesOfficialFilingSort}
+                          isSaved={Boolean(restaurant.is_saved)}
+                          isSavePending={savingRestaurantIds.has(String(restaurant.id))}
+                          onClick={() => {
+                            handleRestaurantSelect(restaurant);
                           }}
-                          className="animate-slideInUp"
-                          style={{
-                            animationDelay: `${Math.min(index * 50, 300)}ms`,
-                          }}
-                        >
-                          <RestaurantCardCompact
-                            restaurant={restaurant}
-                            showFilingDate={usesOfficialFilingSort}
-                            isSaved={Boolean(restaurant.is_saved)}
-                            isSavePending={savingRestaurantIds.has(String(restaurant.id))}
-                            onClick={() => {
-                              handleRestaurantSelect(restaurant);
-                            }}
-                            onToggleSaved={handleToggleSaved}
-                            onPipelineChange={handlePipelineChange}
-                            isSelected={
-                              selectedRestaurant?.id === restaurant.id
-                            }
-                          />
-                        </div>
-                      );
-                    })}
-                    {/* Infinite scroll sentinel */}
-                    {(hasMoreCards || (hasMoreOnServer && !isLoadingMore)) && (
-                      <div ref={sentinelRef} className="h-4" />
-                    )}
+                          onToggleSaved={handleToggleSaved}
+                          onPipelineChange={handlePipelineChange}
+                          isSelected={selectedRestaurant?.id === restaurant.id}
+                        />
+                      )}
+                    />
                     {isLoadingMore && (
                       <div className="flex items-center justify-center py-4">
                         <div className="w-5 h-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />

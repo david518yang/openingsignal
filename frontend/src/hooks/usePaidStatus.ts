@@ -4,6 +4,10 @@ import { useEffect, useState, useCallback } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
+  readSharedMonthlyEnrichmentCount,
+  readSharedProfile,
+} from "@/lib/shared-profile-read";
+import {
   hasCurrentPlanAccess,
   hasUnlimitedEnrichmentTier,
   normalizePlanValue,
@@ -61,22 +65,17 @@ async function fetchProfilePlanOnly(
   supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
   userId: string
 ): Promise<ProfilePlanOnly | null> {
-  const response = await supabase
-    .from("profiles")
-    .select(
-      "tier, team_id, billing_cycle, subscription_status, subscription_cancel_at, enrichment_tier"
-    )
-    .eq("user_id", userId)
-    .maybeSingle();
+  // Shared with Mixpanel and the CRM check, which start at the same time.
+  const response = await readSharedProfile(supabase, userId);
 
   if (!response.error && response.data) {
     return {
       tier: normalizeTier(response.data.tier),
-      team_id: (response.data.team_id as string | null) ?? null,
+      team_id: response.data.team_id ?? null,
       billing_cycle: (response.data.billing_cycle as "monthly" | "annual" | null) ?? null,
-      subscription_status: (response.data.subscription_status as string | null) ?? null,
-      subscription_cancel_at: (response.data.subscription_cancel_at as string | null) ?? null,
-      enrichment_tier: (response.data.enrichment_tier as string | null) ?? null,
+      subscription_status: response.data.subscription_status ?? null,
+      subscription_cancel_at: response.data.subscription_cancel_at ?? null,
+      enrichment_tier: response.data.enrichment_tier ?? null,
     };
   }
 
@@ -86,19 +85,14 @@ async function fetchProfilePlanOnly(
 /**
  * Get the current month's enrichment count from user_contact_enrichments (source of truth).
  * Uses a Postgres RPC that counts rows created in the current UTC month.
+ * `fresh` skips the startup share (after a lookup, the count must be new).
  */
-async function fetchLookupCount(
+function fetchLookupCount(
   supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
-  userId: string
+  userId: string,
+  fresh = false
 ): Promise<number> {
-  const { data, error } = await supabase.rpc("get_monthly_enrichment_count", {
-    p_user_id: userId,
-  });
-  if (error) {
-    console.error("Error fetching enrichment count:", error);
-    return 0;
-  }
-  return Number(data ?? 0);
+  return readSharedMonthlyEnrichmentCount(supabase, userId, { fresh });
 }
 
 export function usePaidStatus() {
@@ -323,7 +317,7 @@ export function usePaidStatus() {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
-    const count = await fetchLookupCount(supabase, userId);
+    const count = await fetchLookupCount(supabase, userId, true);
     setLookupCount(count);
   }, [userId]);
 

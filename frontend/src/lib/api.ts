@@ -316,6 +316,8 @@ export interface RestaurantsResponse {
   page: number;
   per_page: number;
   total_pages: number;
+  /** Leads left after the default residential filter (same scope as total). */
+  non_residential_total?: number;
   filters: FilterOptions;
 }
 

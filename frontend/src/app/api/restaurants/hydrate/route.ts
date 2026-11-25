@@ -9,6 +9,7 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
 export async function POST(request: NextRequest) {
+  const started = performance.now();
   try {
     const body = await request.json().catch(() => ({}));
     const ids = Array.isArray(body.ids) ? body.ids : [];
@@ -17,6 +18,7 @@ export async function POST(request: NextRequest) {
 
     const access = await requireRestaurantMapAccess(request);
     if (!access.ok) return access.response;
+    const accessMs = performance.now() - started;
 
     const isRetail = vertical === "retail";
 
@@ -31,11 +33,17 @@ export async function POST(request: NextRequest) {
       retailSupabase,
     });
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       restaurants,
       total: restaurants.length,
       limit: MAX_RESTAURANT_HYDRATE_IDS,
     });
+    // Visible in the browser's network panel: where the request's time went.
+    response.headers.set(
+      "Server-Timing",
+      `access;dur=${accessMs.toFixed(0)}, evidence;dur=${(performance.now() - started - accessMs).toFixed(0)}`
+    );
+    return response;
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },

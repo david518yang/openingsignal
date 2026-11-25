@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import BottomSidebar from "../components/BottomSidebar";
 import MixpanelProvider from "../components/MixpanelProvider";
@@ -31,16 +31,19 @@ const googleAnalyticsScript = `
   gtag('config', '${googleAnalyticsId}');
 `;
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+// Self-hosted (latin, variable weight) so a build never depends on a live
+// Google Fonts fetch. next/font/google failed a production build on
+// 2026-11-25 when Google returned an unexpected font URL.
+const inter = localFont({
+  src: "./fonts/inter-latin-var.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-sans",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin-var.woff2",
+  weight: "400 600",
   display: "swap",
   variable: "--font-mono",
 });

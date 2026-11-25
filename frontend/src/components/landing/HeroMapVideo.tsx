@@ -10,19 +10,21 @@ import { showcaseLeads } from "./showcaseLeads";
  * card), so the landing page loads no Mapbox JS, tiles, or token. The lead
  * card stays live HTML on top of the video.
  *
- * Both loops (desktop 1600x900, mobile 600x1000) share one timeline. The
- * camera pans at about 3.25, 7.75, 12.25, 16.75 and 21.25 s, and each pan
- * lasts about 1.5 s. Each lead's card shows while the camera rests on it.
- * Re-record the video if a showcase lead moves; text changes need no video.
+ * Both loops (desktop 1600x900, mobile 600x1000, 60 fps) are rendered frame
+ * by frame on one timeline. The camera pans at 3.0, 7.5, 12.0, 16.5 and
+ * 21.0 s, and each pan lasts 1.5 s. Each lead's card shows while the camera
+ * rests on it. Re-render the video if a showcase lead moves; text changes
+ * need no video.
  */
-const VIDEO_VERSION = "v1";
+const VIDEO_VERSION = "v2";
 
 const CARD_SCHEDULE: Array<{ leadId: string; from: number; to: number }> = [
-  { leadId: "porta-via-canon", from: 0, to: 3.15 },
-  { leadId: "lighthouse-huntington", from: 4.5, to: 7.65 },
-  { leadId: "jimmy-bs-san-clemente", from: 8.95, to: 12.15 },
-  { leadId: "schlap-muan-monrovia", from: 13.5, to: 16.65 },
-  { leadId: "mee-greet-overland", from: 17.95, to: 21.15 },
+  { leadId: "porta-via-canon", from: 0, to: 2.9 },
+  { leadId: "lighthouse-huntington", from: 4.4, to: 7.4 },
+  { leadId: "jimmy-bs-san-clemente", from: 8.9, to: 11.9 },
+  { leadId: "schlap-muan-monrovia", from: 13.4, to: 16.4 },
+  { leadId: "mee-greet-overland", from: 17.9, to: 20.9 },
+  { leadId: "porta-via-canon", from: 22.4, to: 22.5 },
 ];
 
 const MOBILE_QUERY = "(max-width: 639px)";

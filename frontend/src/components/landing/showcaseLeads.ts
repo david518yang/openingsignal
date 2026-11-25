@@ -40,8 +40,8 @@ export const showcaseLeads: ShowcaseLead[] = [
     city: "Los Angeles",
     neighborhood: "Palms / Culver City",
     status: "opening_soon",
-    openingWindow: "May-Jun 2026",
-    openingShort: "May-Jun",
+    openingWindow: "Feb-Mar 2027",
+    openingShort: "Feb-Mar",
     signalStrength: "High confidence",
     contactName: "Patrick Seraphin",
     contactRole: "Manager / member",
@@ -52,7 +52,7 @@ export const showcaseLeads: ShowcaseLead[] = [
     cardLine1: "Permits show TI and hood work at Overland",
     cardLine2: "Best outreach now: POS, payroll, suppliers, and kitchen closeout",
     salesAngle:
-      "Late-spring opening window makes this a live outreach target for POS, payroll, kitchen closeout, and supplier setup.",
+      "Late-winter opening window makes this a live outreach target for POS, payroll, kitchen closeout, and supplier setup.",
     sources: ["CA SOS", "Building Permit", "Website", "Contact"],
     evidencePills: ["TI permit issued", "hood work active", "contact resolved"],
     evidenceHighlights: [
@@ -64,7 +64,7 @@ export const showcaseLeads: ShowcaseLead[] = [
       {
         label: "Opening estimate",
         snippet:
-          "Public opening language points to late spring 2026 at the Overland address.",
+          "Public opening language points to late winter 2027 at the Overland address.",
       },
       {
         label: "Contact context",
@@ -82,15 +82,15 @@ export const showcaseLeads: ShowcaseLead[] = [
     city: "Beverly Hills",
     neighborhood: "Beverly Hills",
     status: "opening_soon",
-    openingWindow: "Summer 2026",
-    openingShort: "Summer",
+    openingWindow: "Spring 2027",
+    openingShort: "Spring",
     signalStrength: "High confidence",
     contactName: "Elena Russo",
     contactRole: "Brand relocation",
     contactDetail: "Owner contact resolved",
     mapPhone: "(310) 274-6534",
     overview:
-      "Beverly Hills restaurant returning on Canon Drive. Health and web records point to a summer opening.",
+      "Beverly Hills restaurant returning on Canon Drive. Health and web records point to a spring opening.",
     cardLine1: "Health and web records point to a Canon Drive opening",
     cardLine2: "Best outreach now: delivery, staffing, POS, and vendor reset",
     salesAngle:
@@ -101,7 +101,7 @@ export const showcaseLeads: ShowcaseLead[] = [
       {
         label: "Official opening window",
         snippet:
-          "Brand communication identifies the Canon Drive location as opening in summer 2026.",
+          "Brand communication identifies the Canon Drive location as opening in spring 2027.",
       },
       {
         label: "Relocation signal",
@@ -124,21 +124,21 @@ export const showcaseLeads: ShowcaseLead[] = [
     city: "Huntington Beach",
     neighborhood: "Huntington Beach",
     status: "opening_soon",
-    openingWindow: "Jun-Jul 2026",
-    openingShort: "Jun-Jul",
+    openingWindow: "Mar-Apr 2027",
+    openingShort: "Mar-Apr",
     signalStrength: "High confidence",
     contactName: "Josh Royal",
     contactRole: "Owner",
     contactDetail: "Owner identified",
     mapPhone: null,
     overview:
-      "New Pacific City restaurant in launch mode. Web and social activity show owner context and early-summer timing.",
+      "New Pacific City restaurant in launch mode. Web and social activity show owner context and early-spring timing.",
     cardLine1: "Web and social activity show launch prep at Pacific City",
     cardLine2: "Best outreach now: opening systems, suppliers, and launch support",
     salesAngle:
       "Owner-level context and active launch prep make this a strong prospect for opening-week systems and supplier outreach.",
     sources: ["Web Presence", "Social Media", "Owner Context", "Media Feed"],
-    evidencePills: ["owner found", "social launch", "early summer"],
+    evidencePills: ["owner found", "social launch", "early spring"],
     evidenceHighlights: [
       {
         label: "Owner resolved",
@@ -153,7 +153,7 @@ export const showcaseLeads: ShowcaseLead[] = [
       {
         label: "Opening estimate",
         snippet:
-          "Timeline narrows to early summer 2026 at Pacific City.",
+          "Timeline narrows to early spring 2027 at Pacific City.",
       },
     ],
     coordinates: { latitude: 33.6555, longitude: -118.0024 },
@@ -166,16 +166,16 @@ export const showcaseLeads: ShowcaseLead[] = [
     city: "San Clemente",
     neighborhood: "San Clemente",
     status: "opening_soon",
-    openingWindow: "May 2026",
-    openingShort: "May",
+    openingWindow: "Feb 2027",
+    openingShort: "Feb",
     signalStrength: "High confidence",
     contactName: "James Brennan",
     contactRole: "Owner",
     contactDetail: "Owner contact resolved",
     mapPhone: "(949) 555-0149",
     overview:
-      "San Clemente restaurant in final build-out. Updates mention bar installation and a May opening target.",
-    cardLine1: "Build-out updates point to a May opening",
+      "San Clemente restaurant in final build-out. Updates mention bar installation and a February opening target.",
+    cardLine1: "Build-out updates point to a February opening",
     cardLine2: "Best outreach now: equipment, payroll, and opening inventory",
     salesAngle:
       "This is the kind of imminent lead reps can prioritize for last-mile equipment, payroll, and opening inventory.",
@@ -190,7 +190,7 @@ export const showcaseLeads: ShowcaseLead[] = [
       {
         label: "Specific target date",
         snippet:
-          "Record points to a May 2026 opening window rather than a vague future plan.",
+          "Record points to a February 2027 opening window rather than a vague future plan.",
       },
       {
         label: "Contact gap flagged",
@@ -208,26 +208,26 @@ export const showcaseLeads: ShowcaseLead[] = [
     city: "Monrovia",
     neighborhood: "Monrovia",
     status: "opening_soon",
-    openingWindow: "May 2026",
-    openingShort: "May 9",
+    openingWindow: "Feb 2027",
+    openingShort: "Feb 9",
     signalStrength: "High confidence",
     contactName: "Sopheak Lim",
     contactRole: "Brand expansion",
     contactDetail: "Owner contact resolved",
     mapPhone: null,
     overview:
-      "Chicken concept expanding to Monrovia. Health records and social posts point to a May opening.",
-    cardLine1: "Health records and social posts point to a May opening",
+      "Chicken concept expanding to Monrovia. Health records and social posts point to a February opening.",
+    cardLine1: "Health records and social posts point to a February opening",
     cardLine2: "Best outreach now: fast vendor setup before opening week",
     salesAngle:
       "A dated opening announcement and health signal make this a high-priority account for rapid vendor outreach.",
     sources: ["Health Record", "Instagram", "Closed Tenant", "Address Match"],
-    evidencePills: ["May 9 launch", "health signal", "expansion"],
+    evidencePills: ["Feb 9 launch", "health signal", "expansion"],
     evidenceHighlights: [
       {
         label: "Dated launch signal",
         snippet:
-          "Official social activity announced the Monrovia opening date for early May.",
+          "Official social activity announced the Monrovia opening date for early February.",
       },
       {
         label: "Expansion context",
