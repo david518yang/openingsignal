@@ -581,7 +581,7 @@ export function DetailPanelContacts({
   const lineRoles = new Map(allLines.flatMap(line => line.contactRole ? [[`${line.kind}:${contactKey(line.kind, line.value)}`, line.contactRole] as const] : []));
   const quality = contactQuality(restaurant);
   const lineIsExternal = (line: BusinessLine) => businessLineDisplay(line, { website, ownerNames: quality.ownerNames }).external;
-  const status = leadContactStatus(quality);
+  const status = leadContactStatus(quality, allPeople.length + filingPeople.length);
   const contactCount = allPeople.length + businessLines.length + filingPeople.length;
   // One line on what is known about the owner and how to reach the lead, even
   // when nothing is reachable yet, so an empty section never reads as a failure.

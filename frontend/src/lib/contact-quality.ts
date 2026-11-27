@@ -186,7 +186,7 @@ export function contactQuality(input: Input) {
   // Label the phone the list card actually shows; any other channel keeps its own provenance.
   const selectedLabel = selectedPhoneLabel(selectLeadPhone(input, people));
   const channelLabel = selectedLabel ?? (channels.length ? contactChannelLabel(channels[0].kind, channels[0].sources, input.verified_website_url) : "Contact details available");
-  return { hasContact: supportedPeople.length > 0 || organizations.length > 0 || hasDirect, hasPhoneEmail: hasDirect, filingContact, ownerIdentified: owners.length > 0 || ownerFromFiling, ownerFromFiling,
+  return { hasContact: supportedPeople.length > 0 || organizations.length > 0 || hasDirect, hasPhoneEmail: hasDirect, hasPeople: people.length > 0, filingContact, ownerIdentified: owners.length > 0 || ownerFromFiling, ownerFromFiling,
     owner: leadOwner ? { name: leadOwner.name, source: ownerSource(leadOwner, verifiedLeadWebsites(input)), linked: true }
       : listedOwner ? { name: listedOwner.name, source: ownerSource(listedOwner, verifiedLeadWebsites(input)), linked: false } : null,
     ownerNames: [...owners, ...listedOwners].map(p => p.name),
@@ -206,7 +206,11 @@ export function contactQuality(input: Input) {
  * came from, or else how the lead can be reached, prefixed with a note when a
  * filing exists but names no owner.
  */
-export function leadContactStatus(quality: ReturnType<typeof contactQuality>): { text: string; tone: string } {
+export function leadContactStatus(
+  quality: ReturnType<typeof contactQuality>,
+  /** People the Contacts section lists, including officers and agents read from filings. */
+  listedPeople = 0,
+): { text: string; tone: string } {
   if (quality.owner) {
     const { name, source, linked } = quality.owner;
     const where = source ? ` · Source: ${source}` : "";
@@ -215,7 +219,9 @@ export function leadContactStatus(quality: ReturnType<typeof contactQuality>): {
   const reach = quality.hasOperatorChannel ? "Business contact"
     : quality.hasUnconfirmedChannel ? ""
     : quality.hasFilingChannel ? "Filing contact"
-    : quality.hasPhoneEmail ? "Project contact" : "No contact yet";
+    : quality.hasPhoneEmail ? "Project contact"
+    // People are listed under the header, so "No contact yet" would contradict them.
+    : quality.hasPeople || listedPeople > 0 ? "Named contact, no phone or email" : "No contact yet";
   return {
     text: reach,
     tone: quality.hasPhoneEmail ? "text-amber-800" : "text-gray-600",

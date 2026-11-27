@@ -39,6 +39,7 @@ import {
   type BucketedTimelineEvent,
 } from "@/components/detail-panel/evidenceTimeline";
 import { getEvidenceTheme } from "@/components/detail-panel/evidenceThemes";
+import { plainLabel } from "@/lib/plain-label";
 import { brandForSource, isSquareBrand, type EvidenceBrand } from "@/lib/evidence-brands";
 import {
   FileText,
@@ -849,9 +850,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     const licenseStatusText =
       isPending && /^pending$/i.test(licenseStatus.trim())
         ? null
-        : licenseStatus && licenseStatus === licenseStatus.toUpperCase()
+        : licenseStatus && licenseStatus === licenseStatus.toUpperCase() && !licenseStatus.includes("_")
           ? licenseStatus.charAt(0) + licenseStatus.slice(1).toLowerCase()
-          : licenseStatus;
+          : licenseStatus && plainLabel(licenseStatus);
     const recordNumber = evidenceRecordIdentifier(license);
     const href = sourceRecordUrl("abc_licenses", license) ?? undefined;
     const indianaDetail = indiana ? indianaAtcTimelineDetail(license) : undefined;

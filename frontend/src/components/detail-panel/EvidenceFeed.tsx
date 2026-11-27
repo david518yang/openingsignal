@@ -4,6 +4,7 @@ import { savedEvidenceRecords } from "@/lib/saved-evidence";
 import { isReviewedLocationWebSource, reviewedLocationWebRecords, reviewedWebResultFallback } from "@/lib/reviewed-web-evidence";
 import { webResearchSourceRows } from "@/lib/web-research-sources";
 import { customerEvidenceNote } from "@/lib/internal-evidence-note";
+import { plainLabel } from "@/lib/plain-label";
 import { ndFilingAgents } from "@/lib/nd-filing-agents";
 import Image from "next/image";
 import { instagramHandle, normalizeInstagramEvidence, instagramPostUrl, type InstagramEvidence } from "@/lib/instagram-evidence";
@@ -5226,7 +5227,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               )}
               {licenseAddress && <span className="truncate">{licenseAddress}</span>}
               {official.jurisdiction && (
-                <span className="truncate">{official.jurisdiction}</span>
+                <span className="truncate">{plainLabel(official.jurisdiction)}</span>
               )}
               {agency && <span className="truncate text-slate-400">{agency}</span>}
             </div>
@@ -5573,7 +5574,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               gmaps.business_status &&
               gmaps.business_status.toUpperCase() !== "UNKNOWN" && (
               <StatusBadge
-                status={gmaps.business_status.toUpperCase() === "OPERATIONAL" ? "Active Google listing" : gmaps.business_status}
+                status={gmaps.business_status.toUpperCase() === "OPERATIONAL" ? "Active Google listing" : plainLabel(gmaps.business_status)}
                 warningValues={["closed"]}
               />
             )}
