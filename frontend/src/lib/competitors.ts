@@ -31,7 +31,7 @@ export interface Competitor {
   /** Why reps pick OpeningSignal over this option. */
   reasons: { title: string; detail: string }[];
   faqs: CompetitorFaq[];
-  /** ISO date their public pages were checked. */
+  /** ISO date their public pages (and any hard-coded counts of ours) were checked. */
   checked: string;
 }
 
@@ -231,6 +231,55 @@ export const COMPETITORS: Competitor[] = [
       },
     ],
     checked: "2026-11-13",
+  },
+  {
+    slug: "flhip",
+    name: "FLHIP",
+    domain: "flhip.com",
+    metaTitle: "OpeningSignal vs FLHIP: New Restaurant Leads Compared | OpeningSignal",
+    metaDescription:
+      "OpeningSignal vs FLHIP for restaurant vendors: daily updates vs a Friday batch, lead volume, sources, accuracy checks, opening windows, contacts and pricing.",
+    h1: "OpeningSignal vs FLHIP",
+    answer:
+      "FLHIP sends a batch of about 250 new restaurant and hotel openings every Friday, by state zone. OpeningSignal updates every day, added 3,200+ restaurant leads in the last 30 days (about 750 a week), and merges permits, filings, licenses and press into one checked lead per restaurant, with an opening stage, estimated window and evidence links.",
+    rows: [
+      { topic: "Updates", us: "Every day. Source feeds run around the clock, and a new lead shows on the map once it passes our checks. Changes to existing leads (new permits, a firmer opening date, a closure) land the same way.", them: "Once a week. A new batch arrives every Friday." },
+      { topic: "New leads", us: "3,200+ added in the last 30 days, about 750 a week, all restaurants. New leads post every day, most days across 10 or more hours.", them: "250+ every Friday, about 13,000 a year." },
+      { topic: "What a lead is", us: US_LEAD, them: "A business name, city, contact and a short note on the opening. Restaurants and hotels in the same feed." },
+      { topic: "Coverage", us: `${US_COVERAGE} You pick your territory by ZIP code.`, them: "50 states in 57 zones. Most zones are a whole state; a few large states are split into 2 or 3." },
+      { topic: "Sources", us: US_SOURCES, them: "News sources, permit filings and local business registrations, scanned weekly. Specific records are not named." },
+      { topic: "Accuracy", us: US_ACCURACY, them: "Business name, location and opening context are confirmed before a lead is added. Their refund policy says they do not guarantee lead accuracy." },
+      { topic: "Opening date", us: "An opening stage and estimated window on every lead, with the record that drives the estimate. The window moves as new records arrive.", them: "Opening context from news text, such as a stated opening date, when one exists." },
+      { topic: "AI analysis", us: US_ANALYSIS, them: "A short summary of the business." },
+      { topic: "Contacts", us: US_CONTACTS, them: "Contact name, phone, email and address for subscribers." },
+      { topic: "Pricing", us: US_PRICE, them: "$50/month per standard zone, $25 for low-volume states, $300/month for all 50 states." },
+      { topic: "Free start", us: "Pro includes a free first month.", them: "No free trial listed. All purchases are non-refundable." },
+      { topic: "Delivery", us: US_DELIVERY, them: "A weekly batch in a member account. Export and CRM options are not listed." },
+    ],
+    reasons: [
+      { title: "Daily, not weekly", detail: "A lead found on a Saturday reaches a weekly feed six days later. On OpeningSignal it is on the map that day, so you can call before other vendors see it." },
+      { title: "About three times the new leads", detail: `About 750 new restaurant leads a week, compared with 250+ restaurants and hotels. More of them come from records filed months before any press: business registrations, building and planning permits, health plan checks and liquor applications.` },
+      ACCURACY_REASON,
+      { title: "One lead that keeps up", detail: `Every record about the same business and address merges into one lead, ${PROOF.recordsPerLead} on average. When a new permit posts or the date firms up, the lead updates. You don't get the same restaurant again in next week's batch.` },
+      AI_REASON,
+    ],
+    faqs: [
+      {
+        question: "How often does OpeningSignal update compared with FLHIP?",
+        answer:
+          "OpeningSignal updates every day. New leads and changes to existing leads appear on the map as soon as they pass our checks. FLHIP delivers one batch of new leads every Friday.",
+      },
+      {
+        question: "Which has more new restaurant leads, OpeningSignal or FLHIP?",
+        answer: `OpeningSignal added 3,200+ restaurant leads in the last 30 days, about 750 a week. FLHIP lists 250+ new leads every Friday, and its feed includes hotels as well as restaurants.`,
+      },
+      {
+        question: "What is the main difference between OpeningSignal and FLHIP?",
+        answer:
+          "FLHIP is a weekly list of new openings by state zone. OpeningSignal is a daily-updated map of restaurant leads by ZIP code. Each lead merges every public record about the business, with an opening stage, estimated window, evidence links and an AI research brief.",
+      },
+    ],
+    checked: "2026-11-26",
   },
   {
     slug: "restaurant-lead-lists",
