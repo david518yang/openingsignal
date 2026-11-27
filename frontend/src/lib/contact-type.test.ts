@@ -176,7 +176,8 @@ test("a filing that names an owner without a record link never says the owner is
   assert.match(leadContactStatus(updog).text, /^Owner listed: Joseph Snipes · Source: Business filing/);
   // A web-only owner claim with no link still does not count.
   const web = contactQuality({ latest_official_filing_date: "2025-11-04", people: [{ name: "Pat Lee", role: "owner", source: "agentic_contact_search_v1" }] });
-  assert.equal(leadContactStatus(web).text, "No contact yet");
+  // Pat Lee is still listed under Contacts, so the line says so without calling Pat Lee an owner.
+  assert.equal(leadContactStatus(web).text, "Named contact, no phone or email");
   // The owner's phone line agrees with the status line.
   assert.equal(contactLineParts({ kind: "phone", value: "2135550100", roles: ["Owner"], names: ["RUTH JANG"], sources: [], origins: ["business_license:la_city_naics"], ownerNames: chorok.ownerNames }).title, "Owner phone");
 });

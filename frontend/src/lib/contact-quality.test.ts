@@ -215,3 +215,21 @@ test("reviewed Loco operator homepage identifies the brand founder/owner without
  const unrelatedHomepage={...person,role_evidence:[{...person.role_evidence[0],sources:[{url:"https://example.com/",label:"Public web"}]}]};
  assert.equal(contactQuality({people:[unrelatedHomepage]}).ownerIdentified,false);
 });
+
+test("listed people with no phone or email never read as no contact (M7 audit, 2026-11-26)", () => {
+ // 0065c814: "Contacts (2) No contact yet  Amy Willis … Daniel James Willis".
+ const members=["Amy Willis","Daniel James Willis"].map(name=>({name,role:"Member",roles:["Member"],source:"abc_licenses",
+   provenance:{source:"abc_licenses",source_type:"abc_licenses",source_label:"Liquor license"},role_class:"owner",contact_type:"owner"}));
+ assert.equal(leadContactStatus(contactQuality({people:members,phone_numbers:[],emails:[]})).text,"Named contact, no phone or email");
+ // 42159e2f: one press-cited operator, no channel.
+ const operator={name:"Dennis Barger",role:"press-cited operator",roles:["press-cited operator"],source:"press_coverage:press",role_class:"operator",contact_type:"operator"};
+ assert.equal(leadContactStatus(contactQuality({people:[operator],phone_numbers:[],emails:[]})).text,"Named contact, no phone or email");
+ // Zero contacts still says so.
+ assert.equal(leadContactStatus(contactQuality({people:[],phone_numbers:[],emails:[]})).text,"No contact yet");
+});
+
+test("people listed only from a filing also count as named contacts", () => {
+ // d2a3e4d3 / c45f3a93: the panel lists a filing signer or agent that contactQuality does not see.
+ assert.equal(leadContactStatus(contactQuality({}),1).text,"Named contact, no phone or email");
+ assert.equal(leadContactStatus(contactQuality({}),0).text,"No contact yet");
+});

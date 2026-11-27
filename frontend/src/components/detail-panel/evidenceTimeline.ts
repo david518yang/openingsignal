@@ -13,6 +13,7 @@
  */
 
 import { compactMoney, filingHeadline } from "@/lib/evidence-phrasing";
+import { isFieldDump, plainLabel } from "@/lib/plain-label";
 import { isWhatsOpeningPayload } from "@/lib/whatsopening-source";
 import { resolvedPublicRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { austinPermitEventPresentation } from "@/components/detail-panel/austinPermitPresentation";
@@ -248,7 +249,8 @@ export function collectBucketedTimelineEvents(
       const parsed = new Date(date);
       if (!Number.isFinite(parsed.getTime())) return;
 
-      const status = lookupDisplay(fields, aliases.status);
+      const rawStatus = lookupDisplay(fields, aliases.status);
+      const status = rawStatus && plainLabel(rawStatus);
       const permitPresentation = austinPermitEventPresentation(key, record, status);
       const identifier = lookupDisplay(fields, aliases.identifier);
       const description = lookupDisplay(fields, aliases.description);
@@ -275,7 +277,8 @@ export function collectBucketedTimelineEvents(
         completionDate: permitPresentation?.completionDate,
         valuation,
         portal: portal && portal !== headline.text ? portal : null,
-        note: description && description.length > 8 ? description : null,
+        // A flattened source row ("RECORD_ID=…; RECORD_NAME=…") is not a note.
+        note: description && description.length > 8 && !isFieldDump(description) ? description : null,
         href: url ?? undefined,
         record,
       };
