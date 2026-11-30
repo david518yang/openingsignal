@@ -341,7 +341,7 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
   });
 
   it("promotes a metro once its counts earn a label, and demotes it again below 10", () => {
-    const withCharleston = (counts: object) =>
+    const withCharleston = (counts: { vis: number }) =>
       countsRows().map((row: { area_id: string }) =>
         row.area_id === "sc-charleston" ? { ...row, ...counts } : row,
       );

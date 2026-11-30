@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import type { JsonObject } from "@/lib/json-value";
 
 export async function GET(req: NextRequest) {
-  const response = (body: object, status = 200) => NextResponse.json(body, {
+  const response = (body: JsonObject, status = 200) => NextResponse.json(body, {
     status, headers: { "Cache-Control": "no-store" },
   });
 

@@ -5,6 +5,7 @@ import {
   SalesforceRequestError,
   type SalesforceStatus,
 } from "@/lib/salesforce-api";
+import type { JsonObject } from "@/lib/json-value";
 
 export type CrmProvider = "salesforce" | "hubspot" | "freshsales";
 
@@ -111,7 +112,7 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
  */
 export async function crmRequest<T>(
   path: string,
-  body?: object,
+  body?: JsonObject,
   method?: "GET" | "POST" | "PATCH",
 ): Promise<T> {
   const client = getSupabaseClient();

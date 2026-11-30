@@ -1,4 +1,5 @@
 import { getSupabaseClient } from "@/lib/supabase-client";
+import type { JsonObject } from "@/lib/json-value";
 
 export type SalesforceExport = {
   status: "exported" | "pending" | "uncertain";
@@ -22,7 +23,7 @@ export class SalesforceRequestError extends Error {
   constructor(message: string, public code: string) { super(message); }
 }
 
-export async function salesforceRequest<T>(action: string, body?: object): Promise<T> {
+export async function salesforceRequest<T>(action: string, body?: JsonObject): Promise<T> {
   const client = getSupabaseClient();
   const session = client ? (await client.auth.getSession()).data.session : null;
 
