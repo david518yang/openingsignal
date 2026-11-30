@@ -9,7 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
+    "lint": "eslint . --ext .js,.jsx,.ts,.tsx && npm run lint:slop",
     "lint:slop": "oxlint -c .oxlintrc.json --quiet",
     "lint:next": "next lint",
     "typecheck": "tsc --noEmit",
