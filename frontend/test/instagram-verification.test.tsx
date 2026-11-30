@@ -24,7 +24,8 @@ test("an Instagram evidence card cannot promote a search-only column without pro
     evidence: { instagram_analysis: { handle: "testcafe", profile_url: "https://instagram.com/testcafe/" } },
   })} />);
   assert.match(html, /@testcafe/);
-  assert.match(html, /Not confirmed as this restaurant/);
+  assert.match(html, /Unverified/);
+  assert.doesNotMatch(html, /Not confirmed as|may belong to a different/i);
 });
 
 test("stored Instagram photos do not verify the search-only account gallery", () => {

@@ -851,10 +851,7 @@ export function DetailPanelContacts({
                         </span>
                       )}
                       {isPossibleMatch && hasDirectContact && (
-                        <span
-                          className="flex-shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800"
-                          title="People-search result for this name that did not match the lead's city, address or filings. It may be a different person."
-                        >
+                        <span className="flex-shrink-0 rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
                           Unverified possible match
                         </span>
                       )}

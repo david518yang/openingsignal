@@ -5973,10 +5973,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
                 {unverifiedLinks.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-amber-800"
-                      title="Not confirmed as this restaurant's account"
-                    >
+                    <span className="inline-flex h-7 items-center text-[11px] font-medium leading-none text-amber-800">
                       Unverified
                     </span>
                     {unverifiedLinks.slice(0, 4).map((link) => (

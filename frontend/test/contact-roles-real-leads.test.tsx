@@ -72,7 +72,7 @@ test("Ask Jeeves and Ironwood: Instagram evidence for an account that is not the
   const jeeves = renderToStaticMarkup(<EvidenceFeed restaurant={served("ask_jeeves", "stored")} />);
   assert.match(jeeves, /@askjeeves_esq/);
   assert.match(jeeves, /Unverified/);
-  assert.match(jeeves, /Not confirmed as this restaurant&#x27;s account/);
+  assert.doesNotMatch(jeeves, /Not confirmed as|may belong to a different/i);
 
   const ironwood = renderToStaticMarkup(<EvidenceFeed restaurant={served("ironwood_la", "stored")} />);
   const ohioCard = ironwood.slice(ironwood.indexOf("@ironwoodcafe"), ironwood.indexOf("@ironwoodcafe") + 1500);
