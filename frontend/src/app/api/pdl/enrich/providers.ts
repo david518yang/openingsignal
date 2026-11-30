@@ -106,8 +106,10 @@ interface EnrichmentQuery {
 }
 
 const PDL_ENRICH_ENDPOINT = "https://api.peopledatalabs.com/v5/person/enrich";
+
 const CONTACT_REQUIRED_EXPR =
   "phone_numbers OR mobile_phone OR work_email OR recommended_personal_email OR emails";
+
 const PDL_DATA_INCLUDE =
   "id,full_name,job_title,job_company_name,linkedin_url,location_name,job_last_verified,job_last_changed,location_last_updated,mobile_phone,phone_numbers,phones,emails,personal_emails,recommended_personal_email,work_email,experience";
 
@@ -121,14 +123,19 @@ function round2(value: number): number {
 
 function cleanString(value: unknown): string {
   if (typeof value !== "string") return "";
+
   return value.trim();
 }
 
 function normalizePhone(raw: string): string {
   const digits = raw.replace(/\D/g, "");
+
   if (!digits) return "";
+
   if (digits.length === 10) return `+1${digits}`;
+
   if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+
   return `+${digits}`;
 }
 
@@ -139,7 +146,9 @@ function phoneCompareKey(raw: string): string {
 function parseDate(value: unknown): Date | null {
   if (typeof value !== "string" || !value.trim()) return null;
   const date = new Date(value);
+
   if (Number.isNaN(date.getTime())) return null;
+
   return date;
 }
 
@@ -149,9 +158,13 @@ function isArrayOfObjects(value: unknown): value is Array<Record<string, unknown
 
 function boolOrData(value: unknown): boolean {
   if (typeof value === "boolean") return value;
+
   if (typeof value === "string") return value.trim().length > 0;
+
   if (Array.isArray(value)) return value.length > 0;
+
   if (value && typeof value === "object") return Object.keys(value).length > 0;
+
   return false;
 }
 
@@ -159,52 +172,71 @@ function extractMatchedFields(matched: unknown): string[] {
   if (Array.isArray(matched)) {
     return matched.filter((field): field is string => typeof field === "string");
   }
+
   if (!matched || typeof matched !== "object") return [];
   const output: string[] = [];
+
   for (const [key, value] of Object.entries(matched)) {
     if (value === true) output.push(key);
   }
+
   return output;
 }
 
 function dedupeStrings(values: string[]): string[] {
   const seen = new Set<string>();
   const output: string[] = [];
+
   for (const value of values) {
     const trimmed = value.trim();
+
     if (!trimmed) continue;
     const key = trimmed.toLowerCase();
+
     if (seen.has(key)) continue;
     seen.add(key);
     output.push(trimmed);
   }
+
   return output;
 }
 
 function getBestDate(current: string | null, candidate: string | null): string | null {
   if (!candidate) return current;
+
   if (!current) return candidate;
   const currentDate = parseDate(current);
   const candidateDate = parseDate(candidate);
+
   if (!candidateDate) return current;
+
   if (!currentDate) return candidate;
+
   return candidateDate > currentDate ? candidate : current;
 }
 
 function daysSince(value: string | null): number | null {
   if (!value) return null;
   const date = parseDate(value);
+
   if (!date) return null;
+
   return (Date.now() - date.getTime()) / (24 * 60 * 60 * 1000);
 }
 
 function freshnessScore(value: string | null): number {
   const days = daysSince(value);
+
   if (days === null) return 0.45;
+
   if (days <= 180) return 1;
+
   if (days <= 365) return 0.85;
+
   if (days <= 730) return 0.65;
+
   if (days <= 1460) return 0.45;
+
   return 0.25;
 }
 
@@ -212,9 +244,12 @@ function splitNameParts(fullName: string): { firstName: string; lastName: string
   const normalized = cleanString(fullName)
     .replace(/\s+/g, " ")
     .trim();
+
   if (!normalized) return { firstName: "", lastName: "" };
   const tokens = normalized.split(" ").filter(Boolean);
+
   if (tokens.length < 2) return { firstName: "", lastName: "" };
+
   return {
     firstName: tokens[0],
     lastName: tokens[tokens.length - 1],
@@ -417,18 +452,23 @@ function buildQueries(params: {
     const filtered = Object.fromEntries(
       Object.entries(row.fields).filter(([, value]) => cleanString(value).length > 0)
     );
+
     const hasFullName = Boolean(filtered.name);
     const hasSplitName = Boolean(filtered.first_name) && Boolean(filtered.last_name);
+
     if (!hasFullName && !hasSplitName) continue;
+
     const hasRequiredContext =
       Boolean(filtered.phone) ||
       Boolean(filtered.locality) ||
       Boolean(filtered.region) ||
       Boolean(filtered.postal_code) ||
       Boolean(filtered.company);
+
     if (!hasRequiredContext) continue;
 
     const key = `${row.pass}:${JSON.stringify(filtered)}`;
+
     if (dedupe.has(key)) continue;
     dedupe.add(key);
     output.push({
@@ -458,14 +498,17 @@ function evaluateCandidate(params: {
   emails: string[];
 }): { accepted: boolean; score: number; reason: string | null } {
   const inputFields = Object.keys(params.query.params);
+
   const matchedCount = inputFields.filter((field) =>
     params.matchedFields.includes(field)
   ).length;
+
   const matchedNorm = inputFields.length ? matchedCount / inputFields.length : 0;
 
   const hasNameInput =
     Boolean(params.query.params.name) ||
     (Boolean(params.query.params.first_name) && Boolean(params.query.params.last_name));
+
   const hasPhoneInput = Boolean(params.query.params.phone);
   const directContact = params.phones.length > 0 || params.emails.length > 0;
   const nameMatched = hasNameMatch(params.matchedFields);
@@ -474,12 +517,15 @@ function evaluateCandidate(params: {
   if (params.likelihood < params.query.minLikelihood) {
     return { accepted: false, score: 0, reason: "below_min_likelihood" };
   }
+
   if (hasNameInput && !nameMatched && params.likelihood < 9) {
     return { accepted: false, score: 0, reason: "name_not_matched" };
   }
+
   if (hasPhoneInput && !phoneMatched && params.likelihood < 8) {
     return { accepted: false, score: 0, reason: "phone_not_matched" };
   }
+
   if (params.query.pass === "strict_contact" && !directContact) {
     return { accepted: false, score: 0, reason: "required_contact_missing" };
   }
@@ -492,6 +538,7 @@ function evaluateCandidate(params: {
     0.05 * (directContact ? 1 : 0);
 
   const threshold = params.query.pass === "strict_contact" ? 0.6 : 0.45;
+
   if (qualityScore < threshold) {
     return { accepted: false, score: round2(qualityScore), reason: "quality_too_low" };
   }
@@ -504,27 +551,36 @@ function extractPhones(data: Record<string, unknown>): PhoneCandidate[] {
 
   const upsert = (candidate: PhoneCandidate) => {
     const number = normalizePhone(candidate.number);
+
     if (!number) return;
     const key = phoneCompareKey(number);
+
     if (!key) return;
 
     const existing = map.get(key);
+
     if (!existing) {
       map.set(key, { ...candidate, number });
+
       return;
     }
 
     const sourceSet = new Set(
       [...existing.source.split(","), ...candidate.source.split(",")].filter(Boolean)
     );
+
     const isSubjectPhone = existing.isSubjectPhone || candidate.isSubjectPhone;
+
     const preferredType =
       /mobile|wireless|cell/i.test(candidate.type) || !existing.type
         ? candidate.type
         : existing.type;
+
     const numSources = Math.max(existing.numSources || 0, candidate.numSources || 0);
+
     const firstSeen =
       getBestDate(candidate.firstSeen || null, existing.firstSeen || null) || existing.firstSeen || null;
+
     const lastSeen =
       getBestDate(existing.lastSeen || null, candidate.lastSeen || null) || existing.lastSeen || null;
 
@@ -542,6 +598,7 @@ function extractPhones(data: Record<string, unknown>): PhoneCandidate[] {
   };
 
   const mobilePhone = cleanString(data.mobile_phone);
+
   if (mobilePhone) {
     upsert({
       number: mobilePhone,
@@ -576,6 +633,7 @@ function extractPhones(data: Record<string, unknown>): PhoneCandidate[] {
   if (isArrayOfObjects(data.phones)) {
     for (const row of data.phones) {
       const phone = cleanString(row.number);
+
       if (!phone) continue;
       upsert({
         number: phone,
@@ -602,9 +660,11 @@ function extractEmails(data: Record<string, unknown>): string[] {
   const bag: string[] = [];
 
   const workEmail = cleanString(data.work_email);
+
   if (workEmail) bag.push(workEmail);
 
   const recommendedPersonalEmail = cleanString(data.recommended_personal_email);
+
   if (recommendedPersonalEmail) bag.push(recommendedPersonalEmail);
 
   if (Array.isArray(data.personal_emails)) {
@@ -616,6 +676,7 @@ function extractEmails(data: Record<string, unknown>): string[] {
   if (isArrayOfObjects(data.emails)) {
     for (const row of data.emails) {
       const email = cleanString(row.address);
+
       if (email) bag.push(email);
     }
   }
@@ -626,11 +687,14 @@ function extractEmails(data: Record<string, unknown>): string[] {
 function maxSources(rows: unknown): number {
   if (!Array.isArray(rows)) return 0;
   let best = 0;
+
   for (const row of rows) {
     if (!row || typeof row !== "object") continue;
     const raw = Number((row as Record<string, unknown>).num_sources || 0);
+
     if (raw > best) best = raw;
   }
+
   return best;
 }
 
@@ -639,10 +703,13 @@ function scorePhones(phones: PhoneCandidate[]): ScoredPhone[] {
     const mobileBonus = /mobile|wireless|cell/i.test(phone.type) ? 0.2 : 0;
     const subjectBonus = phone.isSubjectPhone ? 0.1 : 0;
     const sourceCount = phone.numSources || 1;
+
     const corroborationBonus =
       sourceCount >= 3 ? 0.2 : sourceCount === 2 ? 0.12 : 0.05;
+
     const recencyBonus = 0.13 * freshnessScore(phone.lastSeen || null);
     const sourceBonus = phone.source.includes("mobile_phone") ? 0.1 : 0;
+
     const confidence = clamp(
       0.35 + mobileBonus + subjectBonus + corroborationBonus + recencyBonus + sourceBonus,
       0,
@@ -662,7 +729,9 @@ function scorePhones(phones: PhoneCandidate[]): ScoredPhone[] {
     if (b.confidence !== a.confidence) return b.confidence - a.confidence;
     const aMobile = /mobile|wireless|cell/i.test(a.type) ? 1 : 0;
     const bMobile = /mobile|wireless|cell/i.test(b.type) ? 1 : 0;
+
     if (bMobile !== aMobile) return bMobile - aMobile;
+
     return Number(b.isSubjectPhone) - Number(a.isSubjectPhone);
   });
 
@@ -671,35 +740,45 @@ function scorePhones(phones: PhoneCandidate[]): ScoredPhone[] {
 
 function collectRecentSignalDate(data: Record<string, unknown>): string | null {
   const dates: string[] = [];
+
   const directDateFields = [
     "job_last_verified",
     "job_last_changed",
     "location_last_updated",
   ];
+
   for (const field of directDateFields) {
     const value = cleanString(data[field]);
+
     if (value) dates.push(value);
   }
 
   for (const key of ["phones", "emails", "experience"]) {
     const rows = data[key];
+
     if (!Array.isArray(rows)) continue;
+
     for (const row of rows) {
       if (!row || typeof row !== "object") continue;
       const obj = row as Record<string, unknown>;
       const lastSeen = cleanString(obj.last_seen);
       const firstSeen = cleanString(obj.first_seen);
+
       if (lastSeen) dates.push(lastSeen);
       else if (firstSeen) dates.push(firstSeen);
     }
   }
 
   let best: Date | null = null;
+
   for (const value of dates) {
     const candidate = parseDate(value);
+
     if (!candidate) continue;
+
     if (!best || candidate > best) best = candidate;
   }
+
   return best ? best.toISOString().slice(0, 10) : null;
 }
 
@@ -733,9 +812,11 @@ function buildStrongSignals(params: {
   if (params.matchedFields.includes("phone")) {
     signals.push({ label: "Input phone matched", strength: "high", weight: 0.95 });
   }
+
   if (params.matchedFields.includes("name")) {
     signals.push({ label: "Input name matched", strength: "high", weight: 0.9 });
   }
+
   if (params.matchedFields.includes("company")) {
     signals.push({ label: "Company context matched", strength: "high", weight: 0.88 });
   }
@@ -782,6 +863,7 @@ function buildStrongSignals(params: {
   }
 
   const linkedin = cleanString(params.data.linkedin_url);
+
   if (linkedin) {
     signals.push({
       label: "LinkedIn profile available",
@@ -800,6 +882,7 @@ function buildStrongSignals(params: {
   }
 
   signals.sort((a, b) => b.weight - a.weight);
+
   return signals.slice(0, 6);
 }
 
@@ -825,9 +908,11 @@ function computeSummary(params: {
   };
 
   const likelihoodNorm = clamp(params.likelihood / 10, 0, 1);
+
   const matchedCount = params.inputFieldsUsed.filter((field) =>
     params.matchedFields.includes(field)
   ).length;
+
   const matchedNorm = params.inputFieldsUsed.length
     ? matchedCount / params.inputFieldsUsed.length
     : 0;
@@ -836,7 +921,9 @@ function computeSummary(params: {
     maxSources(params.data.phones),
     ...params.phones.map((phone) => phone.numSources || 0)
   );
+
   const maxEmailSources = maxSources(params.data.emails);
+
   const corroborationNorm = clamp(
     Math.max(maxPhoneSources, maxEmailSources) / 5,
     0,
@@ -847,6 +934,7 @@ function computeSummary(params: {
   const recencyNorm = freshnessScore(recentSignalDate);
 
   const hasActualContactValues = params.phones.length > 0 || params.emails.length > 0;
+
   const hasPresenceOnlySignal =
     contactPresence.mobile_phone ||
     contactPresence.phone_numbers ||
@@ -854,6 +942,7 @@ function computeSummary(params: {
     contactPresence.personal_emails ||
     contactPresence.recommended_personal_email ||
     contactPresence.work_email;
+
   const availabilityNorm = hasActualContactValues ? 1 : hasPresenceOnlySignal ? 0.5 : 0;
 
   const confidence =
@@ -981,11 +1070,13 @@ export async function callPeopleDataLabsEnrichment(params: {
   postalCode?: string | null;
 }): Promise<PDLEnrichmentResult> {
   const apiKey = cleanString(process.env.PEOPLEDATALABS_API_KEY);
+
   if (!apiKey) {
     throw new Error("People Data Labs API is not configured");
   }
 
   const normalizedPhone = normalizePhone(cleanString(params.phone || ""));
+
   const queries = buildQueries({
     ...params,
     phone: normalizedPhone || undefined,
@@ -1000,6 +1091,7 @@ export async function callPeopleDataLabsEnrichment(params: {
   let response404Count = 0;
   let rejectedCandidateCount = 0;
   let lastRejectionReason: string | null = null;
+
   let bestMatch:
     | {
         score: number;
@@ -1009,6 +1101,7 @@ export async function callPeopleDataLabsEnrichment(params: {
 
   for (const query of queries) {
     attemptedStrategies.push(query.id);
+
     const searchParams = new URLSearchParams({
       ...query.params,
       include_if_matched: "true",
@@ -1017,9 +1110,11 @@ export async function callPeopleDataLabsEnrichment(params: {
       data_include: PDL_DATA_INCLUDE,
       api_key: apiKey,
     });
+
     if (query.required) {
       searchParams.set("required", query.required);
     }
+
     const url = `${PDL_ENRICH_ENDPOINT}?${searchParams.toString()}`;
 
     const response = await fetch(url, { method: "GET" });
@@ -1030,18 +1125,24 @@ export async function callPeopleDataLabsEnrichment(params: {
       response404Count += 1;
       continue;
     }
+
     if (status === 401) {
       throw new Error("People Data Labs authentication failed");
     }
+
     if (status === 429) {
       throw new Error("People Data Labs rate limit exceeded");
     }
+
     if (status !== 200 || !body?.data || typeof body.data !== "object") {
       const errorMessage = cleanString(body?.error?.message || body?.message);
+
       if (status >= 500) continue;
+
       if (status >= 400) continue;
       throw new Error(errorMessage || `People Data Labs request failed (${status})`);
     }
+
     response200Count += 1;
 
     const data = body.data as Record<string, unknown>;
@@ -1051,6 +1152,7 @@ export async function callPeopleDataLabsEnrichment(params: {
 
     const phones = extractPhones(data);
     const emails = extractEmails(data);
+
     const evaluation = evaluateCandidate({
       query,
       likelihood,
@@ -1058,6 +1160,7 @@ export async function callPeopleDataLabsEnrichment(params: {
       phones,
       emails,
     });
+
     if (!evaluation.accepted) {
       rejectedCandidateCount += 1;
       lastRejectionReason = evaluation.reason || "candidate_rejected";
@@ -1065,6 +1168,7 @@ export async function callPeopleDataLabsEnrichment(params: {
     }
 
     const scoredPhones = scorePhones(phones);
+
     const summary: PDLEnrichmentSummary = computeSummary({
       attemptedStrategies: attemptedStrategies.slice(),
       selectedStrategy: query.id,
@@ -1076,6 +1180,7 @@ export async function callPeopleDataLabsEnrichment(params: {
       emails,
       scoredPhones,
     });
+
     summary.diagnostics = {
       ...(summary.diagnostics || {
         provider_outcome: "matched",
@@ -1108,6 +1213,7 @@ export async function callPeopleDataLabsEnrichment(params: {
     };
 
     const rankingScore = round2(0.65 * summary.confidence + 0.35 * evaluation.score);
+
     if (!bestMatch || rankingScore > bestMatch.score) {
       bestMatch = { score: rankingScore, result };
     }
@@ -1134,10 +1240,12 @@ export async function callPeopleDataLabsEnrichment(params: {
       response_200_count: response200Count,
       response_404_count: response404Count,
     };
+
     return bestMatch.result;
   }
 
   const rejectedOnly = response200Count > 0 && rejectedCandidateCount > 0;
+
   return {
     provider: "peopledatalabs",
     phones: [],
@@ -1178,6 +1286,7 @@ export async function callPeopleDataLabsIdentify(params: {
   postalCode?: string | null;
 }): Promise<PDLEnrichmentResult | null> {
   const apiKey = cleanString(process.env.PEOPLEDATALABS_API_KEY);
+
   if (!apiKey) return null;
 
   const name = cleanString(params.personName);
@@ -1188,40 +1297,54 @@ export async function callPeopleDataLabsIdentify(params: {
   const phone = normalizePhone(cleanString(params.phone || ""));
 
   const searchParams = new URLSearchParams({ api_key: apiKey, titlecase: "true" });
+
   if (name) searchParams.set("name", name);
+
   if (firstName && lastName) {
     searchParams.set("first_name", firstName);
     searchParams.set("last_name", lastName);
   }
+
   if (phone) searchParams.set("phone", phone);
+
   if (company) searchParams.set("company", company);
+
   if (locality) searchParams.set("locality", locality);
+
   if (region) searchParams.set("region", region);
+
   if (params.postalCode) searchParams.set("postal_code", cleanString(params.postalCode));
 
   const url = `${PDL_IDENTIFY_ENDPOINT}?${searchParams.toString()}`;
   const response = await fetch(url, { method: "GET" });
+
   if (!response.ok) return null;
 
   const body = await response.json().catch(() => null);
   const matches = Array.isArray(body?.matches) ? body.matches : [];
+
   if (matches.length === 0) return null;
 
   // Find the best candidate that has contact data and a matching name
   for (const match of matches) {
     const data = match?.data;
+
     if (!data || typeof data !== "object") continue;
 
     const candidateName = cleanString(data.full_name);
+
     if (name && candidateName) {
       const normA = name.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
       const normB = candidateName.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+
       if (normA !== normB) {
         const aTokens = normA.split(" ").filter(Boolean);
         const bTokens = normB.split(" ").filter(Boolean);
+
         if (aTokens.length >= 2 && bTokens.length >= 2) {
           const firstMatch = aTokens[0] === bTokens[0] || aTokens[0][0] === bTokens[0][0];
           const lastMatch = aTokens[aTokens.length - 1] === bTokens[bTokens.length - 1];
+
           if (!firstMatch || !lastMatch) continue;
         } else {
           continue;
@@ -1231,6 +1354,7 @@ export async function callPeopleDataLabsIdentify(params: {
 
     const phones = extractPhones(data as Record<string, unknown>);
     const emails = extractEmails(data as Record<string, unknown>);
+
     if (phones.length === 0 && emails.length === 0) continue;
 
     const scoredPhones = scorePhones(phones);
@@ -1248,6 +1372,7 @@ export async function callPeopleDataLabsIdentify(params: {
       emails,
       scoredPhones,
     });
+
     summary.diagnostics = {
       ...(summary.diagnostics || {
         provider_outcome: "matched",
@@ -1318,6 +1443,7 @@ export async function validatePhoneWithTrestle(
   }
 
   const normalized = normalizePhone(phone);
+
   if (!normalized) {
     return {
       is_valid: false,
@@ -1352,6 +1478,7 @@ export async function validatePhoneWithTrestle(
     }
 
     const data = await response.json().catch(() => null);
+
     if (!data) {
       return {
         is_valid: true,
@@ -1428,6 +1555,7 @@ export async function verifyWithTrestleRealContact(params: {
   }
 
   const normalized = normalizePhone(params.phone);
+
   if (!normalized || !params.firstName || !params.lastName) {
     return {
       grade: "unknown",
@@ -1450,6 +1578,7 @@ export async function verifyWithTrestleRealContact(params: {
       phone: normalized,
       api_key: apiKey,
     });
+
     const url = `${TRESTLE_BASE}/1.1/real_contact?${searchParams.toString()}`;
     const response = await fetch(url, { method: "GET" });
     const elapsed = Date.now() - startMs;
@@ -1468,6 +1597,7 @@ export async function verifyWithTrestleRealContact(params: {
     }
 
     const data = await response.json().catch(() => null);
+
     if (!data) {
       return {
         grade: "unknown",
@@ -1482,6 +1612,7 @@ export async function verifyWithTrestleRealContact(params: {
     }
 
     const parsed = parseTrestleRealContact(data);
+
     return { ...parsed, latency_ms: elapsed };
   } catch (err) {
     return {
@@ -1508,20 +1639,25 @@ export function parseTrestleRealContact(
 ): Omit<TrestleRealContactResult, "latency_ms"> {
   const nested =
     data.phone && typeof data.phone === "object" ? (data.phone as Record<string, unknown>) : {};
+
   const field = (key: string): unknown => data[`phone.${key}`] ?? nested[key];
   const rawGrade = cleanString(field("contact_grade") ?? data.contact_grade ?? data.grade).toUpperCase();
+
   const grade: TrestleContactGrade =
     rawGrade === "A" || rawGrade === "B" || rawGrade === "C" ||
     rawGrade === "D" || rawGrade === "F"
       ? rawGrade
       : "unknown";
+
   const activity = field("activity_score") ?? data.activity_score;
   const nameMatch = field("name_match") ?? data.phone_name_match ?? data.name_match;
   const errors = data.errors ?? data.error;
+
   const errorText =
     errors && typeof errors === "object"
       ? cleanString((errors as Record<string, unknown>).message) || JSON.stringify(errors)
       : cleanString(errors) || null;
+
   return {
     grade,
     activity_score: typeof activity === "number" ? activity : -1,

@@ -10,6 +10,7 @@ const path = require("path");
 const OUTPUT_DIR =
   process.env.SCREENSHOT_OUT_DIR ||
   path.join(__dirname, "../../artifacts/landing");
+
 const BASE_URL = process.env.SCREENSHOT_BASE_URL || "http://localhost:3000";
 
 const VIEWPORTS = [
@@ -82,6 +83,7 @@ async function settle(page) {
         await page
           .evaluate(() => {
             const btns = [...document.querySelectorAll("button")];
+
             const close = btns.find(
               (b) =>
                 /close|dismiss/i.test(b.getAttribute("aria-label") || "") ||
@@ -89,6 +91,7 @@ async function settle(page) {
                   b.closest("[class*=fixed]")?.textContent || "",
                 ),
             );
+
             close?.click();
           })
           .catch(() => {});

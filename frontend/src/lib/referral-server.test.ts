@@ -23,6 +23,7 @@ describe("referral lifecycle contract", () => {
     for (let i = 0; i < path.length - 1; i += 1) {
       assert.equal(canAdvanceReferralStatus(path[i], path[i + 1]), true);
     }
+
     assert.equal(
       canAdvanceReferralStatus("active_subscription", "free_trial"),
       false
@@ -47,6 +48,7 @@ describe("referral lifecycle contract", () => {
     // Reward is applied only after free trial converts (active_subscription),
     // not at invite, open, account creation, or trial start.
     const rewardEligibleFrom = "active_subscription";
+
     for (const status of path) {
       const eligible = status === rewardEligibleFrom;
       assert.equal(

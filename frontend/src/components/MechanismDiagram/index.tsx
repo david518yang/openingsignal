@@ -51,9 +51,11 @@ const SOURCE_ICON_MAP: Record<string, { src: string; size: number }> = {
 
 function CompactSourceIcons({ node }: { node: (typeof SOURCE_NODES)[number] }) {
   const iconKeys = node.iconStack?.length ? node.iconStack : [node.icon];
+
   const icons = iconKeys
     .map((iconKey) => ({ iconKey, icon: SOURCE_ICON_MAP[iconKey] }))
     .filter(({ icon }) => Boolean(icon));
+
   const stacked = icons.length > 1;
   const iconFrameSize = stacked ? 34 : 32;
   const iconOverlap = icons.length === 2 ? 16 : 18;
@@ -102,6 +104,7 @@ function CompactMechanismDiagram({
   reducedMotion: boolean;
 }) {
   const compactLead = showcaseLeads[0];
+
   const compactSourceNodes = SOURCE_NODES.slice(0, 4).map((node, index) => {
     const labels = [
       ["Permits", "Planning"],

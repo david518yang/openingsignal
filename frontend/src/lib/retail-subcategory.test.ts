@@ -98,9 +98,11 @@ test("childcare and clinics remain visible while financial services stay exclude
   for (const label of ["Childcare center", "Daycare", "Preschool", "Montessori", "Medical clinic", "Dental clinic", "Physical therapy", "Blood bank clinic"]) {
     assert.equal(matchesRetailFilter(lead(label), []), true, label);
   }
+
   for (const label of ["Financial services", "Bank branch", "Credit union", "Mortgage office"]) {
     assert.equal(matchesRetailFilter(lead(label), []), false, label);
   }
+
   assert.equal(matchesRetailFilter(lead("", { retail_category: "financial_services" }), []), false);
   assert.equal(matchesRetailFilter(lead("Medical clinic"), ["medical"]), true);
   assert.equal(matchesRetailFilter(lead("Childcare center"), ["medical"]), false);

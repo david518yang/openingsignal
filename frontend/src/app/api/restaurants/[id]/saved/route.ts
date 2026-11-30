@@ -19,6 +19,7 @@ export async function PATCH(
 
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     const supabase = createServerClient(token);
+
     const {
       data: { user },
       error: authError,
@@ -89,6 +90,7 @@ export async function GET(
     const { id } = params;
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     const supabase = createServerClient(token);
+
     const {
       data: { user },
       error: authError,

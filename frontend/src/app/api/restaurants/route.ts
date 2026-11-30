@@ -41,35 +41,47 @@ function getMulti(searchParams: URLSearchParams, key: string): string[] {
 
 function toNumberOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
+
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
+
   if (typeof value === "string") {
     const n = Number(value);
+
     return Number.isFinite(n) ? n : null;
   }
+
   return null;
 }
 
 /** Safely coerce any DB value into an array. Handles null, undefined, JSON strings, arrays, objects. */
 function safeArray(value: unknown): any[] {
   if (Array.isArray(value)) return value;
+
   if (value === null || value === undefined) return [];
+
   if (typeof value === "string") {
     try {
       const parsed = JSON.parse(value);
+
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   }
+
   return [];
 }
 
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
+
   if (typeof value === "object") return value;
+
   if (typeof value !== "string") return null;
   const s = value.trim();
+
   if (!s) return null;
+
   try {
     return JSON.parse(s);
   } catch {
@@ -95,6 +107,7 @@ function normalizeRestaurantRow(
   // and coordinates as `latitude`/`longitude` (often strings).
   const rawStreet =
     (row.address ?? row.street_address ?? row.streetAddress ?? "") as string;
+
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
@@ -103,6 +116,7 @@ function normalizeRestaurantRow(
   // Normalize all array/JSON fields from DB — any of these can be null, a JSON string, or already parsed
   const emails = safeArray(row.emails);
   const phoneNumbers = normalizePhoneNumbers(row.phone_numbers);
+
   // `restaurants_prod` has no `evidence` column — evidence lives in
   // `restaurant_evidence_prod` and is loaded by the detail/hydrate routes.
   // The list contributes `people` alone; evidence-derived contacts arrive
@@ -112,6 +126,7 @@ function normalizeRestaurantRow(
     emails: row.emails,
     phone_numbers: row.phone_numbers,
   });
+
   // Hide internal system/provenance tags from the user-facing API. See
   // src/lib/restaurant-tags.ts for the full hide list.
   const tags = filterPublicTags(row.tags);
@@ -213,6 +228,7 @@ function buildConfidenceOr(confidenceFilters: string[]): string | null {
 
   for (const raw of confidenceFilters) {
     const v = raw.trim();
+
     if (!v) continue;
 
     // Named buckets used by the UI.
@@ -220,10 +236,12 @@ function buildConfidenceOr(confidenceFilters: string[]): string | null {
       clauses.push("confidence_score.gte.90");
       continue;
     }
+
     if (v.toLowerCase() === "medium") {
       clauses.push("and(confidence_score.gte.70,confidence_score.lt.90)");
       continue;
     }
+
     if (v.toLowerCase() === "low") {
       clauses.push("confidence_score.lt.70");
       continue;
@@ -231,9 +249,11 @@ function buildConfidenceOr(confidenceFilters: string[]): string | null {
 
     // Generic "min-max" buckets (e.g. "90-100")
     const m = v.match(/^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$/);
+
     if (m) {
       const min = Number(m[1]);
       const max = Number(m[2]);
+
       if (Number.isFinite(min) && Number.isFinite(max)) {
         clauses.push(
           `and(confidence_score.gte.${min},confidence_score.lte.${max})`
@@ -244,6 +264,7 @@ function buildConfidenceOr(confidenceFilters: string[]): string | null {
   }
 
   if (!clauses.length) return null;
+
   return clauses.join(",");
 }
 
@@ -252,6 +273,7 @@ const LIST_ID_CHUNK = 200;
 function filterRowsByAlcohol<T extends PinRow>(rows: T[], alcoholStatus: string[]): T[] {
   if (!alcoholStatus.length) return rows;
   const wanted = new Set(alcoholStatus);
+
   return rows.filter((row) => wanted.has(String(row.signal_abc_license ?? "")));
 }
 
@@ -264,6 +286,7 @@ async function fetchListRowsByIds(opts: {
   const foodSelect = opts.latestFiling
     ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
     : RESTAURANT_LIST_SELECT;
+
   const foodClient = createServerClient(opts.token);
 
   const load = async (
@@ -273,9 +296,11 @@ async function fetchListRowsByIds(opts: {
     ids: string[]
   ) => {
     const chunks: string[][] = [];
+
     for (let i = 0; i < ids.length; i += LIST_ID_CHUNK) {
       chunks.push(ids.slice(i, i + LIST_ID_CHUNK));
     }
+
     // Chunks are independent; run them together instead of one after another.
     const pages = await Promise.all(
       chunks.map(async (chunk) => {
@@ -284,10 +309,13 @@ async function fetchListRowsByIds(opts: {
           .select(select)
           .in("id", chunk)
           .eq("display_eligible", true);
+
         if (error) throw new Error(error.message);
+
         return ((data ?? []) as unknown) as Array<Record<string, unknown> & { id: string | number }>;
       })
     );
+
     return pages.flat().map((row) => reassembleProjectedJson(row, LIST_JSON_PROJECTIONS));
   };
 
@@ -318,6 +346,7 @@ export async function GET(request: NextRequest) {
     const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
 
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
+
     const perPage = Math.min(
       5000,
       Math.max(1, parseInt(searchParams.get("per_page") || "50", 10))
@@ -355,10 +384,12 @@ export async function POST(request: NextRequest) {
     const vertical = typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
 
     const page = Math.max(1, parseInt(body.page || "1", 10));
+
     const perPage = Math.min(
       5000,
       Math.max(1, parseInt(body.per_page || "50", 10))
     );
+
     // Optional row offset; overrides `page`. The list loads rows 0-49 first,
     // then 50-999 with offset 50, so the pair covers the same rows as page 1.
     const offset = Number.isInteger(body.offset) && body.offset >= 0 ? body.offset : undefined;
@@ -401,6 +432,7 @@ async function handleRestaurantsRequest(
   const to = from + perPage - 1;
 
   const access = await requireRestaurantMapAccess(request);
+
   if (!access.ok) return access.response;
 
 
@@ -419,6 +451,7 @@ async function handleRestaurantsRequest(
   // it now so it overlaps the pin and row loads. The access check already
   // resolved the user, so reuse it instead of calling auth.getUser again.
   const supabaseAuth = createServerClient(token);
+
   const userStatePromise = Promise.all([
     supabaseAuth
       .from("user_restaurant_pipeline")
@@ -431,6 +464,7 @@ async function handleRestaurantsRequest(
   ]);
 
   let pinRows: PinRow[];
+
   try {
     pinRows = await getEligiblePinRows(token, Date.now(), vertical, zipCode);
   } catch (e) {
@@ -441,6 +475,7 @@ async function handleRestaurantsRequest(
   }
 
   const leadKind = resolveVisibleLeadKind(vertical);
+
   let matched = filterRowsByZip(
     filterRowsByAlcohol(
       filterRowsByCategory(filterRowsByLeadKind(pinRows, leadKind), conceptType, cuisine),
@@ -448,26 +483,32 @@ async function handleRestaurantsRequest(
     ),
     zipCode
   );
+
   matched = latestFiling
     ? [...matched].sort(compareOfficialFilings)
     : sortNewestFirst(matched);
 
   const total = matched.length;
+
   // The list hides residential leads by default. Counting them here lets the
   // first page show the exact default count before the rest of the list loads.
   const nonResidentialTotal = matched.filter(
     // Pin rows carry the address_details paths isResidentialLead reads.
     (row) => !isResidentialLead(row as ZoningBearing)
   ).length;
+
   const pagePins = matched.slice(from, to + 1);
+
   const foodIds = pagePins
     .filter((row) => row.lead_kind !== "retail")
     .map((row) => String(row.id));
+
   const retailIds = pagePins
     .filter((row) => row.lead_kind === "retail")
     .map((row) => String(row.id));
 
   let restaurants: Array<Record<string, unknown> & { id: string | number }>;
+
   try {
     const fetched = await fetchListRowsByIds({
       token,
@@ -475,10 +516,12 @@ async function handleRestaurantsRequest(
       retailIds,
       latestFiling,
     });
+
     const byId = new Map(fetched.map((row) => [String(row.id), row]));
     restaurants = pagePins.map((pin) => {
       const full = byId.get(String(pin.id));
       const kind: LeadKind = pin.lead_kind === "retail" ? "retail" : "food";
+
       return full
         ? tagLeadSource(full, kind)
         : tagLeadSource(pin as PinRow & Record<string, unknown>, kind);
@@ -504,9 +547,12 @@ async function handleRestaurantsRequest(
     savedMap = new Map(
       savedData.flatMap((s: any) => {
         const restaurantId = String(s?.restaurant_id ?? "");
+
         const createdAt =
           typeof s?.created_at === "string" ? s.created_at : null;
+
         if (!restaurantId || !createdAt) return [];
+
         return [[restaurantId, createdAt] as [string, string]];
       })
     );
@@ -527,7 +573,9 @@ async function handleRestaurantsRequest(
         normalizedRestaurants
           .flatMap((r: any) => {
             const raw = (r.zip_code as string | null | undefined ?? "").trim();
+
             if (!raw) return [];
+
             // Split comma-separated zip codes (home-based businesses) into individual values
             return raw.split(",").map((z: string) => z.trim()).filter((z: string) => z.length > 0);
           })

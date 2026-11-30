@@ -20,13 +20,16 @@ export default function SignInPage() {
   // Resolve the post-auth destination, honouring ?next= for deep links
   const resolveDestination = (defaultDestination: string) => {
     const checkoutReturn = getCheckoutSuccessReturnPath(nextUrl);
+
     if (checkoutReturn) return checkoutReturn;
+
     // Only allow ?next= to override if the default destination is /restaurantmap
     // (i.e. the user is fully onboarded and paid). This prevents skipping
     // pricing/onboarding steps via a crafted URL.
     if (nextUrl && defaultDestination === "/restaurantmap") {
       return nextUrl;
     }
+
     return defaultDestination;
   };
 
@@ -36,17 +39,20 @@ export default function SignInPage() {
     if (checkoutActivation && checkoutSessionId) {
       try {
         await linkCheckoutAndRedirect(session, checkoutSessionId, router);
+
         return;
       } catch (linkError) {
         console.error("Checkout activation link failed:", linkError);
         router.replace(
           `/checkout/activate?session_id=${encodeURIComponent(checkoutSessionId)}&error=link_failed`
         );
+
         return;
       }
     }
 
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const { data: profile } = await supabase
@@ -58,20 +64,24 @@ export default function SignInPage() {
     const { destination } = getPostAuthRedirectResult(profile, {
       unlockReason: readReusableSignupUnlockFromClient(),
     });
+
     router.replace(resolveDestination(destination));
   };
 
   useEffect(() => {
     const checkSession = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setIsChecking(false);
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (session) {
         await handleAuthenticatedRedirect(session);
         // Don't set isChecking to false - keep showing loading while redirecting
@@ -84,6 +94,7 @@ export default function SignInPage() {
 
     // Listen for auth changes
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const {

@@ -6,6 +6,7 @@ function createSupabaseClientOrNull(): SupabaseClient | null {
   // Client-side env vars must be NEXT_PUBLIC_* to exist in the browser runtime.
   // IMPORTANT: Access env vars directly (not via dynamic keys) so Next.js can inline them at build time
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || undefined;
+
   const supabaseKey =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() || undefined;
 
@@ -17,6 +18,7 @@ function createSupabaseClientOrNull(): SupabaseClient | null {
         "[Supabase] Client env missing. Expected NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
       );
     }
+
     return null;
   }
 
@@ -42,8 +44,10 @@ export function getSupabaseClient(): SupabaseClient | null {
   if (globalForSupabase.__osSupabase !== undefined) {
     return globalForSupabase.__osSupabase;
   }
+
   const client = createSupabaseClientOrNull();
   globalForSupabase.__osSupabase = client;
+
   return client;
 }
 

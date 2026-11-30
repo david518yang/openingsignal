@@ -20,21 +20,25 @@ function fakeClient(tables: Tables): SupabaseClient {
   return {
     from(table: string) {
       let rows = [...(tables[table] ?? [])];
+
       const builder = {
         select: () => builder,
         eq: (col: string, value: unknown) => {
           rows = rows.filter((r) => r[col] === value);
+
           return builder;
         },
         like: (col: string, pattern: string) => {
           const prefix = pattern.replace(/%$/, "");
           rows = rows.filter((r) => String(r[col] ?? "").startsWith(prefix));
+
           return builder;
         },
         order: () => builder,
         limit: (n: number) => Promise.resolve({ data: rows.slice(0, n), error: null }),
         maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
       };
+
       return builder;
     },
   } as unknown as SupabaseClient;
@@ -58,6 +62,7 @@ test("follows a merged newsletter id to its survivor", async () => {
       { id: B, tags: ["newsletter_featured"], display_eligible_reason: null },
     ],
   });
+
   assert.equal(await resolveMergedLeadId(sb, A), B);
   assert.equal(await resolveMergedLeadId(sb, B), null);
 });
@@ -69,6 +74,7 @@ test("uses the registry alias when the emailed row no longer exists", async () =
     ],
     restaurants_prod: [{ id: STARS, tags: [] }],
   });
+
   assert.equal(await resolveMergedLeadId(sb, GONE), STARS);
 });
 
@@ -79,6 +85,7 @@ test("stops on a pointer cycle instead of looping", async () => {
       { id: C, tags: [`duplicate_of:${A}`] },
     ],
   });
+
   assert.equal(await resolveMergedLeadId(sb, A), C);
   assert.equal(await resolveMergedLeadId(sb, "not-a-uuid"), null);
 });

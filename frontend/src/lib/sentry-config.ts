@@ -10,7 +10,9 @@ const isProduction = process.env.NODE_ENV === "production";
  */
 function getEnvironment(): string {
   const vercelEnv = process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.VERCEL_ENV;
+
   if (vercelEnv) return vercelEnv;
+
   return process.env.NODE_ENV || "development";
 }
 
@@ -22,6 +24,7 @@ function getRelease(): string | undefined {
   const sha =
     process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ||
     process.env.VERCEL_GIT_COMMIT_SHA;
+
   return sha ? sha.slice(0, 12) : undefined;
 }
 
@@ -46,6 +49,7 @@ const IGNORE_ERROR_PATTERNS: Array<string | RegExp> = [
 
 function messageMatchesIgnore(msg: string | undefined): boolean {
   if (!msg) return false;
+
   return IGNORE_ERROR_PATTERNS.some((p) =>
     typeof p === "string" ? msg.includes(p) : p.test(msg)
   );
@@ -58,16 +62,20 @@ function isInternalEvent(event: { user?: { id?: string | number } }): boolean {
 
 function commonBeforeTransaction(event: TransactionEvent): TransactionEvent | null {
   if (isInternalEvent(event)) return null;
+
   return omitSalesforceTelemetry(event);
 }
 
 function commonBeforeSend(event: ErrorEvent): ErrorEvent | null {
   if (isInternalEvent(event)) return null;
+
   if (!omitSalesforceTelemetry(event)) return null;
+
   // Drop noisy events in production. In dev we want to see everything.
   if (!isProduction) return event;
 
   const topMessage = event.message;
+
   const exceptionMessages = (event.exception?.values || [])
     .map((v) => v.value)
     .filter(Boolean) as string[];
@@ -89,12 +97,14 @@ function tracesSampleRate(): number {
 /** Server / Node: prefer non-public env so the DSN is not required in the client bundle. */
 export function getSentryServerDsn(): string | undefined {
   const dsn = process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN;
+
   return dsn?.trim() || undefined;
 }
 
 /** Browser: only `NEXT_PUBLIC_*` is available in the client bundle. */
 export function getSentryClientDsn(): string | undefined {
   const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+
   return dsn?.trim() || undefined;
 }
 

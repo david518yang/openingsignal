@@ -30,13 +30,16 @@ export type LeadPhoneSelection = {
 /** Verified operator sites from hydrated evidence, plus the list API fields when evidence is absent. */
 export function verifiedLeadWebsites(input: LeadPhoneInput): string[] {
   const urls = resolveVerifiedLeadWebsites(input);
+
   const listed = [
     ...(Array.isArray(input.verified_website_urls) ? input.verified_website_urls : []),
     input.verified_website_url,
   ];
+
   for (const url of listed) {
     if (typeof url === "string" && url && !urls.includes(url)) urls.push(url);
   }
+
   return urls;
 }
 
@@ -50,11 +53,13 @@ function hostOf(url: string | null | undefined): string | null {
 
 export function isVerifiedWebsiteUrl(url: string | null | undefined, verifiedWebsites: string[]): boolean {
   const host = hostOf(url);
+
   return Boolean(host) && verifiedWebsites.some((verified) => hostOf(verified) === host);
 }
 
 function personConfidence(person: NormalizedPersonContact): number | null {
   const confidence = Number(person?.confidence);
+
   return Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : null;
 }
 
@@ -65,31 +70,40 @@ export function selectLeadPhone(
 ): LeadPhoneSelection {
   const verifiedWebsites = verifiedLeadWebsites(input);
   const channels = attributeContacts(input).filter((channel) => channel.kind === "phone");
+
   const business = channels.find((channel) => {
     const role = contactRolePresentation(channel.roles);
+
     return !role.external && !role.uncertain
       && channel.sources.some((source) => isVerifiedWebsiteUrl(source.url, verifiedWebsites));
   });
+
   if (business) return { phone: business.value, confidence: null, channel: business, verifiedWebsites };
 
   let bestPerson: { phone: string; confidence: number | null } | null = null;
+
   for (const person of people) {
     const role = contactRolePresentation([
       ...(Array.isArray(person.roles) ? person.roles : []),
       person.role ?? "",
     ]);
+
     if (role.external || role.uncertain) continue;
     const phone = normalizePhoneNumberText(person.phone);
+
     if (!phone) continue;
     const confidence = personConfidence(person);
+
     if (!bestPerson || (confidence ?? -1) > (bestPerson.confidence ?? -1)) {
       bestPerson = { phone, confidence };
     }
   }
+
   if (bestPerson) return { ...bestPerson, channel: null, verifiedWebsites };
 
   // A number held back from outreach upstream is never the lead's phone.
   const fallback = channels.find((channel) => !isHeldContact(channel)) ?? null;
+
   return { phone: fallback?.value ?? null, confidence: null, channel: fallback, verifiedWebsites };
 }
 
@@ -106,5 +120,6 @@ export function contactLineLabel(
 /** Label for the phone `selectLeadPhone` chose; null when the phone is a person's number. */
 export function selectedPhoneLabel(selection: LeadPhoneSelection): string | null {
   if (!selection.channel) return null;
+
   return contactLineLabel("phone", selection.channel.roles, selection.channel.sources, selection.verifiedWebsites);
 }

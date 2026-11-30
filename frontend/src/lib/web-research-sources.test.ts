@@ -30,6 +30,7 @@ test("lead_ops retail add-evidence items render as web research rows", () => {
       { url: "https://canopygreatpark.com/shop/rylee-cru", kind: "directory", title: "Canopy tenant page" },
     ],
   });
+
   assert.equal(rows.length, 2);
   assert.equal(rows[0].source_type, "Website");
 });

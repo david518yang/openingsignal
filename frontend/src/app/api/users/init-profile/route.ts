@@ -27,6 +27,7 @@ import {
 function normalizeSignupUnlock(value: unknown): SignUpUnlockReason | null {
   if (typeof value !== "string") return null;
   const unlock = value.trim().toLowerCase();
+
   if (
     unlock === "demo" ||
     unlock === "migration" ||
@@ -35,6 +36,7 @@ function normalizeSignupUnlock(value: unknown): SignUpUnlockReason | null {
   ) {
     return unlock;
   }
+
   return null;
 }
 
@@ -53,6 +55,7 @@ async function applySignupUnlockToProfile(options: {
       serviceClient: options.profileClient,
       userId: options.userId,
     });
+
     return;
   }
 
@@ -65,9 +68,11 @@ async function applySignupUnlockToProfile(options: {
         utm_campaign: "account_transfer",
       })
       .eq("user_id", options.userId);
+
     if (error) {
       console.warn("Profile init could not stamp migration source:", error);
     }
+
     return;
   }
 
@@ -84,12 +89,14 @@ function isMissingProfileValue(value: unknown) {
 
 function hasActiveProfileStatus(value: unknown) {
   if (typeof value !== "string") return false;
+
   return ["active", "trialing", "past_due"].includes(value.trim().toLowerCase());
 }
 
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -109,8 +116,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const userId = body?.user_id as string | undefined;
     const email = body?.email as string | undefined;
+
     const signupUnlock = normalizeSignupUnlock(body?.signup_unlock) ??
       normalizeOAuthSignupUnlock(req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value);
+
     const oauthUnlock =
       normalizeOAuthSignupUnlock(signupUnlock) ??
       normalizeOAuthSignupUnlock(
@@ -132,6 +141,7 @@ export async function POST(req: NextRequest) {
     }
 
     let profileClient = supabase;
+
     try {
       profileClient = createServiceRoleClient();
     } catch (serviceRoleError) {
@@ -144,6 +154,7 @@ export async function POST(req: NextRequest) {
     // Root `/?code=` landings call this via ProfileInitializer and never
     // hit /auth/callback. Refuse to mint a free profile for blocked OAuth.
     const oauthIdentities = user.identities ?? [];
+
     const localOAuthReject = shouldRejectMintedOAuthUser({
       provider: user.app_metadata?.provider,
       unlock: oauthUnlock,
@@ -154,6 +165,7 @@ export async function POST(req: NextRequest) {
       ),
       hasPaidAccess: false,
     });
+
     try {
       if (profileClient !== supabase) {
         const guard = await rejectMintedOAuthUser({
@@ -161,6 +173,7 @@ export async function POST(req: NextRequest) {
           unlock: oauthUnlock,
           admin: profileClient,
         });
+
         if (guard.blocked) {
           return NextResponse.json(
             {
@@ -181,6 +194,7 @@ export async function POST(req: NextRequest) {
       }
     } catch (guardError) {
       console.error("Profile init OAuth guard failed:", guardError);
+
       if (localOAuthReject.reject) {
         return NextResponse.json(
           {
@@ -193,6 +207,7 @@ export async function POST(req: NextRequest) {
     }
 
     const profileEmail = email ?? user.email ?? null;
+
     const { data: existingProfile, error: lookupError } = await profileClient
       .from("profiles")
       .select("email, tier, subscription_status")
@@ -205,6 +220,7 @@ export async function POST(req: NextRequest) {
 
     if (!existingProfile) {
       const now = new Date().toISOString();
+
       const { error: insertError } = await profileClient.from("profiles").insert({
         user_id: userId,
         email: profileEmail,
@@ -240,6 +256,7 @@ export async function POST(req: NextRequest) {
           } catch {
             // Profile exists; unlock stamp is best-effort.
           }
+
           return NextResponse.json({ success: true });
         }
 
@@ -261,6 +278,7 @@ export async function POST(req: NextRequest) {
     }
 
     const updates: Record<string, unknown> = {};
+
     if (!existingProfile.email && profileEmail) {
       updates.email = profileEmail;
     }

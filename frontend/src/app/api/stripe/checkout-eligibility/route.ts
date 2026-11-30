@@ -6,12 +6,14 @@ export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
+
   if (!authHeader) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const token = authHeader.replace("Bearer ", "");
   const supabase = createServerClient(token);
+
   const {
     data: { user },
     error: authError,

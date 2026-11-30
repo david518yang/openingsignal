@@ -68,6 +68,7 @@ describe("operator type choices", () => {
     for (const choice of OPERATOR_TYPE_CHOICES) {
       assert.deepEqual(choicesForOperatorTypes(operatorTypesForChoices([choice.id])), [choice.id]);
     }
+
     // A choice is on when any of its types is stored (e.g. set by Matt in admin).
     assert.deepEqual(choicesForOperatorTypes(["national_chain"]), ["chains"]);
     assert.deepEqual(choicesForOperatorTypes(null), []);

@@ -7,6 +7,7 @@ import { buildEvidenceFeed, EvidenceFeed } from "../src/components/detail-panel/
 import { RestaurantTimeline } from "../src/components/RestaurantTimeline";
 import { groupEvidenceSources } from "../src/components/detail-panel/evidenceConsolidation";
 import type { Restaurant } from "../src/lib/api";
+
 const fixture = JSON.parse(readFileSync(new URL("./fixtures/vatan-article-evidence.json", import.meta.url), "utf8"));
 const renderTimeline = (row: unknown) => renderToStaticMarkup(<RestaurantTimeline restaurant={row as Restaurant} />);
 const articleLinks = (html: string) => (html.match(/href="https:\/\/toddrickallen.com\//g) || []).length;
@@ -27,6 +28,7 @@ test("actual Loveland fragment aliases and generic press copy share one display 
 
 test("Loveland distinct article paths and meaningful fragments keep separate source groups and events", () => {
   const base = "https://whatnow.com/denver/restaurants/";
+
   for (const differentUrl of [
     `${base}second-report/`,
     `${base}los-dos-potrillos-bringing-mexican-restaurant-to-lovelands-centerra/#owner-interview`,

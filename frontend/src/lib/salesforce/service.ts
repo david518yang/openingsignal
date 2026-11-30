@@ -13,14 +13,17 @@ import {
 } from "./core";
 import { SalesforceClient } from "./client";
 import type { Connection, ExportRow, Store, SupabaseStore } from "./store";
+
 export type TeamContext = {
   teamId: string;
   userId: string;
   canManage: boolean;
   pilotAdmin?: boolean;
 };
+
 export function exportMetadata(row: ExportRow | null) {
   if (!row || row.status === "failed") return null;
+
   return {
     status: row.status,
     ...(row.status === "exported"
@@ -34,6 +37,7 @@ export function exportMetadata(row: ExportRow | null) {
       : {}),
   };
 }
+
 export function connectionMetadata(
   context: TeamContext,
   connection: Connection | null,
@@ -52,14 +56,17 @@ export function connectionMetadata(
     export: exportMetadata(row),
   };
 }
+
 const event = (name: string, fields: Record<string, unknown>) =>
   console.info(name, fields);
+
 const noConnection = () =>
   new CrmError(
     "no_connection",
     "Connect Salesforce before exporting leads.",
     409,
   );
+
 export class SalesforceService {
   constructor(
     private store: Store,
@@ -73,9 +80,11 @@ export class SalesforceService {
         "Only your team owner can connect Salesforce.",
         403,
       );
+
     const state = randomBytes(32).toString("base64url"),
       browser = randomBytes(32).toString("base64url"),
       proof = pkce();
+
     await this.store.putState({
       state_hash: hash(state),
       team_id: context.teamId,
@@ -88,9 +97,11 @@ export class SalesforceService {
       ),
       expires_at: new Date(Date.now() + 600000).toISOString(),
     });
+
     const url = new URL(
       `${this.settings.loginBaseUrl}/services/oauth2/authorize`,
     );
+
     url.search = new URLSearchParams({
       response_type: "code",
       client_id: this.settings.clientId,
@@ -101,6 +112,7 @@ export class SalesforceService {
       scope: "api refresh_token",
     }).toString();
     event("salesforce_connection_started", { teamId: context.teamId });
+
     return { authorizationUrl: url.href, browser };
   }
   async callback(
@@ -115,11 +127,13 @@ export class SalesforceService {
         "Salesforce connection expired. Please connect again.",
       );
     const saved = await this.store.consumeState(hash(state), hash(browser));
+
     if (!saved)
       throw new CrmError(
         "invalid_state",
         "Salesforce connection expired. Please connect again.",
       );
+
     if (!pilotAllows(this.settings.pilot, saved.user_id, saved.team_id)) {
       throw new CrmError(
         "feature_unavailable",
@@ -127,17 +141,20 @@ export class SalesforceService {
         403,
       );
     }
+
     if (!(await this.store.owner(saved.team_id, saved.user_id)))
       throw new CrmError(
         "forbidden",
         "Only your team owner can connect Salesforce.",
         403,
       );
+
     if (denied || !code || code.length > 4096)
       throw new CrmError(
         "authorization_denied",
         "Salesforce authorization was not completed.",
       );
+
     const tokens = await this.client.exchange(
       code,
       decrypt(
@@ -146,6 +163,7 @@ export class SalesforceService {
         saved.team_id,
       ),
     );
+
     if (!tokens.refresh_token)
       throw new CrmError(
         "missing_refresh_token",
@@ -153,6 +171,7 @@ export class SalesforceService {
       );
     const identity = await this.client.identity(tokens);
     const existing = await this.store.connection(saved.team_id);
+
     const patch = {
       salesforce_org_id: identity.orgId,
       salesforce_user_id: identity.userId,
@@ -171,15 +190,18 @@ export class SalesforceService {
       connected_by_user_id: saved.user_id,
       status: "connected" as const,
     };
+
     if (existing) {
       const operationId = randomUUID();
       const locked = await this.store.lock(saved.team_id, operationId);
+
       if (!locked)
         throw new CrmError(
           "busy",
           "Salesforce is busy exporting. Please reconnect after it finishes.",
           409,
         );
+
       try {
         if (locked.salesforce_org_id !== identity.orgId)
           throw new CrmError(
@@ -199,10 +221,12 @@ export class SalesforceService {
         ...patch,
       });
     }
+
     event("salesforce_connection_succeeded", {
       teamId: saved.team_id,
       salesforceOrgId: identity.orgId,
     });
+
     if ("activateIfIdle" in this.store) {
       await (this.store as SupabaseStore).activateIfIdle(
         saved.team_id,
@@ -218,24 +242,29 @@ export class SalesforceService {
         "Only your team owner can disconnect Salesforce.",
         403,
       );
+
     if (!(await this.store.connection(context.teamId))) return;
     const operationId = randomUUID();
     const connection = await this.store.lock(context.teamId, operationId);
+
     if (!connection)
       throw new CrmError(
         "busy",
         "Salesforce is busy exporting. Try disconnecting after it finishes.",
         409,
       );
+
     try {
       await this.store.updateConnection(connection, {
         status: "disconnected",
         access_token_encrypted: null,
         refresh_token_encrypted: null,
       });
+
       if ("setActive" in this.store && "settings" in this.store) {
         const crmStore = this.store as SupabaseStore;
         const settings = await crmStore.settings(context.teamId);
+
         if (settings.active_provider === "salesforce")
           await crmStore.setActive(context.teamId, null, context.userId);
       }
@@ -249,19 +278,24 @@ export class SalesforceService {
   ) {
     const leadId = String(lead.id);
     const initial = await this.store.connection(context.teamId);
+
     if (!initial) throw noConnection();
     const prior = await this.store.exported(context.teamId, initial.id, leadId);
+
     if (prior && prior.status !== "failed") {
       event("salesforce_export_already_exists", {
         teamId: context.teamId,
         leadId,
       });
+
       return {
         ...exportMetadata(prior),
         alreadyExported: prior.status === "exported",
       };
     }
+
     if (initial.status === "disconnected") throw noConnection();
+
     if (initial.status === "reconnect_required")
       throw new CrmError(
         "reconnect_required",
@@ -271,12 +305,14 @@ export class SalesforceService {
     const payload = leadPayload(lead);
     const operationId = randomUUID();
     const connection = await this.store.lock(context.teamId, operationId);
+
     if (!connection)
       throw new CrmError(
         "busy",
         "Salesforce is processing another request. Please try again shortly.",
         409,
       );
+
     try {
       if (
         connection.status !== "connected" ||
@@ -284,6 +320,7 @@ export class SalesforceService {
         !connection.refresh_token_encrypted
       )
         throw noConnection();
+
       // Decrypt before reserving: local configuration errors cannot have created a remote Lead.
       const session = {
         accessToken: decrypt(
@@ -298,6 +335,7 @@ export class SalesforceService {
         ),
         instance: connection.instance_url,
       };
+
       const row: ExportRow = {
         id: randomUUID(),
         team_id: context.teamId,
@@ -306,6 +344,7 @@ export class SalesforceService {
         exported_by_user_id: context.userId,
         status: "pending",
       };
+
       if (!(await this.store.reserve(row)))
         return {
           ...exportMetadata(
@@ -319,6 +358,7 @@ export class SalesforceService {
         salesforceOrgId: connection.salesforce_org_id,
       });
       let result;
+
       try {
         result = await this.client.createLead(
           session,
@@ -345,14 +385,17 @@ export class SalesforceService {
         );
       } catch (error) {
         const known = error instanceof CrmError;
+
         // Only definite API rejection or failed refresh is safe to retry. Every unknown outcome stays closed.
         const safeRetry =
           known &&
           ["salesforce_validation", "reconnect_required"].includes(error.code);
+
         await this.store.finish(row, {
           status: safeRetry ? "failed" : "uncertain",
           error_code: known ? error.code : "export_uncertain",
         });
+
         if (known && error.code === "reconnect_required")
           await this.store.updateConnection(connection, {
             status: "reconnect_required",
@@ -362,9 +405,11 @@ export class SalesforceService {
           leadId,
           code: known ? error.code : "export_uncertain",
         });
+
         if (!safeRetry) return { status: "uncertain", alreadyExported: false };
         throw error;
       }
+
       // If receipt persistence fails after Salesforce succeeds, leave pending: never repeat the POST.
       await this.store.finish(row, {
         status: "exported",
@@ -377,6 +422,7 @@ export class SalesforceService {
         salesforceOrgId: connection.salesforce_org_id,
         recordId: result.id,
       });
+
       return {
         status: "exported",
         alreadyExported: false,

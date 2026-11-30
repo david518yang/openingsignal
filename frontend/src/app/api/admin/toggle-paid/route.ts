@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 const supabasePublishableKey =
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   process.env.NEXT_SUPABASE_PUBLISHABLE_KEY;
@@ -10,6 +11,7 @@ export async function POST(req: NextRequest) {
   try {
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -66,6 +68,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Error updating paid status:", error);
+
     return NextResponse.json(
       { error: "Failed to update paid status" },
       { status: 500 }

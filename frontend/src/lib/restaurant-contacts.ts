@@ -86,11 +86,13 @@ function asString(value: unknown): string | null {
 /** Pipeline run tags like `web_check_20260823` — not a place a rep can visit. */
 export function isSyntheticWebCheckSource(value: unknown): boolean {
   if (typeof value !== "string") return false;
+
   const normalized = value
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+
   return normalized === "web_check" || normalized.startsWith("web_check_");
 }
 
@@ -101,15 +103,21 @@ export function isSyntheticWebCheckSource(value: unknown): boolean {
  */
 export function isPipelineSourceSlug(value: unknown): boolean {
   if (typeof value !== "string") return false;
+
   const normalized = value
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+
   if (!normalized) return false;
+
   if (isSyntheticWebCheckSource(normalized)) return true;
+
   if (/preopen_sources|_sources_v\d+$/.test(normalized)) return true;
+
   if (/(^|_)(pipeline|overlay|enrichment_run)(_|$)/.test(normalized)) return true;
+
   return false;
 }
 
@@ -117,10 +125,13 @@ export function isPipelineSourceSlug(value: unknown): boolean {
 // Map either to the canonical {address, person_name, notes, source} shape.
 function coerceEmail(raw: unknown): RestaurantEmail | null {
   if (typeof raw === "string") raw = {address: raw};
+
   if (!raw || typeof raw !== "object") return null;
   const r = raw as RawEmail;
   const address = asString(r.address) ?? asString(r.email);
+
   if (!address || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())) return null;
+
   return {
     // Retain explicit provenance aliases (source_urls, source_record_url,
     // source_field, citation roles/notes) before canonicalizing known fields.
@@ -134,6 +145,7 @@ function coerceEmail(raw: unknown): RestaurantEmail | null {
     is_outreach_contact: typeof r.is_outreach_contact === "boolean" ? r.is_outreach_contact : undefined,
     attribution_sources: parseArray(r.attribution_sources).flatMap(value => {
       const source = asRecord(value);
+
       return source ? [{...source, url: asString(source.url) ?? asString(source.source_url), label: asString(source.label) || ""}] : [];
     }),
     person_name: asString(r.person_name) ?? asString(r.person) ?? asString(r.name) ?? asString(r.full_name),
@@ -159,9 +171,12 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function parseArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
+
   if (typeof value !== "string") return [];
+
   try {
     const parsed = JSON.parse(value);
+
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -187,12 +202,15 @@ const NON_PHONE_NUMBER_LABELS = new Set([
 
 export function normalizePhoneNumberText(value: unknown): string | null {
   const number = cleanString(value);
+
   if (!number) return null;
 
   const labelKey = number.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
   if (NON_PHONE_NUMBER_LABELS.has(labelKey)) return null;
 
   const digits = number.replace(/\D/g, "");
+
   if (digits.length < 7) return null;
 
   return number;
@@ -205,17 +223,22 @@ function phoneKey(value: string): string {
 function normalizeSourceList(...values: unknown[]): string[] {
   const seen = new Set<string>();
   const output: string[] = [];
+
   for (const value of values) {
     const rows = Array.isArray(value) ? value : [value];
+
     for (const row of rows) {
       const source = cleanString(row);
+
       if (!source) continue;
       const key = source.toLowerCase();
+
       if (seen.has(key)) continue;
       seen.add(key);
       output.push(source);
     }
   }
+
   return output;
 }
 
@@ -227,6 +250,7 @@ export function normalizeEmails(raw: unknown): RestaurantEmail[] {
       ? (() => {
           try {
             const parsed = JSON.parse(raw);
+
             return Array.isArray(parsed) ? parsed : [];
           } catch {
             return [];
@@ -252,14 +276,18 @@ function emailProofUrls(email: RestaurantEmail): string[] {
   return [email.source_url, ...(email.attribution_sources || []).map(source => source.url)].flatMap(value => {
     try {
       const url = new URL(value || "");
+
       if (!/^https?:$/.test(url.protocol) || url.username || url.password) return [];
       url.hash = "";
       url.protocol = "https:"; // http/https aliases are not independent proof
+
       for (const key of Array.from(url.searchParams.keys())) {
         if (/^utm_|^(gclid|fbclid)$/i.test(key)) url.searchParams.delete(key);
       }
+
       url.hostname = url.hostname.replace(/^www\./i, "");
       url.pathname = url.pathname.replace(/\/+$/, "") || "/";
+
       return [url.href];
     } catch { return []; }
   });
@@ -271,8 +299,10 @@ function independentBusinessEmail(email: RestaurantEmail, rejected: RestaurantEm
     || email.verification_status?.trim().toLowerCase() !== "verified"
     || !/^(business|business_contact|business_email|brand_hq|brand|corporate)$/i.test(email.contact_type || "")) return false;
   const roles = [email.role, ...(email.roles || [])].filter((role): role is string => Boolean(role));
+
   if (roles.some(role => !/^(business(?:[ _](?:contact|email|inquiries))?|general[ _]inquiries|brand(?:[ _]hq)?|corporate)$/i.test(role))) return false;
   const rejectedUrls = new Set(emailProofUrls(rejected));
+
   // Both observations need their own recorded proof. A new flag on an
   // untraced duplicate or the same rejected page cannot manufacture clearance.
   return rejectedUrls.size > 0 && emailProofUrls(email).some(url => !rejectedUrls.has(url));
@@ -282,6 +312,7 @@ function independentBusinessEmail(email: RestaurantEmail, rejected: RestaurantEm
 export function normalizeOutreachEmails(raw: unknown): RestaurantEmail[] {
   const emails = normalizeEmails(raw);
   const rejected = emails.filter(isExcludedEmail);
+
   return emails.filter(email => !isExcludedEmail(email) && rejected
     .filter(candidate => candidate.address?.trim().toLowerCase() === email.address?.trim().toLowerCase())
     .every(candidate => independentBusinessEmail(email, candidate)));
@@ -304,12 +335,16 @@ const GENERIC_NOTE_LABELS = new Set([
 
 function extractUrlFromNotes(notes: string | null | undefined): string | null {
   const value = cleanString(notes);
+
   if (!value) return null;
   const websiteMatch = value.match(/^website:\s*(https?:\/\/.+)/i);
+
   if (websiteMatch?.[1]) return websiteMatch[1].trim();
   const agenticMatch = value.match(AGENTIC_NOTE_RE);
+
   if (agenticMatch?.[1]) return agenticMatch[1].trim();
   const httpMatch = value.match(HTTP_URL_RE);
+
   return httpMatch?.[0] ?? null;
 }
 
@@ -321,32 +356,54 @@ function provenanceFromUrl(url: string): string | null {
 
     if (host.includes("instagram.com")) {
       if (path.includes("/p/") || path.includes("/reel/")) return "Instagram post";
+
       return "Instagram profile";
     }
+
     if (host.includes("facebook.com") || host.includes("fb.com")) {
       if (path.includes("/posts/") || path.includes("/reel/")) return "Facebook post";
+
       return "Facebook page";
     }
+
     if (host.includes("yelp.com")) return "Yelp listing";
+
     if (host.includes("google.com") && path.includes("/maps")) return "Google Maps";
+
     if (host.includes("maps.google")) return "Google Maps";
+
     if (host.includes("tiktok.com")) return "TikTok";
+
     if (host.includes("linkedin.com")) return "LinkedIn";
+
     if (host.includes("tripadvisor.")) return "TripAdvisor";
+
     if (host.includes("opentable.com")) return "OpenTable";
+
     if (host.includes("doordash.com")) return "DoorDash";
+
     if (host.includes("ubereats.com")) return "Uber Eats";
+
     if (host.includes("indeed.com")) return "Indeed job post";
+
     if (host.includes("craigslist.org")) return "Craigslist post";
+
     if (host.includes("abc.ca.gov")) return "ABC license";
+
     if (host.includes("bizfileonline.sos.ca.gov")) return "CA Secretary of State";
+
     if (host.includes("data.lacity.org")) return "LA City permit record";
+
     if (host.includes("sla.ny.gov")) return "NY liquor license";
+
     if (host.includes("eater.com") || host.includes("whatnow.com") || host.includes("patch.com")) {
       return "Press article";
     }
+
     if (host.endsWith(".gov")) return "Government record";
+
     if (/\.(pdf|doc|docx)(\?|$)/i.test(path)) return "Public document";
+
     return host;
   } catch {
     return null;
@@ -357,57 +414,82 @@ function provenanceFromSource(source: string, notes?: string | null): string | n
   if (isSyntheticWebCheckSource(source)) return null;
 
   const host = articleHostFromUrl(source);
+
   if (host) return host;
 
   const normalized = source.trim().toLowerCase();
   const notesLower = (notes || "").trim().toLowerCase();
 
   if (normalized.startsWith("web_presence")) return "Official website";
+
   if (normalized.startsWith("google_maps")) return "Google Maps";
+
   if (normalized.startsWith("dekalb_hansen")) return "DeKalb County Hansen";
+
   if (normalized.startsWith("atlanta_accela")) return "Atlanta Accela";
+
   if (normalized.includes("tabc")) return "TABC";
+
   if (normalized.includes("healthspace")) return "HealthSpace";
+
   if (normalized.includes("sales_tax") || normalized.includes("comptroller")) {
     return "Sales tax permit";
   }
+
   if (normalized.startsWith("abc_licenses")) return "ABC license";
+
   if (normalized.startsWith("business_license")) return "Business license";
+
   if (normalized.startsWith("health_inspection")) return "Health permit";
+
   if (normalized.startsWith("building_permits")) return "Building permit";
+
   if (normalized.startsWith("press_coverage") || normalized === "media_feed") {
     return "Press article";
   }
+
   if (normalized.startsWith("instagram_analysis") || normalized.includes("instagram_profile")) {
     return "Instagram profile";
   }
+
   if (normalized.startsWith("skiptrace")) return "Verified contact lookup";
+
   if (normalized.startsWith("gemini_contact_enrichment")) return "Web lookup";
+
   if (normalized.startsWith("agentic_contact_search")) return "Web lookup";
+
   if (normalized === "web_research:official_website") return "Official website";
+
   if (normalized === "web_research" || normalized === "web_search") {
     if (notesLower.includes("instagram")) return "Instagram profile";
+
     return "Web research result";
   }
+
   if (normalized.startsWith("ca_sos")) return "CA Secretary of State";
+
   if (normalized.startsWith("fbn_filing")) return "FBN filing";
 
   const withoutPrefix = normalized.includes(":")
     ? normalized.slice(normalized.indexOf(":") + 1)
     : normalized;
+
   if (isPipelineSourceSlug(normalized) || isPipelineSourceSlug(withoutPrefix)) {
     return null;
   }
+
   // Remaining snake_case identifiers are pipeline names, not customer copy.
   if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(withoutPrefix)) {
     return null;
   }
+
   return withoutPrefix;
 }
 
 /** True when notes only carry a website URL already reflected in the source label. */
 export function isWebsiteOnlyPhoneNote(notes: string | null | undefined): boolean {
   const value = cleanString(notes);
+
   return Boolean(value && WEBSITE_NOTE_RE.test(value));
 }
 
@@ -420,19 +502,26 @@ export function humanizeContactSourceLabel(
   value: string | null | undefined
 ): string | null {
   const text = value?.trim();
+
   if (!text) return null;
+
   if (/^https?:\/\//i.test(text)) return null;
+
   if (isSyntheticWebCheckSource(text) || isPipelineSourceSlug(text)) return null;
   const host = articleHostFromUrl(text);
+
   if (host) return host;
+
   const cleaned = text
     .split(":")[0]
     .replace(/[_-]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
   if (!cleaned || isSyntheticWebCheckSource(cleaned) || isPipelineSourceSlug(cleaned)) {
     return null;
   }
+
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
@@ -449,6 +538,7 @@ export function formatContactProvenance(
 ): string | null {
   const notes = cleanString(fields.notes);
   const url = cleanString(fields.source_url) || extractUrlFromNotes(notes);
+
   const rawSources = fields.sources?.length
     ? fields.sources
     : fields.source
@@ -457,22 +547,27 @@ export function formatContactProvenance(
 
   if (url) {
     const fromUrl = provenanceFromUrl(url);
+
     if (fromUrl) return fromUrl;
   }
 
   for (const source of rawSources) {
     const host = articleHostFromUrl(source);
+
     if (host) return host;
   }
 
   const sourceTitle = cleanString(fields.source_title);
+
   if (sourceTitle && !isSyntheticWebCheckSource(sourceTitle)) {
     const titled = humanizeContactSourceLabel(sourceTitle);
+
     if (titled) return titled;
   }
 
   for (const source of rawSources) {
     const label = provenanceFromSource(source, notes);
+
     if (label) return label;
   }
 
@@ -483,6 +578,7 @@ export function formatContactProvenance(
   ) {
     return humanizeContactSourceLabel(notes) ?? notes;
   }
+
   return null;
 }
 
@@ -506,22 +602,31 @@ export function formatPhoneSourceLabel(
 /** Subtitle under a phone: optional person name + where the number came from. */
 export function formatPhoneContactSubtitle(phone: RestaurantPhoneNumber): string | null {
   const provenance = formatPhoneProvenance(phone);
+
   const parts = [phone.person_name, provenance].filter(
     (part): part is string => Boolean(part && String(part).trim()),
   );
+
   return parts.length ? parts.join(" · ") : null;
 }
 
 /** Hide notes already represented by the provenance subtitle. */
 export function shouldDisplayPhoneNotes(phone: RestaurantPhoneNumber): boolean {
   const notes = cleanString(phone.notes);
+
   if (!notes) return false;
+
   if (isWebsiteOnlyPhoneNote(notes)) return false;
+
   if (AGENTIC_NOTE_RE.test(notes)) return false;
+
   if (GENERIC_NOTE_LABELS.has(notes.toLowerCase())) return false;
+
   if (HTTP_URL_RE.test(notes)) return false;
   const provenance = formatPhoneProvenance(phone);
+
   if (provenance && notes.toLowerCase() === provenance.toLowerCase()) return false;
+
   return true;
 }
 
@@ -531,32 +636,38 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
 
   for (const row of rows) {
     const record = asRecord(row);
+
     const number =
       typeof row === "string"
         ? normalizePhoneNumberText(row)
         : normalizePhoneNumberText(record?.number) ||
           normalizePhoneNumberText(record?.phone) ||
           normalizePhoneNumberText(record?.phone_number);
+
     if (!number) continue;
 
     const key = phoneKey(number) || number.toLowerCase();
     const existing = merged.get(key);
+
     const sources = normalizeSourceList(
       existing?.sources,
       existing?.source,
       record?.sources,
       record?.source
     );
+
     const personName =
       existing?.person_name ||
       cleanString(record?.person_name) ||
       cleanString(record?.person) ||
       cleanString(record?.name) ||
       cleanString(record?.full_name);
+
     const notes = existing?.notes || cleanString(record?.notes);
     const sourceUrl = existing?.source_url || cleanString(record?.source_url);
     const sourceTitle = existing?.source_title || cleanString(record?.source_title);
     const sourceType = existing?.source_type || cleanString(record?.source_type);
+
     const verificationStatus =
       existing?.verification_status || cleanString(record?.verification_status);
 

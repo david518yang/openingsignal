@@ -18,6 +18,7 @@ const foodLead = {
   emails: [],
   people: [{ name: "Food Owner", role: "Owner", source: "ca_sos" }],
 };
+
 const retailLead = {
   restaurant_name: "The Reserve Market",
   address: "3744 E Colorado Blvd",
@@ -41,17 +42,22 @@ function fakeClient(
         if (prop === "then") {
           return (resolve: (value: unknown) => unknown) => resolve({ data: null, error: null });
         }
+
         return (...args: unknown[]) => {
           calls.push({ client: kind, table, method: String(prop), args });
+
           if (prop === "maybeSingle" || prop === "single") {
             if (table === "profiles") return Promise.resolve({ data: profile, error: null });
+
             return Promise.resolve({ data: tables[table] ?? null, error: null });
           }
+
           return chain(table);
         };
       },
     });
   }
+
   return {
     auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
     from: (table: string) => chain(table),
@@ -69,21 +75,26 @@ async function enrich(opts: {
   const profile = opts.profile === undefined ? { tier: "pro", subscription_status: "active" } : opts.profile;
   const user = fakeClient("user", calls, opts.userTables ?? {}, profile);
   const service = fakeClient("service", calls, opts.serviceTables ?? {}, profile);
+
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => user) as never,
     createServiceRoleClient: (() => service) as never,
     getMonthlyEnrichmentCount: (async () => 0) as never,
   });
+
   const response = await handler(new NextRequest("http://localhost/api/pdl/enrich", {
     method: "POST",
     headers: { authorization: "Bearer t", "content-type": "application/json" },
     body: JSON.stringify({ restaurantId: "lead-1", personName: opts.personName, leadKind: opts.leadKind }),
   }));
+
   const reads = calls.filter((c) => c.method === "select" && /restaurants_prod|retail_leads_prod/.test(c.table));
   const stored = calls.find((c) => c.table === "contact_enrichment_results" && c.method === "upsert");
+
   const usage = calls
     .filter((c) => c.table === "contact_enrichment_api_calls" && c.method === "insert")
     .flatMap((c) => c.args[0] as Array<Record<string, unknown>>);
+
   return { response, body: await response.json(), reads, stored, usage, calls };
 }
 
@@ -113,6 +124,7 @@ describe("POST /api/pdl/enrich lead routing (food vs retail)", () => {
 
   it("looks up a retail lead in retail_leads_prod and stores the result under that lead", async (t) => {
     t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(searchbugHit)));
+
     const { response, body, reads, stored, usage } = await enrich({
       leadKind: "retail",
       personName: "Lenore Jiao",
@@ -144,6 +156,7 @@ describe("POST /api/pdl/enrich lead routing (food vs retail)", () => {
     const food = await enrich({ ...both, leadKind: "food", personName: "Food Owner" });
     assert.deepEqual(food.reads.map((r) => r.table), ["restaurants_prod"]);
     const foodRow = food.stored?.args[0] as { person_patch: { lead_kind: string } } | undefined;
+
     if (foodRow) assert.equal(foodRow.person_patch.lead_kind, "food");
   });
 
@@ -153,16 +166,19 @@ describe("POST /api/pdl/enrich lead routing (food vs retail)", () => {
       personName: "Lenore Jiao",
       serviceTables: { retail_leads_prod: retailLead },
     });
+
     assert.equal(response.status, 404);
     assert.deepEqual(reads.map((r) => r.table), ["restaurants_prod"]);
   });
 
   it("finds a retail lead for an old client that sends no kind", async (t) => {
     t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(searchbugHit)));
+
     const { response, reads, stored } = await enrich({
       personName: "Lenore Jiao",
       serviceTables: { retail_leads_prod: retailLead },
     });
+
     assert.equal(response.status, 200);
     assert.deepEqual(reads.map((r) => `${r.client}:${r.table}`), ["user:restaurants_prod", "service:retail_leads_prod"]);
     assert.equal((stored?.args[0] as { person_patch: { lead_kind: string } }).person_patch.lead_kind, "retail");
@@ -186,15 +202,18 @@ describe("POST /api/pdl/enrich plan access", () => {
     ["admin, any status", { tier: "admin", subscription_status: "inactive" }],
     ["team member", { tier: "free", subscription_status: "inactive", team_id: "team-1" }],
   ];
+
   for (const [label, profile] of allowed) {
     it(`allows ${label}`, async (t) => {
       t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ Status: "NORESULTS" })));
+
       const { response, body } = await enrich({
         leadKind: "food",
         personName: "Food Owner",
         userTables: { restaurants_prod: foodLead },
         profile,
       });
+
       assert.notEqual(response.status, 403, `${label}: ${JSON.stringify(body)}`);
     });
   }
@@ -206,6 +225,7 @@ describe("POST /api/pdl/enrich plan access", () => {
     ["max, past its cancel date", { tier: "max", subscription_status: "active", subscription_cancel_at: "2026-01-01T00:00:00Z" }],
     ["no profile", null],
   ];
+
   for (const [label, profile] of refused) {
     it(`refuses ${label}`, async () => {
       const { response, body } = await enrich({
@@ -214,6 +234,7 @@ describe("POST /api/pdl/enrich plan access", () => {
         userTables: { restaurants_prod: foodLead },
         profile,
       });
+
       assert.equal(response.status, 403);
       assert.equal(body.code, "CONTACT_ENRICHMENT_REQUIRES_PRO");
     });

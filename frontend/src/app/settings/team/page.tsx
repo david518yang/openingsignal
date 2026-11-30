@@ -49,6 +49,7 @@ export default function TeamManagementPage() {
   const updateTeamName = async () => {
     if (!teamName.trim()) {
       setError("Team name cannot be empty");
+
       return;
     }
 
@@ -57,16 +58,20 @@ export default function TeamManagementPage() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error");
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in");
+
         return;
       }
 
@@ -82,6 +87,7 @@ export default function TeamManagementPage() {
       if (!response.ok) {
         const data = await response.json();
         setError(data.error || "Failed to update team name");
+
         return;
       }
 
@@ -100,16 +106,20 @@ export default function TeamManagementPage() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error");
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in");
+
         return;
       }
 
@@ -125,6 +135,7 @@ export default function TeamManagementPage() {
       if (!response.ok) {
         const data = await response.json();
         setError(data.error || "Failed to update setting");
+
         return;
       }
 
@@ -146,16 +157,20 @@ export default function TeamManagementPage() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error");
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in");
+
         return;
       }
 
@@ -169,6 +184,7 @@ export default function TeamManagementPage() {
       if (!response.ok) {
         const data = await response.json();
         setError(data.error || "Failed to remove member");
+
         return;
       }
 
@@ -186,16 +202,20 @@ export default function TeamManagementPage() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error");
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in");
+
         return;
       }
 
@@ -211,10 +231,12 @@ export default function TeamManagementPage() {
       if (!response.ok) {
         const data = await response.json();
         setError(data.error || "Failed to open billing portal");
+
         return;
       }
 
       const { url } = await response.json();
+
       if (url) {
         window.location.href = url;
       }

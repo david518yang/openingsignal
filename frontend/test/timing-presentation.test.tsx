@@ -9,14 +9,21 @@ import { getLeadAnalysisFacts } from "../src/lib/lead-analysis-facts";
 import { deriveLegacyOpeningEstimate } from "../src/lib/opening-estimate";
 import type { Restaurant } from "../src/lib/api";
 import fixtures from "./fixtures/timing-three-cases.json";
+
 test.before(() => mock.timers.enable({apis:["Date"],now:new Date("2026-09-22T00:00:00Z")}));
+
 test.after(() => mock.timers.reset());
+
 function prepared(name:string) {
  const row=fixtures.find(r=>r.restaurant_name===name)!;
+
  return {...row,...deriveLegacyOpeningEstimate(row,row.opening_estimate_json)} as unknown as Restaurant;
 }
+
 function header(r:Restaurant) { return renderToStaticMarkup(<TooltipProvider><DetailPanelHeader restaurant={r} isSaved={false} isSavePending={false} isHydrating={false} hydrationError={null}/></TooltipProvider>); }
+
 function timeline(r:Restaurant) {return renderToStaticMarkup(<TooltipProvider><RestaurantTimeline restaurant={r}/></TooltipProvider>);}
+
 test("Watershed does not claim an absent health inspection as its timing source",()=>{
  const r=prepared("The Watershed");
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Health inspection/);
@@ -24,6 +31,7 @@ test("Watershed does not claim an absent health inspection as its timing source"
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Basis not verified/);
  assert.doesNotMatch(header(r),/Estimated opening:/);
 });
+
 test("Bagels plan-review range is labeled as a model estimate, not a building permit or announcement",()=>{
  const r=prepared("Bagels With Deli");
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Building permit/);
@@ -33,6 +41,7 @@ test("Bagels plan-review range is labeled as a model estimate, not a building pe
  assert.doesNotMatch(JSON.stringify(getLeadAnalysisFacts(r)),/Model estimate|Estimated opening/);
  assert.match(timeline(r),/not an announced opening date/);
 });
+
 test("Mad Arts no longer pairs operational with a future model first-opening range",()=>{
  const r=prepared("Mad Arts");
  assert.doesNotMatch(header(r),/Dec 2026|Mar 2027|Estimated opening:/);

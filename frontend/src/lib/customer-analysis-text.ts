@@ -26,6 +26,7 @@ import { stripPrivatePressAttribution } from "@/lib/private-press";
 export function toCleanText(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.replace(/\s+/g, " ").trim();
+
   return trimmed.length > 0 ? trimmed : null;
 }
 
@@ -138,6 +139,7 @@ export function isNegativeAnalysisText(text: string): boolean {
 
 export function containsInternalJargon(text: string): boolean {
   const prose = stripSocialHandles(stripLinkTargets(text));
+
   return INTERNAL_JARGON_PATTERNS.some((pattern) => pattern.test(prose));
 }
 
@@ -148,10 +150,15 @@ export function containsInternalJargon(text: string): boolean {
  */
 export function sanitizeCustomerAnalysisText(value: unknown): string | null {
   const text = toCleanText(value);
+
   if (!text) return null;
   const stripped = stripPrivatePressAttribution(text);
+
   if (!stripped) return null;
+
   if (isNegativeAnalysisText(stripped)) return null;
+
   if (containsInternalJargon(stripped)) return null;
+
   return stripped;
 }

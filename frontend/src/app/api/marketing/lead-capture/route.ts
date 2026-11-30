@@ -5,6 +5,7 @@ import { createServerClient } from "@/lib/supabase-server";
 export const runtime = "nodejs";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const ALLOWED_EVENT_TYPES = new Set([
   "newsletter.signup",
   "demo.intent",
@@ -32,19 +33,23 @@ type LeadCapturePayload = {
 function clean(value: unknown) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   return trimmed.length > 0 ? trimmed : null;
 }
 
 async function getAuthenticatedUser(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
+
   if (!authHeader) return null;
 
   try {
     const token = authHeader.replace("Bearer ", "");
     const supabase = createServerClient(token);
+
     const {
       data: { user },
     } = await supabase.auth.getUser(token);
+
     return user;
   } catch {
     return null;
@@ -62,6 +67,7 @@ export async function POST(req: NextRequest) {
     }
 
     const email = (clean(body.email) ?? user?.email ?? null)?.toLowerCase() ?? null;
+
     if (!email || !EMAIL_REGEX.test(email)) {
       return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
     }
@@ -98,6 +104,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Marketing lead capture failed:", error);
+
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to capture lead" },
       { status: 500 }

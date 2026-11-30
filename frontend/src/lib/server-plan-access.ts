@@ -76,6 +76,7 @@ async function lookupPlan(supabase: ServerSupabaseClient, userId: string): Promi
   if (profileError) return "error";
 
   const teamId = normalizePlanValue(profile?.team_id);
+
   const hasAccess =
     hasDirectCurrentPlanAccess(profile) ||
     (teamId ? await hasVerifiedTeamAccess(teamId) : false);
@@ -87,9 +88,12 @@ async function lookupPlan(supabase: ServerSupabaseClient, userId: string): Promi
  *  validated, so the user id is trusted. */
 function cachedPlanLookup(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
   const grant = planGrants.get(userId);
+
   if (grant && Date.now() - grant.at < PLAN_GRANT_TTL_MS) return Promise.resolve({ tier: grant.tier });
   const pending = planLookups.get(userId);
+
   if (pending) return pending;
+
   const request = lookupPlan(supabase, userId)
     .then((lookup) => {
       if (typeof lookup === "object") {
@@ -98,10 +102,13 @@ function cachedPlanLookup(supabase: ServerSupabaseClient, userId: string): Promi
       } else {
         planGrants.delete(userId);
       }
+
       return lookup;
     })
     .finally(() => { planLookups.delete(userId); });
+
   planLookups.set(userId, request);
+
   return request;
 }
 
@@ -109,6 +116,7 @@ export async function requireRestaurantMapAccess(
   request: Request
 ): Promise<RestaurantMapAccessResult> {
   const authHeader = request.headers.get("authorization");
+
   if (!authHeader?.startsWith("Bearer ")) {
     return {
       ok: false,

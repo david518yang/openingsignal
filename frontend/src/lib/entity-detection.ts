@@ -87,5 +87,6 @@ export function hasOnlyEntityContacts(
   contacts: Array<{ name: string }>
 ): boolean {
   if (!contacts || contacts.length === 0) return true;
+
   return contacts.every((c) => isLikelyEntityName(c.name));
 }

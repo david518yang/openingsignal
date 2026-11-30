@@ -16,14 +16,17 @@ import {
   salesforceBackendPath,
   type SalesforceBackendAction,
 } from "@/lib/crm/backend";
+
 const createCrmClient = () => createServiceRoleClient(freshSalesforceFetch);
 const COOKIE = "os_salesforce_oauth";
+
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, {
     status,
     headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
   });
 }
+
 export async function handleSalesforce(
   action: SalesforceBackendAction,
   request: NextRequest,
@@ -34,12 +37,16 @@ export async function handleSalesforce(
     request.clone(),
     salesforceBackendPath(action),
   );
+
   if (proxied) return proxied;
+
   try {
     if (action === "callback") {
       const settings = config(),
         store = new SupabaseStore(createCrmClient());
+
       const destination = new URL("/settings/integrations", settings.appOrigin);
+
       try {
         await new SalesforceService(store, settings).callback(
           request.nextUrl.searchParams.get("state"),
@@ -51,9 +58,11 @@ export async function handleSalesforce(
       } catch (error) {
         const code =
           error instanceof CrmError ? error.code : "connection_failed";
+
         console.info("salesforce_connection_failed", { code });
         destination.searchParams.set("salesforce", code);
       }
+
       const response = NextResponse.redirect(destination, 303);
       response.cookies.set(COOKIE, "", {
         httpOnly: true,
@@ -65,12 +74,15 @@ export async function handleSalesforce(
       });
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("Referrer-Policy", "no-referrer");
+
       return response;
     }
+
     const context = await authenticatedTeam(request, {
       user: createServerClient,
       service: createCrmClient,
     });
+
     if (!context) {
       if (action === "status")
         return json({
@@ -88,27 +100,37 @@ export async function handleSalesforce(
         403,
       );
     }
+
     const requireLeadAccess = leadAccessForContext(
       context,
       createServerClient,
       requireRestaurantMapAccess,
     );
+
     const store = new SupabaseStore(createCrmClient());
+
     if (action === "status") {
       const leadId = request.nextUrl.searchParams.get("leadId");
+
       if (leadId) {
         const loaded = await canonicalLead(request, leadId, requireLeadAccess);
+
         if (loaded.response) return loaded.response;
       }
+
       const connection = await store.connection(context.teamId);
+
       const row =
         connection && leadId
           ? await store.exported(context.teamId, connection.id, leadId)
           : null;
+
       return json(connectionMetadata(context, connection, row));
     }
+
     const settings = config(),
       service = new SalesforceService(store, settings);
+
     if (action === "connect") {
       const result = await service.connect(context);
       const response = json({ authorizationUrl: result.authorizationUrl });
@@ -120,31 +142,40 @@ export async function handleSalesforce(
         domain: settings.cookieDomain,
         maxAge: 600,
       });
+
       return response;
     }
+
     if (action === "disconnect") {
       await service.disconnect(context);
+
       return json({ disconnected: true });
     }
+
     let body;
+
     try {
       body = await request.json();
     } catch {
       throw new CrmError("invalid_request", "Provide a lead ID.");
     }
+
     const loaded = await canonicalLead(
       request,
       exportLeadId(body),
       requireLeadAccess,
     );
+
     if (loaded.response) return loaded.response;
     const result = await service.export(context, loaded.lead!);
+
     return json(
       result,
       result.status === "pending" || result.status === "uncertain" ? 202 : 200,
     );
   } catch (error) {
     const known = error instanceof CrmError;
+
     return json(
       {
         error: known

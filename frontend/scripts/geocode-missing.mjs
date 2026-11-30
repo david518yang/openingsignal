@@ -40,6 +40,7 @@ function isInCalifornia(lat, lng) {
 function isValidCAZip(zip) {
   if (!zip) return true; // Don't fail if no zip returned
   const zipNum = parseInt(zip.toString().substring(0, 5));
+
   return zipNum >= 90000 && zipNum <= 96199;
 }
 
@@ -78,6 +79,7 @@ function validateResult(result, originalAddress) {
 
   // 5. Accuracy type check
   const goodTypes = ["rooftop", "point", "range_interpolation", "nearest_rooftop_match"];
+
   if (accuracyType && !goodTypes.includes(accuracyType)) {
     issues.push(`Low precision type: ${accuracyType}`);
   }
@@ -97,11 +99,13 @@ async function geocodeAddress(address) {
   const url = `https://api.geocod.io/v1.9/geocode?q=${encodeURIComponent(address)}&api_key=${geocodioKey}`;
 
   const response = await fetch(url);
+
   if (!response.ok) {
     throw new Error(`Geocodio API error: ${response.status}`);
   }
 
   const data = await response.json();
+
   return data.results?.[0] || null;
 }
 
@@ -142,12 +146,14 @@ async function main() {
 
     if (error) {
       console.error("Error fetching restaurants:", error);
+
       return;
     }
 
     if (!data || data.length === 0) break;
     allMissing = allMissing.concat(data);
     page++;
+
     if (data.length < pageSize) break;
   }
 
@@ -155,6 +161,7 @@ async function main() {
 
   if (allMissing.length === 0) {
     console.log("No restaurants need geocoding!");
+
     return;
   }
 
@@ -226,6 +233,7 @@ async function main() {
   for (const item of batchResults.results) {
     const address = item.query;
     const restaurant = addressMap.get(address);
+
     if (!restaurant) {
       console.log(`Warning: No restaurant found for address: ${address}`);
       continue;
@@ -273,11 +281,14 @@ async function main() {
       console.log(`${i + 1}. ${s.restaurant.restaurant_name}`);
       console.log(`   Address: ${s.address}`);
       console.log(`   Issues: ${s.reason}`);
+
       if (s.validation.lat && s.validation.lng) {
         console.log(`   Coords: (${s.validation.lat}, ${s.validation.lng})`);
       }
+
       console.log("");
     });
+
     if (suspicious.length > 10) {
       console.log(`   ... and ${suspicious.length - 10} more\n`);
     }
@@ -291,6 +302,7 @@ async function main() {
       console.log(`   Address: ${f.address}`);
       console.log("");
     });
+
     if (failed.length > 10) {
       console.log(`   ... and ${failed.length - 10} more\n`);
     }
@@ -329,6 +341,7 @@ async function main() {
     }
 
     console.log(`\n✅ Successfully updated: ${updated}`);
+
     if (errors > 0) {
       console.log(`❌ Errors: ${errors}`);
     }
@@ -342,6 +355,7 @@ async function main() {
   console.log(`Skipped (no match): ${failed.length}`);
 
   const remaining = allMissing.length - validated.length;
+
   if (remaining > 0) {
     console.log(`\n${remaining} restaurants still need coordinates (manual review recommended)`);
   }

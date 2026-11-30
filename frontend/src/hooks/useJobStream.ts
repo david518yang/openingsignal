@@ -27,6 +27,7 @@ export function useJobStream(jobId: string) {
     if (!jobId) return;
 
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     // 1. Initial Status Check
@@ -41,6 +42,7 @@ export function useJobStream(jobId: string) {
         if (error) {
           // Silently ignore if table doesn't exist yet (400 from PostgREST)
           const errorCode = (error as { code?: string }).code;
+
           if (
             errorCode === "PGRST116" ||
             error.message?.includes("does not exist") ||
@@ -48,7 +50,9 @@ export function useJobStream(jobId: string) {
           ) {
             return;
           }
+
           console.error("[JobStream] Error fetching initial status:", error);
+
           return;
         }
 
@@ -60,6 +64,7 @@ export function useJobStream(jobId: string) {
             data.restaurant_count ??
             data.total ??
             0;
+
           const processedCount =
             (Array.isArray(data.restaurant_ids)
               ? data.restaurant_ids.length
@@ -85,8 +90,10 @@ export function useJobStream(jobId: string) {
 
         const agentId =
           typeof payload.agent_id === "number" ? payload.agent_id : 0;
+
         const severity =
           payload.type || payload.status || "info";
+
         const message =
           payload.message ||
           (payload.type === "restaurant_written"
@@ -124,6 +131,7 @@ export function useJobStream(jobId: string) {
             : typeof payload?.total_discovered === "number"
             ? payload.total_discovered
             : null;
+
         if (totalLeads !== null) {
           setState((prev) => ({ ...prev, totalLeads }));
         }

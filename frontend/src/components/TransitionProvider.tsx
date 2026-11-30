@@ -31,6 +31,7 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ) {
         router.push(url);
+
         return;
       }
 
@@ -48,6 +49,7 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
 
       return () => {
         clearTimeout(navTimer);
+
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
       };
     },
@@ -61,6 +63,7 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
     if (isTransitioning) {
       const dismissTimer = setTimeout(() => {
         setIsTransitioning(false);
+
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
       }, SAFETY_TIMEOUT);
 

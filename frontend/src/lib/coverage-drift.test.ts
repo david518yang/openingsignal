@@ -44,6 +44,7 @@ describe("coverage-drift", () => {
       { state: "SD", city: "", zip_code: "57104" },
       { state: null, city: "Nowhere", zip_code: "00000" },
     ]);
+
     assert.deepEqual(Object.keys(summary), ["SD"]);
     assert.deepEqual(summary.SD, {
       zips: ["57104", "57105"],
@@ -61,12 +62,14 @@ describe("coverage-drift", () => {
 
   it("reports no drift when production-derived states match", () => {
     const committed = summarizeCommittedCoverage(committedAreas);
+
     const production = summarizeProductionGeography([
       { state: "SD", city: "Sioux Falls", zip_code: "57104" },
       { state: "SD", city: "Sioux Falls", zip_code: "57105" },
       { state: "SD", city: "Aberdeen", zip_code: "57401" },
       { state: "ND", city: "Fargo", zip_code: "58102" },
     ]);
+
     const report = compareCoverage(committed, production);
     assert.equal(report.drift, false);
     assert.deepEqual(report.driftStates, []);
@@ -74,12 +77,14 @@ describe("coverage-drift", () => {
 
   it("flags added and removed ZIPs/cities only for production-derived states", () => {
     const committed = summarizeCommittedCoverage(committedAreas);
+
     const production = summarizeProductionGeography([
       { state: "SD", city: "Sioux Falls", zip_code: "57104" },
       { state: "SD", city: "Watertown", zip_code: "57201" },
       { state: "ND", city: "Fargo", zip_code: "58102" },
       { state: "NY", city: "Brooklyn", zip_code: "11201" },
     ]);
+
     const report = compareCoverage(committed, production);
     assert.equal(report.drift, true);
     assert.deepEqual(report.driftStates, ["SD"]);
@@ -98,6 +103,7 @@ describe("coverage-drift", () => {
 
   it("treats geography-excluded ZIPs as explained rather than drift", () => {
     const committed = summarizeCommittedCoverage(committedAreas);
+
     const production = summarizeProductionGeography([
       { state: "SD", city: "Sioux Falls", zip_code: "57104" },
       { state: "SD", city: "Sioux Falls", zip_code: "57105" },
@@ -105,9 +111,11 @@ describe("coverage-drift", () => {
       { state: "SD", city: "Aberdeen", zip_code: "57401" },
       { state: "ND", city: "Fargo", zip_code: "58102" },
     ]);
+
     const report = compareCoverage(committed, production, {
       excludedZips: { "57056": "ZCTA outside the Sioux Falls place polygon" },
     });
+
     assert.equal(report.drift, false);
     const sd = report.states.find((entry) => entry.state === "SD");
     assert.deepEqual(sd?.excludedZips, [
@@ -117,9 +125,11 @@ describe("coverage-drift", () => {
 
   it("renders a deterministic markdown table", () => {
     const committed = summarizeCommittedCoverage(committedAreas);
+
     const production = summarizeProductionGeography([
       { state: "SD", city: "Sioux Falls", zip_code: "57104" },
     ]);
+
     const table = formatDriftTable(compareCoverage(committed, production));
     const lines = table.split("\n");
     assert.equal(lines.length, 2 + 3);

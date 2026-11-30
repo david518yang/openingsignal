@@ -18,14 +18,18 @@ export function crmBackendOrigin(
 ): string | null {
   const raw =
     env.CRM_BACKEND_URL?.trim() || env.OPENINGSIGNAL_BACKEND_URL?.trim();
+
   if (!raw) return null;
+
   try {
     const url = new URL(raw);
+
     if (
       url.protocol !== "https:" &&
       !(url.protocol === "http:" && url.hostname === "localhost")
     )
       return null;
+
     return url.origin;
   } catch {
     return null;
@@ -65,21 +69,29 @@ export async function proxyCrmBackend(
   options?: { search?: string },
 ): Promise<NextResponse | null> {
   const origin = crmBackendOrigin();
+
   if (!origin) return null;
   const url = new URL(pathname, origin);
   url.search = options?.search ?? new URL(request.url).search;
   const headers = new Headers();
+
   for (const name of FORWARDED) {
     const value = request.headers.get(name);
+
     if (value) headers.set(name, value);
   }
+
   let body: string | undefined;
+
   if (request.method !== "GET" && request.method !== "HEAD") {
     body = await request.text();
+
     if (body && !headers.has("content-type"))
       headers.set("content-type", "application/json");
   }
+
   let upstream: Response;
+
   try {
     upstream = await fetch(url, {
       method: request.method,
@@ -91,21 +103,29 @@ export async function proxyCrmBackend(
   } catch {
     return null;
   }
+
   if (!shouldTrustCrmBackendStatus(upstream.status)) return null;
+
   const out = new Headers({
     "cache-control": "no-store",
     "referrer-policy": "no-referrer",
   });
+
   const contentType = upstream.headers.get("content-type");
+
   if (contentType) out.set("content-type", contentType);
   const location = upstream.headers.get("location");
+
   if (location) out.set("location", location);
+
   const cookies =
     typeof upstream.headers.getSetCookie === "function"
       ? upstream.headers.getSetCookie()
       : [];
+
   for (const cookie of cookies)
     out.append("set-cookie", rewriteUpstreamCookie(cookie));
+
   return new NextResponse(upstream.body, {
     status: upstream.status,
     headers: out,

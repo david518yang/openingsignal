@@ -16,6 +16,7 @@ export async function DELETE(
 
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -83,6 +84,7 @@ export async function DELETE(
 
     if (updateError) {
       console.error("Error removing team member:", updateError);
+
       return NextResponse.json(
         { error: "Failed to remove team member" },
         { status: 500 }
@@ -96,6 +98,7 @@ export async function DELETE(
     });
   } catch (error) {
     console.error("Remove team member error:", error);
+
     return NextResponse.json(
       { error: "Failed to remove team member" },
       { status: 500 }

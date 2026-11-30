@@ -60,9 +60,11 @@ export default function EvidenceGalleryPage({
   // that don't structurally match the Restaurant type's `string | undefined`.
   // The runtime renderer handles null fine, so cast through `unknown`.
   const allExamples = data.examples as unknown as Example[];
+
   const examples = allExamples.filter(
     (example) => !selectedGroup || example.group === selectedGroup
   );
+
   const groups = GROUP_ORDER.filter((group) =>
     allExamples.some((example) => example.group === group)
   );

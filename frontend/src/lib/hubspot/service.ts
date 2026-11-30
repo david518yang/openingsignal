@@ -16,18 +16,22 @@ import { HubSpotClient, type HubSpotTokens } from "./client";
 
 const event = (name: string, fields: Record<string, unknown>) =>
   console.info(name, fields);
+
 // HubSpot search allows about 5 requests per second per portal. A read-only
 // search is safe to repeat, so 429, 5xx and network errors are retried.
 const SEARCH_ATTEMPTS = 3;
 const MAX_RETRY_AFTER_MS = 10000;
+
 const searchUnavailable = () =>
   new CrmError(
     "hubspot_search_unavailable",
     "HubSpot search did not respond, so no records were created that could be duplicates. Try again in a minute.",
     503,
   );
+
 /** A contact that was not created because HubSpot could not confirm it was new. */
 export type SkippedHubSpotContact = { name: string; reason: "search_unavailable" };
+
 const contactName = (properties: Record<string, string>) =>
   [properties.firstname, properties.lastname].filter(Boolean).join(" ") || properties.email || "Contact";
 
@@ -52,9 +56,11 @@ export class HubSpotService {
         "Only your team owner can connect HubSpot.",
         403,
       );
+
     const state = randomBytes(32).toString("base64url"),
       browser = randomBytes(32).toString("base64url"),
       proof = pkce();
+
     await this.store.putState({
       state_hash: hash(state),
       team_id: context.teamId,
@@ -77,6 +83,7 @@ export class HubSpotService {
       code_challenge_method: "S256",
     }).toString();
     event("hubspot_connection_started", { teamId: context.teamId });
+
     return { authorizationUrl: url.href, browser };
   }
   async callback(
@@ -91,28 +98,33 @@ export class HubSpotService {
         "HubSpot connection expired. Please connect again.",
       );
     const saved = await this.store.consumeState(hash(state), hash(browser));
+
     if (!saved)
       throw new CrmError(
         "invalid_state",
         "HubSpot connection expired. Please connect again.",
       );
+
     if (!pilotAllows(this.settings.pilot, saved.user_id, saved.team_id))
       throw new CrmError(
         "feature_unavailable",
         "HubSpot is available only to configured pilot admins.",
         403,
       );
+
     if (!(await this.store.owner(saved.team_id, saved.user_id)))
       throw new CrmError(
         "forbidden",
         "Only your team owner can connect HubSpot.",
         403,
       );
+
     if (denied || !code || code.length > 4096)
       throw new CrmError(
         "authorization_denied",
         "HubSpot authorization was not completed.",
       );
+
     const tokens = await this.client.exchange(
       code,
       decryptHubSpot(
@@ -121,6 +133,7 @@ export class HubSpotService {
         saved.team_id,
       ),
     );
+
     if (!tokens.refresh_token)
       throw new CrmError(
         "missing_refresh_token",
@@ -128,6 +141,7 @@ export class HubSpotService {
       );
     const identity = await this.client.identity(tokens.access_token);
     const existing = await this.store.providerConnection(saved.team_id, "hubspot");
+
     const patch = {
       provider: "hubspot" as const,
       hubspot_portal_id: identity.portalId,
@@ -149,19 +163,23 @@ export class HubSpotService {
       connected_by_user_id: saved.user_id,
       status: "connected" as const,
     };
+
     if (existing) {
       const operationId = randomUUID();
+
       const locked = await this.store.lockProvider(
         saved.team_id,
         "hubspot",
         operationId,
       );
+
       if (!locked)
         throw new CrmError(
           "busy",
           "HubSpot is busy exporting. Please reconnect after it finishes.",
           409,
         );
+
       try {
         if (locked.hubspot_portal_id && locked.hubspot_portal_id !== identity.portalId)
           throw new CrmError(
@@ -180,6 +198,7 @@ export class HubSpotService {
         ...patch,
       });
     }
+
     event("hubspot_connection_succeeded", {
       teamId: saved.team_id,
       hubspotPortalId: identity.portalId,
@@ -193,19 +212,23 @@ export class HubSpotService {
         "Only your team owner can disconnect HubSpot.",
         403,
       );
+
     if (!(await this.store.providerConnection(context.teamId, "hubspot"))) return;
     const operationId = randomUUID();
+
     const connection = await this.store.lockProvider(
       context.teamId,
       "hubspot",
       operationId,
     );
+
     if (!connection)
       throw new CrmError(
         "busy",
         "HubSpot is busy exporting. Try disconnecting after it finishes.",
         409,
       );
+
     try {
       await this.store.updateConnection(connection, {
         status: "disconnected",
@@ -213,6 +236,7 @@ export class HubSpotService {
         refresh_token_encrypted: null,
       });
       const settings = await this.store.settings(context.teamId);
+
       if (settings.active_provider === "hubspot")
         await this.store.setActive(context.teamId, null, context.userId);
     } finally {
@@ -225,13 +249,16 @@ export class HubSpotService {
   ) {
     const leadId = String(lead.id);
     const initial = await this.store.providerConnection(context.teamId, "hubspot");
+
     if (!initial) throw noConnection();
     const prior = await this.store.exported(context.teamId, initial.id, leadId);
+
     if (prior && prior.status !== "failed") {
       event("hubspot_export_already_exists", {
         teamId: context.teamId,
         leadId,
       });
+
       return {
         status: prior.status,
         provider: "hubspot" as const,
@@ -247,7 +274,9 @@ export class HubSpotService {
           : {}),
       };
     }
+
     if (initial.status === "disconnected") throw noConnection();
+
     if (initial.status === "reconnect_required")
       throw new CrmError(
         "reconnect_required",
@@ -256,17 +285,20 @@ export class HubSpotService {
       );
     const payload = contactCompanyPayload(lead);
     const operationId = randomUUID();
+
     const connection = await this.store.lockProvider(
       context.teamId,
       "hubspot",
       operationId,
     );
+
     if (!connection)
       throw new CrmError(
         "busy",
         "HubSpot is processing another request. Please try again shortly.",
         409,
       );
+
     try {
       if (
         connection.status !== "connected" ||
@@ -274,6 +306,7 @@ export class HubSpotService {
         !connection.refresh_token_encrypted
       )
         throw noConnection();
+
       const session = {
         accessToken: decryptHubSpot(
           connection.access_token_encrypted,
@@ -286,6 +319,7 @@ export class HubSpotService {
           context.teamId,
         ),
       };
+
       const persist = async (tokens: HubSpotTokens) => {
         await this.store.updateConnection(connection, {
           access_token_encrypted: encryptHubSpot(
@@ -304,10 +338,12 @@ export class HubSpotService {
             : {}),
         });
       };
+
       await ensureHubSpotContactFields(
         (path, init) => this.client.api(session, path, init, persist),
         payload.contacts,
       );
+
       const row: ExportRow = {
         id: randomUUID(),
         team_id: context.teamId,
@@ -318,6 +354,7 @@ export class HubSpotService {
         provider: "hubspot",
         external_object_type: "Contact",
       };
+
       if (!(await this.store.reserve(row)))
         return {
           ok: false as const,
@@ -331,17 +368,22 @@ export class HubSpotService {
         leadId,
         hubspotPortalId: connection.hubspot_portal_id,
       });
+
       try {
         const companyId = await this.upsertCompany(session, payload.company, persist);
         const contactIds: string[] = [];
         const skippedContacts: SkippedHubSpotContact[] = [];
+
         for (const contact of payload.contacts) {
           const id = await this.upsertContact(session, contact, companyId, persist);
+
           if (id) contactIds.push(id);
           else skippedContacts.push({ name: contactName(contact), reason: "search_unavailable" });
         }
+
         // No person was created, so a retry cannot duplicate one; the company is matched by name.
         if (!contactIds.length) throw searchUnavailable();
+
         if (skippedContacts.length)
           event("hubspot_contacts_skipped", {
             teamId: context.teamId,
@@ -361,6 +403,7 @@ export class HubSpotService {
           leadId,
           recordId: contactId,
         });
+
         return {
           ok: true as const,
           provider: "hubspot" as const,
@@ -376,13 +419,16 @@ export class HubSpotService {
         };
       } catch (error) {
         const known = error instanceof CrmError;
+
         const safeRetry =
           known &&
           ["hubspot_validation", "reconnect_required", "hubspot_search_unavailable"].includes(error.code);
+
         await this.store.finish(row, {
           status: safeRetry ? "failed" : "uncertain",
           error_code: known ? error.code : "export_uncertain",
         });
+
         if (known && error.code === "reconnect_required")
           await this.store.updateConnection(connection, {
             status: "reconnect_required",
@@ -392,6 +438,7 @@ export class HubSpotService {
           leadId,
           code: known ? error.code : "export_uncertain",
         });
+
         if (!safeRetry)
           return { status: "uncertain" as const, provider: "hubspot" as const, alreadyExported: false };
         throw error;
@@ -411,10 +458,13 @@ export class HubSpotService {
       [{ propertyName: "name", operator: "EQ", value: properties.name }],
       persist,
     );
+
     if (found) {
       await this.patch(session, "companies", found, properties, persist);
+
       return found;
     }
+
     return this.create(session, "companies", properties, persist);
   }
   private async upsertContact(
@@ -429,7 +479,9 @@ export class HubSpotService {
       properties[property]
         ? { propertyName: property, operator: "EQ", value: properties[property] }
         : { propertyName: property, operator: "NOT_HAS_PROPERTY" };
+
     let found: string | null;
+
     try {
       found =
         (properties.email
@@ -455,10 +507,13 @@ export class HubSpotService {
       if (error instanceof CrmError && error.code === "hubspot_search_unavailable") return null;
       throw error;
     }
+
     const contactId = found
       ? (await this.patch(session, "contacts", found, properties, persist), found)
       : await this.create(session, "contacts", properties, persist);
+
     await this.associate(session, contactId, companyId, persist);
+
     return contactId;
   }
   private async search(
@@ -470,6 +525,7 @@ export class HubSpotService {
     // A failed search never means "not found": callers must not create on it.
     for (let attempt = 1; ; attempt++) {
       let response: Response | null = null;
+
       try {
         response = await this.client.api(
           session,
@@ -487,17 +543,22 @@ export class HubSpotService {
         // Expired authorization is not a search failure; a network error is retried.
         if (error instanceof CrmError && error.code === "reconnect_required") throw error;
       }
+
       if (response?.ok) {
         const body = (await response.json().catch(() => null)) as {
           results?: Array<{ id?: string }>;
         } | null;
+
         if (Array.isArray(body?.results)) return body.results[0]?.id || null;
       }
+
       const retryable = !response || response.ok || response.status === 429 || response.status >= 500;
+
       if (!retryable || attempt >= SEARCH_ATTEMPTS) {
         event("hubspot_search_failed", { object, status: response?.status ?? null, attempts: attempt });
         throw searchUnavailable();
       }
+
       const retryAfter = Number(response?.headers.get("retry-after"));
       await this.sleep(
         Number.isFinite(retryAfter) && retryAfter > 0
@@ -518,6 +579,7 @@ export class HubSpotService {
       { method: "POST", body: JSON.stringify({ properties }) },
       persist,
     );
+
     return this.readId(response, object, true);
   }
   private async patch(
@@ -533,6 +595,7 @@ export class HubSpotService {
       { method: "PATCH", body: JSON.stringify({ properties }) },
       persist,
     );
+
     await this.readId(response, object, false);
   }
   private async associate(
@@ -547,6 +610,7 @@ export class HubSpotService {
       { method: "PUT" },
       persist,
     );
+
     if (!response.ok && response.status !== 409)
       throw new CrmError(
         "hubspot_validation",
@@ -560,6 +624,7 @@ export class HubSpotService {
     required: boolean,
   ) {
     let body: { id?: string } | null = null;
+
     try {
       body = await response.json();
     } catch {
@@ -569,8 +634,11 @@ export class HubSpotService {
         409,
       );
     }
+
     if (response.ok && body?.id) return body.id;
+
     if (!required && response.ok) return "";
+
     if (response.status >= 400 && response.status < 500 && response.status !== 401)
       throw new CrmError(
         "hubspot_validation",

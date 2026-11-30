@@ -83,6 +83,7 @@ describe("event mapping", () => {
       utm_campaign: "weekly_digest",
       restaurant_id: "abc",
     });
+
     assert.equal(params.source, "newsletter");
     assert.equal(params.medium, "email");
     assert.equal(params.campaign, "weekly_digest");
@@ -108,6 +109,7 @@ describe("outbound link classification", () => {
       "https://www.openingsignal.com/pricing",
       origin
     );
+
     assert.equal(result?.track, false);
   });
 

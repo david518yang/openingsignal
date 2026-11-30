@@ -66,6 +66,7 @@ const RESTAURANT_DETAIL_EXTRA_COLUMNS = [
 export const RESTAURANT_LIST_COLUMNS = RESTAURANT_BASE_COLUMNS.filter(
   (column) => column !== "industry_opportunities_json"
 );
+
 export const RESTAURANT_DETAIL_COLUMNS = [
   ...RESTAURANT_BASE_COLUMNS,
   ...RESTAURANT_DETAIL_EXTRA_COLUMNS,
@@ -92,6 +93,7 @@ function projectionAlias(column: string, path: readonly string[]): string {
 
 export function projectedJsonSelect({ column, paths, source = column, readWhole }: JsonProjection): string {
   if (readWhole) return `${column}:${source}`;
+
   return paths
     .map((path) => `${projectionAlias(column, path)}:${source}->${path.join("->")}`)
     .join(", ");
@@ -104,34 +106,43 @@ export function reassembleProjectedJson<T extends Record<string, unknown>>(
   projections: readonly JsonProjection[]
 ): T {
   const out: Record<string, unknown> = { ...row };
+
   for (const { column, paths, readWhole } of projections) {
     const compact = readWhole ? out[column] : undefined;
     let rebuilt: Record<string, unknown> | null = null;
+
     for (const path of paths) {
       const alias = projectionAlias(column, path);
+
       const value = readWhole
         ? path.reduce<unknown>((node, key) =>
             node && typeof node === "object"
               ? (node as Record<string, unknown>)[key]
               : undefined, compact)
         : out[alias];
+
       delete out[alias];
+
       if (value === null || value === undefined) continue;
       rebuilt ??= {};
       let node = rebuilt;
       path.forEach((segment, index) => {
         if (index === path.length - 1) {
           node[segment] = value;
+
           return;
         }
+
         const next = node[segment];
         node[segment] =
           next && typeof next === "object" ? next : {};
         node = node[segment] as Record<string, unknown>;
       });
     }
+
     out[column] = rebuilt;
   }
+
   return out as T;
 }
 
@@ -142,9 +153,12 @@ const INTERNAL_ANALYSIS_KEYS = ["_internal_notes", "business_license_web_admissi
 export function withoutInternalAnalysisKeys<T>(json: T): T {
   if (!json || typeof json !== "object" || Array.isArray(json)) return json;
   const record = json as Record<string, unknown>;
+
   if (!INTERNAL_ANALYSIS_KEYS.some((key) => key in record)) return json;
   const out = { ...record };
+
   for (const key of INTERNAL_ANALYSIS_KEYS) delete out[key];
+
   return out as T;
 }
 

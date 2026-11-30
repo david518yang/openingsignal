@@ -37,8 +37,10 @@ export default function AuthCallbackClient() {
     hasHandled.current = true;
 
     const supabase = getSupabaseClient();
+
     if (!supabase) {
       router.replace("/sign-in");
+
       return;
     }
 
@@ -46,40 +48,51 @@ export default function AuthCallbackClient() {
     const callbackUrl = new URL(window.location.href);
     const nextUrl = callbackUrl.searchParams.get("next");
     const checkoutSessionId = callbackUrl.searchParams.get("session_id");
+
     const checkoutActivation =
       callbackUrl.searchParams.get("checkout") === "activate";
+
     const recoveryHref = readOAuthSignupUnlock() === "migration" ? "/migrate" : "/sign-in";
 
     const handleSessionRedirect = async (session: Session) => {
       const unlockFromQuery = normalizeOAuthSignupUnlock(
         callbackUrl.searchParams.get("unlock")
       );
+
       if (unlockFromQuery) {
         rememberSignUpUnlock(unlockFromQuery);
       }
+
       const unlock = unlockFromQuery ?? readOAuthSignupUnlock();
 
       const createdAt = new Date(session.user.created_at).getTime();
+
       const lastSignIn = new Date(
         session.user.last_sign_in_at ?? session.user.created_at
       ).getTime();
+
       const isNewUser = Math.abs(lastSignIn - createdAt) < 2000;
+
       const isNewOAuth =
         isNewUser && isOAuthSignupProvider(session.user.app_metadata?.provider);
 
       try {
         const guard = await guardOAuthSession(session, unlock);
         const blocked = guard.blocked || (guard.failed && isNewOAuth && !unlock);
+
         if (blocked) {
           await supabase.auth.signOut({ scope: "local" });
           router.replace(OAUTH_SIGNUP_BLOCKED_HREF);
+
           return;
         }
       } catch (guardError) {
         console.error("OAuth guard failed:", guardError);
+
         if (isNewOAuth && !unlock) {
           await supabase.auth.signOut({ scope: "local" });
           router.replace(OAUTH_SIGNUP_BLOCKED_HREF);
+
           return;
         }
       }
@@ -120,12 +133,14 @@ export default function AuthCallbackClient() {
             checkoutSessionId,
             router
           );
+
           return;
         } catch (linkError) {
           console.error("Checkout activation link failed:", linkError);
           router.replace(
             `/checkout/activate?session_id=${encodeURIComponent(checkoutSessionId)}&error=link_failed`
           );
+
           return;
         }
       }
@@ -138,14 +153,18 @@ export default function AuthCallbackClient() {
         .maybeSingle();
 
       const unlockReason = captureSignUpUnlockFromWindow();
+
       const { destination } = getPostAuthRedirectResult(profile, {
         unlockReason,
       });
+
       // Old-account sign-in must return to migration even before map onboarding.
       const returningToMigration = consumeMigrationRecovery() || nextUrl === "/migrate";
+
       const finalDestination = returningToMigration ? "/migrate"
         : getCheckoutSuccessReturnPath(nextUrl) ??
           (nextUrl && destination === "/restaurantmap" ? nextUrl : destination);
+
       router.replace(finalDestination);
     };
 
@@ -156,17 +175,22 @@ export default function AuthCallbackClient() {
 
       if (error || errorDescription) {
         console.error("OAuth error:", { error, errorDescription });
+
         const blocked =
           (errorDescription || "").toLowerCase().includes("existing opening signal") ||
           (errorDescription || "").toLowerCase().includes("signups with");
+
         router.replace(blocked ? OAUTH_SIGNUP_BLOCKED_HREF : recoveryHref);
+
         return;
       }
 
       // Check for authorization code (email confirmation or OAuth)
       const code = url.searchParams.get("code");
+
       if (code) {
         const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+
         if (exchangeError) {
           // Common cause: PKCE code verifier missing because the link was
           // opened in a different browser/tab than sign-up, or localStorage
@@ -174,28 +198,36 @@ export default function AuthCallbackClient() {
           // original tab completed sign-in), fall through to that instead
           // of bouncing them to /sign-in.
           const { data: existing } = await supabase.auth.getSession();
+
           if (existing.session) {
             console.warn(
               "Code exchange failed but session already exists, proceeding:",
               exchangeError.message
             );
             await handleSessionRedirect(existing.session);
+
             return;
           }
+
           console.error("Code exchange failed:", exchangeError);
           router.replace(recoveryHref);
+
           return;
         }
+
         if (data.session) {
           await handleSessionRedirect(data.session);
+
           return;
         }
       }
 
       // Fallback: check if session already exists
       const { data: { session } } = await supabase.auth.getSession();
+
       if (session) {
         await handleSessionRedirect(session);
+
         return;
       }
 

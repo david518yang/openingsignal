@@ -17,6 +17,7 @@ test("counts worked, meeting and won leads; skips lost, new and internal users",
     new Set(["staff"]),
     now,
   );
+
   assert.deepEqual(proof, { reps: 2, conversations: 3, meetings: 2, won: 1, asOf: "2026-11-13" });
 });
 

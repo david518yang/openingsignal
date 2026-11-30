@@ -89,6 +89,7 @@ const STATE_NAMES: Record<string, string> = {
   virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI",
   wyoming: "WY", "district of columbia": "DC",
 };
+
 const STATE_CODES = new Set(Object.values(STATE_NAMES));
 
 type JsonRecord = Record<string, unknown>;
@@ -108,19 +109,26 @@ function str(value: unknown): string {
 /** SearchBug wraps lists as `{ phones: { phone: [...] | {...} } }`. */
 function wrappedList(container: unknown, ...keys: string[]): unknown[] {
   let node: unknown = container;
+
   for (const key of keys) {
     const rec = asRecord(node);
+
     if (!rec) return [];
     node = rec[key];
   }
+
   if (Array.isArray(node)) return node;
+
   return node === undefined || node === null ? [] : [node];
 }
 
 export function normalizeState(value: unknown): string | null {
   const raw = str(value).toLowerCase().replace(/\./g, "").trim();
+
   if (!raw) return null;
+
   if (raw.length === 2 && STATE_CODES.has(raw.toUpperCase())) return raw.toUpperCase();
+
   return STATE_NAMES[raw] ?? null;
 }
 
@@ -132,16 +140,19 @@ export function normalizeCity(value: unknown): string | null {
     .replace(/\bfort\b/g, "ft")
     .replace(/\s+/g, " ")
     .trim();
+
   return raw || null;
 }
 
 export function normalizeZip(value: unknown): string | null {
   const match = str(value).match(/\b(\d{5})(?:-\d{4})?\b/);
+
   return match ? match[1] : null;
 }
 
 function normalizeDigits(value: unknown): string {
   const digits = str(value).replace(/\D/g, "");
+
   return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
 }
 
@@ -154,10 +165,13 @@ export function streetKey(value: unknown): string | null {
   const text = str(value).toLowerCase().replace(/[^a-z0-9 ]/g, " ");
   const tokens = text.split(/\s+/).filter(Boolean);
   const numberIndex = tokens.findIndex((token) => /^\d+[a-z]?$/.test(token));
+
   if (numberIndex === -1) return null;
+
   const word = tokens
     .slice(numberIndex + 1)
     .find((token) => !STREET_NOISE.has(token));
+
   return word ? `${tokens[numberIndex]} ${word}` : null;
 }
 
@@ -168,18 +182,23 @@ export function parseFreeTextAddress(value: unknown): PeopleSearchAddress {
   const stateMatch = text.match(/(?:,|\s)\s*([A-Za-z]{2})\.?\s*(?:\d{5}(?:-\d{4})?)?\s*$/);
   const state = stateMatch ? normalizeState(stateMatch[1]) : null;
   const parts = text.split(",").map((part) => part.trim()).filter(Boolean);
+
   // "street, [suite,] city, ST zip" — the city is the part before "ST zip".
   const city =
     parts.length >= 3 ? normalizeCity(parts[parts.length - 2]) : null;
+
   return { street: text || null, city, state, zip };
 }
 
 function readCandidateAddress(raw: unknown): PeopleSearchAddress | null {
   const rec = asRecord(raw);
+
   if (!rec) {
     const text = str(raw);
+
     return text ? parseFreeTextAddress(text) : null;
   }
+
   const composedStreet = [
     rec.houseNumber ?? rec.streetNumber,
     rec.streetPreDirection ?? rec.preDirection,
@@ -189,6 +208,7 @@ function readCandidateAddress(raw: unknown): PeopleSearchAddress | null {
     .map(str)
     .filter(Boolean)
     .join(" ");
+
   const street =
     str(rec.fullStreet) ||
     str(rec.street) ||
@@ -199,15 +219,18 @@ function readCandidateAddress(raw: unknown): PeopleSearchAddress | null {
     composedStreet ||
     str(rec.fullAddress) ||
     str(rec.address);
+
   const address: PeopleSearchAddress = {
     street: street || null,
     city: normalizeCity(rec.city),
     state: normalizeState(rec.state),
     zip: normalizeZip(rec.zip ?? rec.zip5 ?? rec.zipCode ?? rec.postalCode),
   };
+
   if (!address.city && !address.state && !address.zip && address.street) {
     return parseFreeTextAddress(address.street);
   }
+
   return address.street || address.city || address.state || address.zip
     ? address
     : null;
@@ -215,22 +238,30 @@ function readCandidateAddress(raw: unknown): PeopleSearchAddress | null {
 
 function readCandidateNames(person: JsonRecord): string[] {
   const names: string[] = [];
+
   const rows = [
     ...wrappedList(person, "names", "name"),
     ...(asRecord(person.name) ? [person.name] : []),
   ];
+
   for (const raw of rows) {
     const rec = asRecord(raw);
+
     if (!rec) continue;
+
     const full =
       str(rec.fullName) ||
       [rec.firstName, rec.middleName, rec.lastName].map(str).filter(Boolean).join(" ");
+
     if (full) names.push(full);
   }
+
   for (const key of ["fullName", "name"]) {
     const value = str(person[key]);
+
     if (value) names.push(value);
   }
+
   return Array.from(new Set(names));
 }
 
@@ -244,33 +275,45 @@ function readCandidateNames(person: JsonRecord): string[] {
  */
 export function parseSearchbugPeople(data: unknown): PeopleSearchCandidate[] {
   const root = asRecord(data);
+
   if (!root) return [];
   const people = wrappedList(root, "people", "person");
   const candidates: PeopleSearchCandidate[] = [];
+
   for (const raw of people) {
     const person = asRecord(raw);
+
     if (!person) continue;
     const phones: string[] = [];
+
     for (const row of wrappedList(person, "phones", "phone")) {
       const number = normalizeDigits(asRecord(row)?.phoneNumber ?? row);
+
       if (number && !phones.includes(number)) phones.push(number);
     }
+
     const emails: string[] = [];
+
     for (const row of wrappedList(person, "emailRecords", "emailRecord")) {
       const address = str(asRecord(asRecord(row)?.email)?.emailAddress).toLowerCase();
+
       if (address && !emails.includes(address)) emails.push(address);
     }
+
     const addresses = [
       ...wrappedList(person, "addresses", "address"),
       ...wrappedList(person, "addressRecords", "addressRecord"),
     ]
       .map((row) => readCandidateAddress(asRecord(row)?.address ?? row))
       .filter((row): row is PeopleSearchAddress => Boolean(row));
+
     const deceased =
       str(person.deceased).toLowerCase() === "yes" ||
       wrappedList(person, "deceasedRecords", "deceasedRecord").length > 0;
+
     candidates.push({ names: readCandidateNames(person), addresses, phones, emails, deceased });
   }
+
   return candidates;
 }
 
@@ -281,10 +324,14 @@ export function parseSearchbugPeople(data: unknown): PeopleSearchCandidate[] {
  */
 export function readSearchbugError(data: unknown): string | null {
   const root = asRecord(data);
+
   if (!root) return "SearchBug returned a non-JSON response";
   const message = str(root.Error) || str(root.error);
+
   if (message) return message;
+
   if (str(root.Status).toLowerCase() === "error") return "SearchBug returned Status=Error";
+
   return null;
 }
 
@@ -300,26 +347,35 @@ function nameTokens(value: string): string[] {
 function candidateNameMatches(candidate: PeopleSearchCandidate, requested: string): boolean | null {
   if (candidate.names.length === 0) return null;
   const want = nameTokens(requested);
+
   if (want.length === 0) return null;
   const first = want[0];
   const last = want[want.length - 1];
+
   return candidate.names.some((name) => {
     const got = nameTokens(name);
+
     if (got.length === 0) return false;
+
     return got.includes(last) && (got.includes(first) || got[0][0] === first[0]);
   });
 }
 
 function sameStreet(a: string | null, b: string | null): boolean {
   const ka = streetKey(a);
+
   return Boolean(ka && ka === streetKey(b));
 }
 
 function addressMatches(candidate: PeopleSearchAddress, known: PeopleSearchAddress): boolean {
   if (!sameStreet(candidate.street, known.street)) return false;
+
   if (candidate.zip && known.zip) return candidate.zip === known.zip;
+
   if (candidate.city && known.city) return candidate.city === known.city;
+
   if (candidate.state && known.state) return candidate.state === known.state;
+
   return false;
 }
 
@@ -338,6 +394,7 @@ function scoreCandidate(
 ): CandidateScore {
   const basis: PeopleSearchMatchBasis[] = [];
   const nameMatch = candidateNameMatches(candidate, ctx.requestedName);
+
   if (nameMatch) basis.push("name_match");
 
   const leadState = normalizeState(ctx.leadState);
@@ -351,14 +408,18 @@ function scoreCandidate(
       Boolean(leadState && a.state === leadState) &&
       Boolean((leadCity && a.city === leadCity) || (leadZip && a.zip === leadZip)),
   );
+
   if (cityState) basis.push("city_state_match");
   const filingZip = candidate.addresses.some((a) => Boolean(a.zip && filingZips.has(a.zip)));
+
   if (filingZip) basis.push("filing_zip_match");
 
   const personAddress = candidate.addresses.some((a) =>
     personAddresses.some((known) => addressMatches(a, known)),
   );
+
   if (personAddress) basis.push("person_address_match");
+
   const leadAddressParsed = ctx.leadAddress
     ? {
         ...parseFreeTextAddress(ctx.leadAddress),
@@ -367,20 +428,25 @@ function scoreCandidate(
         zip: leadZip ?? normalizeZip(ctx.leadAddress),
       }
     : null;
+
   const leadAddress = Boolean(
     leadAddressParsed && candidate.addresses.some((a) => addressMatches(a, leadAddressParsed)),
   );
+
   if (leadAddress) basis.push("lead_address_match");
 
   const knownPhones = new Set(ctx.knownPhones.map(normalizeDigits).filter((d) => d.length === 10));
   const knownEmails = new Set(ctx.knownEmails.map((e) => e.trim().toLowerCase()).filter(Boolean));
   const phoneMatch = candidate.phones.some((p) => knownPhones.has(normalizeDigits(p)));
+
   if (phoneMatch) basis.push("known_phone_match");
   const emailMatch = candidate.emails.some((e) => knownEmails.has(e.toLowerCase()));
+
   if (emailMatch) basis.push("known_email_match");
 
   const location = cityState || filingZip;
   const strong = personAddress || leadAddress || (location && (phoneMatch || emailMatch));
+
   return { index, nameMatch, basis, strong, location };
 }
 
@@ -395,8 +461,10 @@ export function assessPeopleSearchMatch(
     .filter((score) => score.nameMatch !== false && !candidates[score.index].deceased);
 
   const candidateCount = candidates.length;
+
   if (usable.length === 0) {
     const allDeceased = candidateCount > 0 && candidates.every((c) => c.deceased);
+
     return {
       status: "unverified_possible_match",
       basis: [],
@@ -414,6 +482,7 @@ export function assessPeopleSearchMatch(
   }
 
   const strong = usable.filter((score) => score.strong);
+
   if (strong.length === 1) {
     return {
       status: "verified",
@@ -423,6 +492,7 @@ export function assessPeopleSearchMatch(
       candidateIndex: strong[0].index,
     };
   }
+
   if (strong.length > 1) {
     return {
       status: "unverified_possible_match",
@@ -435,6 +505,7 @@ export function assessPeopleSearchMatch(
 
   const located = usable.filter((score) => score.location);
   const hasPersonAddress = ctx.personAddresses.some((a) => streetKey(a));
+
   if (
     located.length === 1 &&
     usable.length === 1 &&
@@ -453,6 +524,7 @@ export function assessPeopleSearchMatch(
 
   const reasons: string[] = [];
   const best = located[0] ?? usable[0];
+
   if (located.length === 0) {
     reasons.push(
       candidates[best.index].addresses.length === 0
@@ -461,11 +533,14 @@ export function assessPeopleSearchMatch(
     );
   } else {
     if (hasPersonAddress) reasons.push("person_address_on_lead_not_matched");
+
     if (candidateCount > 1 || usable.length > 1 || located.length > 1) {
       reasons.push("ambiguous_multiple_candidates");
     }
+
     if (!ctx.personOnLead) reasons.push("person_not_on_lead");
   }
+
   return {
     status: "unverified_possible_match",
     basis: best.basis,
@@ -509,9 +584,12 @@ function strList(value: unknown): string[] {
 
 export function readContactMatchProvenance(value: unknown): ContactMatchProvenance | undefined {
   const rec = asRecord(value);
+
   if (!rec) return undefined;
   const status = rec.status;
+
   if (status !== "verified" && status !== "unverified_possible_match") return undefined;
+
   return {
     status,
     provider: str(rec.provider) || "unknown",
@@ -524,10 +602,13 @@ export function readContactMatchProvenance(value: unknown): ContactMatchProvenan
 
 export function readUnverifiedPossibleMatch(value: unknown): UnverifiedPossibleMatch | undefined {
   const rec = asRecord(value);
+
   if (!rec) return undefined;
   const phone = str(rec.phone) || null;
   const email = str(rec.email) || null;
+
   if (!phone && !email) return undefined;
+
   return {
     phone,
     email,
@@ -561,6 +642,7 @@ export function parsePersonNameForSearch(fullName: string): {
   // Joint names: keep the first person. "A & B Last" -> "A Last";
   // "A Mid Last & B ..." -> "A Mid Last".
   const joint = text.split(/\s*(?:&|\band\b|\+)\s*/i).filter(Boolean);
+
   if (joint.length > 1) {
     const first = joint[0].trim();
     const lastSegmentTokens = joint[joint.length - 1].trim().split(" ");
@@ -572,19 +654,26 @@ export function parsePersonNameForSearch(fullName: string): {
 
   // "Last, First Middle" -> "First Middle Last" (but not "First Last, Jr").
   const comma = text.match(/^([^,]+),\s*([^,]+)$/);
+
   if (comma && !/^(jr|sr|ii|iii|iv|md|phd|esq)\.?$/i.test(comma[2].trim())) {
     text = `${comma[2].trim()} ${comma[1].trim()}`;
   }
+
   text = text.replace(/,/g, " ").replace(/\s+/g, " ").trim();
 
   const parts = text.split(" ").filter(Boolean);
+
   // Generational / professional suffixes are not a last name.
   while (parts.length > 2 && /^(jr|sr|ii|iii|iv|md|phd|esq)\.?$/i.test(parts[parts.length - 1])) {
     parts.pop();
   }
+
   text = parts.join(" ");
+
   if (parts.length === 0) return { fname: "", mname: "", lname: "", display: "" };
+
   if (parts.length === 1) return { fname: parts[0], mname: "", lname: "", display: text };
+
   return {
     fname: parts[0],
     mname: parts.slice(1, -1).join(" "),

@@ -27,12 +27,15 @@ const OUT = path.resolve(
 );
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 const key =
   process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+
 if (!url || !key) {
   console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
   process.exit(1);
 }
+
 const sb = createClient(url, key);
 
 // Picked 2026-11-18 from display-eligible retail_leads_prod rows.
@@ -77,18 +80,23 @@ const hydrated = await hydrateRestaurantsByIds({
   ids: LEADS.map((lead) => lead.id),
   isRetail: true,
 });
+
 const byId = new Map(hydrated.map((row) => [String(row.id), row]));
 
 const fixtures: Fixture[] = [];
+
 for (const lead of LEADS) {
   const row = byId.get(lead.id);
+
   if (!row) {
     const kept = previous.get(lead.id);
+
     if (!kept) throw new Error(`${lead.id}: not display-eligible in retail_leads_prod`);
     console.warn(`  ${lead.id} left prod; keeping the committed fixture`);
     fixtures.push(kept);
     continue;
   }
+
   const evidence = (row.evidence ?? {}) as Record<string, unknown>;
   fixtures.push({
     key: lead.id.slice(0, 8),
@@ -110,6 +118,7 @@ writeFileSync(
 );
 
 console.log(`Wrote ${fixtures.length} retail fixtures to ${OUT}`);
+
 for (const fixture of fixtures) {
   console.log(
     `  ${String(fixture.restaurant.restaurant_name)} — ${fixture.evidenceSourceCount} sources, ${fixture.photoCount} photos`

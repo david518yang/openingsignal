@@ -12,9 +12,11 @@ test("isOpaqueRecordId hides scrape row ids, keeps agency numbers", () => {
   assert.equal(isOpaqueRecordId("48coRlvhksDp5oU5pDNbPc"), true);
   assert.equal(isOpaqueRecordId("0fb35137-e0a7-461f-ae50-e99dd9ffdd22"), true);
   assert.equal(isOpaqueRecordId("5f2a9c0e1b3d4e5f6a7b8c9d"), true);
+
   for (const agency of ["B26-0142", "SR26000948", "00991570-SBPT", "673484", "32100748832:1", "BLD2026-00412"]) {
     assert.equal(isOpaqueRecordId(agency), false, agency);
   }
+
   assert.equal(isOpaqueRecordId(null), false);
 });
 

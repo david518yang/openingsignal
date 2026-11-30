@@ -40,6 +40,7 @@ async function openAttempt(browser: Browser): Promise<Attempt> {
         }
       : {}),
   });
+
   context.setDefaultTimeout(PAGE_TIMEOUT_MS);
   const page = await context.newPage();
   const pageErrors: string[] = [];
@@ -49,12 +50,14 @@ async function openAttempt(browser: Browser): Promise<Attempt> {
     consoleLines.push(`[pageerror] ${error.message}`);
   });
   page.on("console", (message) => consoleLines.push(`[${message.type()}] ${message.text()}`));
+
   return { context, page, pageErrors, consoleLines };
 }
 
 async function goto(page: Page, route: string): Promise<void> {
   const response = await page.goto(`${baseUrl}${route}`, { waitUntil: "domcontentloaded" });
   const status = response?.status() ?? 0;
+
   if (!response || status >= 400) throw new Error(`GET ${route} returned HTTP ${status || "no response"}`);
 }
 
@@ -62,6 +65,7 @@ async function goto(page: Page, route: string): Promise<void> {
 async function expectNoPageErrors(attempt: Attempt): Promise<void> {
   await attempt.page.waitForLoadState("load").catch(() => undefined);
   await attempt.page.waitForTimeout(SETTLE_MS);
+
   if (attempt.pageErrors.length > 0) {
     throw new Error(`uncaught page error: ${attempt.pageErrors[0].slice(0, 200)}`);
   }
@@ -81,21 +85,27 @@ async function saveArtifacts(name: string, attempt: Attempt): Promise<void> {
 
 async function runCheck(browser: Browser, name: string, fn: CheckFn): Promise<string | null> {
   let lastError = "";
+
   for (let attemptNumber = 1; attemptNumber <= 2; attemptNumber++) {
     const attempt = await openAttempt(browser);
+
     try {
       await fn(attempt);
       console.log(`PASS ${name}${attemptNumber > 1 ? " (on retry)" : ""}`);
       await attempt.context.close();
+
       return null;
     } catch (error) {
       lastError = (error instanceof Error ? error.message : String(error)).split("\n")[0];
+
       if (attemptNumber === 2) await saveArtifacts(name, attempt);
       else console.log(`RETRY ${name}: ${lastError}`);
       await attempt.context.close();
     }
   }
+
   console.log(`FAIL ${name}: ${lastError}`);
+
   return `${name}: ${lastError}`;
 }
 
@@ -107,9 +117,11 @@ const publicChecks: Array<[string, CheckFn]> = [
     await attempt.page.waitForURL((url) => url.pathname === "/migrate");
     await attempt.page.getByRole("button", { name: "Sign up with Google", exact: true }).waitFor({ state: "visible" });
     await attempt.page.getByRole("button", { name: "Create account", exact: true }).waitFor({ state: "visible" });
+
     if (await attempt.page.getByText("Book a demo", { exact: true }).count()) {
       throw new Error("migration signup shows a demo gate");
     }
+
     await expectNoPageErrors(attempt);
   }],
   ["landing /", async (attempt) => {
@@ -122,9 +134,11 @@ const publicChecks: Array<[string, CheckFn]> = [
     await attempt.page.locator("#email").waitFor({ state: "visible" });
     await attempt.page.locator("#password").waitFor({ state: "visible" });
     await attempt.page.getByRole("button", { name: "Sign in", exact: true }).waitFor({ state: "visible" });
+
     if (await attempt.page.getByRole("link", { name: "Create a new login", exact: true }).count()) {
       throw new Error("ordinary sign-in exposes account creation");
     }
+
     await attempt.page.getByRole("link", { name: "Book a demo", exact: true }).waitFor({ state: "visible" });
     await expectNoPageErrors(attempt);
   }],
@@ -142,14 +156,17 @@ async function signIn(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   // The login form shows a role="alert" inside the form on a rejected sign-in.
   const alert = page.locator("form [role=alert]");
+
   const outcome = await Promise.race([
     page.waitForURL((url) => !url.pathname.startsWith("/sign-in"))
       .then(() => "signed-in" as const, () => "timeout" as const),
     alert.waitFor({ state: "visible" }).then(() => "rejected" as const, () => "timeout" as const),
   ]);
+
   if (outcome === "rejected") {
     throw new Error(`sign-in rejected: ${(await alert.innerText()).trim().slice(0, 120)}`);
   }
+
   if (outcome === "timeout") throw new Error("sign-in did not leave /sign-in");
 }
 
@@ -159,12 +176,14 @@ const loggedInChecks: Array<[string, CheckFn]> = [
     await goto(page, "/restaurantmap");
     // RestaurantCardCompact renders in both the desktop and the (hidden) mobile list.
     const firstLead = page.getByTestId("lead-list-item").filter({ visible: true }).first();
+
     try {
       await firstLead.waitFor({ state: "visible", timeout: LEADS_TIMEOUT_MS });
     } catch {
       // RestaurantMapGuard redirects accounts without map access (pricing, onboarding, welcome).
       throw new Error(`no lead rendered in the list within ${LEADS_TIMEOUT_MS / 1000}s (at ${new URL(page.url()).pathname})`);
     }
+
     // Click the name, not the card centre: the card holds nested save/CRM buttons.
     const leadName = firstLead.locator("h3").first();
     const name = (await leadName.innerText()).trim();
@@ -173,6 +192,7 @@ const loggedInChecks: Array<[string, CheckFn]> = [
     await panel.waitFor({ state: "visible" });
     await panel.getByRole("button", { name: "Close detail panel" }).waitFor({ state: "visible" });
     const heading = (await panel.locator("h2").first().innerText()).trim();
+
     if (name && heading !== name) throw new Error(`detail panel shows "${heading}", expected "${name}"`);
   }],
 ];
@@ -180,35 +200,47 @@ const loggedInChecks: Array<[string, CheckFn]> = [
 async function main(): Promise<number> {
   if (!baseUrl) {
     console.error("E2E_BASE_URL is required");
+
     return 2;
   }
+
   const browser = await chromium.launch({
     headless: true,
     ...(chromiumExecutable ? { executablePath: chromiumExecutable } : {}),
   });
+
   const failures: string[] = [];
+
   try {
     for (const [name, fn] of publicChecks) {
       const failure = await runCheck(browser, name, fn);
+
       if (failure) failures.push(failure);
     }
+
     if (!email || !password) {
       console.log("SKIP logged-in checks (no E2E_EMAIL)");
     } else {
       for (const [name, fn] of loggedInChecks) {
         const failure = await runCheck(browser, name, fn);
+
         if (failure) failures.push(failure);
       }
     }
   } finally {
     await browser.close();
   }
+
   if (failures.length > 0) {
     console.error(`\ne2e failed (${failures.length}):`);
+
     for (const failure of failures) console.error(`- ${failure}`);
+
     return 1;
   }
+
   console.log("\ne2e passed");
+
   return 0;
 }
 

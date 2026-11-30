@@ -77,16 +77,21 @@ function escapeHtml(value: unknown): string {
 
 function hasSignal(value: unknown): boolean {
   if (typeof value === "boolean") return value;
+
   if (typeof value === "number") return value > 0;
+
   if (typeof value === "string") {
     const normalized = value.trim().toLowerCase();
+
     return Boolean(normalized) && !["false", "0", "no", "none", "null", "unknown"].includes(normalized);
   }
+
   return Boolean(value);
 }
 
 function buildMapPopupHtml(props: Record<string, unknown>): string {
   const statusColor = String(props.statusColor || LEAD_STATUS_MAP_COLORS.neutral);
+
   const evidencePills = MAP_POPUP_EVIDENCE_SIGNALS
     .filter((signal) => props[signal.property] === true)
     .slice(0, 5)
@@ -98,13 +103,16 @@ function buildMapPopupHtml(props: Record<string, unknown>): string {
 
   const overflowSignalCount =
     MAP_POPUP_EVIDENCE_SIGNALS.filter((signal) => props[signal.property] === true).length - 5;
+
   const overflowPill =
     overflowSignalCount > 0
       ? `<span class="os-map-popup-pill os-map-popup-pill-muted">+${overflowSignalCount}</span>`
       : "";
+
   const openingDate = props.openingDate
     ? `<span class="os-map-popup-meta-item">Window ${escapeHtml(props.openingDate)}</span>`
     : "";
+
   const phone = props.phone
     ? `<div class="os-map-popup-contact">${escapeHtml(props.phone)}</div>`
     : "";
@@ -138,9 +146,11 @@ function buildMapPopupHtml(props: Record<string, unknown>): string {
 
 const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
   const style = mapInstance.getStyle();
+
   if (!style || !style.layers) return;
 
   const keepClasses = ["literal", MAJOR_POI_CLASSES] as const;
+
   const keepFilter: any = [
     "any",
     ["in", ["get", "class"], keepClasses],
@@ -152,9 +162,11 @@ const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
       if (layer.type !== "symbol") return;
       const sourceLayer = layer["source-layer"];
       const isPoiLayer = sourceLayer === "poi_label" || sourceLayer === "poi";
+
       if (!isPoiLayer) return;
 
       const existingFilter = mapInstance.getFilter(layer.id);
+
       const mergedFilter = existingFilter
         ? (["all", existingFilter, keepFilter] as any)
         : keepFilter;
@@ -210,6 +222,7 @@ export function RestaurantMapView({
     clusterId: number;
     expanded: boolean;
   } | null>(null);
+
   const isHoveringClusterCardRef = useRef(false);
 
   // Refs for callbacks to avoid stale closures
@@ -249,9 +262,12 @@ export function RestaurantMapView({
   const formatOpeningDate = (r: Restaurant | RestaurantPin): string => {
     // Same rule as the detail panel: no window unless its timing is verified.
     const timing = timingPresentation(r as Restaurant);
+
     const date = timing.start || timing.end
       || (r.estimated_opening_start || r.estimated_opening_end ? null : r.location_start_date);
+
     if (!date) return "";
+
     try {
       return new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
     } catch {
@@ -262,6 +278,7 @@ export function RestaurantMapView({
   // Normalize address to remove unit/suite/apt numbers and words
   const normalizeAddress = (address: string | null | undefined): string => {
     if (!address) return "";
+
     return address
       // Remove patterns like "#123", "Unit A", "Ste 100", "Suite 5B", etc.
       .replace(/\s*,?\s*(#|unit|ste|suite|apt|apartment|space|bldg|building)\.?\s*[a-z0-9-]*/gi, "")
@@ -302,7 +319,9 @@ export function RestaurantMapView({
           hasSignal(r.signal_facebook) ||
           hasSignal(r.signal_yelp),
         signalGrandOpening: hasSignal(r.signal_grand_opening),
-        phone: (() => { const p = (r as Restaurant).phone_numbers?.[0]; return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
+        phone: (() => { const p = (r as Restaurant).phone_numbers?.[0];
+
+ return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
         address: normalizeAddress(r.address),
         selected,
       },
@@ -317,6 +336,7 @@ export function RestaurantMapView({
   // unclustered source, so a cluster never hides it.
   const geojsonData = useMemo(() => {
     const selectedId = selectedRestaurant?.id;
+
     return {
       type: "FeatureCollection" as const,
       features: validRestaurants
@@ -344,6 +364,7 @@ export function RestaurantMapView({
     if (validRestaurants.length === 0) return null;
     const b = new mapboxgl.LngLatBounds();
     validRestaurants.forEach((r) => b.extend([r.lon!, r.lat!]));
+
     return b;
   }, [validRestaurants]);
 
@@ -363,6 +384,7 @@ export function RestaurantMapView({
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
+
         if (entry.isIntersecting && entry.intersectionRatio > 0) {
           setIsVisible(true);
           observer.disconnect(); // Only need to detect once
@@ -372,6 +394,7 @@ export function RestaurantMapView({
     );
 
     observer.observe(mapContainer.current);
+
     return () => observer.disconnect();
   }, []);
 
@@ -408,16 +431,19 @@ export function RestaurantMapView({
     // Check WebGL context - show error if not available
     const canvas = mapInstance.getCanvas();
     const gl = canvas.getContext("webgl") || canvas.getContext("webgl2");
+
     if (!gl) {
       console.error(`[Map ${thisMapId}] WebGL context failed - map won't render`);
       setMapError("WebGL is not supported by your browser. Please try a different browser or enable hardware acceleration.");
       mapReadyRef.current = true;
       setMapReady(true); // Set ready to hide loading spinner
+
       return () => {
         mapInstance.remove();
         map.current = null;
       };
     }
+
     console.log(`[Map ${thisMapId}] WebGL context: OK`);
 
     const setupLayers = () => {
@@ -425,6 +451,7 @@ export function RestaurantMapView({
       // because there's a race condition where style.load fires but isStyleLoaded() returns false
       if (mapId.current !== thisMapId) {
         console.log(`[Map ${thisMapId}] Skipping setupLayers - mapId mismatch`);
+
         return;
       }
 
@@ -433,12 +460,15 @@ export function RestaurantMapView({
       try {
         const clamp = (value: number, min: number, max: number) =>
           Math.max(min, Math.min(max, value));
+
         const interpolate = (a: number, b: number, t: number) =>
           a + (b - a) * t;
+
         const getClusterRadius = (count: number, zoom: number) => {
           const minCount = 2;
           const maxCount = 50;
           const clampedCount = clamp(count, minCount, maxCount);
+
           const countT =
             (Math.sqrt(clampedCount) - Math.sqrt(minCount)) /
             (Math.sqrt(maxCount) - Math.sqrt(minCount));
@@ -455,6 +485,7 @@ export function RestaurantMapView({
 
           let minRadius = min0;
           let maxRadius = max0;
+
           if (zoom <= z0) {
             minRadius = min0;
             maxRadius = max0;
@@ -680,11 +711,14 @@ export function RestaurantMapView({
           const handleClick = (e: mapboxgl.MapLayerMouseEvent) => {
             if (!e.features?.[0]) return;
             const id = e.features[0].properties?.id;
+
             if (id) {
               const selected = selectedRestaurantRef.current;
+
               const restaurant =
                 findRestaurantById(id) ??
                 (selected?.id === id ? selected : undefined);
+
               if (restaurant) onRestaurantSelectRef.current(restaurant);
             }
           };
@@ -697,8 +731,10 @@ export function RestaurantMapView({
             const features = mapInstance.queryRenderedFeatures(e.point, {
               layers: ["clusters"],
             });
+
             if (!features.length) return;
             const clusterId = features[0].properties?.cluster_id;
+
             const source = mapInstance.getSource(
               "restaurants"
             ) as mapboxgl.GeoJSONSource;
@@ -734,6 +770,7 @@ export function RestaurantMapView({
               const feature = e.features[0];
               const clusterId = feature.properties?.cluster_id;
               const pointCount = feature.properties?.point_count || 0;
+
               const source = mapInstance.getSource(
                 "restaurants"
               ) as mapboxgl.GeoJSONSource;
@@ -758,6 +795,7 @@ export function RestaurantMapView({
                   const restaurantIds = leaves.map(
                     (f: any) => f.properties?.id
                   );
+
                   const restaurants = restaurantIds
                     .map((id: string) =>
                       validRestaurantsRef.current.find(
@@ -798,6 +836,7 @@ export function RestaurantMapView({
             mapInstance.on("mouseenter", "restaurants-unselected", (e) => {
               if (!e.features?.[0]) return;
               const props = e.features[0].properties;
+
               const coords = (
                 e.features[0].geometry as GeoJSON.Point
               ).coordinates.slice() as [number, number];
@@ -862,6 +901,7 @@ export function RestaurantMapView({
           performance.now() - startTime
         ).toFixed(0)}ms)`
       );
+
       if (!mapReady) setupLayers();
     });
 
@@ -874,6 +914,7 @@ export function RestaurantMapView({
     const fallback = setTimeout(() => {
       if (mapId.current === thisMapId && !mapReadyRef.current) {
         console.warn(`[Map ${thisMapId}] Fallback: forcing ready after 5s`);
+
         try {
           setupLayers();
         } catch (e) {
@@ -912,9 +953,11 @@ export function RestaurantMapView({
   // Update source data
   useEffect(() => {
     if (!map.current || !mapReady) return;
+
     const source = map.current.getSource(
       "restaurants"
     ) as mapboxgl.GeoJSONSource;
+
     if (source) {
       source.setData(geojsonData);
     }
@@ -922,9 +965,11 @@ export function RestaurantMapView({
 
   useEffect(() => {
     if (!map.current || !mapReady) return;
+
     const source = map.current.getSource(
       "selected-restaurant"
     ) as mapboxgl.GeoJSONSource;
+
     if (source) {
       source.setData(selectedGeojsonData);
     }
@@ -933,8 +978,10 @@ export function RestaurantMapView({
   // Fit bounds - only when no restaurant is selected
   useEffect(() => {
     if (!map.current || !mapReady || !bounds) return;
+
     // Don't fit bounds if a restaurant is selected - let flyTo handle that
     if (selectedRestaurant) return;
+
     const timeout = setTimeout(() => {
       // Double-check no selection happened during the timeout (use ref for current value)
       if (selectedRestaurantRef.current) return;
@@ -943,6 +990,7 @@ export function RestaurantMapView({
       const count = validRestaurants.length;
       let maxZoom = 13;
       let padding = 50;
+
       if (count === 1) {
         maxZoom = 16;
         padding = 100;
@@ -960,12 +1008,14 @@ export function RestaurantMapView({
         duration: 300,
       });
     }, 100);
+
     return () => clearTimeout(timeout);
   }, [bounds, mapReady, selectedRestaurant, validRestaurants.length]);
 
   // Fly to selected - offset center to account for detail panel on right
   useEffect(() => {
     if (!map.current || !mapReady || !selectedRestaurant) return;
+
     if (!selectedRestaurant.lat || !selectedRestaurant.lon) return;
 
     // Detail panel is ~450px wide on the right, offset center left by half that
@@ -984,14 +1034,19 @@ export function RestaurantMapView({
   // Deselect on map click
   useEffect(() => {
     if (!map.current || !mapReady) return;
+
     const handleClick = (e: mapboxgl.MapMouseEvent) => {
       if (!selectedRestaurant || !onRestaurantDeselect) return;
+
       const features = map.current?.queryRenderedFeatures(e.point, {
         layers: ["restaurants-unselected", "restaurants-selected"],
       });
+
       if (!features?.length) onRestaurantDeselect();
     };
+
     map.current.on("click", handleClick);
+
     return () => {
       map.current?.off("click", handleClick);
     };
@@ -1000,10 +1055,13 @@ export function RestaurantMapView({
   // Resize observer
   useEffect(() => {
     if (!mapContainer.current) return;
+
     const observer = new ResizeObserver(() => {
       map.current?.resize();
     });
+
     observer.observe(mapContainer.current);
+
     return () => observer.disconnect();
   }, []);
 
@@ -1255,10 +1313,13 @@ export function RestaurantMapView({
                 const displayRestaurants = clusterHoverData.expanded
                   ? clusterHoverData.restaurants
                   : clusterHoverData.restaurants.slice(0, 3);
+
                 const rows: (Restaurant | RestaurantPin)[][] = [];
+
                 for (let i = 0; i < displayRestaurants.length; i += 3) {
                   rows.push(displayRestaurants.slice(i, i + 3));
                 }
+
                 return rows.map((row, rowIndex) => (
                   <div key={rowIndex} className="flex gap-1.5">
                     {row.map((r) => (
@@ -1320,6 +1381,7 @@ export function RestaurantMapView({
                       (err, leaves) => {
                         if (err || !leaves) return;
                         const restaurantIds = leaves.map((f: any) => f.properties?.id);
+
                         const allRestaurants = restaurantIds
                           .map((id: string) =>
                             validRestaurantsRef.current.find(
@@ -1327,6 +1389,7 @@ export function RestaurantMapView({
                             )
                           )
                           .filter(Boolean) as (Restaurant | RestaurantPin)[];
+
                         setClusterHoverData((prev) =>
                           prev ? { ...prev, restaurants: allRestaurants, expanded: true } : null
                         );

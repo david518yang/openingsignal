@@ -6,11 +6,14 @@ function publicSourceUrl(estimate: Record<string, unknown>): string | null {
   for (const field of ["source_url", "opening_date_source_url", "opening_date_source"]) {
     try {
       const value = toCleanString(estimate[field]);
+
       if (!value) continue;
       const url = new URL(value);
+
       if (["https:", "http:"].includes(url.protocol)) return url.href;
     } catch { /* A source label is not a link. */ }
   }
+
   return null;
 }
 
@@ -28,12 +31,16 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   // review_based is ambiguous: legacy normalization also uses it for announcements.
   const modelBases = ["permit_based", "license_based", "routine_inspection", "inspection_based", "mixed_signals"];
   const modelMethods = ["permit_based", "license_based", "inspection_based", "weak_signals", "mixed_signals"];
+
   const model = hasEstimatedDate && (
     modelBases.includes(token) || (!token && modelMethods.includes(derived.opening_estimate_method || ""))
   );
+
   const status = String(restaurant.operational_status || "").toLowerCase().replace(/-/g, "_");
+
   const operating = ["newly_operational", "established", "operational", "open"].includes(status)
     || estimate.already_open === true;
+
   const today = now.toISOString().slice(0, 10);
   const future = [start, end].some(date => date !== null && date > today);
   const conflictingFuture = model && operating && future;
@@ -45,6 +52,7 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   // showed a negative "Basis not verified" chip on about 1,800 visible leads.
   // A chip we cannot explain is better left off than worded as a doubt.
   let basis: string | null = null;
+
   if (token === "permit_based") basis = "Permit / plan-review estimate";
   else if (["routine_inspection", "inspection_based"].includes(token)) {
     const inspection = asRecord(evidence.health_inspection);
@@ -56,8 +64,10 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   else if (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement") {
     basis = "Reported in press or by the operator";
   }
+
   // FM-FE-242: an unverified window is not shown at all; the status badge stands alone.
   const hidden = conflictingFuture || !(announced || sourceReported || model);
+
   return {
     start: hidden ? null : start,
     end: hidden ? null : end,

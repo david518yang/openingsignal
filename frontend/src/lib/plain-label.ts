@@ -18,9 +18,12 @@ const SLUG = /^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+$/;
 export function plainLabel(value: string): string {
   const trimmed = value.trim();
   const known = KNOWN_LABELS[trimmed.toLowerCase()];
+
   if (known) return known;
+
   if (!SLUG.test(trimmed)) return value;
   const words = trimmed.replace(/_/g, " ").toLowerCase();
+
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -32,5 +35,6 @@ export function plainLabel(value: string): string {
 export function isFieldDump(value: string): boolean {
   const segments = value.split(/[;|]/).map((segment) => segment.trim()).filter(Boolean);
   const pairs = segments.filter((segment) => /^[^=]{1,40}=/.test(segment)).length;
+
   return pairs >= 3 && pairs >= segments.length * 0.8;
 }

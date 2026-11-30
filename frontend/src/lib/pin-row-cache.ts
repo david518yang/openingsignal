@@ -3,7 +3,9 @@ import { sortNewestFirst, type PinRow } from "@/lib/restaurant-pins-filters";
 
 export const PIN_CACHE_TTL_MS = 60_000;
 export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
+
 type Table = "restaurants_prod" | "retail_leads_prod";
+
 type Entry = { rows: PinRow[]; fetchedAt: number };
 
 /** Cache each complete table and territory independently. A cold retail failure cannot
@@ -20,10 +22,13 @@ export function createPinRowCache<Context = undefined>(
   const inflight = new Map<string, Promise<PinRow[]>>();
   let tail: Promise<unknown> = Promise.resolve();
   const cacheKey = (table: Table, context?: Context) => `${table}:${scopeOf(context)}`;
+
   function refresh(table: Table, entry: Entry | undefined, context?: Context): Promise<PinRow[]> {
     const key = cacheKey(table, context);
     const pending = inflight.get(key);
+
     if (pending) return pending;
+
     // Chain on the previous read so a background refresh never runs a second
     // concurrent scan on the Micro DB (2026-09-11 outage).
     const request = tail
@@ -31,8 +36,10 @@ export function createPinRowCache<Context = undefined>(
       .then(rows => {
         entries.delete(key);
         entries.set(key, { rows, fetchedAt: clock() });
+
         // Territory keys must not grow without limit on a warm instance.
         while (entries.size > 32) entries.delete(entries.keys().next().value!);
+
         return rows;
       })
       .catch(error => {
@@ -40,30 +47,40 @@ export function createPinRowCache<Context = undefined>(
         throw error;
       })
       .finally(() => { inflight.delete(key); });
+
     tail = request.catch(() => undefined);
     inflight.set(key, request);
+
     return request;
   }
+
   function getTable(table: Table, now: number, context?: Context): Promise<PinRow[]> {
     const entry = entries.get(cacheKey(table, context));
     const age = entry ? now - entry.fetchedAt : Infinity;
+
     if (entry && age < PIN_CACHE_TTL_MS) return Promise.resolve(entry.rows);
+
     if (entry && age < PIN_CACHE_STALE_MAX_MS) {
       // Next 14 has no `after`/waitUntil; on Vercel this refresh may freeze
       // with the instance and finish on its next request, which is fine.
       refresh(table, entry, context).catch(() => undefined);
+
       return Promise.resolve(entry.rows);
     }
+
     return refresh(table, entry, context);
   }
+
   return {
     async get(now = clock(), vertical?: string | null, context?: Context): Promise<PinRow[]> {
       // Retail also needs food-table store-format rows and duplicate UUID
       // precedence, so it still reads food. Keep table reads sequential.
       const food = await getTable("restaurants_prod", now, context);
+
       const retail = resolveVisibleLeadKind(vertical) === "food"
         ? []
         : await getTable("retail_leads_prod", now, context);
+
       return mergeNewestLeadRows(food, retail, sortNewestFirst);
     },
     reset() { entries.clear(); inflight.clear(); tail = Promise.resolve(); },

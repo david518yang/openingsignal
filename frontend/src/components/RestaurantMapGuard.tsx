@@ -67,10 +67,12 @@ export default function RestaurantMapGuard() {
   const searchParams = useSearchParams();
   const jobId = searchParams.get("jobId");
   const deepLinkId = searchParams.get("id");
+
   // Build the current full path (including query string) for post-login redirect
   const currentPath =
     "/restaurantmap" +
     (searchParams.toString() ? `?${searchParams.toString()}` : "");
+
   const currentPathRef = useRef(currentPath);
   currentPathRef.current = currentPath;
 
@@ -106,6 +108,7 @@ export default function RestaurantMapGuard() {
 
     // Create timeout promise
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
     const timeoutPromise = new Promise<never>((_, reject) => {
       timeoutId = setTimeout(
         () => reject(new Error("timeout")),
@@ -115,10 +118,13 @@ export default function RestaurantMapGuard() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         const signInUrl = `/sign-in?next=${encodeURIComponent(currentPathRef.current)}`;
         routerRef.current.push(signInUrl);
+
         if (mountedRef.current) setIsLoading(false);
+
         return;
       }
 
@@ -150,12 +156,15 @@ export default function RestaurantMapGuard() {
 
           if (error) {
             console.error("Error fetching profile:", error);
+
             // Only a missing row means no plan; a failed read must not bounce a payer.
             if (error.code === "PGRST116") return { action: "redirect", to: "/pricing" };
+
             return { action: "error", message: "Could not load your account. Please try again." };
           }
 
           const redirect = getPostAuthRedirectResult(profile).destination;
+
           if (redirect !== "/restaurantmap") {
             return { action: "redirect", to: redirect };
           }
@@ -206,11 +215,13 @@ export default function RestaurantMapGuard() {
 
     // Listen for auth changes
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!session) syncLeadCacheUser(null);
+
         if (!session && mountedRef.current) {
           routerRef.current.push(`/sign-in?next=${encodeURIComponent(currentPathRef.current)}`);
         }
@@ -228,6 +239,7 @@ export default function RestaurantMapGuard() {
     if (!userId) return;
 
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const channel = supabase
@@ -255,6 +267,7 @@ export default function RestaurantMapGuard() {
 
           if (redirect !== "/restaurantmap") {
             routerRef.current.push(redirect);
+
             return;
           }
 

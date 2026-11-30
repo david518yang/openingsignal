@@ -3,6 +3,7 @@
  */
 
 export type LeadKind = "food" | "retail";
+
 export type SourceTable = "restaurants_prod" | "retail_leads_prod";
 
 /** Violet fill for retail pins — food pins keep lead-status colors. */
@@ -25,6 +26,7 @@ export function resolveVisibleLeadKind(
   vertical: string | null | undefined
 ): LeadKind | null {
   if (vertical === "all") return null;
+
   return vertical === "retail" ? "retail" : "food";
 }
 
@@ -48,11 +50,15 @@ const RETAIL_FORMAT_TAG_PREFIXES = ["pipeline:retail_", "transferred_to_retail:"
  */
 export function isRetailFormatRow(row: LeadKindRow | null | undefined): boolean {
   if (!row) return false;
+
   const type = typeof row.restaurant_type === "string"
     ? row.restaurant_type.trim().toLowerCase()
     : "";
+
   if (RETAIL_FORMAT_TYPES.has(type)) return true;
+
   if (!Array.isArray(row.tags)) return false;
+
   return row.tags.some(
     (tag) =>
       typeof tag === "string" &&
@@ -70,6 +76,7 @@ type RetailDisplayRow = LeadKindRow & { retail_format?: boolean | null };
  */
 export function isRetailDisplay(row: RetailDisplayRow | null | undefined): boolean {
   if (!row) return false;
+
   return isRetailLead(row) || row.retail_format === true || isRetailFormatRow(row);
 }
 
@@ -83,6 +90,7 @@ export function filterRowsByLeadKind<T extends LeadKindRow>(
   kind: LeadKind | null | undefined
 ): T[] {
   if (kind !== "food" && kind !== "retail") return rows;
+
   return rows.filter((row) => visibleLeadKindOf(row) === kind);
 }
 
@@ -124,9 +132,11 @@ export function mergeNewestLeadRows<T extends MergeableLead>(
 ): T[] {
   const foodIds = new Set(food.map((row) => String(row.id)));
   const taggedFood = food.map((row) => tagLeadSource(row as T & Record<string, unknown>, "food")) as T[];
+
   const taggedRetail = retail
     .filter((row) => !foodIds.has(String(row.id)))
     .map((row) => tagLeadSource(row as T & Record<string, unknown>, "retail")) as T[];
+
   return sortNewestFirst([...taggedFood, ...taggedRetail]);
 }
 

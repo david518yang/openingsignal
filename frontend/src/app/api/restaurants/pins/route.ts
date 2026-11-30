@@ -21,11 +21,15 @@ function getMulti(searchParams: URLSearchParams, key: string): string[] {
 
 function toNumberOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
+
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
+
   if (typeof value === "string") {
     const n = Number(value);
+
     return Number.isFinite(n) ? n : null;
   }
+
   return null;
 }
 
@@ -35,11 +39,13 @@ function normalizePinRow(row: any) {
 
   const rawStreet =
     (row.address ?? row.street_address ?? row.streetAddress ?? "") as string;
+
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
   const hasMappableAddress = hasStreetAddress(rawStreet, city, state, zip);
   const computedAddress = formatDisplayAddress(rawStreet, city, state, zip);
+
   const legacyEstimate = deriveLegacyOpeningEstimate(
     row,
     row.opening_estimate_json ?? null
@@ -97,6 +103,7 @@ export async function GET(request: NextRequest) {
     const cuisine = getMulti(searchParams, "cuisine");
     const vertical = searchParams.get("vertical")?.trim().toLowerCase() || null;
     const access = await requireRestaurantMapAccess(request);
+
     if (!access.ok) return access.response;
 
     return handlePinsRequest(zipCode, conceptType, cuisine, vertical, access.token);
@@ -111,18 +118,23 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
+
     const zipCode = Array.isArray(body.zip_code)
       ? body.zip_code
       : (body.zip_code ? [body.zip_code] : []);
+
     const conceptType = Array.isArray(body.concept_type)
       ? body.concept_type
       : (body.concept_type ? [body.concept_type] : []);
+
     const cuisine = Array.isArray(body.cuisine)
       ? body.cuisine
       : (body.cuisine ? [body.cuisine] : []);
+
     const vertical = typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
 
     const access = await requireRestaurantMapAccess(request);
+
     if (!access.ok) return access.response;
 
     return handlePinsRequest(zipCode, conceptType, cuisine, vertical, access.token);
@@ -146,6 +158,7 @@ async function handlePinsRequest(
   // verification. Concept-type / cuisine pills are a separate
   // axis and never widen lead_kind.
   let rows;
+
   try {
     rows = await getEligiblePinRows(accessToken, Date.now(), vertical, zipCode);
   } catch (e) {
@@ -154,13 +167,16 @@ async function handlePinsRequest(
       { status: 500 }
     );
   }
+
   const leadKind = resolveVisibleLeadKind(vertical);
+
   const matched = filterRowsByZip(
     filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
     zipCode
   ).filter((row) => matchesRetailFilter(row, []));
 
   const normalizedRows = matched.map(normalizePinRow);
+
   const pins = normalizedRows.filter(
     (pin: any) => pin.lat != null && pin.lon != null
   );
@@ -170,7 +186,9 @@ async function handlePinsRequest(
     new Set(
       normalizedRows.flatMap((r: any) => {
         const raw = (r.zip_code || "").trim();
+
         if (!raw) return [];
+
         return raw
           .split(",")
           .map((z: string) => z.trim())

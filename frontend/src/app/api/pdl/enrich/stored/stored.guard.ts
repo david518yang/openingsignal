@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { createStoredEnrichmentGetHandler } from "./handler";
 
 type Op = { method: string; args: unknown[] };
+
 type Row = Record<string, unknown>;
 
 /**
@@ -23,22 +24,30 @@ function fakeDb() {
 
   function run(table: string, ops: Op[]) {
     const rows = table === "user_contact_enrichments" ? db.unlocks : db.results;
+
     if (table === "contact_enrichment_results" && db.resultsError) {
       return { data: null, error: db.resultsError };
     }
+
     const select = String(ops.find((op) => op.method === "select")?.args[0] ?? "*");
     db.selects.push(`${table}:${select}`);
+
     const filtered = rows.filter((row) =>
       ops.every((op) => {
         if (op.method === "eq") return row[String(op.args[0])] === op.args[1];
+
         if (op.method === "in") return (op.args[1] as unknown[]).includes(row[String(op.args[0])]);
+
         return true;
       })
     );
+
     const columns = select.split(",").map((c) => c.trim());
+
     const data = filtered.map((row) =>
       Object.fromEntries(columns.filter((c) => c in row).map((c) => [c, row[c]]))
     );
+
     return { data, error: null };
   }
 
@@ -49,6 +58,7 @@ function fakeDb() {
           return (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
             Promise.resolve(run(table, ops)).then(resolve, reject);
         }
+
         return (...args: unknown[]) => chain(table, [...ops, { method: String(prop), args }]);
       },
     });
@@ -58,26 +68,35 @@ function fakeDb() {
     auth: { getUser: async () => ({ data: { user: db.userId ? { id: db.userId } : null } }) },
     from: (table: string) => {
       assert.notEqual(table, "contact_enrichment_results", "user client must not read results");
+
       return chain(table, []);
     },
   };
+
   const serviceClient = {
     from: (table: string) => {
       db.serviceCalls += 1;
+
       return chain(table, []);
     },
   };
+
   const handler = createStoredEnrichmentGetHandler({
     createServerClient: (() => userClient) as never,
     createServiceRoleClient: (() => serviceClient) as never,
   });
+
   const get = async (opts: { token?: string; restaurantId?: string } = {}) => {
     const url = `http://localhost/api/pdl/enrich/stored?restaurantId=${opts.restaurantId ?? "lead-1"}`;
+
     const headers: Record<string, string> =
       opts.token === "" ? {} : { authorization: `Bearer ${opts.token ?? "t"}` };
+
     const response = await handler(new NextRequest(url, { headers }));
+
     return { status: response.status, body: await response.json() };
   };
+
   return { db, get };
 }
 
@@ -138,9 +157,11 @@ describe("GET /api/pdl/enrich/stored (FM-OS-241-B)", () => {
     assert.deepEqual(row.phones.map((p: { number: string }) => p.number), ["+13105550100", "+13105550199"]);
     assert.equal(row.phones[1].stale, true);
     assert.deepEqual(row.emails, ["sadie@example.com", "s.newman@example.com"]);
+
     for (const field of ["provider_response", "user_id", "lookup_id", "contact_sources", "contact_match"]) {
       assert.equal(field in row, false, `${field} must not be returned`);
     }
+
     assert.ok(!JSON.stringify(body).includes("raw"));
     assert.deepEqual(db.selects.filter((s) => s.startsWith("contact_enrichment_results")), [
       "contact_enrichment_results:person_key, person_patch",

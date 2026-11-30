@@ -58,6 +58,7 @@ describe("isNegativeAnalysisText", () => {
       "Status remains unclear at this time.",
       "Missing critical details for this record.",
     ];
+
     for (const text of legacy) {
       assert.equal(isNegativeAnalysisText(text), true, text);
     }
@@ -73,6 +74,7 @@ describe("isNegativeAnalysisText", () => {
       "Existence cannot be verified from the available sources.",
       "The claim is unsubstantiated.",
     ];
+
     for (const text of shapes) {
       assert.equal(isNegativeAnalysisText(text), true, text);
     }
@@ -99,6 +101,7 @@ describe("containsInternalJargon", () => {
       "The lead is hard-locked pending review.",
       "Not yet display-eligible in prod mirror.",
     ];
+
     for (const text of jargon) {
       assert.equal(containsInternalJargon(text), true, text);
     }
@@ -108,6 +111,7 @@ describe("containsInternalJargon", () => {
     for (const text of LEGITIMATE_POSITIVE_SAMPLES) {
       assert.equal(containsInternalJargon(text), false, text);
     }
+
     assert.equal(
       containsInternalJargon(
         "Cafe Lola is a coffee shop lead in Santa Clara backed by an issued building permit."
@@ -119,6 +123,7 @@ describe("containsInternalJargon", () => {
   test("does not trip on underscores inside citation URLs", () => {
     const withCitation =
       "A tenant improvement permit was issued in March, see [the permit record](https://example.gov/permits/b_2026_00412?ref=a_b_c).";
+
     assert.equal(containsInternalJargon(withCitation), false);
   });
 });
@@ -193,6 +198,7 @@ describe("social handles are content, not vocabulary", () => {
     const text =
       "Cafecito has 11 reviews and an active [Instagram profile](https://www.instagram.com/cafecito_sd/) " +
       "(@cafecito_sd), along with a branded menu website and a published opening week.";
+
     assert.equal(containsInternalJargon(text), false);
   });
 
@@ -219,6 +225,7 @@ describe("a restaurant's own name is not a rule code", () => {
     const text =
       "An's Gate D5 is an airport-themed gelato shop in the historic Top Gun House at " +
       "250 N Pacific St in Oceanside, the fifth location for the San Diego-based gelato brand.";
+
     assert.equal(containsInternalJargon(text), false);
   });
 

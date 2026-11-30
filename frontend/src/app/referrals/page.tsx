@@ -87,6 +87,7 @@ export default function ReferralsPage() {
 
   const isAdmin = normalizedTier === "admin";
   const isActiveMembership = normalizedStatus === "active";
+
   const canRefer =
     isAdmin ||
     (isActiveMembership &&
@@ -95,18 +96,22 @@ export default function ReferralsPage() {
   useEffect(() => {
     const init = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) return;
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       setSession(session);
 
       if (session) {
         await fetchReferrals(session.access_token);
       }
+
       setFetchingReferrals(false);
     };
+
     init();
   }, []);
 
@@ -115,6 +120,7 @@ export default function ReferralsPage() {
       const res = await fetch("/api/referrals", {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
+
       if (res.ok) {
         const data = await res.json();
         setReferrals(data.referrals);
@@ -132,18 +138,22 @@ export default function ReferralsPage() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error.");
         setLoading(false);
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in.");
         setLoading(false);
+
         return;
       }
 
@@ -163,6 +173,7 @@ export default function ReferralsPage() {
       if (!res.ok) {
         setError(data.error || "Failed to send referral");
         setLoading(false);
+
         return;
       }
 
@@ -293,9 +304,11 @@ export default function ReferralsPage() {
                   {referrals.map((r) => {
                     const status =
                       normalizeReferralStatus(r.status) ?? "sent";
+
                     const cfg = statusConfig[status];
                     const Icon = cfg.icon;
                     const rewarded = Boolean(r.referrer_rewarded_at);
+
                     return (
                       <li
                         key={r.id}

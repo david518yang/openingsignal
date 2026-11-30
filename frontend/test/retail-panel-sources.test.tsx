@@ -13,6 +13,7 @@ import type { Restaurant } from "../src/lib/api";
 // Shapes copied from retail_leads_prod payloads, 2026-11-18.
 const lead = (evidence: Record<string, unknown>) =>
   ({ id: "r1", restaurant_name: "Wild Dove Boutique", address: "113 N El Camino Real", lead_kind: "retail", evidence }) as unknown as Restaurant;
+
 const feedHtml = (evidence: Record<string, unknown>) =>
   buildEvidenceFeed(lead(evidence)).map((card) => renderToStaticMarkup(<>{card.render()}</>));
 
@@ -26,6 +27,7 @@ test("retail sources map to a named bucket, not the generic fallback", () => {
 
 test("a manual overlay shows its quote once, however many items repeat it", () => {
   const quote = "ABC application 681203 (Type 20, original) PENDING with status date 15-Aug-2026.";
+
   const html = feedHtml({
     government_record: {
       url: "https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=681203",
@@ -36,6 +38,7 @@ test("a manual overlay shows its quote once, however many items repeat it", () =
       ],
     },
   });
+
   assert.equal(html.filter((card) => card.includes("ABC application 681203")).length, 1, html.join("\n"));
 });
 
@@ -48,6 +51,7 @@ test("a search-found Instagram post and a Serper Maps place get a card with a li
     },
     serper_retail_places: { cid: "7147250678581636979", category: "Clothing store" },
   }).join("");
+
   assert.ok(html.includes("Boutique Coming Soon"), html);
   assert.ok(html.includes('href="https://www.instagram.com/reel/DVB58HBjx-J/"'), html);
   assert.ok(html.includes('href="https://maps.google.com/?cid=7147250678581636979"'), html);

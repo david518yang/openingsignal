@@ -14,6 +14,7 @@ import type { Restaurant } from "../src/lib/api";
 (globalThis as { React?: typeof React }).React = React;
 
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+
 const phone = {
   number: "3466592059",
   source: "official_website",
@@ -24,6 +25,7 @@ const phone = {
     label: "Original ChopShop Memorial City",
   }],
 };
+
 const restaurant: Restaurant = {
   id: "chopshop-fixture",
   restaurant_name: "CHOPSHOP MEMORIAL CITY",
@@ -45,6 +47,7 @@ const restaurant: Restaurant = {
     },
   },
 };
+
 function wrap(child: React.ReactNode) {
   return renderToStaticMarkup(
     <AppRouterContext.Provider value={router}>
@@ -69,6 +72,7 @@ test("directory provenance still wins over a matching website label", () => {
     }],
     verified_website_url: "https://business.glaaacc.org/",
   };
+
   assert.match(contactQuality(directory).label, /Number from directory/);
   const detail = wrap(<DetailPanelContacts restaurant={directory} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(detail, /Phone<span[^>]*> · Source: <a href="https:\/\/business\.glaaacc\.org\/list\/member\/love-notes-1160"[^>]*>(?:<img[^>]*>)?business\.glaaacc\.org<\/a>/);
@@ -90,6 +94,7 @@ test("official_website channel aliases need the selected accepted operator URL",
       }],
     } },
   };
+
   const label = contactQuality(rejected).label;
   const detail = wrap(<DetailPanelContacts restaurant={rejected} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(label, /Phone available/);
@@ -108,6 +113,7 @@ test("Sweetwaters verified business phone outranks filing and rejected sites do 
       {url:"https://sweetwatersfl.com/", kind:"operator_website", same_location:true, adjudication:{disposition:"public_evidence",may_supply_contacts:true}},
     ] } },
   };
+
   const card = wrap(<RestaurantCardCompact restaurant={sweet} />);
   const detail = wrap(<DetailPanelContacts restaurant={sweet} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   assert.match(card, /\(954\) 231-7777/);
@@ -129,6 +135,7 @@ test("external and uncertain channels cannot displace a verified business number
       adjudication: { disposition: "public_evidence", may_supply_contacts: true },
     }] } },
   };
+
   const card = wrap(<RestaurantCardCompact restaurant={restaurant} />);
   assert.match(card, /\(312\) 555-0100/);
   assert.doesNotMatch(card, /\(312\) 555-0199|\(312\) 555-0188/);
@@ -147,6 +154,7 @@ test("Sweetwaters list card labels the selected website phone the way the detail
       ] },
     },
   };
+
   const card = wrap(<RestaurantCardCompact restaurant={sweet} />);
   const detail = wrap(<DetailPanelContacts restaurant={sweet} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
   // The primary phone slot (the footer signal tooltip may still list every number).

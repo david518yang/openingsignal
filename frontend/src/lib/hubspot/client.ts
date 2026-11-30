@@ -7,10 +7,12 @@ export type HubSpotTokens = {
   refresh_token?: string;
   expires_in?: number;
 };
+
 export type HubSpotSession = {
   accessToken: string;
   refreshToken: string;
 };
+
 export type HubSpotIdentity = {
   portalId: string;
   userId: string;
@@ -38,6 +40,7 @@ export class HubSpotClient {
   }
   private async token(params: Record<string, string>): Promise<HubSpotTokens> {
     let response: Response;
+
     try {
       response = await this.request(this.settings.tokenUrl, {
         method: "POST",
@@ -51,19 +54,23 @@ export class HubSpotClient {
     } catch {
       throw RECONNECT();
     }
+
     if (!response.ok) throw RECONNECT();
     let body: HubSpotTokens;
+
     try {
       body = await response.json();
     } catch {
       throw RECONNECT();
     }
+
     if (
       typeof body.access_token !== "string" ||
       !body.access_token ||
       (body.refresh_token !== undefined && typeof body.refresh_token !== "string")
     )
       throw RECONNECT();
+
     return body;
   }
   exchange(code: string, verifier: string) {
@@ -82,6 +89,7 @@ export class HubSpotClient {
   }
   async identity(accessToken: string): Promise<HubSpotIdentity> {
     let response: Response;
+
     try {
       response = await this.request(
         `${this.settings.apiBase}/oauth/v1/access-tokens/${accessToken}`,
@@ -90,17 +98,22 @@ export class HubSpotClient {
     } catch {
       throw RECONNECT();
     }
+
     if (!response.ok) throw RECONNECT();
     let body: { hub_id?: unknown; user_id?: unknown };
+
     try {
       body = await response.json();
     } catch {
       throw RECONNECT();
     }
+
     const portalId = String(body.hub_id ?? "");
     const userId = String(body.user_id ?? "");
+
     if (!hubspotPortalId(portalId) || !userId)
       throw RECONNECT();
+
     return { portalId, userId };
   }
   async api(
@@ -110,8 +123,10 @@ export class HubSpotClient {
     persist: (tokens: HubSpotTokens) => Promise<void>,
   ): Promise<Response> {
     let current = { ...session };
+
     for (let attempt = 0; attempt < 2; attempt++) {
       let response: Response;
+
       try {
         response = await this.request(`${this.settings.apiBase}${path}`, {
           ...init,
@@ -128,6 +143,7 @@ export class HubSpotClient {
           409,
         );
       }
+
       if (response.status === 401 && attempt === 0) {
         const tokens = await this.refresh(current.refreshToken);
         await persist(tokens);
@@ -137,8 +153,10 @@ export class HubSpotClient {
         };
         continue;
       }
+
       return response;
     }
+
     throw RECONNECT();
   }
 }

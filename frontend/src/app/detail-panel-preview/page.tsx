@@ -35,6 +35,7 @@ interface Fixture {
 }
 
 const fixtures = (fixtureData.fixtures ?? []) as unknown as Fixture[];
+
 /** Real retail_leads_prod payloads from the shipping hydrate path. */
 const retailFixtures = (retailFixtureData.fixtures ?? []) as unknown as Fixture[];
 
@@ -107,6 +108,7 @@ const KAEN_PRESS_FIXTURE: Fixture = {
 function PanelPreview({ fixture }: { fixture: Fixture }) {
   const restaurant = fixture.restaurant;
   const allPeople = useMemo(() => collectAllPeople(restaurant), [restaurant]);
+
   const hasPhotoHero = Boolean(
     restaurant.photos?.some((photo) => photo?.public_url)
   );
@@ -165,6 +167,7 @@ export default function DetailPanelPreviewPage() {
       setSet("retail");
     }
   }, []);
+
   const shown =
     set === "retail"
       ? retailFixtures

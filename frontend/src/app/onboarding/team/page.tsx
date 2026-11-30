@@ -55,8 +55,10 @@ function TeamInviteShell({ children }: { children: ReactNode }) {
 function TeamOnboardingContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
   const isPreview =
     process.env.NODE_ENV !== "production" && searchParams.get("preview") === "1";
+
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -71,13 +73,16 @@ function TeamOnboardingContent() {
         const response = await fetch("/api/teams", {
           headers: { Authorization: `Bearer ${token}` },
         });
+
         if (response.ok) {
           const data = await response.json();
+
           return data.team;
         }
       } catch (err) {
         console.error("Error fetching team info:", err);
       }
+
       return null;
     },
     []
@@ -94,16 +99,20 @@ function TeamOnboardingContent() {
           seatsAvailable: 5,
           ownerUsesSeat: false,
         };
+
         setTeamData(previewTeam);
         setTeamName(previewTeam.name);
         setEmailEntries(Array.from({ length: previewTeam.seatCount }, () => ""));
         setIsLoading(false);
+
         return;
       }
 
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         router.push("/sign-in");
+
         return;
       }
 
@@ -113,14 +122,17 @@ function TeamOnboardingContent() {
 
       if (!session) {
         router.push("/sign-in");
+
         return;
       }
 
       setAccessToken(session.access_token);
 
       let team: TeamData | null = null;
+
       for (let attempt = 0; attempt < 10; attempt++) {
         team = await fetchTeamInfo(session.access_token);
+
         if (team) break;
         await new Promise((resolve) => setTimeout(resolve, 1000));
       }
@@ -128,10 +140,12 @@ function TeamOnboardingContent() {
       if (!team) {
         setError("Team not found. Please contact support if this persists.");
         setIsLoading(false);
+
         return;
       }
 
       setTeamData(team);
+
       if (team.name) setTeamName(team.name);
       setEmailEntries(Array.from({ length: team.seatCount }, () => ""));
       setIsLoading(false);
@@ -142,15 +156,20 @@ function TeamOnboardingContent() {
   }, [fetchTeamInfo, isPreview, router]);
 
   const seatCount = teamData?.seatCount ?? 0;
+
   const normalizedEmails = emailEntries
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean);
+
   const filledSeats = normalizedEmails.length;
   const isValidEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
   const hasInvalidEmail = emailEntries.some((email) => {
     const trimmed = email.trim();
+
     return trimmed.length > 0 && !isValidEmail(trimmed);
   });
+
   const hasDuplicateEmail =
     new Set(normalizedEmails).size !== normalizedEmails.length;
 
@@ -164,26 +183,31 @@ function TeamOnboardingContent() {
   const handleSubmit = async () => {
     if (!teamName.trim()) {
       setError("Enter a team name.");
+
       return;
     }
 
     if (normalizedEmails.length === 0) {
       setError("Enter at least one email address.");
+
       return;
     }
 
     if (hasInvalidEmail) {
       setError("Fix invalid email addresses before sending.");
+
       return;
     }
 
     if (hasDuplicateEmail) {
       setError("Each email address can only be used once.");
+
       return;
     }
 
     if (isPreview) {
       setError("Preview mode does not send access emails.");
+
       return;
     }
 

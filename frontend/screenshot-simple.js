@@ -3,6 +3,7 @@ const fs = require('fs');
 
 async function takeScreenshots() {
   console.log('Launching browser...');
+
   const browser = await puppeteer.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu']

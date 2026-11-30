@@ -49,6 +49,7 @@ export default function JobStatusPage({
 
   useEffect(() => {
     if (didRedirectRef.current) return;
+
     if (status !== "completed") return;
     didRedirectRef.current = true;
     router.replace(`/restaurantmap?jobId=${params.jobId}`);

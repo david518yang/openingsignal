@@ -63,6 +63,7 @@ export function CheckoutActivateForm({
     checkout: "activate",
     plan: tier,
   });
+
   const authCallbackQuery = authCallbackParams.toString();
 
   const finishActivation = async (
@@ -89,6 +90,7 @@ export function CheckoutActivateForm({
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         throw new Error(
           "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
@@ -96,6 +98,7 @@ export function CheckoutActivateForm({
       }
 
       const appUrl = getPublicAppUrl();
+
       const emailRedirectTo = appUrl
         ? `${appUrl}/auth/callback?${authCallbackQuery}`
         : undefined;
@@ -132,6 +135,7 @@ export function CheckoutActivateForm({
           data.session.user.email,
           data.session.access_token
         );
+
         return;
       }
 
@@ -157,6 +161,7 @@ export function CheckoutActivateForm({
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         throw new Error(
           "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
@@ -164,6 +169,7 @@ export function CheckoutActivateForm({
       }
 
       const appUrl = getPublicAppUrl();
+
       const redirectTo = appUrl
         ? `${appUrl}/auth/callback?${authCallbackQuery}`
         : undefined;
@@ -182,6 +188,7 @@ export function CheckoutActivateForm({
         err,
         "Failed to sign in with Google"
       );
+
       setError(errorMessage);
       trackEvent("Checkout Activate Failed", {
         session_id: sessionId,

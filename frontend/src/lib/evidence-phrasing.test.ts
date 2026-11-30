@@ -9,6 +9,7 @@ import {
 } from "@/lib/evidence-phrasing";
 
 const NOW = new Date("2026-08-11T12:00:00Z").getTime();
+
 const daysAgo = (n: number) =>
   new Date(NOW - n * 86_400_000).toISOString();
 

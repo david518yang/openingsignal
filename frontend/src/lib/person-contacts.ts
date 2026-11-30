@@ -99,9 +99,12 @@ export function safeJsonArray(value: unknown): Record<string, unknown>[] {
   if (Array.isArray(value)) {
     return value.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)));
   }
+
   if (typeof value !== "string") return [];
+
   try {
     const parsed = JSON.parse(value);
+
     return Array.isArray(parsed)
       ? parsed.filter((item): item is Record<string, unknown> => Boolean(asRecord(item)))
       : [];
@@ -112,8 +115,11 @@ export function safeJsonArray(value: unknown): Record<string, unknown>[] {
 
 function safeJsonRecord(value: unknown): Record<string, unknown> | null {
   const record = asRecord(value);
+
   if (record) return record;
+
   if (typeof value !== "string") return null;
+
   try {
     return asRecord(JSON.parse(value));
   } catch {
@@ -124,8 +130,10 @@ function safeJsonRecord(value: unknown): Record<string, unknown> | null {
 export function normalizePhoneText(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) return value.trim();
   const record = asRecord(value);
+
   if (!record) return null;
   const number = compactString(record.number);
+
   return number || null;
 }
 
@@ -133,6 +141,7 @@ export function normalizeEmailText(value: unknown): string | null {
   // Prefer explicit email keys. `address` on person contacts is a *street*
   // mailing line — only treat it as email when it contains @.
   let candidate: string | null = null;
+
   if (typeof value === "string") {
     candidate = value.trim();
   } else {
@@ -142,33 +151,43 @@ export function normalizeEmailText(value: unknown): string | null {
       compactString(rec?.email_address) ||
       null;
     const addr = compactString(rec?.address);
+
     if (!candidate && addr && addr.includes("@")) {
       candidate = addr;
     }
   }
+
   if (!candidate) return null;
+
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidate)) return null;
+
   // Reject street / suite lines that somehow include an @ typo.
   if (/\b(blvd|boulevard|avenue|street|suite|ste\.|road|drive)\b/i.test(candidate)) {
     return null;
   }
+
   return candidate;
 }
 
 function normalizeSourceList(...values: unknown[]): string[] {
   const seen = new Set<string>();
   const output: string[] = [];
+
   for (const value of values) {
     const rows = Array.isArray(value) ? value : [value];
+
     for (const row of rows) {
       const source = compactString(row);
+
       if (!source) continue;
       const key = source.toLowerCase();
+
       if (seen.has(key)) continue;
       seen.add(key);
       output.push(source);
     }
   }
+
   return output;
 }
 
@@ -201,8 +220,11 @@ function roleKey(value: string): string {
 export function isOfficialPersonRole(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const key = roleKey(value);
+
   if (!key) return false;
+
   if (OFFICIAL_PERSON_ROLES.has(key)) return true;
+
   return Array.from(OFFICIAL_PERSON_ROLES).some(
     (role) => key === role || key.endsWith(` ${role}`) || key.startsWith(`${role} `)
   );
@@ -224,9 +246,12 @@ function normalizeRoles(value: unknown, fallback?: string): string[] | undefined
   const roles = Array.isArray(value)
     ? value.map(compactString).filter(Boolean)
     : [];
+
   const fallbackRole = compactString(fallback);
+
   if (fallbackRole) roles.push(fallbackRole);
   const unique = normalizeSourceList(roles);
+
   return unique.length ? unique : undefined;
 }
 
@@ -239,8 +264,11 @@ function stripRoleSuffix(name: string): string {
 
 function toDisplayName(name: string): string {
   const cleaned = stripRoleSuffix(name).replace(/\s+/g, " ").trim();
+
   if (!cleaned) return cleaned;
+
   if (cleaned !== cleaned.toUpperCase()) return cleaned;
+
   return cleaned
     .toLowerCase()
     .replace(/\b([a-z])([a-z'’-]*)/g, (_, first: string, rest: string) =>
@@ -250,31 +278,42 @@ function toDisplayName(name: string): string {
 
 function splitHumanNameList(rawName: string): string[] | null {
   const stripped = stripRoleSuffix(rawName);
+
   if (!/\s(&|and)\s/i.test(stripped)) return null;
+
   const parts = stripped
     .split(/\s+(?:&|and)\s+/i)
     .map((part) => part.trim())
     .filter(Boolean);
+
   if (parts.length < 2 || parts.length > 3) return null;
 
   const validParts = parts.every((part) => {
     if (isLikelyEntityName(part)) return false;
+
     if (/@|https?:\/\/|www\.|\.com\b|\d{3,}/i.test(part)) return false;
+
     const tokens = part
       .split(/\s+/)
       .map((token) => token.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""))
       .filter(Boolean);
+
     return tokens.length >= 2 && tokens.length <= 4;
   });
+
   return validParts ? parts : null;
 }
 
 function nameIssue(rawName: string): ContactNormalizationIssue | null {
   const name = stripRoleSuffix(rawName);
   const normalized = name.toLowerCase().trim();
+
   if (!normalized) return "empty_name";
+
   if (/@|https?:\/\/|www\.|\.com\b/i.test(name)) return "contains_contact_text";
+
   if (/\d{3,}/.test(name)) return "non_name_text";
+
   if (isLikelyEntityName(name)) return "entity_name";
 
   const genericLabels = new Set([
@@ -294,6 +333,7 @@ function nameIssue(rawName: string): ContactNormalizationIssue | null {
     "n a",
     "na",
   ]);
+
   if (genericLabels.has(normalized.replace(/[^a-z0-9]+/g, " ").trim())) {
     return "generic_label";
   }
@@ -302,9 +342,13 @@ function nameIssue(rawName: string): ContactNormalizationIssue | null {
     .split(/\s+/)
     .map((part) => part.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""))
     .filter(Boolean);
+
   if (tokens.length > 5) return "name_too_long";
+
   if (tokens.length < 2) return "non_name_text";
+
   if (tokens.some((token) => !/[A-Za-z]/.test(token))) return "non_name_text";
+
   return null;
 }
 
@@ -313,6 +357,7 @@ function readRawName(raw: Record<string, unknown>): string {
     .map(compactString)
     .filter(Boolean)
     .join(" ");
+
   return (
     compactString(raw.name) ||
     compactString(raw.person_name) ||
@@ -336,21 +381,28 @@ function roleEvidence(raw: Record<string, unknown>, roles: string[], inferredSou
     source_kind: claim.source_kind === "filing" ? "filing" : claim.source_kind === "web" ? "web" : "unknown",
     status: compactString(claim.status),
   }));
+
   const sourceKind = (source: Record<string, unknown>, fallback?: string): PersonRoleEvidence["source_kind"] => {
     const markers = [source.source, source.source_type, fallback, ...normalizeSourceList(source.sources)].filter(v => typeof v === "string").join(" ");
     const filing = filingSource.test(markers);
     const web = /website|press|media|article|news/i.test(markers);
+
     return filing && !web ? "filing" : web && !filing ? "web" : "unknown";
   };
+
   // A citation proves only its own recorded roles, not the merged person's roles.
   const claims: PersonRoleEvidence[] = safeJsonArray(raw.attribution_sources).flatMap(source => {
     const sourceRoles = normalizeRoles(source.roles, compactString(source.role));
+
     if (!sourceRoles?.length) return [];
+
     return [{ roles: sourceRoles, sources: [{label: compactString(source.label), url: contactSourceUrl(source.url)}],
       source_kind: sourceKind(source), status: compactString(source.verification_status) }];
   });
+
   const url = contactSourceUrl(raw.source_url);
   const primaryRole = compactString(raw.role);
+
   if (url && primaryRole) claims.push({
     roles: [primaryRole],
     sources: [{url, label: formatContactProvenance({ source: compactString(raw.source), source_title: compactString(raw.source_title), source_url: url }) || "Name and role source"}],
@@ -359,8 +411,10 @@ function roleEvidence(raw: Record<string, unknown>, roles: string[], inferredSou
   // Preserve legacy roles without claiming that an unqualified citation proves them.
   const linkedRoles = new Set(claims.flatMap(claim => claim.roles.map(role => role.toLowerCase())));
   const unlinkedRoles = roles.filter(role => !linkedRoles.has(role.toLowerCase()));
+
   if (unlinkedRoles.length) claims.push({ roles: unlinkedRoles, sources: [],
     source_kind: sourceKind(raw, inferredSource), status: compactString(raw.verification_status) });
+
   return claims;
 }
 
@@ -369,39 +423,49 @@ export function normalizePersonContact(
   options: NormalizePersonContactOptions = {}
 ): NormalizedPersonContact | null {
   const raw = asRecord(rawValue);
+
   if (!raw) return null;
 
   const rawName = readRawName(raw);
   const explicitlyOrganization = raw.entity_type === "organization";
+
   const existingUnknownPerson =
     rawName.toLowerCase() === UNKNOWN_PERSON_NAME.toLowerCase() &&
     raw.contact_name_quality === "unknown_person";
+
   const issue = existingUnknownPerson
     ? (Array.isArray(raw.normalization_warnings) &&
       raw.normalization_warnings.includes("empty_name")
         ? "empty_name"
         : "non_name_text")
     : nameIssue(rawName);
+
   const phone = normalizePhoneText(raw.phone ?? raw.phone_number ?? raw.number);
   const directEmail = normalizeEmailText(raw.email ?? raw.email_address);
+
   // A bare scalar copied beside an explicitly held nested observation must
   // not revive it or attach a separately proved business inbox to this person.
   const email = directEmail && normalizeOutreachEmails([
     ...safeJsonArray(raw.emails), {...raw, address: directEmail, person_name: rawName},
   ]).some(candidate => candidate.address?.toLowerCase() === directEmail.toLowerCase()
     && candidate.person_name === rawName) ? directEmail : null;
+
   const inferredSource = options.source === "people" ? undefined : options.source;
+
   const contactSources = normalizeSourceList(
     raw.contact_sources,
     raw.source,
     raw.provider,
     inferredSource
   );
+
   const roles = normalizeRoles(
     raw.roles,
     firstRoleAlias(raw) || options.defaultRole
   );
+
   const hasOfficialRole = Boolean(roles?.some(isOfficialPersonRole));
+
   // A reviewed stored founder can be published by given name only. Keep this
   // exception tied to that person record's source, never a channel or loose text.
   const sourcedFounderGivenName = options.source === "people"
@@ -411,24 +475,29 @@ export function normalizePersonContact(
     && issue === "non_name_text"
     && /^[A-Za-z][A-Za-z'’\-]+$/.test(rawName)
     && !/^(?:co[- ]?)?founders?$|^(none|null|tbd)$/i.test(rawName);
+
   // Stored official people (owner, licensee, chef, contractor) must reach
   // the card even when the name is an LLC or a single given name. Empty
   // names and emails-as-names still drop.
   if (issue) {
     // A stored entity tag never turns a blank value or an email/URL into a card.
     if (issue === "empty_name" || issue === "contains_contact_text") return null;
+
     if (!hasOfficialRole && !explicitlyOrganization && !sourcedFounderGivenName) return null;
   }
 
   const isOrganization = explicitlyOrganization || issue === "entity_name";
+
   const name =
     isOrganization
       ? stripRoleSuffix(rawName).replace(/\s+/g, " ").trim()
       : toDisplayName(rawName);
+
   const normalizedAt =
     compactString(raw.contact_normalized_at) ||
     options.normalizedAt ||
     new Date().toISOString();
+
   const warnings = issue ? [issue] : undefined;
 
   return {
@@ -523,11 +592,14 @@ export function normalizePersonContactCandidates(
   options: NormalizePersonContactOptions = {}
 ): NormalizedPersonContact[] {
   const raw = asRecord(rawValue);
+
   if (!raw) return [];
   const rawName = readRawName(raw);
   const splitNames = splitHumanNameList(rawName);
+
   if (!splitNames) {
     const contact = normalizePersonContact(raw, options);
+
     return contact ? [contact] : [];
   }
 
@@ -548,13 +620,18 @@ export function normalizePersonContactCandidates(
 
 function contactKey(contact: NormalizedPersonContact): string {
   const normalizedName = contact.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
   if (normalizedName !== UNKNOWN_PERSON_NAME.toLowerCase()) {
     return `${isOrganizationContact(contact) ? "organization" : "person"}:${normalizedName}`;
   }
+
   const phone = contact.phone?.replace(/\D/g, "");
+
   if (phone) return `unknown-phone:${phone}`;
   const email = contact.email?.toLowerCase().trim();
+
   if (email) return `unknown-email:${email}`;
+
   return `unknown:${contact.raw_name || contact.contact_sources?.join(",") || "contact"}`;
 }
 
@@ -634,12 +711,14 @@ export function mergePersonContacts(
   contacts: Array<NormalizedPersonContact | null | undefined>
 ): NormalizedPersonContact[] {
   const merged = new Map<string, NormalizedPersonContact>();
+
   for (const contact of contacts) {
     if (!contact) continue;
     const key = contactKey(contact);
     const existing = merged.get(key);
     merged.set(key, existing ? mergeContact(existing, contact) : contact);
   }
+
   return Array.from(merged.values());
 }
 
@@ -653,14 +732,18 @@ export function mergePersonContacts(
 export function collectHeldPersonContacts(restaurant: { people?: unknown }): NormalizedPersonContact[] {
   const outreach = new Set<string>();
   const held: NormalizedPersonContact[] = [];
+
   for (const raw of safeJsonArray(restaurant.people)) {
     const contacts = normalizePersonContactCandidates(raw, { source: "people" });
+
     if (raw.is_outreach_contact !== false) {
       for (const contact of contacts) outreach.add(contactKey(contact));
       continue;
     }
+
     held.push(...contacts.map(contact => ({ ...contact, is_outreach_contact: false })));
   }
+
   // An identity that is also stored as an outreach entry is shown there only.
   return mergePersonContacts(held.filter(contact => !outreach.has(contactKey(contact))))
     .map(contact => ({ ...contact, is_outreach_contact: false }));
@@ -676,23 +759,28 @@ export function collectNormalizedPersonContacts(restaurant: {
 }): NormalizedPersonContact[] {
   const seeds: ContactSeed[] = [];
   const heldIdentities = new Set<string>();
+
   for (const raw of safeJsonArray(restaurant.held_people)) {
     for (const contact of normalizePersonContactCandidates(raw, { source: "people" })) {
       heldIdentities.add(contactKey(contact));
     }
   }
+
   for (const raw of safeJsonArray(restaurant.people)) {
     if (raw.is_outreach_contact === false) {
       for (const contact of normalizePersonContactCandidates(raw, { source: "people" })) {
         heldIdentities.add(contactKey(contact));
       }
+
       continue;
     }
+
     seeds.push({ raw, source: "people" });
   }
 
   for (const raw of normalizeOutreachEmails(restaurant.emails)) {
     const personName = compactString(raw.person_name);
+
     if (!personName) continue;
     seeds.push({
       raw: {
@@ -710,6 +798,7 @@ export function collectNormalizedPersonContacts(restaurant: {
       compactString(raw.person_name) ||
       compactString(raw.name) ||
       compactString(raw.full_name);
+
     if (!personName) continue;
     seeds.push({
       raw: {
@@ -723,6 +812,7 @@ export function collectNormalizedPersonContacts(restaurant: {
   }
 
   const evidence = safeJsonRecord(restaurant.evidence);
+
   for (const raw of safeJsonArray(evidence?.abc_key_people)) {
     seeds.push({ raw, source: "abc_key_people" });
   }

@@ -17,11 +17,14 @@ const fixtures = new Map(
     f.restaurant as Restaurant,
   ])
 );
+
 const lead = (key: string) => {
   const row = fixtures.get(key);
   assert.ok(row, `fixture ${key} missing`);
+
   return row;
 };
+
 const timeline = (row: Restaurant) => renderToStaticMarkup(<RestaurantTimeline restaurant={row} />);
 const feed = (row: Restaurant) => renderToStaticMarkup(<EvidenceFeed restaurant={row} />);
 
@@ -88,6 +91,7 @@ test("an empty CA SOS lookup does not light the SOS signal", () => {
 test("retail category maps analysis values to a short label", () => {
   const withCategory = (value: string) =>
     retailCategoryOf({ id: "t", lead_analysis_json: { retail_category: value } } as unknown as Restaurant);
+
   assert.equal(withCategory("grocery_market")?.label, "Grocery");
   assert.equal(withCategory("health_beauty")?.label, "Health & beauty");
   assert.equal(withCategory("other"), null);

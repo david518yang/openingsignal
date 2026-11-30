@@ -22,6 +22,7 @@ export function RecentlyFound({ restaurants }: RecentlyFoundProps) {
   // When new restaurants arrive, queue the ones we haven't processed yet
   useEffect(() => {
     const newItems = restaurants.slice(processedCountRef.current);
+
     if (newItems.length > 0) {
       queueRef.current.push(...newItems);
       processedCountRef.current = restaurants.length;
@@ -67,6 +68,7 @@ export function RecentlyFound({ restaurants }: RecentlyFoundProps) {
             <AnimatePresence mode="popLayout">
               {recentItems.map((restaurant) => {
                 const isResearching = restaurant.status === "researching";
+
                 return (
                   <motion.div
                     key={`${restaurant.name}-${restaurant.timestamp}`}

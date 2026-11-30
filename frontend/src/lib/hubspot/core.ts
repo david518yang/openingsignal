@@ -23,16 +23,20 @@ export function hubspotConfig(
 ): HubSpotConfig {
   const required = (name: string, fallback?: string) => {
     const value = env[name]?.trim() || fallback?.trim();
+
     if (!value)
       throw new CrmError(
         "not_configured",
         "HubSpot integration is not configured. Contact your administrator.",
         503,
       );
+
     return value;
   };
+
   const app = new URL(required("NEXT_PUBLIC_APP_URL"));
   const redirect = new URL(required("HUBSPOT_REDIRECT_URI"));
+
   for (const url of [app, redirect]) {
     if (
       url.username ||
@@ -49,19 +53,24 @@ export function hubspotConfig(
       );
     }
   }
+
   const key = required(
     "HUBSPOT_TOKEN_ENCRYPTION_KEY",
     env.SALESFORCE_TOKEN_ENCRYPTION_KEY,
   );
+
   const encryptionKey = Buffer.from(key, "base64");
+
   if (encryptionKey.length !== 32 || encryptionKey.toString("base64") !== key)
     throw new CrmError(
       "not_configured",
       "HubSpot encryption configuration is invalid.",
       503,
     );
+
   const cookieDomain =
     env.HUBSPOT_COOKIE_DOMAIN?.trim() || env.SALESFORCE_COOKIE_DOMAIN?.trim();
+
   if (
     cookieDomain &&
     (cookieDomain !== "openingsignal.com" ||
@@ -79,12 +88,14 @@ export function hubspotConfig(
       "HubSpot cookie configuration is invalid.",
       503,
     );
+
   if (app.hostname !== redirect.hostname && !cookieDomain)
     throw new CrmError(
       "not_configured",
       "HubSpot callback requires a configured shared cookie domain.",
       503,
     );
+
   return {
     pilot: pilotConfig(env),
     clientId: required("HUBSPOT_CLIENT_ID"),
@@ -101,6 +112,7 @@ export function hubspotConfig(
 
 export const encryptHubSpot = (value: string, key: Buffer, teamId: string) =>
   encrypt(value, key, teamId, "hubspot");
+
 export const decryptHubSpot = (value: string, key: Buffer, teamId: string) =>
   decrypt(value, key, teamId, "hubspot");
 
@@ -133,11 +145,13 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
 } {
   const mapped = leadPayload(lead);
   const details = hubspotContactFields(lead);
+
   const shared = {
     ...details.fields,
     ...(details.website ? { website: details.website } : {}),
     company: mapped.Company,
   };
+
   const businessContact = {
     lastname: mapped.LastName,
     jobtitle: BUSINESS_CONTACT_TITLE,
@@ -146,6 +160,7 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
     ...(details.businessPhone ? { phone: details.businessPhone } : {}),
     ...(details.businessSources ? { openingsignal_contact_sources: details.businessSources } : {}),
   };
+
   const people = details.people.map(person => ({
     ...(person.firstname ? { firstname: person.firstname } : {}),
     ...(person.lastname ? { lastname: person.lastname } : {}),
@@ -155,11 +170,13 @@ export function contactCompanyPayload(lead: Record<string, unknown>): {
     ...(person.phone ? { phone: person.phone } : {}),
     openingsignal_contact_sources: person.sources,
   }));
+
   // HubSpot companies have no email field. When no person has an email, the
   // business inbox still needs a contact so the lead can be emailed.
   const contacts = !people.length ? [businessContact]
     : details.email && !people.some(person => person.email) ? [...people, businessContact]
       : people;
+
   return {
     company: {
       name: mapped.Company,

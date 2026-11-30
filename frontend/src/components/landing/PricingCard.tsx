@@ -128,34 +128,44 @@ export default function PricingCard({
 }: PricingCardProps) {
   const tierData = tiers[tier];
   const isTeam = tier === "team";
+
   const currentPrice = isAnnual
     ? (tierData.annualDisplayPerMonth ?? tierData.monthlyPrice)
     : tierData.monthlyPrice;
+
   const annualTotal = tierData.annualBilledTotalUsd ?? 0;
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
+
   const hasActiveSubscription =
     !normalizedStatus ||
     ["active", "trialing", "past_due"].includes(normalizedStatus);
+
   const isTrialing = normalizedStatus === "trialing";
   const desiredCycle = isAnnual ? "annual" : "monthly";
+
   const hasBillingMismatch =
     currentBillingCycle && currentBillingCycle !== desiredCycle;
+
   const tierMatchesProfile =
     userTier === tier || (tier === "pro" && userTier === "basic");
+
   const isCurrentPlan =
     isPaid &&
     tierMatchesProfile &&
     hasActiveSubscription &&
     !hasBillingMismatch;
+
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
 
   // "basic" is the legacy name for Pro, so it ranks with it.
   const normalizedUserTier = userTier === "basic" ? "pro" : userTier;
+
   const currentRank =
     normalizedUserTier && normalizedUserTier in tierRank
       ? tierRank[normalizedUserTier as PricingTier]
       : null;
+
   const planChangeLabel =
     currentRank !== null && tierRank[tier] > currentRank
       ? `Upgrade to ${tierData.name}`

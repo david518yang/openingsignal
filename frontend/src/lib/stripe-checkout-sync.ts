@@ -1,6 +1,8 @@
 import Stripe from "stripe";
 import { tierFromMetadata, tierFromPrices, tierFromSubscription } from "@/lib/stripe-plan";
+
 export { tierFromMetadata } from "@/lib/stripe-plan";
+
 import { getStripe } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
@@ -29,13 +31,17 @@ export function emailsMatch(
 ) {
   const a = normalizeCheckoutEmail(checkoutEmail);
   const b = normalizeCheckoutEmail(userEmail);
+
   return Boolean(a && b && a === b);
 }
 
 function billingCycleFromSubscription(subscription: Stripe.Subscription | null) {
   const interval = subscription?.items.data[0]?.price?.recurring?.interval;
+
   if (interval === "year") return "annual" as const;
+
   if (interval === "month") return "monthly" as const;
+
   return null;
 }
 
@@ -73,6 +79,7 @@ export async function buildCheckoutSessionSnapshot(
     typeof hydratedSession.customer === "string"
       ? hydratedSession.customer
       : hydratedSession.customer?.id ?? null;
+
   const subscriptionId =
     typeof hydratedSession.subscription === "string"
       ? hydratedSession.subscription
@@ -86,15 +93,18 @@ export async function buildCheckoutSessionSnapshot(
         : null;
 
   let subscription: Stripe.Subscription | null = null;
+
   if (subscriptionId) {
     subscription = await stripe.subscriptions.retrieve(subscriptionId);
   }
 
   const billingCycle =
     billingCycleFromSubscription(subscription) ?? metadataBilling;
+
   const subscriptionStatus = subscription?.status ?? null;
   const isPaid = isCheckoutSessionPaid(hydratedSession);
   const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
+
   const trialEndAt = subscription?.trial_end
     ? new Date(subscription.trial_end * 1000).toISOString()
     : null;
@@ -124,6 +134,7 @@ export function profileTierForCheckout(snapshot: CheckoutSessionSnapshot) {
 
 export async function upsertPendingCheckout(snapshot: CheckoutSessionSnapshot) {
   const supabase = createServiceRoleClient();
+
   const { error } = await supabase.from("pending_checkouts").upsert(
     {
       checkout_session_id: snapshot.checkoutSessionId,
@@ -145,6 +156,7 @@ export async function upsertPendingCheckout(snapshot: CheckoutSessionSnapshot) {
 
 export async function getPendingCheckout(checkoutSessionId: string) {
   const supabase = createServiceRoleClient();
+
   const { data, error } = await supabase
     .from("pending_checkouts")
     .select("claimed_by_user_id")
@@ -153,6 +165,7 @@ export async function getPendingCheckout(checkoutSessionId: string) {
 
   if (error) {
     console.error("Failed to fetch pending checkout:", error);
+
     return null;
   }
 
@@ -164,6 +177,7 @@ export async function markPendingCheckoutClaimed(
   userId: string
 ) {
   const supabase = createServiceRoleClient();
+
   const { error } = await supabase
     .from("pending_checkouts")
     .update({
@@ -180,6 +194,7 @@ export async function markPendingCheckoutClaimed(
 
 export async function getProfileByStripeCustomerId(customerId: string) {
   const supabase = createServiceRoleClient();
+
   const { data } = await supabase
     .from("profiles")
     .select("user_id, email, tier, subscription_status, stripe_subscription_id")
@@ -247,6 +262,7 @@ export async function syncProfileFromCheckout({
       .update({ map_access_granted_at: new Date().toISOString() })
       .eq("user_id", userId)
       .is("map_access_granted_at", null);
+
     if (mapAccessError) throw mapAccessError;
   }
 
@@ -312,6 +328,7 @@ export async function assertCheckoutCanBeLinked({
   }
 
   const pending = await getPendingCheckout(snapshot.checkoutSessionId);
+
   if (
     pending?.claimed_by_user_id &&
     pending.claimed_by_user_id !== userId
@@ -324,6 +341,7 @@ export async function assertCheckoutCanBeLinked({
 
   if (snapshot.customerId) {
     const existingProfile = await getProfileByStripeCustomerId(snapshot.customerId);
+
     if (
       existingProfile?.user_id &&
       existingProfile.user_id !== userId &&

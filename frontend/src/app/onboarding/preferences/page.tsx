@@ -117,6 +117,7 @@ const cadenceGroups: Array<{
 
 function safeNextRoute(value: string | null) {
   if (value && NEXT_ROUTES.has(value)) return value;
+
   return "/onboarding/survey";
 }
 
@@ -145,10 +146,12 @@ async function getCurrentSession(
 function PreferenceSetupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
   const nextRoute = useMemo(
     () => safeNextRoute(searchParams.get("next")),
     [searchParams]
   );
+
   const [cadences, setCadences] = useState<CadenceState>(DEFAULT_CADENCES);
   const [limits, setLimits] = useState<PreferencesResponse["limits"]>({});
   const [isTrial, setIsTrial] = useState(false);
@@ -159,8 +162,10 @@ function PreferenceSetupContent() {
   useEffect(() => {
     const loadPreferences = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         router.push("/sign-in");
+
         return;
       }
 
@@ -169,6 +174,7 @@ function PreferenceSetupContent() {
       if (!session) {
         setIsLoading(false);
         router.replace("/sign-in");
+
         return;
       }
 
@@ -214,8 +220,10 @@ function PreferenceSetupContent() {
     setError(null);
 
     const supabase = getSupabaseClient();
+
     if (!supabase) {
       router.push("/sign-in");
+
       return;
     }
 
@@ -224,6 +232,7 @@ function PreferenceSetupContent() {
     if (!session) {
       setIsSaving(false);
       router.replace("/sign-in");
+
       return;
     }
 

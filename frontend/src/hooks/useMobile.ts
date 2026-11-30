@@ -36,6 +36,7 @@ export function useMobile() {
       if (debounceTimeoutRef.current) {
         clearTimeout(debounceTimeoutRef.current);
       }
+
       debounceTimeoutRef.current = setTimeout(() => {
         checkDevice();
       }, 150); // 150ms debounce
@@ -47,6 +48,7 @@ export function useMobile() {
     return () => {
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("orientationchange", checkDevice);
+
       if (debounceTimeoutRef.current) {
         clearTimeout(debounceTimeoutRef.current);
       }

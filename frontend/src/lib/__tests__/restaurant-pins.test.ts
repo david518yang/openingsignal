@@ -50,6 +50,7 @@ describe("filterRowsByZip", () => {
       row("other", "90210"),
       row("none", null),
     ];
+
     const ids = filterRowsByZip(rows, ["92647"]).map((r) => r.id);
     assert.deepEqual(ids, ["home"]);
     const both = filterRowsByZip(rows, ["92646"]).map((r) => r.id);
@@ -72,6 +73,7 @@ describe("sortNewestFirst", () => {
       row("new-b", "1", "2026-09-01T00:00:00Z"),
       row("a-null", null),
     ];
+
     assert.deepEqual(
       sortNewestFirst(rows).map((r) => r.id),
       ["new-b", "new-a", "old", "b-null", "a-null"]
@@ -112,6 +114,7 @@ describe("filterRowsByCategory", () => {
     assert.deepEqual(filterRowsByCategory(rows, [], ["italian"]).map((r) => r.id), ["fsr"]);
     assert.deepEqual(filterRowsByCategory(rows, [], ["mexican"]).map((r) => r.id), ["taco"]);
   });
+
   // C2 (2026-11-20): pins matched `restaurant_type` exactly, so leads the
   // list shows under a pill had no pin.
   const listOnly: PinRow[] = [
@@ -132,6 +135,7 @@ describe("filterRowsByCategory", () => {
 
   test("precomputed category_keys answer the same as classifying on the spot", () => {
     const keyed = [...rows, ...listOnly].map((r) => withCategoryKeys(r, true));
+
     for (const pill of TYPE_FILTER_OPTIONS.map((o) => o.value)) {
       assert.deepEqual(
         filterRowsByCategory(keyed, [pill], []).map((r) => r.id),
@@ -167,6 +171,7 @@ describe("matchesCategoryKeys", () => {
       operator_profile: { operator_scale: "second_location", basis: "web_research" } } },
     { restaurant_type: "food truck", tags: ["cuisine:korean"], lead_analysis_json: { scale_scope: "single_location" } },
   ];
+
   const types = TYPE_FILTER_OPTIONS.map((o) => o.value);
   const cuisines = CUISINE_FILTER_OPTIONS.map((o) => o.value);
   const operators = OPERATOR_FILTER_OPTIONS.map((o) => o.value);
@@ -181,8 +186,10 @@ describe("matchesCategoryKeys", () => {
       [["fsr"], ["japanese"], ["local_expansion", "independent"]],
       [["not-a-pill"], [], []],
     ];
+
     for (const lead of leads) {
       const keys = categoryKeys(lead);
+
       for (const [t, c, o] of selections) {
         assert.equal(
           matchesCategoryKeys(keys, t, c, o),
@@ -207,6 +214,7 @@ describe("computeRecentlyAdded", () => {
       row("new", null, "2026-09-10T00:00:00Z"),
       row("mid", null, "2026-09-05T00:00:00Z"),
     ]);
+
     assert.deepEqual(out, {
       count: 3,
       restaurant_ids: ["new", "mid", "edge"],
@@ -228,10 +236,12 @@ describe("food + retail pin union", () => {
       { id: "shared", zip_code: "90001", created_at: "2026-09-10T00:00:00Z" },
       { id: "food-only", zip_code: "90002", created_at: "2026-09-09T00:00:00Z" },
     ];
+
     const retail: PinRow[] = [
       { id: "shared", zip_code: "90001", created_at: "2026-09-11T00:00:00Z" },
       { id: "retail-only", zip_code: "90003", created_at: "2026-09-08T00:00:00Z" },
     ];
+
     const merged = mergeNewestLeadRows(food, retail, sortNewestFirst);
     assert.deepEqual(
       merged.map((r) => ({ id: r.id, kind: r.lead_kind, table: r.source_table })),
@@ -250,6 +260,7 @@ describe("food + retail pin union", () => {
       tagLeadSource({ id: "f", zip_code: null }, "food"),
       tagLeadSource({ id: "r", zip_code: null }, "retail"),
     ];
+
     assert.equal(filterRowsByLeadKind(rows, null).length, 2);
     assert.deepEqual(filterRowsByLeadKind(rows, "retail").map((r) => r.id), ["r"]);
   });
@@ -258,8 +269,10 @@ describe("food + retail pin union", () => {
     for (const vertical of [null, undefined, "", "food", "unknown"]) {
       assert.equal(resolveVisibleLeadKind(vertical), "food");
     }
+
     assert.equal(resolveVisibleLeadKind("all"), null);
     assert.equal(resolveVisibleLeadKind("retail"), "retail");
+
     const union = mergeNewestLeadRows<PinRow>(
       [{ id: "food", zip_code: "90001", created_at: "2026-09-10" }],
       [
@@ -268,9 +281,11 @@ describe("food + retail pin union", () => {
       ],
       sortNewestFirst
     );
+
     const scoped = (vertical?: string) => filterRowsByZip(
       visibleLeadRowsForAccess(union, { vertical }), ["90001"]
     ).map((row) => row.id);
+
     assert.deepEqual(scoped(), ["food"]);
     assert.deepEqual(scoped("all"), ["food", "retail-in"]);
     assert.deepEqual(scoped("food"), ["food"]);
@@ -286,6 +301,7 @@ describe("food + retail pin union", () => {
       [{ id: "retail-only", zip_code: "90001", created_at: "2026-09-08T00:00:00Z" }],
       sortNewestFirst
     );
+
     const pipeline = (vertical: string | null, conceptType: string[]) =>
       filterRowsByZip(
         filterRowsByCategory(
@@ -316,12 +332,15 @@ describe("food + retail pin union", () => {
       [{ id: "retail-lead", zip_code: "90001", created_at: "2026-09-04" }],
       sortNewestFirst
     );
+
     const retailFormatIds = ["grocery", "vertical-tag", "hybrid-tag", "retail-source", "transferred"];
+
     const pinIds = (vertical: string | null) =>
       filterRowsByZip(
         filterRowsByCategory(filterRowsByLeadKind(union, resolveVisibleLeadKind(vertical)), [], []),
         ["90001"]
       ).map((r) => r.id);
+
     const listIds = (vertical: string | null) =>
       filterRowsByZip(visibleLeadRowsForAccess(union, { vertical }), ["90001"]).map((r) => r.id);
 
@@ -329,6 +348,7 @@ describe("food + retail pin union", () => {
       for (const id of retailFormatIds) {
         assert.equal(isRetailFormatRow(union.find((r) => r.id === id)), true, id);
       }
+
       assert.equal(isRetailFormatRow(union.find((r) => r.id === "plain-food")), false);
       assert.equal(isRetailFormatRow({ restaurant_type: " Food_Market " }), true);
       assert.equal(isRetailFormatRow({ restaurant_type: null, tags: null }), false);
@@ -345,6 +365,7 @@ describe("food + retail pin union", () => {
 
     test("vertical=retail shows retail leads plus retail-format food rows", () => {
       assert.deepEqual(pinIds("retail"), [...retailFormatIds, "retail-lead"]);
+
       // Still food rows for source-table lookups; only the toggle moves them.
       for (const id of retailFormatIds) {
         assert.equal(union.find((r) => r.id === id)?.source_table, "restaurants_prod");
@@ -355,10 +376,13 @@ describe("food + retail pin union", () => {
       for (const id of [...retailFormatIds, "retail-lead"]) {
         assert.equal(isRetailDisplay(union.find((r) => r.id === id)), true, id);
       }
+
       assert.equal(isRetailDisplay(union.find((r) => r.id === "plain-food")), false);
+
       for (const id of retailFormatIds) {
         assert.equal(isRetailLead(union.find((r) => r.id === id)), false, id);
       }
+
       // Pins drop tags; the pins route sends the precomputed flag instead.
       assert.equal(isRetailDisplay({ lead_kind: "food", restaurant_type: null, retail_format: true }), true);
       assert.equal(isRetailDisplay({ lead_kind: "food", restaurant_type: "restaurant", retail_format: false }), false);
@@ -381,6 +405,7 @@ describe("food + retail pin union", () => {
           String(vertical)
         );
       }
+
       assert.equal(pinIds(null).length + pinIds("retail").length, pinIds("all").length);
     });
   });
@@ -404,6 +429,7 @@ describe("food + retail pin union", () => {
       "instagram_handle_confidence", "display_eligible", "display_eligible_reason",
       "display_eligibility_computed_at", "vertical",
     ]);
+
     const selected = [
       ...RESTAURANT_PIN_SELECT.split(","),
       ...RESTAURANT_LIST_SELECT.split(","),
@@ -411,9 +437,11 @@ describe("food + retail pin union", () => {
     ]
       // "alias:column->path" selects one JSON path; check its base column.
       .map((col) => col.trim().replace(/^[^:]+:/, "").split("->")[0]);
+
     for (const col of selected) {
       assert.equal(retailColumns.has(col), true, `invented retail column: ${col}`);
     }
+
     assert.equal(selected.includes("latest_official_filing_date"), false);
     assert.equal(selected.includes("lat"), false);
     assert.equal(selected.includes("lng"), false);

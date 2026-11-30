@@ -146,6 +146,7 @@ function EvidencePreview({
     tone === "green"
       ? "border-l-emerald-500 bg-emerald-50/40"
       : "border-l-amber-500 bg-amber-50/40";
+
   const iconClass =
     tone === "green"
       ? "bg-emerald-100 text-emerald-700"
@@ -178,11 +179,14 @@ export function LeadCard({ inView, reducedMotion }: LeadCardProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const activeLead = showcaseLeads[activeIndex] ?? showcaseLeads[0];
   const primaryEvidence = activeLead.evidenceHighlights[0];
+
   const secondaryEvidence =
     activeLead.evidenceHighlights[1] ?? activeLead.evidenceHighlights[0];
+
   const peoplePhone =
     activeLead.mapPhone ??
     PEOPLE_PHONE_FALLBACKS[activeIndex % PEOPLE_PHONE_FALLBACKS.length];
+
   const peopleContacts: PersonContact[] = [
     {
       kind: "phone",
@@ -197,13 +201,16 @@ export function LeadCard({ inView, reducedMotion }: LeadCardProps) {
       value: "jordan@openingteam.co",
     },
   ];
+
   const sourceLabel = SOURCE_HIGHLIGHTS[activeIndex % SOURCE_HIGHLIGHTS.length];
 
   useEffect(() => {
     if (!inView || reducedMotion) return;
+
     const id = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % showcaseLeads.length);
     }, 8000);
+
     return () => window.clearInterval(id);
   }, [inView, reducedMotion]);
 

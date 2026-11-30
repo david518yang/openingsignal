@@ -1,9 +1,12 @@
 import { savedEvidenceRecords } from "./saved-evidence";
 import { normalizeInstagramHandle } from "./social-links";
+
 /** Compatibility reader for saved Instagram evidence. Never infers ownership or
  * analysis completion from a handle, a provider count, or a source label. */
 type RecordValue = Record<string, unknown>;
+
 export type InstagramImage = { url: string; alt: string; saved: boolean };
+
 export type InstagramPost = {
   url: string;
   postedAt: string | null;
@@ -11,6 +14,7 @@ export type InstagramPost = {
   caption: string | null;
   images: InstagramImage[];
 };
+
 export type InstagramEvidence = {
   handle: string | null;
   profileUrl: string | null;
@@ -34,13 +38,17 @@ export type InstagramEvidence = {
     savedImages: boolean;
   };
 };
+
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value)
     ? (value as RecordValue)
     : {};
+
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.trim() ? value.trim() : null;
+
 const number = (value: unknown): number | null =>
   (typeof value === "number" || typeof value === "string") &&
   String(value).trim() &&
@@ -48,8 +56,10 @@ const number = (value: unknown): number | null =>
   Number(value) >= 0
     ? Number(value)
     : null;
+
 export function instagramHandle(value: unknown): string | null {
   const handle = text(value)?.replace(/^@/, "").toLowerCase();
+
   return handle &&
     normalizeInstagramHandle(handle) &&
     /^[a-z0-9._]{1,30}$/.test(handle) &&
@@ -70,9 +80,11 @@ export function instagramHandle(value: unknown): string | null {
     ? handle
     : null;
 }
+
 function safeUrl(value: unknown): string | null {
   try {
     const url = new URL(text(value) || "");
+
     return ["http:", "https:"].includes(url.protocol) &&
       !url.username &&
       !url.password
@@ -82,45 +94,59 @@ function safeUrl(value: unknown): string | null {
     return null;
   }
 }
+
 function instagramUrl(value: unknown): URL | null {
   const safe = safeUrl(value);
+
   if (!safe) return null;
   const url = new URL(safe);
+
   return /^(www\.|m\.)?instagram\.com$/.test(url.hostname) ? url : null;
 }
+
 export function instagramPostUrl(value: unknown): string | null {
   const match = instagramUrl(value)?.pathname.match(
     /^\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]+)\/?$/,
   );
+
   return match ? `https://www.instagram.com/p/${match[1]}/` : null;
 }
+
 function profileHandle(value: unknown): string | null {
   const path = instagramUrl(value)?.pathname.match(/^\/([^/]+)\/?$/);
+
   return path ? instagramHandle(path[1]) : null;
 }
+
 function isOtherLocation(value: unknown, city: string | null): boolean {
   if (!city) return false;
   const p = record(value);
+
   const body = [p.caption, p.summary, p.title]
     .map(text)
     .filter(Boolean)
     .join(" ");
+
   // Retain the existing grand-opening chain guard when adapting legacy shapes.
   const mentioned = body.match(
     /\b(?:in|at|to)\s+([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?),?\s+(?:CA|California)\b/,
   )?.[1];
+
   return Boolean(
     mentioned &&
     mentioned.toLowerCase() !== city.toLowerCase() &&
     !body.toLowerCase().includes(city.toLowerCase()),
   );
 }
+
 function date(value: unknown): string | null {
   const s = text(value);
+
   return s && /^\d{4}-\d{2}-\d{2}/.test(s) && Number.isFinite(Date.parse(s))
     ? s
     : null;
 }
+
 export function normalizeInstagramEvidence(
   raw: unknown,
   photos: unknown = [],
@@ -131,31 +157,40 @@ export function normalizeInstagramEvidence(
         record(entry.materiality_judgment).official_handle_valid === false || entry.resolver_verdict === false) return [entry];
     const normalized = record(entry.normalized);
     const cards = list(normalized.cards).map(record);
+
     // A normalized batch may contain several accounts. Read each independently
     // instead of choosing the first handle and silently losing the others.
     const ownHandle = [entry.handle, entry.instagram_handle, entry.source_handle, record(entry.account).handle, profileHandle(entry.profile_url), profileHandle(record(entry.account).profile_url)]
       .map(instagramHandle).find(Boolean);
+
     const byHandle = new Map<string, RecordValue[]>();
+
     for (const card of cards) {
       const handle = instagramHandle(record(card.source).handle) || ownHandle || "";
       const group = byHandle.get(handle) || [];
       group.push(card); byHandle.set(handle, group);
     }
+
     if (byHandle.size <= 1) return [entry];
     const split: RecordValue[] = [];
+
     if (ownHandle && !byHandle.has(ownHandle)) split.push({ ...entry, normalized: { ...normalized, cards: [] } });
+
     for (const [handle, group] of Array.from(byHandle)) {
       // Parent profile/analysis belongs only to its stated account.
       split.push({ ...(handle === ownHandle ? entry : {}), handle: handle || undefined,
         normalized: { ...normalized, cards: group } });
     }
+
     return split;
   });
+
   const normalizedEntries = entries.flatMap((entry) => {
     const r = record(entry),
       account = record(r.account),
       summary = record(r.summary),
       coverage = record(r.coverage);
+
     if (
       r.found === false ||
       r.status === "no_handle_found" ||
@@ -164,10 +199,12 @@ export function normalizeInstagramEvidence(
     )
       return [];
     const normalized = record(r.normalized);
+
     const otherLocation = isOtherLocation(
       summary.grand_opening_post,
       context.city || null,
     );
+
     const cards = list(normalized.cards)
       .map(record)
       .filter((c) =>
@@ -175,6 +212,7 @@ export function normalizeInstagramEvidence(
           String(c.kind),
         ),
       );
+
     const handle =
       [
         r.handle,
@@ -189,30 +227,39 @@ export function normalizeInstagramEvidence(
       ]
         .map(instagramHandle)
         .find(Boolean) || null;
+
     if (handle === "whatsnewsfv") return [];
+
     const compatibleCards = cards.filter(
       (c) =>
         !instagramHandle(record(c.source).handle) ||
         !handle ||
         instagramHandle(record(c.source).handle) === handle,
     );
+
     const meta = record(compatibleCards[0]?.meta);
+
     const profile = {
       bio: text(account.bio) || text(account.biography) || text(meta.bio),
       followers: number(account.followers) ?? number(meta.followers),
       postsCount: number(account.posts_count) ?? number(meta.posts_count),
     };
+
     const analyses: InstagramEvidence["analyses"] = [];
+
     function addAnalysis(
       value: unknown,
       at: unknown,
       dateLabel: "Analyzed" | "Normalized" = "Analyzed",
     ) {
       const s = text(value);
+
       if (s === "No opening information available." || s === "This Instagram account has no visible content or bio.") return;
+
       if (s && !analyses.some((a) => a.text === s))
         analyses.push({ text: s, date: date(at), dateLabel });
     }
+
     // Keep the current saved observation and an older analysis distinct. A later
     // collected_at is ingestion time, never the analysis or publication date.
     if (!otherLocation)
@@ -223,17 +270,22 @@ export function normalizeInstagramEvidence(
       record(r.analysis_summary).opening_summary || r.analysis_summary,
       r.analyzed_at,
     );
+
     if (!analyses.length)
       addAnalysis(record(coverage.details).other_notes, r.analyzed_at);
     const posts = new Map<string, InstagramPost>();
+
     function addPost(value: unknown): InstagramPost | null {
       if (isOtherLocation(value, context.city || null)) return null;
+
       const p = record(value),
         url = [p.post_url, p.source_url, p.url, p.permalink, p.instagram_url, record(p.source).post_url]
           .map(instagramPostUrl)
           .find(Boolean);
+
       if (!url) return null;
       let target = posts.get(url);
+
       if (!target) {
         target = {
           url,
@@ -244,16 +296,20 @@ export function normalizeInstagramEvidence(
         };
         posts.set(url, target);
       }
+
       target.postedAt ||=
         date(p.posted_at) ||
         date(p.date_posted) ||
         date(p.source_event_date) ||
         date(p.timestamp);
+
       for (const observation of [text(p.summary) || text(p.opening_summary), text(p.caption) || text(p.text)]) {
         if (observation && (target.summary || target.caption) && observation !== target.summary && observation !== target.caption) addAnalysis(observation, null, "Normalized");
       }
+
       target.summary ||= text(p.summary) || text(p.opening_summary);
       target.caption ||= text(p.caption) || text(p.text);
+
       const images = [
         ...list(p.images),
         ...list(p.image_urls),
@@ -273,20 +329,27 @@ export function normalizeInstagramEvidence(
         p.public_url,
         p.storage_url,
       ];
+
       for (const candidate of images) addImage(candidate, url);
+
       return target;
     }
+
     function addImage(value: unknown, fallbackPost?: string) {
       const img = record(value);
+
       const url = safeUrl(
         typeof value === "string"
           ? value
           : img.public_url || img.src || img.url || img.image_url,
       );
+
       const postUrl =
         instagramPostUrl(img.post_url || img.source_url) || fallbackPost;
+
       if (!url || !postUrl) return;
       let post = posts.get(postUrl);
+
       if (!post) {
         post = {
           url: postUrl,
@@ -297,13 +360,16 @@ export function normalizeInstagramEvidence(
         };
         posts.set(postUrl, post);
       }
+
       const saved = Boolean(
         img.saved === true ||
         img.photo_id ||
         img.storage_path ||
         /\/storage\/v1\/object\/public\//.test(url),
       );
+
       const priorImage = post.images.find((i) => i.url === url);
+
       if (priorImage) priorImage.saved ||= saved;
       else
         post.images.push({
@@ -312,7 +378,9 @@ export function normalizeInstagramEvidence(
           saved,
         });
     }
+
     addPost({ ...r, summary: text(r.summary) });
+
     for (const p of [
       ...list(r.posts),
       ...list(r.source_posts),
@@ -320,8 +388,10 @@ export function normalizeInstagramEvidence(
       summary.grand_opening_post,
     ])
       addPost(p);
+
     for (const c of compatibleCards) {
       const post = addPost(c);
+
       if (!post && !instagramPostUrl(c.post_url)) {
         addAnalysis(
           c.caption,
@@ -334,25 +404,34 @@ export function normalizeInstagramEvidence(
           c.analyzed_at ? "Analyzed" : "Normalized",
         );
       }
+
       for (const img of list(c.images)) addImage(img, post?.url);
     }
+
     for (const img of list(r.gallery)) addImage(img);
+
     // Only exact canonical post matches. Position in lead_photos is not provenance.
     for (const photo of list(photos)) {
       const p = record(photo),
         url = instagramPostUrl(p.source_url);
+
       if (url && posts.has(url)) addImage({ ...p, photo_id: p.id }, url);
     }
+
     const details = [
       ...list(summary.notable_details),
       ...compatibleCards.flatMap((c) => list(c.notable_details)),
     ]
       .map(text)
       .filter((s): s is string => Boolean(s));
+
     const postList = Array.from(posts.values());
+
     for (const p of postList)
       p.images.sort((a, b) => Number(b.saved) - Number(a.saved));
+
     if (!handle && !postList.length) return [];
+
     return [
       {
         handle,
@@ -388,16 +467,20 @@ export function normalizeInstagramEvidence(
       } satisfies InstagramEvidence,
     ];
   });
+
   // Arrays are another legacy envelope. Collapse repeated accounts as well as
   // repeated posts inside an account, without joining different handles.
   const accounts = new Map<string, InstagramEvidence>();
+
   for (const item of normalizedEntries) {
     const key = item.handle || item.posts[0]?.url;
     const existing = accounts.get(key);
+
     if (!existing) {
       accounts.set(key, item);
       continue;
     }
+
     for (const analysis of item.analyses)
       if (!existing.analyses.some((a) => a.text === analysis.text))
         existing.analyses.push(analysis);
@@ -407,29 +490,38 @@ export function normalizeInstagramEvidence(
     existing.profile.bio ||= item.profile.bio;
     existing.profile.followers ??= item.profile.followers;
     existing.profile.postsCount ??= item.profile.postsCount;
+
     if (existing.relationship !== item.relationship)
       existing.relationship = "unspecified";
+
     for (const post of item.posts) {
       const prior = existing.posts.find((p) => p.url === post.url);
+
       if (!prior) {
         existing.posts.push(post);
         continue;
       }
+
       for (const value of [post.summary, post.caption]) {
         if (value && value !== prior.summary && value !== prior.caption && !existing.analyses.some((a) => a.text === value)) {
           existing.analyses.push({ text: value, date: null, dateLabel: "Normalized" });
         }
       }
+
       prior.summary ||= post.summary;
       prior.caption ||= post.caption;
       prior.postedAt ||= post.postedAt;
+
       for (const image of post.images) {
         const duplicate = prior.images.find((i) => i.url === image.url);
+
         if (duplicate) duplicate.saved ||= image.saved;
         else prior.images.push(image);
       }
+
       prior.images.sort((a, b) => Number(b.saved) - Number(a.saved));
     }
+
     for (const capability of [
       "profile",
       "analysis",
@@ -438,6 +530,7 @@ export function normalizeInstagramEvidence(
     ] as const)
       existing.capabilities[capability] ||= item.capabilities[capability];
   }
+
   // Newest post leads the card; undated posts keep their saved order at the end.
   for (const account of Array.from(accounts.values()))
     account.posts.sort((a, b) =>
@@ -445,5 +538,6 @@ export function normalizeInstagramEvidence(
         ? Date.parse(b.postedAt) - Date.parse(a.postedAt)
         : Number(Boolean(b.postedAt)) - Number(Boolean(a.postedAt)),
     );
+
   return Array.from(accounts.values());
 }

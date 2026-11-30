@@ -44,6 +44,7 @@ const EMAIL_ZIP_LIMIT_OVERRIDES: Record<string, number> = {
 function normalizeTier(value: unknown): NormalizedTier {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
+
   if (
     normalized === "basic" ||
     normalized === "pro" ||
@@ -55,18 +56,22 @@ function normalizeTier(value: unknown): NormalizedTier {
   ) {
     return normalized;
   }
+
   return null;
 }
 
 function normalizeEmail(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
+
   return normalized.length > 0 ? normalized : null;
 }
 
 export function resolveZipLimitOverride(email: unknown): number | null {
   const normalized = normalizeEmail(email);
+
   if (!normalized) return null;
+
   return EMAIL_ZIP_LIMIT_OVERRIDES[normalized] ?? null;
 }
 
@@ -86,14 +91,21 @@ export function resolveZipLimitTier(opts: {
   // already holds the plan (e.g. tier=max) — such a user gets that plan's
   // cap. Only accounts without a paid plan fall back to the trial cap.
   const normalized = normalizeTier(opts.tier);
+
   if (normalized === "max") return "max";
+
   if (normalized === "pro") return "pro";
+
   if (normalized === "team") return "team";
+
   if (normalized === "admin") return "admin";
+
   if (normalized === "basic") return "basic";
+
   if (normalized === "trial") return "trial";
 
   if (isTrialingStatus(opts.subscriptionStatus)) return "trial";
+
   return "basic";
 }
 
@@ -111,7 +123,9 @@ export function resolveZipLimit(opts: {
   if (hasUnlimitedZipcodes(opts.unlimitedZipcodes)) return Infinity;
 
   const override = resolveZipLimitOverride(opts.email);
+
   if (override !== null) return override;
+
   return ZIP_LIMITS[resolveZipLimitTier(opts)];
 }
 
@@ -123,6 +137,7 @@ export function resolveZipLimitPolicy(opts: {
   unlimitedZipcodes?: unknown;
 }): { limit: number; basis: ZipLimitBasis; tier: ZipLimitTier } {
   const tier = resolveZipLimitTier(opts);
+
   return { limit: resolveZipLimit(opts), basis: ZIP_LIMIT_BASIS[tier], tier };
 }
 
@@ -150,11 +165,13 @@ export function checkZipCap(opts: {
 }): ZipCapCheck {
   const before = new Set<string>([...opts.priorTotalZips, ...opts.currentZips]);
   const after = new Set<string>(before);
+
   for (const zip of opts.requestedZips) after.add(zip);
   const totalZips = Array.from(after);
 
   const countedBefore =
     opts.basis === "current" ? new Set(opts.currentZips).size : before.size;
+
   const countedAfter =
     opts.basis === "current" ? new Set(opts.requestedZips).size : after.size;
 

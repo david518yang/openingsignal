@@ -44,16 +44,19 @@ export function FreshsalesConnectForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ready = Boolean(bundleUrl.trim() && apiKey.trim());
+
   return (
     <form
       className="space-y-4 text-sm"
       onSubmit={async (event) => {
         event.preventDefault();
+
         if (!ready || busy) return;
         setBusy(true);
         setError("");
         const failure = await onSubmit(bundleUrl, apiKey);
         setBusy(false);
+
         if (failure) setError(failure);
       }}
     >
@@ -120,6 +123,7 @@ function statusPill(
         Checking connection...
       </span>
     );
+
   return connected ? (
     <span
       role="status"
@@ -170,8 +174,10 @@ export function CrmIntegrationsView({
   onReload: () => void;
 }) {
   const [freshworksOpen, setFreshworksOpen] = useState(false);
+
   if (!status?.featureEnabled) {
     if (!error) return null;
+
     return (
       <div role="alert" className="space-y-2 py-6 text-sm text-red-700">
         <p>{error}</p>
@@ -201,6 +207,7 @@ export function CrmIntegrationsView({
           const locked = Boolean(status.activeCrm) && !enabled;
           const idle = loading || Boolean(busy) || locked;
           const manage = status.teamAvailable && status.canManage;
+
           return (
             <li
               key={provider}
@@ -281,7 +288,9 @@ export function CrmIntegrationsView({
               reconnect={status.providers.freshsales.requiresReconnect}
               onSubmit={async (bundleUrl, apiKey) => {
                 const failure = await onConnectFreshsales(bundleUrl, apiKey);
+
                 if (!failure) setFreshworksOpen(false);
+
                 return failure;
               }}
             />
@@ -330,6 +339,7 @@ export default function CrmIntegrations() {
   const [notice, setNotice] = useState("");
   const locked = useRef(false);
   const requestGeneration = useRef(0);
+
   const [callbackResults, setCallbackResults] = useState<
     Partial<Record<CrmProvider, string>>
   >({});
@@ -338,8 +348,10 @@ export default function CrmIntegrations() {
     const generation = ++requestGeneration.current;
     setLoading(true);
     setError("");
+
     try {
       const result = await fetchCrmStatus();
+
       if (generation === requestGeneration.current) setStatus(result);
     } catch (e) {
       if (generation === requestGeneration.current)
@@ -355,17 +367,22 @@ export default function CrmIntegrations() {
     const requests = requestGeneration;
     const url = new URL(window.location.href);
     const next: Partial<Record<CrmProvider, string>> = {};
+
     for (const provider of PROVIDERS) {
       const result = url.searchParams.get(provider);
+
       if (!result) continue;
       next[provider] = result;
       url.searchParams.delete(provider);
     }
+
     if (Object.keys(next).length) {
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
       setCallbackResults(next);
     }
+
     void reload();
+
     return () => {
       requests.current++;
     };
@@ -378,6 +395,7 @@ export default function CrmIntegrations() {
     setError("");
     setNotice("");
     setCallbackResults({});
+
     try {
       if (action === "connect") {
         const { authorizationUrl } = await connectCrm(provider);
@@ -407,6 +425,7 @@ export default function CrmIntegrations() {
     setError("");
     setNotice("");
     setCallbackResults({});
+
     try {
       const next = await connectFreshsales(bundleUrl, apiKey);
       setStatus(next);
@@ -415,6 +434,7 @@ export default function CrmIntegrations() {
           ? "Freshworks connected. It is now the active CRM for export."
           : "Freshworks connected.",
       );
+
       return null;
     } catch (e) {
       return toCrmRequestError(e).message;
@@ -430,6 +450,7 @@ export default function CrmIntegrations() {
     setEnabling(provider);
     setError("");
     setNotice("");
+
     try {
       const next = await setActiveCrm(enabled ? provider : "none");
       setStatus(next);
@@ -452,21 +473,27 @@ export default function CrmIntegrations() {
   const confirmed = PROVIDERS.filter((provider) => {
     if (callbackResults[provider] !== "connected") return false;
     const row = status?.providers[provider];
+
     return Boolean(row?.connected && !row.requiresReconnect);
   }).map((provider) => CRM_LABEL[provider]);
+
   const pending = PROVIDERS.filter((provider) => {
     if (callbackResults[provider] !== "connected") return false;
+
     return !confirmed.includes(CRM_LABEL[provider]);
   }).map((provider) => CRM_LABEL[provider]);
+
   const failed = PROVIDERS.filter(
     (provider) =>
       callbackResults[provider] && callbackResults[provider] !== "connected",
   ).map((provider) => CRM_LABEL[provider]);
+
   const callbackNotice = failed.length
     ? `${failed.join(" and ")} connection did not complete. Please try connecting again.`
     : !loading && !error && confirmed.length
       ? `${confirmed.join(" and ")} connection saved.`
       : "";
+
   const verificationError =
     !loading && status?.featureEnabled && pending.length
       ? `${pending.join(" and ")} returned successfully, but the connection could not be verified. Check the connection status before trying again.`

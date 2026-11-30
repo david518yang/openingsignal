@@ -62,8 +62,10 @@ function canonicalEvidenceSource(source: string): string {
   // `<base>:vN_overlay`, etc. The overlay carries the same shape as the base
   // source — we want it to render through the same evidence handler.
   const colonIdx = normalized.indexOf(":");
+
   if (colonIdx > 0) {
     const suffix = normalized.slice(colonIdx + 1);
+
     if (
       suffix.startsWith("user_overlay") ||
       suffix.startsWith("resolver_overlay") ||
@@ -73,21 +75,32 @@ function canonicalEvidenceSource(source: string): string {
       normalized = normalized.slice(0, colonIdx);
     }
   }
+
   if (normalized === "health_inspections") return "health_inspection";
+
   if (normalized === "building_permit") return "building_permits";
+
   if (normalized === "bakersfield_pdf" || normalized === "burbank_pdf") {
     return "business_license";
   }
+
   if (normalized === "ca_sos_filing") return "ca_sos";
+
   if (normalized === "google_maps_manual") return "google_maps";
+
   if (normalized === "instagram_manual") return "instagram";
+
   if (normalized.startsWith("matt_overlay_v13_")) return "web_presence";
+
   if (normalized === "social_media" || normalized === "website_contacts") {
     return "web_presence";
   }
+
   if (normalized === "web_search") return "web_research";
+
   // Deep-enrich overlay written beside thin web_research government hits.
   if (normalized === "web_research:enrich") return "web_research";
+
   // Jurisdiction-specific decision letters / gov PDFs share one card shape.
   if (
     normalized === "gov_record" ||
@@ -96,6 +109,7 @@ function canonicalEvidenceSource(source: string): string {
   ) {
     return "gov_decision_letter";
   }
+
   return normalized;
 }
 
@@ -140,11 +154,14 @@ function firstAbcLicenseStatus(licenses: unknown[]): string | null {
   for (const license of licenses) {
     if (!license || typeof license !== "object" || Array.isArray(license)) continue;
     const row = license as Record<string, unknown>;
+
     for (const key of ["status", "license_status"] as const) {
       const value = row[key];
+
       if (typeof value === "string" && value.trim()) return value.trim();
     }
   }
+
   return null;
 }
 
@@ -166,36 +183,46 @@ function isInternalProbePayload(payload: unknown): boolean {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     return false;
   }
+
   const record = payload as Record<string, unknown>;
   const method = typeof record._method === "string" ? record._method : "";
+
   if (method.startsWith("thin_web_enrich")) return true;
   // A bare keep/kill verdict with no researched fact attached is a decision
   // about the lead, not evidence for it.
   const classification = record.classification;
+
   const decision =
     classification && typeof classification === "object"
       ? (classification as Record<string, unknown>).decision
       : null;
+
   return decision === "kill" || decision === "keep";
 }
 
 /** Drop operator working labels from `note`, and the operator's own `internal_note`, before any card reads it. */
 function withCustomerNote(payload: unknown): unknown {
   const record = asRecord(payload);
+
   if (!record) return payload;
+
   if ("internal_note" in record) {
     const clean = { ...record };
     delete clean.internal_note;
+
     return withCustomerNote(clean);
   }
+
   if (typeof record.note !== "string") return payload;
   const { note, ...rest } = record;
   const kept = customerEvidenceNote(note);
+
   return kept ? { ...rest, note: kept } : rest;
 }
 
 function isHiddenEvidenceSource(source: string): boolean {
   if (HIDDEN_EVIDENCE_SOURCES.has(source)) return true;
+
   // Internal triage / audit noise — keep official filings customer-visible.
   if (
     source.startsWith("manual_triage") ||
@@ -206,6 +233,7 @@ function isHiddenEvidenceSource(source: string): boolean {
   ) {
     return true;
   }
+
   return false;
 }
 
@@ -221,6 +249,7 @@ function toStringValue(value: unknown): string | null {
 
 function detectWebsiteUrl(payload: Record<string, unknown>): string | null {
   const officialWebsite = payload.official_website;
+
   const officialWebsiteUrl =
     typeof officialWebsite === "object" && officialWebsite !== null
       ? toStringValue((officialWebsite as Record<string, unknown>).url)
@@ -236,7 +265,9 @@ function detectWebsiteUrl(payload: Record<string, unknown>): string | null {
 
   for (const candidate of candidates) {
     const trimmed = toStringValue(candidate);
+
     if (!trimmed) continue;
+
     if (trimmed) return trimmed;
   }
 
@@ -257,8 +288,10 @@ const HANDLE_PLATFORM_ALIASES: Record<string, SocialPlatform> = {
 // "@<shortcode>" handle.
 function toHandleFromUrl(platform: string, url: string): string | undefined {
   const socialPlatform = HANDLE_PLATFORM_ALIASES[platform.toLowerCase()];
+
   if (!socialPlatform) return undefined;
   const handle = extractSocialHandle(socialPlatform, url);
+
   return handle ? `@${handle}` : undefined;
 }
 
@@ -276,6 +309,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     Object.prototype.hasOwnProperty.call(payload, "delivery_apps");
 
   const socialMediaRaw = payload.social_media;
+
   const socialMediaIsCanonicalObject =
     socialMediaRaw &&
     typeof socialMediaRaw === "object" &&
@@ -287,11 +321,14 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
           .map(toStringValue)
           .filter((url): url is string => Boolean(url))
       : [];
+
   const directWebsiteUrls = [
     ...directUrlArray(payload.websites),
     ...directUrlArray(payload.website_urls),
   ];
+
   const directSocialMedia: Record<string, { url: string; handle?: string }> = {};
+
   for (const [platform, value] of [
     ["instagram", payload.instagram_urls],
     ["facebook", payload.facebook_urls],
@@ -300,6 +337,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     ["twitter", payload.twitter_urls ?? payload.x_urls],
   ] as const) {
     const firstUrl = directUrlArray(value)[0];
+
     if (!firstUrl) continue;
     const normalizedUrl = firstUrl.startsWith("http") ? firstUrl : `https://${firstUrl}`;
     directSocialMedia[platform] = {
@@ -313,6 +351,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     (directWebsiteUrls.length > 0 || Object.keys(directSocialMedia).length > 0)
   ) {
     const websiteUrl = directWebsiteUrls[0];
+
     return {
       ...payload,
       social_media: directSocialMedia,
@@ -327,6 +366,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
 
   if (hasCanonicalShape && socialMediaIsCanonicalObject) {
     const officialWebsiteUrl = detectWebsiteUrl(payload);
+
     if (
       officialWebsiteUrl &&
       !Object.prototype.hasOwnProperty.call(payload, "official_website")
@@ -345,23 +385,31 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
 
   if (hasCanonicalShape) {
     const socialMedia: Record<string, { url: string; handle?: string }> = {};
+
     if (Array.isArray(socialMediaRaw)) {
       for (const item of socialMediaRaw) {
         const rawUrl = toStringValue(item);
+
         if (!rawUrl) continue;
+
         const normalizedUrl = rawUrl.startsWith("http")
           ? rawUrl
           : `https://${rawUrl}`;
+
         let platform = "website";
+
         try {
           const host = new URL(normalizedUrl).hostname
             .replace(/^www\./, "")
             .toLowerCase();
+
           platform = host.split(".")[0] || "website";
+
           if (host === "x.com") platform = "x";
         } catch {
           // Keep the generic key; malformed URLs are filtered below.
         }
+
         socialMedia[platform] = {
           url: normalizedUrl,
           handle: toHandleFromUrl(platform, normalizedUrl),
@@ -370,6 +418,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     }
 
     const officialWebsiteUrl = detectWebsiteUrl(payload);
+
     if (Object.keys(socialMedia).length === 0 && !officialWebsiteUrl) {
       return payload;
     }
@@ -404,6 +453,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
         if (!entry || typeof entry !== "object") {
           return {};
         }
+
         return {
           url: (entry as { url?: unknown }).url,
           title: (entry as { title?: unknown }).title,
@@ -418,6 +468,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
   for (const source of verifiedSources) {
     const rawUrl = typeof source?.url === "string" ? source.url.trim() : "";
     const title = typeof source?.title === "string" ? source.title.toLowerCase() : "";
+
     const description =
       typeof source?.description === "string"
         ? source.description.toLowerCase()
@@ -433,10 +484,13 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
 
     const looksLike = (platform: string): boolean => {
       const platformLabel = platform.toLowerCase();
+
       if (title.includes(platformLabel) || description.includes(platformLabel)) {
         return true;
       }
+
       if (!normalizedUrl) return false;
+
       return normalizedUrl.toLowerCase().includes(`${platformLabel}.`);
     };
 
@@ -520,34 +574,46 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
 
 function toNumberOrNull(value: unknown): number | null {
   if (value === null || value === undefined) return null;
+
   if (typeof value === "number") return Number.isFinite(value) ? value : null;
+
   if (typeof value === "string") {
     const n = Number(value);
+
     return Number.isFinite(n) ? n : null;
   }
+
   return null;
 }
 
 function safeArray(value: unknown): any[] {
   if (Array.isArray(value)) return value;
+
   if (value === null || value === undefined) return [];
+
   if (typeof value === "string") {
     try {
       const parsed = JSON.parse(value);
+
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   }
+
   return [];
 }
 
 function parseJsonSafe(value: unknown) {
   if (value === null || value === undefined) return null;
+
   if (typeof value === "object") return value;
+
   if (typeof value !== "string") return null;
   const s = value.trim();
+
   if (!s) return null;
+
   try {
     return JSON.parse(s);
   } catch {
@@ -599,12 +665,16 @@ const INSTAGRAM_IMAGE_ARRAY_KEYS = [
 function normalizeHttpUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   if (!trimmed) return null;
+
   try {
     const parsed = new URL(trimmed);
+
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return null;
     }
+
     return trimmed;
   } catch {
     return null;
@@ -613,10 +683,13 @@ function normalizeHttpUrl(value: unknown): string | null {
 
 function isInstagramPostUrl(value: unknown): value is string {
   const url = normalizeHttpUrl(value);
+
   if (!url) return false;
+
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+
     return (
       host === "instagram.com" &&
       /^\/(?:p|reel|tv)\//i.test(parsed.pathname)
@@ -635,9 +708,12 @@ function isInstagramPhotoSource(source: unknown): boolean {
 
 function isLikelyExpiringInstagramMediaUrl(value: unknown): boolean {
   const url = normalizeHttpUrl(value);
+
   if (!url) return false;
+
   try {
     const host = new URL(url).hostname.toLowerCase();
+
     return (
       host.includes("cdninstagram") ||
       host.includes("fbcdn.net") ||
@@ -657,40 +733,52 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function asUnknownArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;
+
   if (value === null || value === undefined) return [];
+
   return [value];
 }
 
 function collectInstagramPostUrls(record: Record<string, unknown>): string[] {
   const urls = new Set<string>();
+
   for (const key of INSTAGRAM_DIRECT_POST_URL_KEYS) {
     const value = record[key];
+
     if (isInstagramPostUrl(value)) {
       urls.add(value.trim());
     }
   }
+
   return Array.from(urls);
 }
 
 function collectInstagramImageUrls(value: unknown, depth = 0): string[] {
   const record = asRecord(value);
+
   if (!record || depth > 2) return [];
 
   const urls = new Set<string>();
+
   for (const key of INSTAGRAM_IMAGE_URL_KEYS) {
     const url = normalizeHttpUrl(record[key]);
+
     if (url) urls.add(url);
   }
 
   for (const key of INSTAGRAM_IMAGE_ARRAY_KEYS) {
     const entry = record[key];
+
     if (!entry) continue;
+
     for (const item of asUnknownArray(entry)) {
       const itemUrl = normalizeHttpUrl(item);
+
       if (itemUrl) {
         urls.add(itemUrl);
         continue;
       }
+
       for (const nested of collectInstagramImageUrls(item, depth + 1)) {
         urls.add(nested);
       }
@@ -706,10 +794,13 @@ function appendInstagramCandidate(
   imageUrls: string[]
 ) {
   const existing = candidates.find((candidate) => candidate.postUrl === postUrl);
+
   if (existing) {
     existing.imageUrls = Array.from(new Set(existing.imageUrls.concat(imageUrls)));
+
     return;
   }
+
   candidates.push({ postUrl, imageUrls: Array.from(new Set(imageUrls)) });
 }
 
@@ -718,10 +809,12 @@ function collectInstagramCandidatesFromPayload(
   candidates: InstagramPhotoSourceCandidate[]
 ) {
   const record = asRecord(payload);
+
   if (!record) return;
 
   const postUrls = collectInstagramPostUrls(record);
   const imageUrls = collectInstagramImageUrls(record);
+
   for (const postUrl of postUrls) {
     appendInstagramCandidate(candidates, postUrl, imageUrls);
   }
@@ -731,6 +824,7 @@ function collectInstagramCandidatesFromPayload(
   }
 
   const coverage = asRecord(record.coverage);
+
   if (coverage) {
     for (const nested of asUnknownArray(coverage.source_posts)) {
       collectInstagramCandidatesFromPayload(nested, candidates);
@@ -738,6 +832,7 @@ function collectInstagramCandidatesFromPayload(
   }
 
   const summary = asRecord(record.summary);
+
   if (summary) {
     collectInstagramCandidatesFromPayload(summary.grand_opening_post, candidates);
   }
@@ -752,9 +847,11 @@ function collectInstagramPhotoSourceCandidates(
   source: unknown
 ): InstagramPhotoSourceCandidate[] {
   const record = asRecord(evidence);
+
   if (!record) return [];
 
   const normalizedSource = typeof source === "string" ? source.toLowerCase() : "";
+
   const evidenceKeys =
     normalizedSource.includes("instagram_community_feed")
       ? ["instagram_community_feed"]
@@ -763,6 +860,7 @@ function collectInstagramPhotoSourceCandidates(
         : ["instagram_community_feed", "instagram_analysis"];
 
   const candidates: InstagramPhotoSourceCandidate[] = [];
+
   for (const key of evidenceKeys) {
     for (const payload of asUnknownArray(record[key])) {
       collectInstagramCandidatesFromPayload(payload, candidates);
@@ -774,9 +872,12 @@ function collectInstagramPhotoSourceCandidates(
 
 function comparableUrl(value: unknown): string | null {
   const url = normalizeHttpUrl(value);
+
   if (!url) return null;
+
   try {
     const parsed = new URL(url);
+
     return `${parsed.hostname.toLowerCase()}${parsed.pathname.replace(/\/+$/, "")}`;
   } catch {
     return null;
@@ -792,6 +893,7 @@ function resolveInstagramPostUrlForPhoto(
   }
 
   const candidates = collectInstagramPhotoSourceCandidates(evidence, photo.source);
+
   if (!candidates.length) return null;
 
   const photoUrlKeys = [
@@ -804,11 +906,13 @@ function resolveInstagramPostUrlForPhoto(
       photoUrlKeys.includes(comparableUrl(imageUrl))
     )
   );
+
   if (matched) return matched.postUrl;
 
   const hasExpiringMediaUrl =
     Boolean(photo.source_url_expires_at) ||
     isLikelyExpiringInstagramMediaUrl(photo.source_url);
+
   if (hasExpiringMediaUrl && candidates.length === 1) {
     return candidates[0].postUrl;
   }
@@ -825,7 +929,9 @@ function enrichLeadPhotoSourceUrls(
   return photos.map((photo) => {
     if (!isInstagramPhotoSource(photo.source)) return photo;
     const postUrl = resolveInstagramPostUrlForPhoto(photo, evidence);
+
     if (!postUrl) return photo;
+
     return {
       ...photo,
       source_url: postUrl,
@@ -842,6 +948,7 @@ export async function loadLeadPhotos(
     supabaseServer,
     [restaurantId]
   );
+
   return photosByRestaurant.get(restaurantId) ?? [];
 }
 
@@ -850,6 +957,7 @@ async function loadLeadPhotosByRestaurantIds(
   restaurantIds: string[]
 ): Promise<Map<string, LeadPhotoRow[]>> {
   const photosByRestaurant = new Map<string, LeadPhotoRow[]>();
+
   if (restaurantIds.length === 0) return photosByRestaurant;
 
   const { data } = await supabaseServer
@@ -865,11 +973,13 @@ async function loadLeadPhotosByRestaurantIds(
 
   for (const row of (data as LeadPhotoRow[] | null) ?? []) {
     const restaurantId = String(row.restaurant_id ?? "");
+
     if (!restaurantId) continue;
     const existing = photosByRestaurant.get(restaurantId) ?? [];
     existing.push(row);
     photosByRestaurant.set(restaurantId, existing);
   }
+
   return photosByRestaurant;
 }
 
@@ -879,6 +989,7 @@ function sortEvidenceRowsByCollectedAtDesc(
   return [...rows].sort((a, b) => {
     const at = a.collected_at ? new Date(a.collected_at).getTime() : -Infinity;
     const bt = b.collected_at ? new Date(b.collected_at).getTime() : -Infinity;
+
     return bt - at;
   });
 }
@@ -924,32 +1035,42 @@ const EVIDENCE_PROVENANCE_KEYS = new Set([
 function normalizeEvidenceUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim().toLowerCase();
+
   if (!/^https?:\/\//.test(text)) return null;
   const withoutQuery = text.split("#")[0].split("?")[0].replace(/\/+$/, "");
   const bare = withoutQuery.replace(/^https?:\/\//, "").replace(/^www\./, "");
+
   return bare || null;
 }
 
 function evidenceUrlsOf(payload: unknown): string[] {
   const urls: string[] = [];
+
   const visit = (value: unknown) => {
     if (Array.isArray(value)) {
       for (const entry of value) visit(entry);
+
       return;
     }
+
     if (!value || typeof value !== "object") return;
     const record = value as Record<string, unknown>;
+
     for (const key of EVIDENCE_URL_KEYS) {
       const url = normalizeEvidenceUrl(record[key]);
+
       if (url && urls.indexOf(url) === -1) urls.push(url);
     }
+
     // Links usually live one level down (normalized.cards[], profile blocks),
     // so claiming must walk nested objects too, not just arrays.
     for (const child of Object.values(record)) {
       if (child && typeof child === "object") visit(child);
     }
   };
+
   visit(payload);
+
   return urls;
 }
 
@@ -957,12 +1078,17 @@ function evidenceUrlsOf(payload: unknown): string[] {
  *  and the bookkeeping of having fetched it. */
 function hasContentBeyondUrl(payload: unknown): boolean {
   if (Array.isArray(payload)) return payload.some(hasContentBeyondUrl);
+
   if (!payload || typeof payload !== "object") return Boolean(payload);
+
   return Object.entries(payload as Record<string, unknown>).some(
     ([key, value]) => {
       if (EVIDENCE_PROVENANCE_KEYS.has(key)) return false;
+
       if (value === null || value === undefined || value === "") return false;
+
       if (Array.isArray(value) && value.length === 0) return false;
+
       return true;
     }
   );
@@ -976,12 +1102,15 @@ function hasContentBeyondUrl(payload: unknown): boolean {
  */
 function dropDuplicateUrlOnlyCards(merged: Record<string, unknown>): void {
   const claimed = new Set<string>();
+
   for (const source of URL_CLAIM_PRIORITY) {
     if (!(source in merged)) continue;
     const payload = merged[source];
     const urls = evidenceUrlsOf(payload);
+
     if (urls.length === 0) continue;
     const everyUrlAlreadyClaimed = urls.every((url) => claimed.has(url));
+
     if (
       everyUrlAlreadyClaimed &&
       !URL_CLAIM_NEVER_DROP.has(source) &&
@@ -990,6 +1119,7 @@ function dropDuplicateUrlOnlyCards(merged: Record<string, unknown>): void {
       delete merged[source];
       continue;
     }
+
     urls.forEach((url) => claimed.add(url));
   }
 }
@@ -1004,19 +1134,25 @@ export function mergeEvidenceRows(
 
   for (const row of sortedRows) {
     const source = canonicalEvidenceSource(String(row.source ?? "").trim());
+
     if (!source) continue;
+
     if (isHiddenEvidenceSource(source)) continue;
 
     const rawPayload = parseJsonSafe(row.raw_data) ?? row.raw_data ?? null;
+
     // Backstop: never merge a soft-revoked evidence row (raw_data.revoked_at).
     if (isRevokedEvidencePayload(rawPayload)) continue;
+
     // A triage probe stored under a customer-facing source name is still a
     // triage probe. Judge the payload, not the label on it.
     if (isInternalProbePayload(rawPayload)) continue;
     const parsedRaw = unwrapEvidenceEnvelopes(withCustomerNote(rawPayload));
     const parsed = attachEvidenceRecord(parsedRaw, row);
+
     if (parsed === null) continue;
     const visible = dropPrivatePressPayload(parsed);
+
     if (visible == null) continue;
 
     const existing = grouped.get(source) ?? [];
@@ -1044,6 +1180,7 @@ export function mergeEvidenceRows(
         "_restored_at",
         "_date_fields_extracted_at",
       ], ["source_record_url", "source_url"]);
+
       return;
     }
 
@@ -1060,6 +1197,7 @@ export function mergeEvidenceRows(
         "agency",
         "opening_signal",
       ]);
+
       return;
     }
 
@@ -1068,6 +1206,7 @@ export function mergeEvidenceRows(
       // `raw_data.normalized.cards[]` at the expected level. Multi-row leads
       // still get the array form (legacy path handles both shapes).
       merged[source] = payloads.length === 1 ? payloads[0] : payloads;
+
       return;
     }
 
@@ -1077,11 +1216,13 @@ export function mergeEvidenceRows(
         source === "web_presence"
           ? normalizeWebPresencePayload(value)
           : value;
+
       return;
     }
 
     if (MULTI_EVIDENCE_SOURCES.has(source)) {
       merged[source] = payloads;
+
       return;
     }
 
@@ -1091,6 +1232,7 @@ export function mergeEvidenceRows(
   dropDuplicateUrlOnlyCards(merged);
 
   if (Object.keys(merged).length === 0) return null;
+
   return applyMapsWebsiteToWebPresence(merged);
 }
 
@@ -1100,6 +1242,7 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
 
   const rawStreet =
     (row.address ?? row.street_address ?? row.streetAddress ?? "") as string;
+
   const city = (row.city ?? "") as string;
   const state = (row.state ?? row.region ?? "") as string;
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
@@ -1108,16 +1251,20 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const fallbackEvidence = stripRevokedEvidence(
     parseJsonSafe(row.evidence) ?? row.evidence ?? null
   );
+
   const evidence =
     evidenceOverride === undefined ? fallbackEvidence : evidenceOverride;
+
   const emails = safeArray(row.emails);
   const phoneNumbers = normalizePhoneNumbers(row.phone_numbers);
+
   const people = collectNormalizedPersonContacts({
     people: row.people,
     emails: row.emails,
     phone_numbers: row.phone_numbers,
     evidence,
   });
+
   // Hide internal system/provenance tags. See src/lib/restaurant-tags.ts.
   const tags = filterPublicTags(row.tags);
   const lead_source = deriveLeadSource(row.tags);
@@ -1127,8 +1274,10 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     evidence && typeof evidence === "object" && "google_maps" in evidence
       ? (() => {
           const googleMaps = (evidence as Record<string, unknown>).google_maps;
+
           if (!hasVerifiedGoogleMapsPlace(googleMaps)) return null;
           const addressValue = (googleMaps as Record<string, unknown>).address;
+
           return hasStreetAddress(addressValue, city, state, zip)
             ? formatDisplayAddress(addressValue, city, state, zip)
             : null;
@@ -1138,15 +1287,18 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const openingEstimateJson = withoutInternalAnalysisKeys(
     parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null
   );
+
   const leadAnalysisJson = withoutInternalAnalysisKeys(
     parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null
   );
+
   const industryOpportunitiesJson = parseJsonSafe(row.industry_opportunities_json) ?? row.industry_opportunities_json ?? null;
   const legacyEstimate = deriveLegacyOpeningEstimate(row, openingEstimateJson);
 
   const abcLicenses = Array.isArray((evidence as any)?.abc_licenses)
     ? (evidence as any).abc_licenses
     : [];
+
   const buildingPermits = Array.isArray((evidence as any)?.building_permits)
     ? (evidence as any).building_permits
     : [];
@@ -1156,6 +1308,7 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
       .map((p: any) => {
         const d = p?.permit_issue_date ?? p?.issue_date ?? p?.date ?? null;
         const ts = d ? new Date(d).getTime() : NaN;
+
         return { p, ts };
       })
       .filter((x: any) => Number.isFinite(x.ts))
@@ -1276,6 +1429,7 @@ export async function hydrateRestaurantsByIds(options: {
         .filter((id) => id.length > 0)
     )
   ).slice(0, MAX_RESTAURANT_HYDRATE_IDS);
+
   if (ids.length === 0) return [];
 
   const isRetail = options.isRetail === true;
@@ -1289,6 +1443,7 @@ export async function hydrateRestaurantsByIds(options: {
       .select(RESTAURANT_DETAIL_SELECT)
       .in("id", ids)
       .eq("display_eligible", true);
+
     if (restaurantError) throw restaurantError;
     restaurants = ((restaurantRows ?? []) as unknown as Array<
       Record<string, unknown> & { id: string | number }
@@ -1299,25 +1454,31 @@ export async function hydrateRestaurantsByIds(options: {
       .select(RESTAURANT_DETAIL_SELECT)
       .in("id", ids)
       .eq("display_eligible", true);
+
     if (foodError) throw foodError;
+
     const food = ((foodRows ?? []) as unknown as Array<
       Record<string, unknown> & { id: string | number }
     >).map((row) => tagLeadSource(row, "food"));
+
     const foundFood = new Set(food.map((row) => String(row.id)));
     const missing = ids.filter((id) => !foundFood.has(id));
 
     let retail: typeof food = [];
+
     if (missing.length && retailClient) {
       const { data: retailRows, error: retailError } = await retailClient
         .from("retail_leads_prod")
         .select(RESTAURANT_DETAIL_SELECT)
         .in("id", missing)
         .eq("display_eligible", true);
+
       if (retailError) throw retailError;
       retail = ((retailRows ?? []) as unknown as Array<
         Record<string, unknown> & { id: string | number }
       >).map((row) => tagLeadSource(row, "retail"));
     }
+
     restaurants = [...food, ...retail];
   }
 
@@ -1326,9 +1487,11 @@ export async function hydrateRestaurantsByIds(options: {
   const foodIds = restaurants
     .filter((row) => row.lead_kind !== "retail")
     .map((row) => String(row.id));
+
   const retailIds = restaurants
     .filter((row) => row.lead_kind === "retail")
     .map((row) => String(row.id));
+
   const foundIds = restaurants.map((row) => String(row.id));
   const photoClient = retailClient ?? options.supabase;
 
@@ -1360,6 +1523,7 @@ export async function hydrateRestaurantsByIds(options: {
       foodEvidence.error
     );
   }
+
   if (retailEvidence.error) {
     console.warn(
       "[hydrateRestaurantsByIds] Failed to load retail_evidence",
@@ -1368,11 +1532,13 @@ export async function hydrateRestaurantsByIds(options: {
   }
 
   const evidenceByRestaurant = new Map<string, RestaurantEvidenceRow[]>();
+
   for (const row of [
     ...(((foodEvidence.data ?? []) as unknown as RestaurantEvidenceRow[])),
     ...(((retailEvidence.data ?? []) as unknown as RestaurantEvidenceRow[])),
   ]) {
     const restaurantId = String(row.restaurant_id ?? "");
+
     if (!restaurantId) continue;
     const existing = evidenceByRestaurant.get(restaurantId) ?? [];
     existing.push(row);
@@ -1380,6 +1546,7 @@ export async function hydrateRestaurantsByIds(options: {
   }
 
   const order = new Map(ids.map((id, index) => [id, index]));
+
   return restaurants
     .slice()
     .sort(
@@ -1389,9 +1556,11 @@ export async function hydrateRestaurantsByIds(options: {
     )
     .map((row) => {
       const restaurantId = String(row.id);
+
       const mergedEvidence = mergeEvidenceRows(
         evidenceByRestaurant.get(restaurantId) ?? []
       );
+
       const photoRows = enrichLeadPhotoSourceUrls(
         photosByRestaurant.get(restaurantId) ?? [],
         mergedEvidence
@@ -1400,6 +1569,7 @@ export async function hydrateRestaurantsByIds(options: {
           ? { ...photo, source_url: null }
           : photo
       );
+
       return {
         ...normalizeRestaurantRow(row, mergedEvidence ?? undefined),
         photos: photoRows,
@@ -1420,5 +1590,6 @@ export async function hydrateRestaurantById(options: {
     isRetail: options.isRetail,
     retailSupabase: options.retailSupabase,
   });
+
   return restaurant ?? null;
 }

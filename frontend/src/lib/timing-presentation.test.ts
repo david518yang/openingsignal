@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { timingPresentation } from "./timing-presentation";
 import type { Restaurant } from "./api";
+
 const now = new Date("2026-09-22T00:00:00Z");
 const base = {id:"fixture",restaurant_name:"Cafe",opening_estimate_json:{primary_basis:"permit-based",estimate_range_start:"2026-12",estimate_range_end:"2027-03"}} as Restaurant;
+
 test("model window conflicts are suppressed for JSON and precomputed API shapes", () => {
   for (const fields of [{}, {estimated_opening_start:"2026-12-01",estimated_opening_end:"2027-03-31",opening_estimate_method:"permit_based"}]) {
     const result=timingPresentation({...base,...fields,operational_status:"newly_operational"},now);
@@ -11,8 +13,10 @@ test("model window conflicts are suppressed for JSON and precomputed API shapes"
     assert.equal(result.start,null);
     assert.equal(result.end,null);
   }
+
   assert.equal(timingPresentation({...base,operational_status:"pre_open"},now).start,"2026-12-01");
 });
+
 test("source tokens never invent a building permit or borrow unrelated evidence", () => {
   assert.equal(timingPresentation(base,now).basis,"Permit / plan-review estimate");
   const r={...base,opening_estimate_json:{primary_basis:"routine-inspection"},evidence:{media_feed:{source_url:"https://example.com"}}} as Restaurant;
@@ -32,6 +36,7 @@ test("a model range crossing today is suppressed for an operating venue",()=>{
  const r={...base,operational_status:"newly_operational",opening_estimate_json:{primary_basis:"permit-based",estimate_range_start:"2026-08",estimate_range_end:"2026-12"}} as Restaurant;
  assert.equal(timingPresentation(r,now).conflictingFuture,true);
 });
+
 test("linked raw announcement and direct-source timing never become model dates",()=>{
  for (const primary_basis of ["web-announcement","grand-opening-announcement","direct-source"]) {
   const r={...base,operational_status:"newly_operational",opening_estimate_json:{primary_basis,estimate_range_start:"2026-12-05",estimate_range_end:"2026-12-05",source_url:"https://restaurant.example/opening"}} as unknown as Restaurant;
@@ -43,6 +48,7 @@ test("linked raw announcement and direct-source timing never become model dates"
   assert.equal(result.sourceUrl,"https://restaurant.example/opening");
  }
 });
+
 test("ambiguous review methods and unlinked announcements remain uncertain",()=>{
  for(const primary_basis of ["web-announcement","grand-opening-announcement","direct-source","review-based","press-coverage","web-research",""]){
   const r={...base,operational_status:"newly_operational",opening_estimate_method:"review_based",estimated_opening_start:"2026-12-05",opening_estimate_json:{primary_basis}} as Restaurant;
@@ -54,6 +60,7 @@ test("ambiguous review methods and unlinked announcements remain uncertain",()=>
   assert.equal(result.end,null);
  }
 });
+
 test("FM-FE-242: unverified timing has no window; verified timing keeps its window",()=>{
  // Dutch Bros Santa Ana shape: a range with no verified basis.
  const unverified={...base,operational_status:"pre_open",opening_estimate_json:{primary_basis:"web-research",estimate_range_start:"2027-09",estimate_range_end:"2027-11"}} as Restaurant;
@@ -61,6 +68,7 @@ test("FM-FE-242: unverified timing has no window; verified timing keeps its wind
  assert.equal(hidden.start,null);
  assert.equal(hidden.end,null);
  const linked={...unverified,opening_estimate_json:{primary_basis:"web-announcement",estimate_range_start:"2027-09",estimate_range_end:"2027-11",source_url:"https://example.com/opening"}} as unknown as Restaurant;
+
  for (const r of [linked,{...base,operational_status:"pre_open"} as Restaurant]) {
   const shown=timingPresentation(r,now);
   assert.ok(shown.start&&shown.end);

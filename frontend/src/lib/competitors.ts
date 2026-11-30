@@ -49,29 +49,38 @@ export const PROOF = {
 
 const US_LEAD =
   "One lead per restaurant. Every permit, filing, license and post about the same business and address is merged into it, with an opening stage and estimated window.";
+
 const US_COVERAGE = `${PROOF.states} states and ${PROOF.cities} cities. ${PROOF.leads} leads on the map, ${PROOF.preOpen} of them pre-open, and ${PROOF.newLast30Days} added in the last 30 days.`;
 const US_SOURCES = `${PROOF.sourceFeeds} source feeds: state and county business filings, city permit and planning portals, health plan checks, liquor license applications, economic development lists, local press, websites, Instagram and job posts. Each lead carries ${PROOF.recordsPerLead} records on average.`;
 const US_ACCURACY = `AI agents check each new record against the lead before it attaches, re-verify pre-opens that go quiet, and remove leads that turn out closed, established, non-food or refiled, with the evidence logged.`;
+
 const US_PRICE =
   "Flat monthly price. Pro is $50/month for 30 ZIP codes, Max is $199/month for 100. Every lead in your ZIPs is included.";
+
 const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot export.";
+
 const US_ANALYSIS =
   "AI research agents read every record, search the web and social posts, and write a brief on every lead: the concept, the operator's other locations, alcohol program, build size, what the space used to be, and which record drives the opening estimate.";
+
 const US_CONTACTS =
   "Owner names from filings, plus on-demand enrichment that finds the owner's direct phone (with line type) and email. 10 lookups on Pro, 30 on Max.";
+
 const COVERAGE_REASON = {
   title: `${PROOF.states} states, ${PROOF.sourceFeeds} source feeds`,
   detail: `We read state, county and city records, plus press and social posts, every day. That finds the coffee shops, bakeries and fast casual places that never file for a liquor license, and the ones a single record type misses.`,
 };
+
 const ACCURACY_REASON = {
   title: "Leads that are checked, not just collected",
   detail: `A filing is not a restaurant. Our agents test each record against the lead, re-check pre-opens against live sources, and remove the ones that are closed, already open for years, non-food or a refiling. Reps don't spend calls on them.`,
 };
+
 const AI_REASON = {
   title: "An AI research brief on every lead",
   detail:
     "Agents read the filings, press, website and Instagram for each lead and write what a rep needs: the concept, the operator's track record, alcohol program, build size and why we think it opens when we say. You start the first call knowing the story.",
 };
+
 const ENRICH_REASON = {
   title: "Owner phone and email on demand",
   detail:

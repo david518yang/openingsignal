@@ -9,6 +9,7 @@ function TeamCheckoutSuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
+
   const [statusMessage, setStatusMessage] = React.useState(
     "Confirming team subscription..."
   );
@@ -19,8 +20,10 @@ function TeamCheckoutSuccessContent() {
 
       try {
         const supabase = getSupabaseClient();
+
         if (!supabase) {
           router.push("/sign-in");
+
           return;
         }
 
@@ -30,11 +33,13 @@ function TeamCheckoutSuccessContent() {
 
         if (!session) {
           router.push("/sign-in");
+
           return;
         }
 
         if (!sessionId) {
           router.push("/pricing");
+
           return;
         }
 
@@ -65,10 +70,12 @@ function TeamCheckoutSuccessContent() {
               error: "team_confirmation_response_not_ok",
             });
             router.push("/pricing?error=checkout_failed");
+
             return;
           }
 
           const confirmData = await confirmRes.json();
+
           if (confirmData.confirmed) {
             trackEvent("Team Checkout Confirmed", {
               session_id: sessionId,
@@ -80,6 +87,7 @@ function TeamCheckoutSuccessContent() {
             } else {
               router.push("/onboarding/survey");
             }
+
             return;
           }
 

@@ -23,6 +23,7 @@ test("an Instagram evidence card cannot promote a search-only column without pro
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant({
     evidence: { instagram_analysis: { handle: "testcafe", profile_url: "https://instagram.com/testcafe/" } },
   })} />);
+
   assert.match(html, /@testcafe/);
   assert.match(html, /Unverified/);
   assert.doesNotMatch(html, /Not confirmed as|may belong to a different/i);
@@ -32,6 +33,7 @@ test("stored Instagram photos do not verify the search-only account gallery", ()
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant({
     photos: [{ id: "photo", public_url: "https://example.com/photo.jpg", source: "instagram" }],
   })} />);
+
   assert.match(html, /@testcafe/);
   assert.match(html, /Unverified/);
 });
@@ -40,6 +42,7 @@ test("official evidence keeps an account Official even with a search-only column
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant({
     evidence: { instagram_handle_search: { handle: "testcafe", match_strength: "own_website", resolver_verdict: true } },
   })} />);
+
   assert.match(html, /instagram\.com\/testcafe/);
   assert.match(html, />Official</);
   assert.doesNotMatch(html, /Unverified/);
@@ -49,6 +52,7 @@ test("an explicit verified column contract keeps the existing Official presentat
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant({
     instagram_handle_source: "manual_instagram_review",
   })} />);
+
   assert.match(html, />Official</);
   assert.doesNotMatch(html, /Unverified/);
 });

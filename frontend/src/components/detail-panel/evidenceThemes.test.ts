@@ -91,8 +91,10 @@ describe("evidence theme resolution", () => {
     // cosmetic tweak to a single entry.
     const identity = (type: string) => {
       const { accent, iconBg, iconColor } = getEvidenceTheme(type);
+
       return { accent, iconBg, iconColor };
     };
+
     assert.deepEqual(identity("abc_licenses"), identity("abc_license"));
     assert.deepEqual(identity("building_permits"), identity("building_permit"));
     assert.deepEqual(identity("bucket:business_entity"), identity("ca_sos"));

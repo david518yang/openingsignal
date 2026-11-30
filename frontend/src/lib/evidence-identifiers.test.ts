@@ -36,6 +36,7 @@ describe("evidenceRecordIdentifier", () => {
       primary_name: "SAN DIEGO BEVERAGE MANAGEMENT LLC",
       premise_address: "743 5TH AVE",
     };
+
     assert.equal(evidenceRecordIdentifier(record), "00674164");
     assert.equal(isGrantedLicenseRecord(record), false);
     assert.equal(isPendingApplicationRecord(record), true);
@@ -48,6 +49,7 @@ describe("evidenceRecordIdentifier", () => {
       legalname: "Jane Craft Food LLC",
       received_date: "2026-05-21T16:08:00.000",
     };
+
     assert.equal(evidenceRecordIdentifier(record), "NA-0240-26-113718");
     assert.equal(isGrantedLicenseRecord(record), false);
     assert.equal(isPendingApplicationRecord(record), true);
@@ -126,6 +128,7 @@ describe("unwrapRecordEnvelope", () => {
       jurisdiction: "new_york_state",
       opening_signal: "NYS SLA application received 2026-05-21",
     };
+
     const unwrapped = unwrapRecordEnvelope(payload) as Record<string, unknown>;
 
     // The record's fields are now where every card looks for them.
@@ -145,6 +148,7 @@ describe("unwrapRecordEnvelope", () => {
       status: "envelope",
       record: { status: "IntakeComplete" },
     }) as Record<string, unknown>;
+
     assert.equal(unwrapped.status, "IntakeComplete");
   });
 
@@ -165,6 +169,7 @@ describe("unwrapRecordEnvelope", () => {
       { record: { permit_number: "B-1" } },
       { record: { permit_number: "B-2" } },
     ]) as Array<Record<string, unknown>>;
+
     assert.deepEqual(
       unwrapped.map((row) => row.permit_number),
       ["B-1", "B-2"]
@@ -216,6 +221,7 @@ describe("unwrapEvidenceEnvelopes — every envelope found in prod", () => {
         platforms: ["toast", "wix"],
       },
     }) as Record<string, unknown>;
+
     assert.equal(flat.title, "Home | Fox Pizza");
     assert.deepEqual(flat.platforms, ["toast", "wix"]);
   });
@@ -229,6 +235,7 @@ describe("unwrapEvidenceEnvelopes — every envelope found in prod", () => {
         operational_status: "newly_operational",
       },
     };
+
     assert.deepEqual(unwrapEvidenceEnvelopes(payload), payload);
   });
 
@@ -246,6 +253,7 @@ describe("unwrapEvidenceEnvelopes — every envelope found in prod", () => {
       recon: { rating: 4.1 },
       website_scrape: { title: "Fox Pizza" },
     }) as Record<string, unknown>;
+
     assert.equal(flat.rating, 4.1);
     assert.equal(flat.title, "Fox Pizza");
   });

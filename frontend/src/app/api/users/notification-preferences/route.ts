@@ -39,6 +39,7 @@ function coerceCadences(input: unknown, isTrialing: boolean): CadenceMap {
     input && typeof input === "object"
       ? (input as Record<string, unknown>)
       : {};
+
   const defaults = isTrialing ? TRIAL_CADENCES : DEFAULT_CADENCES;
   const next = { ...defaults };
 
@@ -80,12 +81,14 @@ function deliveryLimits(isTrialing: boolean) {
 
 async function getAuthedProfile(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
+
   if (!authHeader) {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
 
   const token = authHeader.replace("Bearer ", "");
   const supabase = createServerClient(token);
+
   const {
     data: { user },
     error: authError,
@@ -114,14 +117,17 @@ async function getAuthedProfile(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   const result = await getAuthedProfile(req);
+
   if (result.error) return result.error;
 
   const isTrialing = isTrialingStatus(result.profile?.subscription_status);
+
   const savedPreferences =
     result.profile?.notification_preferences &&
     typeof result.profile.notification_preferences === "object"
       ? (result.profile.notification_preferences as Record<string, unknown>)
       : {};
+
   const cadences = coerceCadences(savedPreferences.cadences, isTrialing);
 
   return NextResponse.json({
@@ -136,6 +142,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const result = await getAuthedProfile(req);
+
   if (result.error) return result.error;
 
   const body = await req.json().catch(() => ({}));

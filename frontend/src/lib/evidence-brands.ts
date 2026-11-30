@@ -129,10 +129,13 @@ export function isSquareBrand(brand: EvidenceBrand | null): boolean {
 export function brandForUrl(url: string | null | undefined): EvidenceBrand | null {
   if (!url) return null;
   const host = hostnameOf(url);
+
   if (!host) return null;
   // Longest domain first so `publichealth.lacounty.gov` beats `lacounty.gov`.
   const matches = DOMAIN_BRANDS.filter(([domain]) => host.endsWith(domain) || host.includes(domain));
+
   if (matches.length === 0) return null;
+
   return matches.sort((a, b) => b[0].length - a[0].length)[0][1];
 }
 
@@ -257,6 +260,7 @@ const PORTAL_FIELDS = ["source_portal", "catalog_key", "portal", "source_tag", "
 
 function portalTokens(record: Record<string, unknown> | null | undefined): string[] {
   if (!record) return [];
+
   return PORTAL_FIELDS.map((field) => record[field])
     .filter((value): value is string => typeof value === "string" && value.trim() !== "")
     .map((value) => value.trim().toLowerCase().replace(/^(cpra|apra)_/, ""));
@@ -264,11 +268,13 @@ function portalTokens(record: Record<string, unknown> | null | undefined): strin
 
 function portalBrand(tokens: string[]): EvidenceBrand | null {
   let best: [string, EvidenceBrand] | null = null;
+
   for (const token of tokens) {
     for (const entry of PORTAL_BRANDS) {
       if (token.startsWith(entry[0]) && (!best || entry[0].length > best[0].length)) best = entry;
     }
   }
+
   return best ? best[1] : null;
 }
 
@@ -285,21 +291,32 @@ export function brandForSource(
 ): EvidenceBrand | null {
   const base = source ? source.split(":")[0].toLowerCase() : "";
   const fromPortal = portalBrand(portalTokens(record));
+
   if (fromPortal) return fromPortal;
+
   if (url && isInGovHost(url)) return brandForUrl(url) ?? STATE_ALCOHOL_BRANDS.IN;
+
   if (record && isIndianaAtcRecord(record, url)) return STATE_ALCOHOL_BRANDS.IN;
+
   if (base === "abc_licenses") {
     const state = evidenceState(record ?? {}) ?? leadState?.trim().toUpperCase() ?? null;
+
     return state ? STATE_ALCOHOL_BRANDS[state] ?? null : null;
   }
+
   const fromUrl = brandForUrl(url);
+
   if (fromUrl) return fromUrl;
+
   if (!base) return null;
   const fromSourceKey = portalBrand([base]);
+
   if (fromSourceKey) return fromSourceKey;
+
   const keys = Object.keys(SOURCE_BRANDS)
     .filter((key) => base === key || base.startsWith(key))
     .sort((a, b) => b.length - a.length);
+
   return keys.length > 0 ? SOURCE_BRANDS[keys[0]] : null;
 }
 
@@ -311,5 +328,6 @@ export function allAgencyIconPaths(): string[] {
     ...PORTAL_BRANDS.map(([, brand]) => brand),
     ...Object.values(STATE_ALCOHOL_BRANDS),
   ];
+
   return Array.from(new Set(brands.map((brand) => brand.iconSrc)));
 }

@@ -5,6 +5,7 @@ import {
   instagramPostUrl,
   instagramHandle,
 } from "./instagram-evidence";
+
 test("Instagram archive and system handles are absent from evidence presentation", () => {
   for (const handle of ["popular", "direct", "legal", "about", "tv"]) assert.equal(instagramHandle(handle), null);
 });
@@ -14,6 +15,7 @@ test("handle detection is not profile collection or analysis", () => {
     instagram_handle: "@Restaurant",
     provider_post_count: 208,
   });
+
   assert.equal(ig.handle, "restaurant");
   assert.deepEqual(ig.capabilities, {
     profile: false,
@@ -22,6 +24,7 @@ test("handle detection is not profile collection or analysis", () => {
     savedImages: false,
   });
 });
+
 test("profile-only resolver payload keeps bio and counts without claiming analysis", () => {
   const [ig] = normalizeInstagramEvidence({
     instagram_handle: "restaurant",
@@ -32,11 +35,13 @@ test("profile-only resolver payload keeps bio and counts without claiming analys
     },
     resolver_verdict: true,
   });
+
   assert.equal(ig.profile.bio, "Opening soon");
   assert.equal(ig.profile.followers, 28719);
   assert.equal(ig.capabilities.profile, true);
   assert.equal(ig.capabilities.analysis, false);
 });
+
 test("Ravine string summary and direct post link both survive; collected time is not posted time", () => {
   const [ig] = normalizeInstagramEvidence({
     handle: "theravineclub",
@@ -44,10 +49,12 @@ test("Ravine string summary and direct post link both survive; collected time is
     post_url: "https://www.instagram.com/reel/Db90BUsRZkX/",
     collected_at: "2026-09-09T00:00:00Z",
   });
+
   assert.equal(ig.posts[0].summary, ig.analyses[0].text);
   assert.equal(ig.posts[0].postedAt, null);
   assert.equal(ig.analyses[0].date, null);
 });
+
 test("normalized profile does not hide a newer raw observation or gallery", () => {
   const [ig] = normalizeInstagramEvidence({
     handle: "eat.mieve",
@@ -72,6 +79,7 @@ test("normalized profile does not hide a newer raw observation or gallery", () =
       ],
     },
   });
+
   assert.deepEqual(
     ig.analyses.map((a) => a.text),
     ["September opening", "Summer opening"],
@@ -81,6 +89,7 @@ test("normalized profile does not hide a newer raw observation or gallery", () =
   assert.equal(ig.posts[0].images.length, 0);
   assert.equal(ig.posts[1].images.length, 1);
 });
+
 test("deduplicates shortcode aliases and images; merges complementary fields", () => {
   const [ig] = normalizeInstagramEvidence({
     handle: "x",
@@ -102,12 +111,14 @@ test("deduplicates shortcode aliases and images; merges complementary fields", (
       ],
     },
   });
+
   assert.equal(ig.posts.length, 1);
   assert.equal(ig.posts[0].images.length, 1);
   assert.equal(ig.posts[0].caption, "Hello");
   assert.equal(ig.posts[0].summary, "Opening");
   assert.equal(ig.posts[0].postedAt, "2026-09-02");
 });
+
 test("pairs saved lead photos only to known source posts, never by position", () => {
   const [ig] = normalizeInstagramEvidence(
     {
@@ -128,16 +139,19 @@ test("pairs saved lead photos only to known source posts, never by position", ()
       },
     ],
   );
+
   assert.equal(ig.posts[0].images.length, 1);
   assert.equal(ig.posts[0].images[0].url, "https://example.com/right.jpg");
   assert.equal(ig.capabilities.savedImages, true);
 });
+
 test("unknown handle never creates an account link or operator attribution", () => {
   const [ig] = normalizeInstagramEvidence({
     handle: "unknown",
     source_type: "operator_account",
     post_url: "https://instagram.com/p/A/",
   });
+
   assert.equal(ig.handle, null);
   assert.equal(ig.profileUrl, null);
   assert.equal(ig.relationship, "unspecified");
@@ -157,6 +171,7 @@ test("hides WhatsNewsFV evidence and empty numeric Instagram profiles", () => {
     normalized: { cards: [{ kind: "ig_official", caption: "No opening information available." }] },
   }), []);
 });
+
 test("rejected identity does not render stale normalized cards", () => {
   assert.deepEqual(
     normalizeInstagramEvidence({
@@ -167,6 +182,7 @@ test("rejected identity does not render stale normalized cards", () => {
     [],
   );
 });
+
 test("malformed fields, unsafe URLs and placeholders are ignored", () => {
   assert.deepEqual(
     normalizeInstagramEvidence({
@@ -183,6 +199,7 @@ test("malformed fields, unsafe URLs and placeholders are ignored", () => {
   );
   assert.equal(instagramPostUrl("https://user:pass@instagram.com/p/A/"), null);
 });
+
 test("all saved posts remain available beyond the old five-card cap", () => {
   const [ig] = normalizeInstagramEvidence({
     handle: "x",
@@ -191,6 +208,7 @@ test("all saved posts remain available beyond the old five-card cap", () => {
       caption: `Post ${i}`,
     })),
   });
+
   assert.equal(ig.posts.length, 8);
 });
 
@@ -209,6 +227,7 @@ test("merges repeated array accounts without joining different handles", () => {
     },
     { handle: "two", post_url: "https://instagram.com/p/B/" },
   ]);
+
   assert.equal(rows.length, 2);
   assert.equal(rows[0].posts.length, 1);
   assert.equal(rows[0].posts[0].caption, "Full caption");
@@ -236,6 +255,7 @@ test("retains every legacy stored-image alias", () => {
         },
       ],
     });
+
     assert.equal(ig.posts[0].images.length, 2, prefix);
   }
 });
@@ -245,10 +265,12 @@ test("all normalized accounts survive a mixed batch and aliases merge across sto
     { kind: "ig_community", source: { handle: "news" }, post_url: "https://instagram.com/reel/AbC/", caption: "Opening in fall" },
     { kind: "ig_official", source: { handle: "restaurant" }, post_url: "https://instagram.com/p/XyZ/", caption: "Hiring now" },
   ];
+
   const result = normalizeInstagramEvidence([
     { raw_data: JSON.stringify({ normalized: { version: 2, cards } }) },
     { record: { source_handle: "news", post_url: "https://www.instagram.com/p/AbC/?igsh=abc", summary: "Operator confirmed" } },
   ]);
+
   assert.equal(result.length, 2);
   assert.deepEqual(result.map((item) => item.handle), ["news", "restaurant"]);
   assert.equal(result[0].posts.length, 1);
@@ -261,6 +283,7 @@ test("revoked or rejected envelopes cannot reappear through normalized cards", (
     {kind: "ig_official", source: {handle: "one"}},
     {kind: "ig_official", source: {handle: "two"}},
   ] };
+
   assert.deepEqual(normalizeInstagramEvidence({raw_data: {revoked_at: "2026-09-01", normalized}}), []);
   assert.deepEqual(normalizeInstagramEvidence({resolver_verdict: false, normalized}), []);
 });
@@ -270,6 +293,7 @@ test("different saved observations of the same post remain available", () => {
     {handle: "cafe", post_url: "https://instagram.com/p/Same/", caption: "Opening in May"},
     {handle: "cafe", post_url: "https://instagram.com/reel/Same/", caption: "Now opening in June"},
   ]);
+
   assert.equal(result[0].posts.length, 1);
   assert.ok(result[0].analyses.some((item) => item.text === "Now opening in June"));
 });

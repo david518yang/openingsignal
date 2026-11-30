@@ -30,13 +30,21 @@ export function resolveActiveCrm(
   },
 ): CrmProviderName | null {
   const requested = settings.active_provider;
+
   if (requested === "salesforce" && usable(connections.salesforce))
     return "salesforce";
+
   if (requested === "hubspot" && usable(connections.hubspot)) return "hubspot";
+
   if (settings.exists) return null;
+
   if (connections.salesforce?.status === "connected") return "salesforce";
+
   if (connections.hubspot?.status === "connected") return "hubspot";
+
   if (usable(connections.salesforce)) return "salesforce";
+
   if (usable(connections.hubspot)) return "hubspot";
+
   return null;
 }

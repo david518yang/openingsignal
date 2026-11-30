@@ -6,6 +6,7 @@ test("custom fields are created only when populated and missing", async () => {
   const calls: { path: string; init: RequestInit }[] = [];
   await ensureHubSpotContactFields(async (path, init) => {
     calls.push({ path, init });
+
     return Response.json(init.method === "GET" ? { results: [{ name: "openingsignal_emails", type: "string" }] } : {});
   }, [{ openingsignal_emails: "hello@example.com" }, { openingsignal_instagram_accounts: "https://www.instagram.com/cafe/" }]);
   assert.equal(calls.length, 2);
@@ -31,6 +32,7 @@ test("a concurrent property creation is read back and verified", async () => {
   let count = 0;
   await ensureHubSpotContactFields(async () => {
     count++;
+
     return count === 1 ? Response.json({ results: [] }) : count === 2 ? new Response(null, { status: 409 }) : Response.json({ type: "string" });
   }, [{ openingsignal_emails: "hello@example.com" }]);
   assert.equal(count, 3);

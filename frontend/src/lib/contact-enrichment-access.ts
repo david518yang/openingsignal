@@ -41,11 +41,14 @@ function textOrNull(value: unknown): string | null {
 
 export function readSavedPhones(value: unknown): SavedContactPhone[] {
   if (!Array.isArray(value)) return [];
+
   return value.flatMap((item) => {
     if (!item || typeof item !== "object") return [];
     const row = item as Record<string, unknown>;
     const number = textOrNull(row.number);
+
     if (!number) return [];
+
     return [{
       number,
       type: textOrNull(row.type),
@@ -59,6 +62,7 @@ export function readSavedPhones(value: unknown): SavedContactPhone[] {
 
 export function readSavedEmails(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
+
   return value.map(textOrNull).filter((email): email is string => Boolean(email));
 }
 
@@ -68,6 +72,7 @@ export function readSavedEmails(value: unknown): string[] {
  */
 export function savedContactLists(row: { phones?: unknown; emails?: unknown; sources?: unknown }) {
   const source = normalizeEnrichmentSources(row.sources).includes("searchbug") ? "searchbug" : "provider_lookup";
+
   return {
     phone_numbers: readSavedPhones(row.phones).map((phone) => ({ number: phone.number, source })),
     emails: readSavedEmails(row.emails).map((address) => ({ address, source })),
@@ -88,21 +93,26 @@ export function enrichmentNamesLikelyMatch(
 ): boolean {
   const candidate = normalizeEnrichmentName(candidateName);
   const input = normalizeEnrichmentName(inputName);
+
   if (!candidate || !input) return false;
+
   if (candidate === input) return true;
 
   const minOverlapLength = 6;
+
   if (candidate.length >= minOverlapLength && input.length >= minOverlapLength) {
     if (candidate.includes(input) || input.includes(candidate)) return true;
   }
 
   const candidateTokens = candidate.split(" ").filter(Boolean);
   const inputTokens = input.split(" ").filter(Boolean);
+
   if (candidateTokens.length >= 2 && inputTokens.length >= 2) {
     const candidateFirst = candidateTokens[0];
     const candidateLast = candidateTokens[candidateTokens.length - 1];
     const inputFirst = inputTokens[0];
     const inputLast = inputTokens[inputTokens.length - 1];
+
     return (
       candidateLast === inputLast &&
       (candidateFirst === inputFirst ||
@@ -116,6 +126,7 @@ export function enrichmentNamesLikelyMatch(
 
 export function normalizeEnrichmentSources(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
+
   return value
     .map((item) => String(item || "").trim())
     .filter(Boolean);

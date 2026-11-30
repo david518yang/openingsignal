@@ -23,15 +23,18 @@ export function RestaurantEmails({
     <ul className={className ?? "space-y-2"}>
       {emails.map((email, idx) => {
         const address = email.address?.trim();
+
         if (!address) return null;
 
         const personName = typeof email.person_name === "string" ? email.person_name : null;
         const source = typeof email.source === "string" ? email.source : null;
         const sourceTitle = typeof email.source_title === "string" ? email.source_title : null;
+
         const sourceUrl =
           typeof email.source_url === "string" && /^https?:\/\//i.test(email.source_url) && !isNoLinkUrl(email.source_url)
             ? email.source_url
             : null;
+
         const notes = typeof email.notes === "string" ? email.notes : null;
         const sourceLabel = sourceTitle || source;
 

@@ -72,22 +72,29 @@ const WARM_LEAD_NOTIFICATION_TOPIC = "marketing.warm_lead";
 
 function cleanEnv(value: string | undefined) {
   const trimmed = value?.trim();
+
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
 function firstEnv(...names: string[]) {
   for (const name of names) {
     const value = cleanEnv(process.env[name]);
+
     if (value) return value;
   }
+
   return null;
 }
 
 function booleanEnv(name: string, defaultValue: boolean) {
   const raw = cleanEnv(process.env[name]);
+
   if (!raw) return defaultValue;
+
   if (["1", "true", "yes", "on"].includes(raw.toLowerCase())) return true;
+
   if (["0", "false", "no", "off"].includes(raw.toLowerCase())) return false;
+
   return defaultValue;
 }
 
@@ -139,12 +146,15 @@ function formatCheckoutMessage(payload: CheckoutNotificationPayload) {
   ]
     .filter(Boolean)
     .join(" ");
+
   const planBits = [
     payload.tier,
     payload.billingCycle,
     payload.seatCount ? `${payload.seatCount} seats` : null,
   ].filter(Boolean);
+
   const amount = formatMoney(payload.amountTotal, payload.currency);
+
   const attribution = [
     payload.ref ? `ref=${payload.ref}` : null,
     payload.referralToken ? `referral=${payload.referralToken}` : null,
@@ -175,10 +185,13 @@ function formatWarmLeadMessage(payload: WarmLeadNotificationPayload) {
   ]
     .filter(Boolean)
     .join(" ");
+
   const metadata = payload.metadata ?? {};
+
   const zipcodes = Array.isArray(metadata.zipcodes)
     ? metadata.zipcodes.filter((zip): zip is string => typeof zip === "string")
     : [];
+
   const industries = Array.isArray(metadata.industry)
     ? metadata.industry.filter((entry): entry is string => typeof entry === "string")
     : [];
@@ -266,6 +279,7 @@ async function enqueueCheckoutNotifications(
   }
 
   const targets = getOutboxTargets();
+
   const rows = targets.map((target) => ({
     topic: CHECKOUT_NOTIFICATION_TOPIC,
     target: target.key,
@@ -283,6 +297,7 @@ async function enqueueCheckoutNotifications(
 
   try {
     const supabase = createServiceRoleClient();
+
     const { error } = await supabase
       .from("internal_notification_deliveries")
       .upsert(rows, { onConflict: "dedupe_key", ignoreDuplicates: true });
@@ -301,6 +316,7 @@ async function enqueueCheckoutNotifications(
     }));
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
+
     return targets.map((target) => ({
       target: target.label,
       status: "failed",
@@ -325,6 +341,7 @@ async function enqueueWarmLeadNotifications(
 
   const targets = getWarmLeadOutboxTargets();
   const eventKey = payload.eventId ?? `${payload.eventType}:${payload.email ?? "anonymous"}`;
+
   const rows = targets.map((target) => ({
     topic: WARM_LEAD_NOTIFICATION_TOPIC,
     target: target.key,
@@ -342,6 +359,7 @@ async function enqueueWarmLeadNotifications(
 
   try {
     const supabase = createServiceRoleClient();
+
     const { error } = await supabase
       .from("internal_notification_deliveries")
       .upsert(rows, { onConflict: "dedupe_key", ignoreDuplicates: true });
@@ -357,6 +375,7 @@ async function enqueueWarmLeadNotifications(
     return targets.map((target) => ({ target: target.label, status: "queued" }));
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
+
     return targets.map((target) => ({
       target: target.label,
       status: "failed",
@@ -381,6 +400,7 @@ async function sendTelegramMessage(
     message.length > TELEGRAM_MAX_TEXT_LENGTH
       ? `${message.slice(0, TELEGRAM_MAX_TEXT_LENGTH - 3)}...`
       : message;
+
   const response = await fetch(
     `https://api.telegram.org/bot${target.botToken}/sendMessage`,
     {
@@ -397,6 +417,7 @@ async function sendTelegramMessage(
 
   if (!response.ok) {
     const body = await response.text().catch(() => "");
+
     return {
       target: target.label,
       status: "failed",
@@ -428,6 +449,7 @@ async function sendSlackMessage(
 
   if (!response.ok) {
     const body = await response.text().catch(() => "");
+
     return {
       target: target.label,
       status: "failed",
@@ -459,6 +481,7 @@ export async function notifyCheckoutCompleted(
   }
 
   const targets = getTelegramTargets();
+
   const deliveries = await Promise.allSettled(
     targets.map((target) => sendTelegramMessage(target, message))
   );
@@ -467,6 +490,7 @@ export async function notifyCheckoutCompleted(
     if (result.status === "fulfilled") return result.value;
 
     const target = targets[index];
+
     return {
       target: target?.label ?? "unknown telegram target",
       status: "failed",
@@ -499,6 +523,7 @@ export async function notifyWarmLeadEvent(
 
   if (directWarmLeadTelegramNotificationsEnabled()) {
     const targets = getTelegramTargets();
+
     const deliveries = await Promise.allSettled(
       targets.map((target) => sendTelegramMessage(target, message))
     );
@@ -508,6 +533,7 @@ export async function notifyWarmLeadEvent(
         if (result.status === "fulfilled") return result.value;
 
         const target = targets[index];
+
         return {
           target: target?.label ?? "unknown telegram target",
           status: "failed" as const,
@@ -522,6 +548,7 @@ export async function notifyWarmLeadEvent(
 
   if (directWarmLeadSlackNotificationsEnabled()) {
     const targets = getSlackWebhookTargets();
+
     const deliveries = await Promise.allSettled(
       targets.map((target) => sendSlackMessage(target, message))
     );
@@ -531,6 +558,7 @@ export async function notifyWarmLeadEvent(
         if (result.status === "fulfilled") return result.value;
 
         const target = targets[index];
+
         return {
           target: target?.label ?? "unknown slack target",
           status: "failed" as const,

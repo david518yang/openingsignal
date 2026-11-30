@@ -52,6 +52,7 @@ test("strips Substack hits from mixed web-research results and keeps the rest", 
       { url: "https://twigm.nyc", title: "Twigm" },
     ],
   });
+
   assert.deepEqual(kept, {
     results: [{ url: "https://twigm.nyc", title: "Twigm" }],
   });
@@ -61,6 +62,7 @@ test("strips the publisher sentence from a brief and keeps the facts", () => {
   const stripped = stripPrivatePressAttribution(
     "Twigm is preparing to open on Orchard Street. NewOpeningsNYC reports a September debut. A permit is on file."
   );
+
   assert.match(stripped, /Twigm is preparing to open/);
   assert.match(stripped, /permit is on file/i);
   assert.equal(/newopeningsnyc/i.test(stripped), false);

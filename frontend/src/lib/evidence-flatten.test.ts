@@ -41,6 +41,7 @@ describe("flattenObjectArrayField", () => {
       "permits",
       PERMIT_META_KEYS
     ) as Array<Record<string, unknown>>;
+
     assert.equal(out.length, 1);
     assert.equal(out[0].source_portal, "sf_building_permits");
     assert.equal(out[0].source_url, SF_PERMIT_PAYLOAD.source_url);
@@ -62,6 +63,7 @@ describe("flattenObjectArrayField", () => {
       "permits",
       ["source_url"]
     ) as Array<Record<string, unknown>>;
+
     assert.equal(out[0].source_url, "https://portal.example/child");
   });
 
@@ -71,6 +73,7 @@ describe("flattenObjectArrayField", () => {
       "permits",
       ["source_portal", "source_url"]
     ) as Array<Record<string, unknown>>;
+
     assert.equal("source_portal" in out[0], false);
     assert.equal("source_url" in out[0], false);
   });
@@ -87,6 +90,7 @@ describe("flattenObjectArrayField", () => {
       "permits",
       ["source_portal"]
     );
+
     assert.deepEqual(out, ["oddball", { permit_number: "Z1" }]);
   });
 });

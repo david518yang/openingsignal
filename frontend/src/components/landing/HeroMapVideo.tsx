@@ -59,23 +59,29 @@ export function HeroMapVideo() {
 
   useEffect(() => {
     const video = videoRef.current;
+
     if (!video) return;
+
     if (window.matchMedia(REDUCED_MOTION_QUERY).matches) return;
 
     const variant = window.matchMedia(MOBILE_QUERY).matches
       ? "mobile"
       : "desktop";
+
     video.src = `/videos/hero-map-${variant}-${VIDEO_VERSION}.mp4`;
 
     let frame = 0;
+
     const tick = () => {
       setSlot(cardAt(video.currentTime));
       frame = video.paused ? 0 : window.requestAnimationFrame(tick);
     };
+
     const onPlay = () => {
       window.cancelAnimationFrame(frame);
       frame = window.requestAnimationFrame(tick);
     };
+
     video.addEventListener("play", onPlay);
 
     // Pause off screen so the decoder and the card loop stop.
@@ -86,6 +92,7 @@ export function HeroMapVideo() {
         video.pause();
       }
     });
+
     observer.observe(video);
 
     return () => {

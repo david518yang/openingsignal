@@ -6,11 +6,13 @@ import {
   profileUrlFromHandle,
   socialDisplayLabel,
 } from "@/lib/social-links";
+
 test("Instagram feature and popular archive paths never become an official account", () => {
   for (const handle of ["popular", "explore", "accounts", "p", "reel", "direct", "legal"]) {
     assert.equal(normalizeInstagramHandle(handle), undefined);
     assert.equal(profileUrlFromHandle("instagram", handle), undefined);
   }
+
   assert.equal(extractSocialHandle("instagram", "https://www.instagram.com/popular/japanese-pancakes-pasadena/"), undefined);
 });
 

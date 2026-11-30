@@ -13,6 +13,7 @@ const listed = {address:"castlerock@ramirezhg.com", notes:"website", source:"web
  source_url:"https://losdospotrillos.com/", source_type:"official_website", contact_type:"business",
  source_title:"Home - Los Dos Potrillos - Mexican Restaurant in CO", location_proof:"name_domain",
  attribution_sources:[{url:"https://losdospotrillos.com/", source:"web_presence", source_url:"https://losdospotrillos.com/"}]};
+
 const lead = (emails: unknown) => ({restaurant_name:"Los Dos Potrillos",address:"6015 Sky Pond Drive",city:"Loveland",emails});
 
 for (const metadata of [{is_outreach_contact:false}, {location_scope:"other_location"},
@@ -32,6 +33,7 @@ test("normalization retains verification, scope, role, notes and all explicit so
   location_scope:"brand_wide",is_outreach_contact:true,
   source_urls:["https://losdospotrillos.com/about"], source_record_url:"https://state.example/record/1",
   attribution_sources:[{source_url:"https://losdospotrillos.com/contact",label:"Contact page",role:"Business inquiries",notes:"Group inbox"}]};
+
  const [email]=normalizeEmails([row]);
  assert.equal(email.verification_status,"unverified");
  assert.equal(email.source_type,"official_website");
@@ -74,6 +76,7 @@ test("unflagged duplicate cannot revive a held email in either order",()=>{
 test("a separate verified business inbox survives an unrelated rejected person association",()=>{
  const verified={...listed,source_url:"https://losdospotrillos.com/contact",verification_status:"verified",is_outreach_contact:true};
  const rejected={...listed,person_name:"Unrelated Person",role:"Owner",verification_status:"rejected",source_url:"https://state.example/person/1"};
+
  for (const emails of [[verified,rejected],[rejected,verified]]) {
   const [contact]=attributeContacts(lead(emails));
   assert.equal(contact.value,listed.address);
@@ -87,6 +90,7 @@ test("a separate verified business inbox survives an unrelated rejected person a
 
 test("verified flags cannot override the same rejected business proof or same-page person proof",()=>{
  const verified={...listed,verification_status:"verified",is_outreach_contact:true};
+
  for (const rejected of [{...listed,verification_status:"rejected"},{...listed,person_name:"Person",verification_status:"rejected"}]) {
   assert.deepEqual(attributeContacts(lead([verified,rejected])),[]);
  }
@@ -107,6 +111,7 @@ test("held nested email is not usable while the named person remains",()=>{
 test("a copied person scalar cannot revive a held nested email",()=>{
  const value={restaurant_name:"Los Dos Potrillos",people:[{name:"Contact Name",role:"Business contact",
   email:listed.address,emails:[{...listed,is_outreach_contact:false}]}]};
+
  const [person]=collectNormalizedPersonContacts(value);
  assert.equal(person.email,null);
  assert.equal(person.emails?.length,0);

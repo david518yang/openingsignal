@@ -53,6 +53,7 @@ export function isMigrationSignupUtm(value: unknown): boolean {
 
 export function isMigrationSignupParam(value: unknown): boolean {
   const v = normalized(value);
+
   return v === "1" || v === "true" || v === "account" || v === "migration";
 }
 
@@ -95,6 +96,7 @@ export function resolveSignUpAccess(input: {
   }
 
   const stored = normalized(input.storedUnlock);
+
   if (
     stored === "team" ||
     stored === "demo" ||
@@ -112,6 +114,7 @@ export function captureSignUpTokensFromWindow(): SignUpTokens {
 
   const params = new URLSearchParams(window.location.search);
   const stored = readSignUpTokens();
+
   const tokens: SignUpTokens = {
     team: params.get("team") || stored.team || null,
     ref: params.get("ref") || stored.ref || null,
@@ -121,6 +124,7 @@ export function captureSignUpTokensFromWindow(): SignUpTokens {
   };
 
   rememberSignUpTokens(tokens);
+
   return tokens;
 }
 
@@ -132,12 +136,15 @@ export function captureSignUpUnlockFromWindow(): SignUpUnlockReason | null {
   if (typeof window === "undefined") return null;
 
   const routeUnlock = readSignupUnlockFromLocation();
+
   if (routeUnlock) {
     rememberSignUpUnlock(routeUnlock);
+
     return routeUnlock;
   }
 
   const tokens = captureSignUpTokensFromWindow();
+
   const reason = resolveSignUpAccess({
     team: tokens.team,
     utmSource: tokens.utmSource,
@@ -162,30 +169,36 @@ export function readReusableSignupUnlockFromClient(): SignUpUnlockReason | null 
   if (typeof window === "undefined") return null;
 
   const routeUnlock = readSignupUnlockFromLocation();
+
   if (routeUnlock) return routeUnlock;
 
   // Email links and OAuth can return in a new tab without sessionStorage.
   // Use the same shared cookie the server guard accepts.
   const cookieUnlock = readOAuthSignupUnlockCookie();
+
   if (cookieUnlock) return cookieUnlock;
 
   const stored = normalized(readSignUpUnlock());
+
   if (stored === "demo" || stored === "migration") {
     return stored;
   }
 
   const tokens = readSignUpTokens();
   const fromTokens = resolveSignUpAccess(tokens);
+
   if (fromTokens === "demo" || fromTokens === "migration") {
     return fromTokens;
   }
 
   try {
     const params = new URLSearchParams(window.location.search);
+
     const fromUrl = resolveSignUpAccess({
       utmSource: params.get("utm_source"),
       migrate: params.get("migrate"),
     });
+
     if (fromUrl === "demo" || fromUrl === "migration") {
       return fromUrl;
     }
@@ -195,9 +208,12 @@ export function readReusableSignupUnlockFromClient(): SignUpUnlockReason | null 
 
   try {
     const raw = localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
+
     if (!raw) return null;
     const attribution = JSON.parse(raw) as { utm_source?: unknown };
+
     if (isMigrationSignupUtm(attribution.utm_source)) return "migration";
+
     if (isDemoSignupUtm(attribution.utm_source)) return "demo";
   } catch {
     return null;
@@ -213,29 +229,39 @@ export function resolveSignupUnlockFromLocation(
 ): OAuthSignupUnlock | null {
   if (pathname.replace(/\/+$/, "") === "/migrate") return "migration";
   const params = new URLSearchParams(search);
+
   if (isAuthCallbackPath(pathname)) {
     const callbackUnlock = normalizeOAuthSignupUnlock(params.get("unlock"));
+
     if (callbackUnlock) return callbackUnlock;
   }
+
   if (isTeamInviteId(params.get("team"))) return null;
+
   if (isMigrationSignupUtm(params.get("utm_source")) || isMigrationSignupParam(params.get("migrate"))) {
     return "migration";
   }
+
   if (isDemoSignupUtm(params.get("utm_source"))) return "demo";
+
   return null;
 }
 
 function readSignupUnlockFromLocation(): OAuthSignupUnlock | null {
   if (typeof window === "undefined") return null;
+
   return resolveSignupUnlockFromLocation(window.location.pathname, window.location.search);
 }
 
 function readOAuthSignupUnlockCookie(): OAuthSignupUnlock | null {
   if (typeof document === "undefined") return null;
+
   try {
     const prefix = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=`;
+
     const value = document.cookie.split(";").map((part) => part.trim())
       .find((part) => part.startsWith(prefix))?.slice(prefix.length);
+
     return normalizeOAuthSignupUnlock(value);
   } catch {
     return null;
@@ -244,6 +270,7 @@ function readOAuthSignupUnlockCookie(): OAuthSignupUnlock | null {
 
 export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
   if (typeof window === "undefined") return;
+
   try {
     sessionStorage.setItem(SIGNUP_UNLOCK_STORAGE_KEY, reason);
   } catch {
@@ -257,9 +284,11 @@ export function rememberSignUpUnlock(reason: SignUpUnlockReason): void {
         typeof window !== "undefined" && window.location.protocol === "https:"
           ? "; Secure"
           : "";
+
       const domain = ["openingsignal.com", "www.openingsignal.com"].includes(window.location.hostname)
         ? "; Domain=openingsignal.com"
         : "";
+
       document.cookie = `${OAUTH_SIGNUP_UNLOCK_COOKIE}=${reason}; Path=/; Max-Age=3600; SameSite=Lax${secure}${domain}`;
     } catch {
       // Ignore cookie failures; query param + sessionStorage still apply.
@@ -277,6 +306,7 @@ export function readOAuthSignupUnlock(): OAuthSignupUnlock | null {
 
 export function readSignUpUnlock(): string | null {
   if (typeof window === "undefined") return null;
+
   try {
     return sessionStorage.getItem(SIGNUP_UNLOCK_STORAGE_KEY);
   } catch {
@@ -286,6 +316,7 @@ export function readSignUpUnlock(): string | null {
 
 export function rememberSignUpTokens(tokens: SignUpTokens): void {
   if (typeof window === "undefined") return;
+
   try {
     sessionStorage.setItem(SIGNUP_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
   } catch {
@@ -295,10 +326,13 @@ export function rememberSignUpTokens(tokens: SignUpTokens): void {
 
 export function readSignUpTokens(): SignUpTokens {
   if (typeof window === "undefined") return {};
+
   try {
     const raw = sessionStorage.getItem(SIGNUP_TOKENS_STORAGE_KEY);
+
     if (!raw) return {};
     const parsed = JSON.parse(raw) as SignUpTokens;
+
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};

@@ -116,11 +116,13 @@ function useLogoMarquee() {
   useEffect(() => {
     const container = containerRef.current;
     const track = trackRef.current;
+
     if (!container || !track) return;
 
     const reduceMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+
     if (reduceMotion || typeof track.animate !== "function") return;
 
     const animation = track.animate(
@@ -352,14 +354,18 @@ export default function LandingPage() {
     // If Supabase redirects back to "/" with a PKCE code, forward to our callback route.
     // This keeps the auth flow consistent and avoids getting stuck on the landing page.
     const params = new URLSearchParams(window.location.search);
+
     if (params.get("code") && window.location.pathname === "/") {
       router.replace(`/auth/callback?${params.toString()}`);
+
       return;
     }
 
     const supabase = getSupabaseClient();
+
     if (!supabase) {
       setSession(null);
+
       return;
     }
 
@@ -385,11 +391,13 @@ export default function LandingPage() {
 
       if (!headline || !findLabel || !line || !leadMaxPhraseWidth) {
         setLeadLineScale(1);
+
         return;
       }
 
       if (window.matchMedia("(min-width: 1024px)").matches) {
         setLeadLineScale(1);
+
         return;
       }
 
@@ -399,10 +407,12 @@ export default function LandingPage() {
       // offsetWidth is the untransformed layout width.
       const columnGap = parseFloat(getComputedStyle(line).columnGap) || 0;
       const availableWidth = headline.clientWidth - 8;
+
       // leadMaxPhraseWidth is the widest phrase in the rotation, so the scale
       // is solved once for the worst case and holds for every phrase.
       const requiredWidth =
         findLabel.offsetWidth + columnGap + leadMaxPhraseWidth;
+
       // Floor only guards against a bad measurement collapsing the headline;
       // it must stay below any scale a real phrase needs, or the widest phrase
       // clips regardless (the card is overflow-hidden).
@@ -510,6 +520,7 @@ export default function LandingPage() {
                             cta_text: "Book a Demo",
                             cta_location: "hero",
                           });
+
                           if (session?.user?.email) {
                             captureWarmLeadEvent({
                               eventType: "demo.intent",
@@ -553,6 +564,7 @@ export default function LandingPage() {
                       cta_text: "Book a Demo",
                       cta_location: "final",
                     });
+
                     if (session?.user?.email) {
                       captureWarmLeadEvent({
                         eventType: "demo.intent",

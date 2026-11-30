@@ -68,6 +68,7 @@ describe("parseSearchbugPeople", () => {
         sbPerson({ first: "Sadie", last: "Newman", addresses: [{ fullStreet: "3130 Wilshire Blvd Ste 600", city: "Santa Monica", state: "CA", zip: "90403" }] }),
       ])
     );
+
     assert.equal(parsed.length, 2);
     assert.equal(parsed[1].addresses[0].city, "santa monica");
     assert.equal(parsed[1].addresses[0].zip, "90403");
@@ -83,6 +84,7 @@ describe("assessPeopleSearchMatch", () => {
       ])),
       sosMemberLead
     );
+
     assert.equal(result.status, "verified");
     assert.ok(result.basis.includes("person_address_match"));
   });
@@ -94,6 +96,7 @@ describe("assessPeopleSearchMatch", () => {
       ])),
       sosMemberLead
     );
+
     assert.equal(result.status, "unverified_possible_match");
     assert.deepEqual(result.reasons, ["person_address_on_lead_not_matched"]);
   });
@@ -106,6 +109,7 @@ describe("assessPeopleSearchMatch", () => {
       ])),
       bakersfieldPermitLead
     );
+
     assert.equal(result.status, "verified");
     assert.equal(result.candidateIndex, 0);
     assert.ok(result.basis.includes("known_email_match"));
@@ -119,6 +123,7 @@ describe("assessPeopleSearchMatch", () => {
       ])),
       bakersfieldPermitLead
     );
+
     assert.equal(result.status, "unverified_possible_match");
     assert.ok(result.reasons.includes("ambiguous_multiple_candidates"));
   });
@@ -130,6 +135,7 @@ describe("assessPeopleSearchMatch", () => {
       ])),
       { ...bakersfieldPermitLead, knownEmails: [] }
     );
+
     assert.equal(result.status, "verified");
     assert.ok(result.basis.includes("no_person_address_on_lead"));
   });
@@ -141,6 +147,7 @@ describe("assessPeopleSearchMatch", () => {
       ])),
       { ...bakersfieldPermitLead, knownEmails: [] }
     );
+
     assert.equal(result.status, "unverified_possible_match");
     assert.deepEqual(result.reasons, ["candidate_not_in_lead_city_state"]);
   });
@@ -152,6 +159,7 @@ describe("assessPeopleSearchMatch", () => {
       ])),
       { ...bakersfieldPermitLead, knownEmails: [] }
     );
+
     assert.equal(result.status, "unverified_possible_match");
     assert.deepEqual(result.reasons, ["candidate_has_no_address"]);
   });
@@ -207,7 +215,9 @@ describe("deceased SearchBug candidates", () => {
         },
       },
     });
+
     assert.equal(candidates[0].deceased, true);
+
     const result = assessPeopleSearchMatch(candidates, {
       requestedName: "Ana Ruiz",
       personOnLead: true,
@@ -219,6 +229,7 @@ describe("deceased SearchBug candidates", () => {
       knownPhones: [],
       knownEmails: [],
     });
+
     assert.equal(result.status, "unverified_possible_match");
     assert.deepEqual(result.reasons, ["candidate_deceased"]);
     assert.equal(result.candidateIndex, null);

@@ -68,6 +68,7 @@ function isInSoCal(lat, lng) {
 function isValidCAZip(zip) {
   if (!zip) return true;
   const zipNum = parseInt(zip.toString().substring(0, 5));
+
   return zipNum >= 90000 && zipNum <= 96199;
 }
 
@@ -75,6 +76,7 @@ function isValidCAZip(zip) {
 function isLACountyZip(zip) {
   if (!zip) return false;
   const zipNum = parseInt(zip.toString().substring(0, 5));
+
   // LA County ZIPs: 90001-90899, 91001-91899, 93510-93599
   return (zipNum >= 90001 && zipNum <= 90899) ||
          (zipNum >= 91001 && zipNum <= 91899) ||
@@ -93,6 +95,7 @@ async function geocodeCensus(street, city, state, zip) {
 
   try {
     const response = await fetch(url, { timeout: 30000 });
+
     if (!response.ok) {
       return null;
     }
@@ -203,12 +206,14 @@ async function main() {
 
     if (error) {
       console.error("Error fetching restaurants:", error);
+
       return;
     }
 
     if (!data || data.length === 0) break;
     allMissing = allMissing.concat(data);
     page++;
+
     if (data.length < pageSize) break;
   }
 
@@ -216,6 +221,7 @@ async function main() {
 
   if (allMissing.length === 0) {
     console.log("No restaurants need geocoding!");
+
     return;
   }
 
@@ -299,12 +305,14 @@ async function main() {
 
   // Show addresses with warnings
   const withWarnings = validated.filter((v) => v.warnings && v.warnings.length > 0);
+
   if (withWarnings.length > 0) {
     console.log(`\n⚠️  Addresses with warnings: ${withWarnings.length}`);
     withWarnings.slice(0, 5).forEach((w, i) => {
       console.log(`   ${i + 1}. ${w.restaurant_name}: ${w.warnings.join(", ")}`);
     });
   }
+
   console.log("");
 
   // Show suspicious results
@@ -314,11 +322,14 @@ async function main() {
       console.log(`${i + 1}. ${s.restaurant.restaurant_name}`);
       console.log(`   Address: ${s.address}`);
       console.log(`   Issues: ${s.reason}`);
+
       if (s.validation.lat && s.validation.lng) {
         console.log(`   Coords: (${s.validation.lat.toFixed(4)}, ${s.validation.lng.toFixed(4)})`);
       }
+
       console.log("");
     });
+
     if (suspicious.length > 10) {
       console.log(`   ... and ${suspicious.length - 10} more\n`);
     }
@@ -332,6 +343,7 @@ async function main() {
       console.log(`   ${f.address}`);
       console.log("");
     });
+
     if (failed.length > 5) {
       console.log(`   ... and ${failed.length - 5} more\n`);
     }
@@ -367,6 +379,7 @@ async function main() {
     }
 
     console.log(`\n✅ Successfully updated: ${updated}`);
+
     if (errors > 0) {
       console.log(`❌ Errors: ${errors}`);
     }

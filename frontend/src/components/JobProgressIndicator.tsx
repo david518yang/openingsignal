@@ -18,14 +18,18 @@ export function JobProgressIndicator({ jobId, onDismiss }: JobProgressIndicatorP
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem("os_job_context");
+
       if (raw) {
         const ctx = JSON.parse(raw);
+
         if (ctx.jobId === jobId && ctx.status === "running") {
           setShowEntryMessage(true);
           // Auto-transition to normal display after 2s
           const timer = setTimeout(() => setShowEntryMessage(false), 2000);
+
           return () => clearTimeout(timer);
         }
+
         sessionStorage.removeItem("os_job_context");
       }
     } catch {}
@@ -42,6 +46,7 @@ export function JobProgressIndicator({ jobId, onDismiss }: JobProgressIndicatorP
   useEffect(() => {
     if (status === "completed") {
       const url = new URL(window.location.href);
+
       if (url.searchParams.has("jobId")) {
         url.searchParams.delete("jobId");
         window.history.replaceState({}, "", url.pathname + (url.search || ""));

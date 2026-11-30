@@ -13,11 +13,13 @@ export const runtime = "nodejs";
 
 const mixpanelServerToken =
   process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+
 const mixpanelServer = mixpanelServerToken
   ? Mixpanel.init(mixpanelServerToken)
   : null;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 // The fields of the /referrals page's Referral type; keeps Stripe ids out of the response.
 const REFERRAL_COLUMNS =
   "id, referred_email, referral_token, status, created_at, opened_at, account_created_at, trial_started_at, activated_at, referrer_rewarded_at, completed_at";
@@ -33,6 +35,7 @@ function normalizeTier(value: unknown): string {
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -50,6 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+
     const referredEmail =
       typeof body.referred_email === "string"
         ? body.referred_email.trim().toLowerCase()
@@ -68,6 +72,7 @@ export async function POST(req: NextRequest) {
     const normalizedStatus = normalizeStatus(profile?.subscription_status);
     const normalizedTier = normalizeTier(profile?.tier);
     const isAdmin = normalizedTier === "admin";
+
     const canSendReferral =
       isAdmin ||
       (normalizedStatus === "active" &&
@@ -111,6 +116,7 @@ export async function POST(req: NextRequest) {
     }
 
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
     const { count } = await serviceClient
       .from("referrals")
       .select("id", { count: "exact", head: true })
@@ -144,7 +150,9 @@ export async function POST(req: NextRequest) {
           { status: 409 }
         );
       }
+
       console.error("Error creating referral:", insertError);
+
       return NextResponse.json({ error: "Failed to create referral" }, { status: 500 });
     }
 
@@ -152,13 +160,16 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
+
     const demoUrl = buildReferralDemoUrl(referralToken);
     const openPixelUrl = `${origin}/api/referrals/track?t=${referralToken}`;
     const referrerEmail = (profile.email || user.email || "").toLowerCase();
 
     const resend = getResendClient();
+
     const fromAddress =
       process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>";
+
     if (!resend) {
       console.warn("Skipping referral email because RESEND_API_KEY is not set");
     } else {
@@ -200,6 +211,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Referral creation error:", error);
+
     return NextResponse.json({ error: "Failed to create referral" }, { status: 500 });
   }
 }
@@ -207,6 +219,7 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -233,6 +246,7 @@ export async function GET(req: NextRequest) {
 
     if (error) {
       console.error("Error fetching referrals:", error);
+
       return NextResponse.json({ error: "Failed to fetch referrals" }, { status: 500 });
     }
 
@@ -244,6 +258,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ referrals: normalized });
   } catch (error) {
     console.error("Referral list error:", error);
+
     return NextResponse.json({ error: "Failed to fetch referrals" }, { status: 500 });
   }
 }

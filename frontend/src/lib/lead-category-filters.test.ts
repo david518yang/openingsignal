@@ -56,6 +56,7 @@ describe("matchesCategoryFilters", () => {
       restaurant_type: "cafe",
       tags: ["cuisine:coffee"],
     };
+
     assert.equal(matchesCategoryFilters(cafe, ["cafe"], []), true);
     assert.equal(matchesCategoryFilters(cafe, ["qsr"], []), false);
     assert.equal(matchesCategoryFilters(cafe, ["fsr"], []), false);
@@ -75,10 +76,12 @@ describe("matchesCategoryFilters", () => {
       restaurant_type: "restaurant",
       lead_analysis_json: { establishment_type_label: "Full service restaurant" },
     };
+
     const fastCasual = {
       restaurant_type: "restaurant",
       lead_analysis_json: { establishment_type_label: "limited-service restaurant" },
     };
+
     const unlabeled = { restaurant_type: "restaurant", tags: [] };
     assert.equal(matchesCategoryFilters(sitDown, ["fsr"], []), true);
     assert.equal(matchesCategoryFilters(sitDown, ["restaurant"], []), true);
@@ -96,10 +99,12 @@ describe("matchesCategoryFilters", () => {
       restaurant_type: "bar",
       tags: ["concept:wine_bar"],
     };
+
     const club = {
       restaurant_type: "bar",
       lead_analysis_json: { establishment_type_label: "Nightclub" },
     };
+
     assert.equal(matchesCategoryFilters(wineBar, ["wine_bar"], []), true);
     assert.equal(matchesCategoryFilters(wineBar, ["bar"], []), false);
     assert.equal(matchesCategoryFilters(club, ["club"], []), true);
@@ -111,6 +116,7 @@ describe("matchesCategoryFilters", () => {
       restaurant_type: "restaurant",
       tags: ["cuisine:japanese"],
     };
+
     assert.equal(matchesCategoryFilters(lead, ["restaurant", "bar"], []), true);
     assert.equal(matchesCategoryFilters(lead, ["bar"], []), false);
     assert.equal(matchesCategoryFilters(lead, ["restaurant"], ["japanese", "mexican"]), true);
@@ -203,13 +209,16 @@ describe("classifyRestaurantService", () => {
 describe("applyCategoryFilters", () => {
   it("expands buckets for server queries", () => {
     const calls: Array<[string, string, string[]]> = [];
+
     const query = {
       in(column: string, values: string[]) {
         calls.push(["in", column, values]);
+
         return this;
       },
       overlaps(column: string, values: string[]) {
         calls.push(["overlaps", column, values]);
+
         return this;
       },
     };
@@ -247,10 +256,16 @@ describe("concept axis tags", () => {
   it("server-side overlap carries both stored dialects", () => {
     assert.deepEqual(cuisineStoredTagValues(["thai"]), ["cuisine:thai", "thai"]);
     const calls: Array<[string, string[]]> = [];
+
     const query = {
-      in(column: string, values: string[]) { calls.push([column, values]); return query; },
-      overlaps(column: string, values: string[]) { calls.push([column, values]); return query; },
+      in(column: string, values: string[]) { calls.push([column, values]);
+
+ return query; },
+      overlaps(column: string, values: string[]) { calls.push([column, values]);
+
+ return query; },
     };
+
     applyCategoryFilters(query, [], ["greek"]);
     assert.deepEqual(calls, [["tags", ["cuisine:greek", "greek"]]]);
   });
@@ -268,12 +283,14 @@ describe("operator pills", () => {
         operator_profile: { operator_scale: "national_chain", ownership_model: "franchisee", expansion_kind: "franchise_expansion", basis: "source_evidence" },
       },
     };
+
     const second = {
       lead_analysis_json: {
         scale_scope: "independent",
         operator_profile: { operator_scale: "second_location", ownership_model: "independent", expansion_kind: "brand_expansion", basis: "name_ordinal" },
       },
     };
+
     assert.equal(classifyOperator(franchise), "franchise");
     assert.equal(classifyOperator(second), "local_expansion");
     assert.equal(matchesCategoryFilters(second, [], [], ["local_expansion"]), true);
@@ -325,6 +342,7 @@ describe("filter contract: visible leads each reach a pill (nov20c C3)", () => {
     for (const type of ["bakery", "dessert", "ice_cream"]) {
       assert.equal(matchesCategoryFilters({ restaurant_type: type }, ["cafe"], []), true, type);
     }
+
     assert.equal(
       matchesCategoryFilters({ restaurant_type: null, lead_analysis_json: { establishment_type: "bakery" } }, ["cafe"], []),
       true

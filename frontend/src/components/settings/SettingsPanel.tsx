@@ -25,6 +25,7 @@ type ProfilePlan = {
 function normalizeTier(value: unknown): Tier {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
+
   if (
     normalized === "basic" ||
     normalized === "pro" ||
@@ -36,19 +37,23 @@ function normalizeTier(value: unknown): Tier {
   ) {
     return normalized;
   }
+
   return null;
 }
 
 function isActiveSubscriptionStatus(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const normalized = value.trim().toLowerCase();
+
   return ["active", "trialing", "past_due"].includes(normalized);
 }
 
 export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
   void onClose;
+
   const { user, isPaid, isLoaded, userTier, teamInfo, subscriptionStatus } =
     usePaidStatus();
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -57,12 +62,15 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
   const hasActiveSubscription = isActiveSubscriptionStatus(subscriptionStatus);
   const normalizedDirectTier = normalizeTier(directProfile?.tier);
   const hasDirectTeam = Boolean(directProfile?.team_id);
+
   const normalizedDirectStatus = (directProfile?.subscription_status ?? "")
     .trim()
     .toLowerCase();
+
   const hasDirectActiveSubscription = isActiveSubscriptionStatus(
     normalizedDirectStatus
   );
+
   const hasDirectPaidTier =
     normalizedDirectTier === "basic" ||
     normalizedDirectTier === "pro" ||
@@ -70,6 +78,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
     normalizedDirectTier === "trial" ||
     normalizedDirectTier === "team" ||
     normalizedDirectTier === "admin";
+
   const hasDisplayPaidAccess =
     isPaid ||
     normalizedDirectTier === "admin" ||
@@ -102,14 +111,17 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
     const loadDirectProfile = async () => {
       if (!user?.id) {
         setDirectProfile(null);
+
         return;
       }
 
       const supabase = getSupabaseClient();
+
       if (!supabase) return;
 
       try {
         setDirectProfile(null);
+
         const response = await supabase
           .from("profiles")
           .select("tier, team_id, subscription_status, subscription_cancel_at")
@@ -140,18 +152,22 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error. Please try again later.");
         setLoading(false);
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in to manage your subscription.");
         setLoading(false);
+
         return;
       }
 
@@ -168,10 +184,12 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
         const errorData = await response.json();
         setError(errorData.error || "Failed to open billing portal");
         setLoading(false);
+
         return;
       }
 
       const { url } = await response.json();
+
       if (url) {
         window.location.href = url;
       }

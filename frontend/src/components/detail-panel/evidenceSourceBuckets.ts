@@ -77,9 +77,11 @@ const OPERATOR_OVERLAY_RE =
 
 export function isNonDisplaySource(source: string): boolean {
   const base = baseSource(source);
+
   if (NON_DISPLAY_SOURCES.has(base) || OPERATOR_OVERLAY_RE.test(base)) {
     return true;
   }
+
   // What’s Opening is a real third-party row; hide it only on this
   // detail-panel path (EvidenceFeed + timeline). List cards do not use this.
   return isWhatsOpeningSourceValue(source);
@@ -127,9 +129,11 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
 
 export function bucketForSource(source: string): EvidenceBucket {
   const base = baseSource(source);
+
   for (const [bucket, pattern] of BUCKET_RULES) {
     if (pattern.test(base)) return bucket;
   }
+
   return "other";
 }
 
@@ -197,23 +201,29 @@ const PLATFORM_BY_HOST: ReadonlyArray<readonly [RegExp, EvidencePlatform]> = [
 /** Hostname of a URL, lowercased, `www.`/`m.` stripped. Empty when unparseable. */
 export function hostOfUrl(url: unknown): string {
   const raw = String(url ?? "").trim();
+
   if (!raw) return "";
   const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(raw);
   const authority = match ? match[1] : raw.split(/[/?#]/)[0];
   let host = authority.split("@").pop()!.split(":")[0].toLowerCase();
+
   while (host.startsWith("www.") || host.startsWith("m.")) {
     host = host.slice(host.indexOf(".") + 1);
   }
+
   return host;
 }
 
 /** The platform a URL points at, when we can name it. */
 export function platformForUrl(url: unknown): EvidencePlatform | null {
   const host = hostOfUrl(url);
+
   if (!host) return null;
+
   for (const [pattern, platform] of PLATFORM_BY_HOST) {
     if (pattern.test(host)) return platform;
   }
+
   return null;
 }
 
@@ -607,9 +617,11 @@ function dateEquivalentKey(stripped: string): string | null {
   if (stripped.endsWith("datetime") && stripped.length > "datetime".length) {
     return `${stripped.slice(0, -"datetime".length)}date`;
   }
+
   if (stripped.endsWith("time") && stripped.length > "time".length) {
     return `${stripped.slice(0, -"time".length)}date`;
   }
+
   return null;
 }
 
@@ -630,15 +642,20 @@ export function lowercaseFieldIndex(
   record: Record<string, unknown>
 ): Map<string, unknown> {
   const index = new Map<string, unknown>();
+
   for (const [key, value] of Object.entries(record)) {
     index.set(key.toLowerCase(), value);
   }
+
   for (const [key, value] of Object.entries(record)) {
     const stripped = strippedFieldKey(key);
+
     if (stripped && !index.has(stripped)) index.set(stripped, value);
     const dateKey = dateEquivalentKey(stripped);
+
     if (dateKey && !index.has(dateKey)) index.set(dateKey, value);
   }
+
   return index;
 }
 
@@ -649,6 +666,7 @@ export function aliasCandidates(
 ): unknown[] {
   const lower = key.toLowerCase();
   const stripped = strippedFieldKey(key);
+
   return stripped && stripped !== lower
     ? [index.get(lower), index.get(stripped)]
     : [index.get(lower)];
@@ -665,6 +683,7 @@ export function lookupAliasRaw(
       if (value !== null && value !== undefined && value !== "") return value;
     }
   }
+
   return null;
 }
 
@@ -723,14 +742,17 @@ function mergeObjectEnvelopes(
   payload: Record<string, unknown>
 ): Record<string, unknown> {
   let merged = payload;
+
   for (const key of BUCKET_OBJECT_ENVELOPE_KEYS) {
     const nested = merged[key];
+
     if (!isPlainRecord(nested)) continue;
     // The envelope key itself is dropped: it has been unwrapped, and leaving it
     // lets an alias resolve to the container object and render "[object Object]".
     const { [key]: _unwrapped, ...rest } = merged;
     merged = { ...rest, ...nested };
   }
+
   return merged;
 }
 
@@ -738,18 +760,23 @@ export function collectBucketRecords(payload: unknown): Record<string, unknown>[
   if (Array.isArray(payload)) {
     return payload.filter(isPlainRecord).slice(0, 3);
   }
+
   if (!isPlainRecord(payload)) return [];
   const merged = mergeObjectEnvelopes(payload);
+
   for (const key of BUCKET_ROW_KEYS) {
     const rows = merged[key];
+
     if (Array.isArray(rows) && rows.some(isPlainRecord)) {
       const { [key]: _rows, ...parent } = merged;
+
       return rows
         .filter(isPlainRecord)
         .slice(0, 3)
         .map((row) => ({ ...parent, ...row }));
     }
   }
+
   return [merged];
 }
 
@@ -795,22 +822,31 @@ export const BUCKET_LABEL: Record<EvidenceBucket, string> = {
  */
 export function departmentLabelForSource(source: string): string {
   const base = baseSource(source);
+
   if (base === "business_filings") return "Secretary of State filing";
+
   if (base === "tx_sales_tax") return "Sales Tax";
+
   if (base === "tx_tdlr_tabs") return "Accessibility Review";
+
   if (base === "tx_tabc_license" || base === "tx_tabc_pending") {
     return "Liquor License";
   }
+
   return BUCKET_LABEL[bucketForSource(source)];
 }
 
 function departmentSuffixForSource(source: string, bucket: EvidenceBucket): string {
   const base = baseSource(source);
+
   if (base === "tx_sales_tax") return "Sales Tax";
+
   if (base === "tx_tdlr_tabs") return "Accessibility Review";
+
   if (base === "tx_tabc_license" || base === "tx_tabc_pending") {
     return "Liquor License";
   }
+
   return BUCKET_DEPARTMENT_SUFFIX[bucket];
 }
 
@@ -847,6 +883,7 @@ const ACRONYMS: Record<string, string> = {
 
 function titleCaseToken(token: string): string {
   if (ACRONYMS[token]) return ACRONYMS[token];
+
   return token.charAt(0).toUpperCase() + token.slice(1);
 }
 
@@ -875,10 +912,12 @@ export function portalLabel(
   if (baseSource(source) === "business_filings" && record?.source_portal === "co_sos") {
     return "Colorado Secretary of State";
   }
+
   // A named platform IS the answer to "where does this record live". Deriving a
   // place name from the lane instead produced "Commercial Real Estate Leasing
   // Directory" over a link to yelp.com (David 2026-08-11, Dojo Sushi).
   const platform = platformForUrl(url);
+
   if (platform) return platform.label;
 
   const bucket = bucketForSource(source);
@@ -894,6 +933,7 @@ export function portalLabel(
       record?.article_url ??
       record?.source_url ??
       record?.url;
+
     const named = articleSourceLabel({
       url: articleUrl,
       publication: record?.publication,
@@ -904,10 +944,12 @@ export function portalLabel(
         (variant && !isInternalVariant(variant) ? variant : undefined),
       source: record?.source,
     });
+
     if (named) return named;
   }
 
   const explicit = explicitAgency(record);
+
   if (explicit) return withDepartment(explicit, bucket, source);
 
   // `media_feed:whatnow_nashville` — the variant IS the outlet name. But a
@@ -920,6 +962,7 @@ export function portalLabel(
 
   // Referred-url / generic web-article rows: name the page, not the ingest lane.
   const host = articleHostFromUrl(url);
+
   if (
     host &&
     (bucket === "press_media" ||
@@ -970,12 +1013,15 @@ function withDepartment(
   const suffix = source
     ? departmentSuffixForSource(source, bucket)
     : BUCKET_DEPARTMENT_SUFFIX[bucket];
+
   if (!place) return suffix;
   const lower = place.toLowerCase();
   // "Irvine Company Retail Directory" already names its kind; appending
   // "Leasing Directory" printed "Directory Leasing Directory".
   const lastWord = (value: string) => value.toLowerCase().split(/\s+/).pop();
+
   if (lastWord(place) === lastWord(suffix)) return place;
+
   if (
     lower.includes(suffix.toLowerCase()) ||
     suffix
@@ -985,19 +1031,24 @@ function withDepartment(
   ) {
     return place;
   }
+
   return `${place} ${suffix}`;
 }
 
 function explicitAgency(record?: Record<string, unknown> | null): string | null {
   if (!record) return null;
+
   for (const key of ["agency", "jurisdiction", "feed_source", "publication", "outlet", "source_portal"]) {
     const value = record[key];
+
     if (typeof value === "string" && value.trim() && value.trim().toLowerCase() !== "none") {
       if (isGenericArticleSourceLabel(value)) continue;
       const named = humanize(value.trim(), ACQUISITION_TOKENS);
+
       if (named) return named;
     }
   }
+
   return null;
 }
 
@@ -1017,14 +1068,20 @@ function explicitAgency(record?: Record<string, unknown> | null): string | null 
 export function coerceEvidenceDate(value: unknown): string | null {
   if (typeof value === "string") {
     const text = value.trim();
+
     if (!text) return null;
+
     if (!/^\d+$/.test(text)) return text;
+
     return coerceEvidenceDate(Number(text));
   }
+
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   const MS_1990 = 631152000000;
   const MS_2100 = 4102444800000;
+
   if (value >= MS_1990 && value <= MS_2100) return new Date(value).toISOString();
+
   return null;
 }
 

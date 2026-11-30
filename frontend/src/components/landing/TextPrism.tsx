@@ -70,6 +70,7 @@ export default function TextPrism({
 
   const measureFaces = useCallback(() => {
     const wrap = measureWrapRef.current;
+
     if (!wrap) return;
 
     // offsetWidth, not getBoundingClientRect: these nodes sit inside the
@@ -78,6 +79,7 @@ export default function TextPrism({
     // measurements, so the two feed each other and drift.
     const nextWidths = faces.map((_, index) => {
       const node = wrap.children[index] as HTMLElement | undefined;
+
       return node ? node.offsetWidth : 0;
     });
 
@@ -102,6 +104,7 @@ export default function TextPrism({
       setShouldAnimate(true);
       setPosition((prev) => prev + 1);
     }, INTERVAL_MS);
+
     return () => clearInterval(id);
   }, []);
 

@@ -21,6 +21,7 @@ export function getContactEnrichmentEligibility(
 ): ContactEnrichmentEligibility {
   if (isOrganizationContact(contact)) return { allowed: false, code: "CONTACT_ENRICHMENT_ORGANIZATION" };
   const decision = enrichDecisionForRole(contact);
+
   return decision.allowed
     ? { allowed: true }
     : { allowed: false, code: "CONTACT_ENRICHMENT_NON_OWNER_ROLE", roleClass: decision.roleClass };

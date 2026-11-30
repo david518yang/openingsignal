@@ -116,6 +116,7 @@ describe("collectPressArticles", () => {
       { url: "https://bizwest.com/a", article_title: "A" },
       { url: "https://timescall.com/b", title: "B" },
     ]);
+
     assert.equal(rows.length, 2);
   });
 });
@@ -145,6 +146,7 @@ describe("presentPressArticles", () => {
       },
       LEAD
     );
+
     assert.equal(rows.length, 1);
     assert.notEqual(rows[0].title, LEAD);
     assert.equal(rows[0].title, "bizwest.com");
@@ -162,6 +164,7 @@ describe("presentPressArticles", () => {
       },
       "Champagne’s Kitchen"
     );
+
     assert.equal(rows.length, 1);
     assert.equal(rows[0].title, "3 new Huntington Beach dining spots opening soon");
     assert.match(rows[0].summary ?? "", /Huntington Beach/);
@@ -184,6 +187,7 @@ describe("presentPressArticles", () => {
       },
       LEAD
     );
+
     assert.equal(rows.length, 1);
     assert.equal(rows[0].title, "Longmont teppan house set for Industrial Circle");
     assert.equal(rows[0].faviconSrc, "https://bizwest.com/favicon.ico");
@@ -199,6 +203,7 @@ describe("presentPressArticles", () => {
       },
       LEAD
     );
+
     assert.equal(rows[0].title, "Longmont teppan house coming to Industrial Circle");
     assert.match(rows[0].summary ?? "", /Old Chicago/);
   });

@@ -9,25 +9,32 @@ type Call = { table: string; method: string; args: unknown[] };
 function recordingClient(lead: Record<string, unknown>, calls: Call[]) {
   function chain(table: string): unknown {
     const result = { data: null, error: null };
+
     return new Proxy(() => undefined, {
       get(_target, prop) {
         if (prop === "then") {
           return (resolve: (value: unknown) => unknown) => resolve(result);
         }
+
         return (...args: unknown[]) => {
           calls.push({ table, method: String(prop), args });
+
           if (table === "profiles" && prop === "maybeSingle") {
             return Promise.resolve({ data: { tier: "pro", subscription_status: "active" }, error: null });
           }
+
           if (table === "restaurants_prod" && (prop === "single" || prop === "maybeSingle")) {
             return Promise.resolve({ data: lead, error: null });
           }
+
           if (prop === "maybeSingle" || prop === "single") return Promise.resolve(result);
+
           return chain(table);
         };
       },
     });
   }
+
   return {
     auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
     from: (table: string) => chain(table),
@@ -73,23 +80,29 @@ async function enrich(route: Route, t: { mock: { method: typeof import("node:tes
   t.mock.method(globalThis, "fetch", async (input: unknown) => {
     const url = new URL(String(input));
     urls.push(url);
+
     return route(url);
   });
   const client = recordingClient(lead, calls);
+
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => client) as never,
     createServiceRoleClient: (() => client) as never,
     getMonthlyEnrichmentCount: (async () => 0) as never,
   });
+
   const response = await handler(new NextRequest("http://localhost/api/pdl/enrich", {
     method: "POST",
     headers: { authorization: "Bearer test-token", "content-type": "application/json" },
     body: JSON.stringify({ restaurantId: "lead-1", personName: "Rene Megertechians" }),
   }));
+
   const usage = calls
     .filter((c) => c.table === "contact_enrichment_api_calls" && c.method === "insert")
     .flatMap((c) => c.args[0] as Array<Record<string, unknown>>);
+
   const stored = calls.find((c) => c.table === "contact_enrichment_results" && c.method === "upsert");
+
   return { response, body: await response.json(), usage, stored, urls };
 }
 
@@ -165,11 +178,14 @@ describe("POST /api/pdl/enrich SearchBug responses", () => {
 
   it("grades the SearchBug phone with Trestle Real Contact v1.1 and logs the call", async (t) => {
     process.env.TRESTLE_API_KEY = "test";
+
     const { body, usage, urls } = await enrich((url) => {
       if (url.host === "data.searchbug.com") return json({ rows: "1", people: { person: atLeadAddress } });
+
       if (url.pathname === "/3.0/phone_intel") {
         return json({ is_valid: true, activity_score: 100, line_type: "Mobile", carrier: "T-Mobile USA" });
       }
+
       // Real v1.1 answer shape for a SearchBug owner phone (2026-11-17).
       return json({
         "phone.is_valid": true,
@@ -195,9 +211,12 @@ describe("POST /api/pdl/enrich SearchBug responses", () => {
 
   it("logs a failed Trestle call instead of dropping it", async (t) => {
     process.env.TRESTLE_API_KEY = "test";
+
     const { body, usage } = await enrich((url) => {
       if (url.host === "data.searchbug.com") return json({ rows: "1", people: { person: atLeadAddress } });
+
       if (url.pathname === "/3.0/phone_intel") return json({ is_valid: true, activity_score: 100 });
+
       return new Response(JSON.stringify({ message: "Forbidden" }), { status: 403 });
     }, t as never);
 

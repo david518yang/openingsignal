@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+
 export { POST } from "./start/route";
 
 export async function GET(request: NextRequest) {
   try {
     void request;
+
     return NextResponse.json(
       {
         error:

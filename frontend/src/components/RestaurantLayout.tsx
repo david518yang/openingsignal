@@ -30,6 +30,7 @@ const RestaurantMap = dynamic(
     ),
   }
 );
+
 const RestaurantDetailPanel = dynamic(
   () =>
     import("./RestaurantDetailPanel").then(
@@ -40,6 +41,7 @@ const RestaurantDetailPanel = dynamic(
     loading: () => null,
   }
 );
+
 import { motion } from "framer-motion";
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
@@ -108,6 +110,7 @@ interface RestaurantLayoutProps {
 }
 
 const LEADS_PER_PAGE = 1000;
+
 // First paint asks for a small page; the rest of page 1 loads behind it.
 const FIRST_PAINT_LEADS = 50;
 const CARDS_PER_BATCH = 20;
@@ -132,7 +135,9 @@ function normalizeZipcodes(input: unknown): string[] {
 
   for (const value of raw) {
     const zip = String(value ?? "").trim();
+
     if (!/^\d{5}$/.test(zip)) continue;
+
     if (seen.has(zip)) continue;
     seen.add(zip);
     zips.push(zip);
@@ -161,8 +166,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // so the header is exact before rows 50-999 arrive.
   const [nonResidentialTotal, setNonResidentialTotal] = useState<number | null>(null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+
   const [selectedRestaurant, setSelectedRestaurant] =
     useState<Restaurant | null>(null);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [visibleCardCount, setVisibleCardCount] = useState(CARDS_PER_BATCH);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -176,6 +183,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const [showMap, setShowMap] = useState(true); // Show map by default
   const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [showDesktopFilters, setShowDesktopFilters] = useState(false);
+
   const [isMobileLeadSheetExpanded, setIsMobileLeadSheetExpanded] =
     useState(true);
 
@@ -205,11 +213,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     operator: [],
     retail_subcategory: [],
   });
+
   const [filterOptions, setFilterOptions] = useState<{
     zip_code_options: string[];
   }>({
     zip_code_options: [],
   });
+
   // Track if we've loaded initial zip options (don't overwrite with filtered results)
   const [hasLoadedInitialZipOptions, setHasLoadedInitialZipOptions] = useState(false);
 
@@ -219,6 +229,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   // Sort state - default to best leads for sales reps
   const [sortBy, setSortBy] = useState<string>("lead_priority");
+
   const sortOptions = [
     { value: "lead_priority", label: "Best leads" },
     { value: "added_this_week", label: "Filed this week" },
@@ -232,10 +243,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   const usesOfficialFilingSort =
     isOfficialFilingSort(sortBy);
+
   // "Filed this week" also asks the server for newest-filing-first rows, so
   // this week's filings arrive in the first pages with their filing dates.
   const serverSort =
     usesOfficialFilingSort || sortBy === "added_this_week" ? "recently_updated" : undefined;
+
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
   const queryClient = useQueryClient();
@@ -243,6 +256,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const listCacheKeyRef = useRef<readonly unknown[] | null>(null);
   const listCompleteRef = useRef(false);
   const lastReloadKeyRef = useRef(0);
+
   const retryLoad = useCallback(() => {
     loadedPinsScope.current = null;
     setReloadKey((key) => key + 1);
@@ -283,16 +297,20 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   // Recently Added Filter State
   const [showRecentlyAdded, setShowRecentlyAdded] = useState(false);
+
   const [recentlyAddedIds, setRecentlyAddedIds] = useState<Set<string>>(
     new Set()
   );
+
   const [mostRecentDate, setMostRecentDate] = useState<string | null>(null);
 
   // User menu (bottom-right)
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+
   const [isInitialZipcodesResolved, setIsInitialZipcodesResolved] =
     useState(false);
+
   // Store profile zip codes separately so they're always available in filter options
   const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
   // Lifetime set of unique ZIPs the user has ever added (profiles.total_zips)
@@ -304,9 +322,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   // Plan/tier info for zip code limits
   const { userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
+
   // Non-admins always get the default food feed.
   const leadVertical: string | undefined =
     isAdmin && showRetailLeads ? (showRestaurantLeads ? "all" : "retail") : undefined;
+
   const retailMode = leadVertical !== undefined;
   // Each lead type's pills apply only while that type is on (hidden pills never filter).
   const restaurantFiltersOn = !retailMode || showRestaurantLeads;
@@ -329,6 +349,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   const endLeadView = () => {
     const current = leadViewStartedAtRef.current;
+
     if (!current) return;
     trackEvent("Lead View Ended", {
       restaurant_id: current.id,
@@ -344,11 +365,14 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     source: "list" | "map" | "deep_link"
   ) => {
     const restaurantId = String(restaurant.id);
+
     if (leadViewStartedAtRef.current?.id === restaurantId) return;
+
     if (leadViewStartedAtRef.current?.id !== restaurantId) {
       endLeadView();
       leadViewStartedAtRef.current = { id: restaurantId, at: Date.now() };
     }
+
     const name = restaurantLabel(restaurant);
     setLeadTrackingContext({
       restaurant_id: restaurantId,
@@ -369,6 +393,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // Filter Applied — compare with previous quickFilters
   useEffect(() => {
     const prev = prevQuickFiltersRef.current;
+
     for (const key of Object.keys(quickFilters) as (keyof typeof quickFilters)[]) {
       if (quickFilters[key] !== prev[key]) {
         trackEvent("Filter Applied", {
@@ -377,6 +402,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         });
       }
     }
+
     prevQuickFiltersRef.current = quickFilters;
   }, [quickFilters]);
 
@@ -384,8 +410,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   useEffect(() => {
     if (sortByInitialRender.current) {
       sortByInitialRender.current = false;
+
       return;
     }
+
     trackEvent("Sort Changed", { sort_option: sortBy });
   }, [sortBy]);
 
@@ -394,9 +422,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       if (!user) return null;
 
       const meta = user.user_metadata ?? {};
+
       const identity = Array.isArray(user.identities)
         ? user.identities[0]
         : null;
+
       const identityData = identity?.identity_data ?? {};
 
       const candidates = [
@@ -411,16 +441,19 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       for (const c of candidates) {
         if (typeof c === "string" && c.trim().length > 0) return c.trim();
       }
+
       return null;
     };
 
     const syncUser = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) return;
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       const user = session?.user;
       setUserEmail(user?.email ?? null);
       setUserAvatarUrl(resolveAvatarUrl(user));
@@ -429,6 +462,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     syncUser();
 
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const {
@@ -466,22 +500,28 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       if (initialProfile) {
         applyProfile(initialProfile);
         setIsInitialZipcodesResolved(true);
+
         return;
       }
+
       try {
         const supabase = getSupabaseClient();
+
         if (!supabase) {
           setIsInitialZipcodesResolved(true);
+
           return;
         }
 
         const {
           data: { session },
         } = await supabase.auth.getSession();
+
         const userId = session?.user?.id;
 
         if (!userId) {
           setIsInitialZipcodesResolved(true);
+
           return;
         }
 
@@ -499,6 +539,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
             .select("zipcodes, unlimited_zipcodes")
             .eq("user_id", userId)
             .single();
+
           profile = fallback.data as typeof profile;
           profileError = fallback.error;
         }
@@ -509,6 +550,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
             profileError
           );
           setIsInitialZipcodesResolved(true);
+
           return;
         }
 
@@ -532,6 +574,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     const normalized = normalizeZipcodes(selectedFilters.zip_code);
     const serialized = JSON.stringify(normalized);
+
     if (serialized === lastSavedZipcodesRef.current) return;
 
     if (zipcodeSaveTimeoutRef.current) {
@@ -549,12 +592,15 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
       try {
         const supabase = getSupabaseClient();
+
         if (!supabase) return;
 
         const {
           data: { session },
         } = await supabase.auth.getSession();
+
         const accessToken = session?.access_token;
+
         if (!accessToken) return;
 
         const response = await fetch("/api/users/update-zipcodes", {
@@ -569,6 +615,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         if (!response.ok) {
           const message = await response.text();
           console.warn("[RestaurantMap] Failed to persist profile zipcodes:", message);
+
           return;
         }
 
@@ -581,6 +628,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         try {
           const payload = await response.json();
           const savedTotalZips = payload?.profile?.total_zips;
+
           if (Array.isArray(savedTotalZips)) {
             setTotalZips(normalizeZipcodes(savedTotalZips));
           }
@@ -634,6 +682,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   // Helper to check if any filters are active
   const hasActiveQuickFilters = Object.values(quickFilters).some(Boolean);
+
   const hasActiveFilters =
     selectedFilters.zip_code.length > 0 ||
     selectedFilters.concept_type.length > 0 ||
@@ -644,10 +693,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     retailMode ||
     excludeResidential ||
     hasActiveQuickFilters;
+
   const hasActiveSort = sortBy !== "lead_priority"; // Default sort doesn't count as "active"
 
   // Count active quick filters for badge
   const activeQuickFilterCount = Object.values(quickFilters).filter(Boolean).length;
+
   // A ZIP selection is one filter, however many ZIPs it holds.
   const activeFilterCount =
     (selectedFilters.zip_code.length > 0 ? 1 : 0) +
@@ -681,11 +732,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       setRecentlyAddedIds(new Set(snapshot.recentlyAddedIds));
       setMostRecentDate(snapshot.mostRecentDate);
       loadedPinsScope.current = pinsScope;
+
       // Set zip code filter options on initial load
       if (!hasLoadedInitialZipOptions) {
         const combinedZipCodes = Array.from(
           new Set([...snapshot.zipCodeOptions, ...profileZipCodes])
         ).sort();
+
         setFilterOptions({ zip_code_options: combinedZipCodes });
         setHasLoadedInitialZipOptions(true);
       }
@@ -696,6 +749,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       setError(null);
       setVisibleCardCount(CARDS_PER_BATCH);
       setIsLoadingMore(false);
+
       if (refreshPins) {
         if (cachedPins) {
           applyPins(cachedPins.data);
@@ -706,6 +760,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           setPins([]);
         }
       }
+
       if (cachedList) {
         // A scope seen in the last 10 minutes shows at once; no blank list.
         setRestaurants(cachedList.data.restaurants);
@@ -725,12 +780,15 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           setFilterOptions({ zip_code_options: profileZipCodes });
           setHasLoadedInitialZipOptions(true);
         }
+
         setLoading(false);
+
         return;
       }
 
       const needPins = refreshPins && !cachedPins?.fresh;
       const needList = !(cachedList?.fresh && cachedList.data.complete);
+
       if (!needPins && !needList) return;
 
       try {
@@ -751,6 +809,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               staleTime: 0,
               queryFn: async (): Promise<LeadPinsSnapshot> => {
                 const pinsData = await api.getRestaurantPins({ zip_code: zipFilters, vertical }, accessToken);
+
                 return {
                   pins: pinsData.pins,
                   recentlyAddedIds: pinsData.recently_added.restaurant_ids,
@@ -760,6 +819,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               },
             })
           : null;
+
         pinsRequest
           ?.then((snapshot) => {
             if (isCancelled) return;
@@ -768,6 +828,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           .catch((err) => {
             if (isCancelled) return;
             console.error("❌ Error fetching map pins:", err);
+
             // Cached pins are still on the map: a failed refresh stays quiet.
             if (cachedPins) return;
             // The list can still work without pins: say so, offer a retry.
@@ -790,6 +851,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           { page: 1, per_page: FIRST_PAINT_LEADS, zip_code: zipFilters, vertical, sort_by: serverSort },
           accessToken
         );
+
         const restRequest = api.getRestaurants(
           {
             offset: FIRST_PAINT_LEADS,
@@ -800,6 +862,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           },
           accessToken
         );
+
         // Handled below; this stops an unhandled rejection if page 1 fails.
         restRequest.catch(() => undefined);
         const fetchRest = () => restRequest;
@@ -807,12 +870,14 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         const cardsData = await firstRequest;
 
         if (isCancelled) return;
+
         const appendRest = (
           first: Restaurant[],
           rest: Restaurant[]
         ): Restaurant[] => {
           const seen = new Set(first.map((r) => String(r.id)));
           const added = rest.filter((r) => !seen.has(String(r.id)));
+
           return added.length ? [...first, ...added] : first;
         };
 
@@ -822,6 +887,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           let rows = cardsData.restaurants;
           let total = cardsData.total;
           let complete = true;
+
           if (cardsData.total > FIRST_PAINT_LEADS) {
             try {
               const rest = await fetchRest();
@@ -832,11 +898,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               complete = false;
             }
           }
+
           if (isCancelled) return;
           queryClient.setQueryData<LeadListSnapshot>(listKey, { restaurants: rows, total, complete });
           listCompleteRef.current = complete;
           setRestaurants(rows);
           setTotalRestaurants(total);
+
           return;
         }
 
@@ -872,10 +940,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           });
       } catch (err) {
         if (isCancelled) return;
+
         const errorMessage =
           err instanceof Error ? err.message : "Unknown error";
+
         console.error("❌ Error fetching restaurants:", err);
         console.error("Lead fetch failed:", errorMessage);
+
         // Cached rows are still on screen: keep them, do not raise the banner.
         if (cachedList) return;
         setError("We couldn't load your leads. Check your connection and try again.");
@@ -896,6 +967,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // time, so edits never make an old server copy look fresh.
   useEffect(() => {
     const key = listCacheKeyRef.current;
+
     if (!key || loading || isLoadingMore) return;
     queryClient.setQueryData<LeadListSnapshot>(
       key,
@@ -913,17 +985,21 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     const selectDeepLinkedRestaurant = async () => {
       try {
         const supabase = getSupabaseClient();
+
         const session = supabase
           ? (await supabase.auth.getSession()).data.session
           : null;
+
         const accessToken = session?.access_token;
 
         // vertical=all: food first, then retail_leads_prod. A retail link
         // opens even with the retail toggle off; the map draws the selected
         // lead's pin from the lead itself, not from the loaded pins.
         const hydrated = await api.getRestaurant(deepLinkId, accessToken, "all");
+
         // The user picked another lead while this loaded: leave it.
         if (detailPanelIdRef.current !== null) return;
+
         // A merged-away id resolves to its surviving lead server-side; select
         // the survivor (its id matches its pin and saved/pipeline state).
         const restaurant: Restaurant = {
@@ -942,8 +1018,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
             description: err.notice.reason_label ?? undefined,
             duration: 0,
           });
+
           return;
         }
+
         // Unknown id: just show the normal map.
         console.warn("[DeepLink] Restaurant not found:", deepLinkId, err);
       }
@@ -955,6 +1033,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   const handleLoadMore = async () => {
     if (loading || isLoadingMore || !hasMoreOnServer) return;
+
     if (selectedFilters.zip_code.length === 0) return;
 
     const generation = requestGeneration.current;
@@ -966,6 +1045,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       const accessToken = session?.access_token;
 
       const nextServerPage = Math.floor(restaurants.length / LEADS_PER_PAGE) + 1;
+
       const next = await api.getRestaurants(
         {
           page: nextServerPage,
@@ -981,14 +1061,17 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
       setRestaurants((prev) => {
         const map = new Map(prev.map((r) => [String(r.id), r]));
+
         for (const r of next.restaurants || []) {
           map.set(String(r.id), r);
         }
+
         return Array.from(map.values());
       });
       setTotalRestaurants(next.total || totalRestaurants);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Unknown error";
+
       if (generation === requestGeneration.current) {
         console.error("Load more failed:", errorMessage);
         toast.error({
@@ -1031,8 +1114,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     const id = String(restaurant.id);
     hydratedRestaurantsRef.current.delete(id);
     hydratedRestaurantsRef.current.set(id, restaurant);
+
     while (hydratedRestaurantsRef.current.size > 80) {
       const oldest = hydratedRestaurantsRef.current.keys().next().value;
+
       if (oldest === undefined) break;
       hydratedRestaurantsRef.current.delete(oldest);
     }
@@ -1074,33 +1159,41 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         ? mergeHydratedRestaurant(prev, hydrated)
         : prev
     );
+
     return merged;
   };
 
   const applyHydratedRestaurants = useCallback((hydrated: Restaurant[]) => {
     if (hydrated.length === 0) return;
+
     const byId = new Map(
       hydrated.map((restaurant) => [String(restaurant.id), restaurant])
     );
+
     for (const restaurant of hydrated) {
       rememberHydratedRestaurant(restaurant);
     }
+
     setRestaurants((prev) =>
       prev.map((row) => {
         const next = byId.get(String(row.id));
+
         return next ? mergeHydratedRestaurant(row, next) : row;
       })
     );
     setDetailPanelRestaurant((prev) => {
       if (!prev) return prev;
       const next = byId.get(String(prev.id));
+
       return next ? mergeHydratedRestaurant(prev, next) : prev;
     });
     setSelectedRestaurant((prev) => {
       if (!prev) return prev;
       const next = byId.get(String(prev.id));
+
       return next ? mergeHydratedRestaurant(prev, next) : prev;
     });
+
     if (detailPanelIdRef.current && byId.has(detailPanelIdRef.current)) {
       setIsDetailHydrating(false);
       setDetailHydrationError(null);
@@ -1110,22 +1203,28 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const hydrateDetailPanelRestaurant = async (restaurant: Restaurant) => {
     const id = String(restaurant.id);
     const cached = hydratedRestaurantsRef.current.get(id);
+
     if (cached && restaurantHasHydratedEvidence(cached)) {
       applyHydratedRestaurant(restaurant, cached);
       setIsDetailHydrating(false);
       setDetailHydrationError(null);
+
       return;
     }
 
     const pending = hydratePromiseByIdRef.current.get(id);
+
     if (pending) {
       await pending;
+
       if (detailPanelIdRef.current !== id) return;
       const ready = hydratedRestaurantsRef.current.get(id);
+
       if (ready && restaurantHasHydratedEvidence(ready)) {
         applyHydratedRestaurant(restaurant, ready);
         setIsDetailHydrating(false);
         setDetailHydrationError(null);
+
         return;
       }
     }
@@ -1137,15 +1236,19 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     try {
       const supabase = getSupabaseClient();
+
       const session = supabase
         ? (await supabase.auth.getSession()).data.session
         : null;
+
       const accessToken = session?.access_token;
+
       const hydrated = await api.getRestaurant(
         restaurant.id,
         accessToken,
         isRetailLead(restaurant) ? "retail" : undefined
       );
+
       if (detailHydrationRequestRef.current !== requestId) return;
 
       applyHydratedRestaurant(restaurant, hydrated);
@@ -1166,27 +1269,33 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     async (ids: string[]) => {
       const needed = ids.filter((id) => {
         const cached = hydratedRestaurantsRef.current.get(id);
+
         return (
           !hydrateInFlightRef.current.has(id) &&
           !restaurantHasHydratedEvidence(cached)
         );
       });
+
       if (needed.length === 0) return;
 
       const batch = needed.slice(0, MAX_RESTAURANT_HYDRATE_IDS);
       batch.forEach((id) => hydrateInFlightRef.current.add(id));
 
       let didFetch = false;
+
       const work = (async () => {
         const supabase = getSupabaseClient();
+
         const session = supabase
           ? (await supabase.auth.getSession()).data.session
           : null;
+
         const { restaurants: hydrated } = await api.hydrateRestaurants(
           batch,
           session?.access_token,
           leadVertical
         );
+
         didFetch = true;
         applyHydratedRestaurants(hydrated);
       })().catch((err) => {
@@ -1197,6 +1306,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
       try {
         await work;
+
         if (didFetch && needed.length > batch.length) {
           await prefetchRestaurantEvidence(needed.slice(MAX_RESTAURANT_HYDRATE_IDS));
         }
@@ -1213,10 +1323,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // Hover or focus on a card for 150 ms prefetches its detail through the
   // same deduped, cached path as the visible-card prefetch.
   const hoverPrefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const cancelHoverPrefetch = () => {
     if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current);
     hoverPrefetchTimerRef.current = null;
   };
+
   const hoverPrefetchProps = (id: string) => {
     const start = () => {
       cancelHoverPrefetch();
@@ -1225,41 +1337,53 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         void prefetchRestaurantEvidence([id]);
       }, 150);
     };
+
     return { onMouseEnter: start, onFocus: start, onMouseLeave: cancelHoverPrefetch, onBlur: cancelHoverPrefetch };
   };
+
   useEffect(() => cancelHoverPrefetch, []);
 
   const openDetailPanel = (restaurant: Restaurant) => {
     const id = String(restaurant.id);
     const cached = hydratedRestaurantsRef.current.get(id);
+
     const initial =
       cached && restaurantHasHydratedEvidence(cached)
         ? mergeHydratedRestaurant(restaurant, cached)
         : restaurant;
+
     detailPanelIdRef.current = id;
     setDetailPanelRestaurant(initial);
     setIsDetailPanelOpen(true);
     setDetailHydrationError(null);
+
     if (restaurantHasHydratedEvidence(initial)) {
       setIsDetailHydrating(false);
+
       return;
     }
 
     const pending = hydratePromiseByIdRef.current.get(id);
+
     if (pending) {
       setIsDetailHydrating(false);
       void (async () => {
         await pending;
+
         if (detailPanelIdRef.current !== id) return;
         const ready = hydratedRestaurantsRef.current.get(id);
+
         if (ready && restaurantHasHydratedEvidence(ready)) {
           applyHydratedRestaurant(restaurant, ready);
           setIsDetailHydrating(false);
           setDetailHydrationError(null);
+
           return;
         }
+
         await hydrateDetailPanelRestaurant(restaurant);
       })();
+
       return;
     }
 
@@ -1285,6 +1409,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     setTimeout(() => {
       if (!isMobile && virtualListRef.current?.scrollToId(String(restaurant.id))) return;
       const cardElement = cardRefs.current.get(String(restaurant.id));
+
       if (cardElement) {
         cardElement.scrollIntoView({
           behavior: "smooth",
@@ -1320,11 +1445,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   const handleToggleSaved = async (restaurant: Restaurant) => {
     const restaurantId = String(restaurant.id);
+
     if (savingRestaurantIds.has(restaurantId)) return;
 
     const currentlySaved = Boolean(restaurant.is_saved);
     const originalSavedAt = restaurant.saved_at ?? null;
     const nextSaved = !currentlySaved;
+
     const optimisticSavedAt = nextSaved
       ? originalSavedAt ?? new Date().toISOString()
       : null;
@@ -1332,6 +1459,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     setSavingRestaurantIds((prev) => {
       const next = new Set(prev);
       next.add(restaurantId);
+
       return next;
     });
 
@@ -1368,6 +1496,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       setSavingRestaurantIds((prev) => {
         const next = new Set(prev);
         next.delete(restaurantId);
+
         return next;
       });
     }
@@ -1384,12 +1513,14 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           : r
       )
     );
+
     // Also update the detail panel restaurant if it's the same one
     if (detailPanelRestaurant?.id === restaurant.id) {
       setDetailPanelRestaurant((prev) =>
         prev ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt } : null
       );
     }
+
     // Update selected restaurant if it's the same one
     if (selectedRestaurant?.id === restaurant.id) {
       setSelectedRestaurant((prev) =>
@@ -1427,11 +1558,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // Helper function to check if restaurant has a phone number
   const hasPhoneNumber = (restaurant: Restaurant): boolean => {
     if (Array.isArray(restaurant.phone_numbers) && restaurant.phone_numbers.length > 0) return true;
+
     if (Array.isArray(restaurant.people)) {
       for (const person of restaurant.people) {
         if (person?.phone_number) return true;
       }
     }
+
     return false;
   };
 
@@ -1452,13 +1585,16 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     if (isRestaurantNowOpen(restaurant)) return null;
 
     const openingDate = getRestaurantOpeningDateCandidate(restaurant);
+
     if (!openingDate) return null;
 
     try {
       const opening = new Date(openingDate);
+
       if (!Number.isFinite(opening.getTime())) return null;
       const now = new Date();
       const diffMs = opening.getTime() - now.getTime();
+
       return Math.ceil(diffMs / (24 * 60 * 60 * 1000));
     } catch {
       return null;
@@ -1478,6 +1614,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     // Opening date factor (sooner = higher score)
     // Max 1000 points, decreases by 5 points per day into the future
     const daysUntilOpen = getDaysUntilOpening(restaurant);
+
     if (daysUntilOpen !== null && daysUntilOpen > 0) {
       score += Math.max(0, 1000 - daysUntilOpen * 5);
     } else if (daysUntilOpen !== null && daysUntilOpen <= 0 && !isOpen) {
@@ -1501,12 +1638,17 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     if (isRestaurantNowOpen(restaurant)) return Infinity;
 
     const openingDate = getRestaurantOpeningDateCandidate(restaurant);
+
     if (!openingDate) return Infinity; // No date = sort to end
+
     try {
       const timestamp = new Date(openingDate).getTime();
+
       if (!Number.isFinite(timestamp)) return Infinity;
+
       // Past dates are not "soonest upcoming" and should sort to the end.
       if (timestamp < Date.now()) return Infinity;
+
       return timestamp;
     } catch {
       return Infinity;
@@ -1516,6 +1658,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // Helper to get created_at timestamp for sorting
   const getCreatedTimestamp = (restaurant: Restaurant): number => {
     if (!restaurant.created_at) return 0;
+
     try {
       return new Date(restaurant.created_at).getTime();
     } catch {
@@ -1525,6 +1668,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   const getUpdatedTimestamp = (restaurant: Restaurant): number => {
     if (!restaurant.updated_at) return 0;
+
     try {
       return new Date(restaurant.updated_at).getTime();
     } catch {
@@ -1545,17 +1689,20 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   // Typing stays responsive: the 1000-row filter runs on the deferred term.
   const deferredSearchTerm = useDeferredValue(searchTerm);
+
   // The helpers above are pure (imports only), so they are not deps.
   const filteredRestaurants = useMemo(() => restaurants.filter((restaurant) => {
     // Apply search filter
     if (deferredSearchTerm) {
       const searchLower = deferredSearchTerm.toLowerCase();
+
       const matchesSearch =
         restaurant.restaurant_name?.toLowerCase().includes(searchLower) ||
         restaurant.business_entity_name?.toLowerCase().includes(searchLower) ||
         restaurant.dba_name?.toLowerCase().includes(searchLower) ||
         restaurant.llc_name?.toLowerCase().includes(searchLower) ||
         restaurant.address?.toLowerCase().includes(searchLower);
+
       if (!matchesSearch) return false;
     }
 
@@ -1578,23 +1725,33 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
     // Apply quick filters - Primary
     if (sortBy === "opening_soonest" && isNowOpen(restaurant)) return false;
+
     // "Filed this week": latest official filing dated in the last 7 days.
     if (sortBy === "added_this_week" && !isFiledWithinDays(restaurant.latest_official_filing_date, 7)) return false;
+
     if (quickFilters.notOpenYet) {
       // Same pill as the list card: pre_open, opening_soon, emerging, unsure.
       if (!matchesNotOpenQuickFilter(restaurant)) {
         return false;
       }
     }
+
     if (quickFilters.openingThisWeek && !isOpeningWithinDays(restaurant, 7)) return false;
+
     if (quickFilters.openingThisMonth && !isOpeningWithinDays(restaurant, 30)) return false;
+
     if (quickFilters.openingSoon && !isOpeningWithinDays(restaurant, 60)) return false;
+
     if (quickFilters.hasContact && !contactQuality(restaurant).hasPhoneEmail) return false;
+
     if (quickFilters.strongSignal) {
       const signal = calculateSignalStrength(restaurant);
+
       if (signal.overall !== "ready") return false;
     }
+
     if (quickFilters.saved && !restaurant.is_saved) return false;
+
     if (quickFilters.nowOpen && !isNowOpen(restaurant)) return false;
 
     // Exclude residential leads only (mixed_use, industrial, etc. pass through; NULL passes through).
@@ -1631,6 +1788,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           {
             const aPri = typeof a.display_priority === "number" ? a.display_priority : null;
             const bPri = typeof b.display_priority === "number" ? b.display_priority : null;
+
             if (aPri !== null && bPri !== null) {
               comparison = aPri - bPri;
             } else if (aPri !== null) {
@@ -1641,10 +1799,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               comparison = getLeadPriorityScore(b) - getLeadPriorityScore(a);
             }
           }
+
           break;
         case "opening_soonest":
           const openingA = getOpeningTimestamp(a);
           const openingB = getOpeningTimestamp(b);
+
           if (!Number.isFinite(openingA) && !Number.isFinite(openingB)) {
             comparison = 0;
           } else if (!Number.isFinite(openingA)) {
@@ -1654,6 +1814,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           } else {
             comparison = openingA - openingB;
           }
+
           break;
         case "strongest_signal":
           comparison =
@@ -1685,11 +1846,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
       const originalA = originalOrder.get(String(a.id)) ?? Number.MAX_SAFE_INTEGER;
       const originalB = originalOrder.get(String(b.id)) ?? Number.MAX_SAFE_INTEGER;
+
       if (originalA !== originalB) return originalA - originalB;
 
       return String(a.id).localeCompare(String(b.id));
     });
   }, [restaurants, filteredRestaurants, sortBy, usesOfficialFilingSort]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // excludeResidential belongs here too: it is on by default and it removes
   // cards, so without it the header reported the unfiltered server total while
   // the list showed fewer.
@@ -1698,17 +1861,20 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     cuisineFilter.length > 0 ||
     selectedFilters.operator.length > 0 ||
     retailFilter.length > 0;
+
   const hasNonDefaultLeadFilters =
     searchTerm.trim().length > 0 ||
     showRecentlyAdded ||
     sortBy === "added_this_week" ||
     hasActiveQuickFilters ||
     hasCategoryFilters;
+
   const hasClientSideLeadFilters = hasNonDefaultLeadFilters || excludeResidential;
   // While rows 50-999 load, counting the loaded rows would show "48" before
   // the real number. The default view uses the server's count instead; any
   // other filter shows "Counting..." until the whole list is in.
   const listIsPartial = restaurants.length < totalRestaurants;
+
   const displayedLeadCount: number | null = !hasClientSideLeadFilters
     ? totalRestaurants
     : !listIsPartial
@@ -1716,6 +1882,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       : !hasNonDefaultLeadFilters && nonResidentialTotal !== null
         ? nonResidentialTotal
         : null;
+
   const leadCountText =
     displayedLeadCount === null ? "Counting..." : displayedLeadCount.toLocaleString();
 
@@ -1726,8 +1893,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     0,
     Math.min(visibleCardCount, sortedRestaurants.length)
   );
+
   const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
+
   const visibleRestaurantIds = visibleRestaurants.map((restaurant) =>
     String(restaurant.id)
   );
@@ -1745,9 +1914,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     },
     [isMobile, prefetchRestaurantEvidence]
   );
+
   // handleLoadMore changes every render; the list needs a stable callback.
   const handleLoadMoreRef = useRef(handleLoadMore);
   handleLoadMoreRef.current = handleLoadMore;
+
   const loadMoreFromDesktopList = useCallback(() => {
     void handleLoadMoreRef.current();
   }, []);
@@ -1767,6 +1938,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // list would drop every matching lead past the first page from the map.
   const pinsJudgedOnOwnCategory =
     hasCategoryFilters && zoningFilteredPins.every((pin) => Array.isArray(pin.category_keys));
+
   const categoryFilteredPins = pinsJudgedOnOwnCategory
     ? zoningFilteredPins.filter(
         (pin) =>
@@ -1787,11 +1959,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     showRecentlyAdded ||
     sortBy === "opening_soonest" ||
     sortBy === "added_this_week";
+
   const mapPins = hasActiveClientFilters
     ? (() => {
         const filteredIds = new Set(
           filteredRestaurants.map((r) => String(r.id))
         );
+
         return categoryFilteredPins.filter((p) => filteredIds.has(String(p.id)));
       })()
     : categoryFilteredPins;
@@ -1815,6 +1989,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
+
     if (!sentinel) return;
 
     const observer = new IntersectionObserver(
@@ -1827,6 +2002,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     );
 
     observer.observe(sentinel);
+
     return () => observer.disconnect();
   }, [hasMoreCards, loadMoreCards]);
 
@@ -2577,9 +2753,11 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                 const clearSupabaseAuthStorage = () => {
                   if (typeof window === "undefined") return;
                   const storages: Storage[] = [];
+
                   try {
                     storages.push(window.localStorage);
                   } catch {}
+
                   try {
                     storages.push(window.sessionStorage);
                   } catch {}
@@ -2588,10 +2766,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
                   for (const storage of storages) {
                     const keys: string[] = [];
+
                     for (let i = 0; i < storage.length; i++) {
                       const key = storage.key(i);
+
                       if (key) keys.push(key);
                     }
+
                     for (const key of keys) {
                       if (patterns.some((pattern) => pattern.test(key))) {
                         storage.removeItem(key);
@@ -2603,12 +2784,14 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                 try {
                   localStorage.removeItem("os_ref");
                   const supabase = getSupabaseClient();
+
                   if (supabase) {
                     await supabase.auth.signOut({ scope: "local" });
                   }
                 } catch {
                   try {
                     const supabase = getSupabaseClient();
+
                     if (supabase) {
                       await supabase.auth.signOut();
                     }

@@ -64,6 +64,7 @@ export function UserMenu({
         {email ? <DropdownMenuSeparator /> : null}
         {items.map((item) => {
           const Icon = item.icon
+
           return (
             <DropdownMenuItem key={item.label} onSelect={() => void item.onSelect()}>
               {Icon ? <Icon className="h-4 w-4" /> : null}

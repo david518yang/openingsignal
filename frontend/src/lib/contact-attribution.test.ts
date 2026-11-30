@@ -14,20 +14,25 @@ test("retains legacy email values, names and source labels", () => {
       },
     ],
   });
+
   assert.equal(rows.length, 2);
   assert.deepEqual(rows[1].names, ["Jane Doe"]);
   assert.equal(rows[1].sources[0].label, "Business license");
 });
+
 test("deduplicates US country codes while retaining both source URLs", () => {
   const phones = normalizePhoneNumbers([
     { number: "2125550100", source_url: "https://example.com/a" },
     { number: "2125550100", source_url: "https://example.com/b" },
   ]);
+
   const [row] = attributeContacts({
     phone_numbers: [...phones, { number: "+1 (212) 555-0100" }],
   });
+
   assert.equal(row.sources.filter((s) => s.url).length, 2);
 });
+
 test("recovers only exact contacts in explicit fields; never guesses an owner", () => {
   const rows = attributeContacts({
     phone_numbers: ["2125550100", "2125550101"],
@@ -41,13 +46,16 @@ test("recovers only exact contacts in explicit fields; never guesses an owner", 
       },
     },
   });
+
   assert.deepEqual(rows[0].names, ["Jane Doe"]);
   assert.equal(rows[0].sources[0].url, "https://example.gov/record");
   assert.deepEqual(rows[1].names, []);
   assert.deepEqual(rows[1].sources, []);
 });
+
 test("rejects withdrawn records, probes, search candidates and copied context", () => {
   const payload = { source_url: "https://example.com/", phone: "2125550100" };
+
   const [row] = attributeContacts({
     phone_numbers: ["2125550100"],
     evidence: {
@@ -58,8 +66,10 @@ test("rejects withdrawn records, probes, search candidates and copied context", 
       business_license: { ...payload, rejected_reason: "wrong_location" },
     },
   });
+
   assert.deepEqual(row.sources, []);
 });
+
 test("does not borrow a sibling document URL and preserves ambiguous names", () => {
   const [row] = attributeContacts({
     emails: [{ address: "shared@example.com" }],
@@ -73,9 +83,11 @@ test("does not borrow a sibling document URL and preserves ambiguous names", () 
       ],
     },
   });
+
   assert.deepEqual(row.names, ["Jane Doe", "John Doe"]);
   assert.equal(row.sources.filter((s) => s.url).length, 1);
 });
+
 test("accepts only usable HTTP source links", () => {
   for (const url of [
     "javascript:alert(1)",
@@ -85,6 +97,7 @@ test("accepts only usable HTTP source links", () => {
   ])
     assert.equal(contactSourceUrl(url), null);
 });
+
 test("API attribution survives normalizing phone rows without adding contacts", () => {
   const payload = {
     phone_numbers: [{ number: "2125550100" }],
@@ -98,6 +111,7 @@ test("API attribution survives normalizing phone rows without adding contacts", 
       { kind: "email", value: "extra@example.com", names: [], sources: [] },
     ],
   };
+
   const rows = attributeContacts(payload);
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0].names, ["Jane Doe"]);

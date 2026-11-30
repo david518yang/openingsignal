@@ -169,10 +169,13 @@ type RetailLead = {
 
 function earliest(text: string): string | null {
   let best: { value: string; at: number } | null = null;
+
   for (const rule of RULES) {
     const at = text.search(rule.re);
+
     if (at >= 0 && (!best || at < best.at)) best = { value: rule.value, at };
   }
+
   return best?.value ?? null;
 }
 
@@ -181,22 +184,29 @@ const clean = (value: unknown) =>
 
 export function retailSubcategory(lead: RetailLead): string {
   const analysis = (lead.lead_analysis_json ?? {}) as Record<string, unknown>;
+
   // The retail analysis picks the subcategory from evidence; the keyword rules below only fill a null.
   const stored = [lead.retail_subcategory, analysis.retail_subcategory].find(
     (value): value is string => typeof value === "string" && KNOWN.has(value),
   );
+
   if (stored) return stored;
+
   for (const text of [
     clean(analysis.establishment_type_label) || clean(analysis.establishment_type),
     clean(lead.restaurant_type),
     clean(lead.restaurant_name),
   ]) {
     let value = text ? earliest(text) : null;
+
     // "Convenience store / gasoline station" is a fuel site first.
     if (value === "convenience" && GAS_RE.test(text)) value = "gas_station";
+
     if (value) return value;
   }
+
   const category = clean(analysis.retail_category) || clean(lead.retail_category);
+
   return CATEGORY_FALLBACK[category.replace(/ /g, "_")] ?? "other";
 }
 
@@ -210,12 +220,14 @@ export function isHiddenRetailSubcategory(value: string | null): boolean {
 
 export function sanitizeRetailSubcategories(values: unknown): string[] {
   if (!Array.isArray(values)) return [];
+
   return values.map((value) => String(value)).filter((value) => VALUES.has(value));
 }
 
 /** Operator scale label for a tag ("Independent", "Local expansion", "Chain", "Franchise"). */
 export function operatorLabel(lead: Parameters<typeof classifyOperator>[0]): string | null {
   const value = classifyOperator(lead);
+
   return OPERATOR_FILTER_OPTIONS.find((option) => option.value === value)?.label ?? null;
 }
 
@@ -226,6 +238,8 @@ export function operatorLabel(lead: Parameters<typeof classifyOperator>[0]): str
 export function matchesRetailFilter(lead: RetailLead & { lead_kind?: string | null }, selected: string[]): boolean {
   const retail = isRetailDisplay(lead);
   const value = retail ? retailSubcategory(lead) : null;
+
   if (isRetailLead(lead) && isHiddenRetailSubcategory(value)) return false;
+
   return !selected.length || (value !== null && selected.includes(value));
 }

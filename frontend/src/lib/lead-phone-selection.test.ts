@@ -15,12 +15,14 @@ const filingPhone = {
   source_url: "https://www2.myfloridalicense.com/sto/file_download/extracts/newfood.csv",
   attribution_sources: [{ url: "https://www2.myfloridalicense.com/sto/file_download/extracts/HR_plan_review.csv", label: "www2.myfloridalicense.com" }],
 };
+
 const websitePhone = {
   label: "Number from website", number: "(954) 231-7777", digits: "9542317777",
   source: "official_website", source_type: "official_website", contact_type: "business",
   source_url: "https://www.sweetwatersrestaurant.com/contact", source_title: "Sweetwaters contact page",
   attribution_sources: [{ url: "https://www.sweetwatersrestaurant.com/contact", label: "Sweetwaters contact page" }],
 };
+
 const evidence = {
   google_maps: { found: true, website: "https://www.sweetwatersfl.com/", address_matched: true },
   web_research: {
@@ -33,6 +35,7 @@ const evidence = {
     }],
   },
 };
+
 const hydrated = { phone_numbers: [filingPhone, websitePhone], emails: [], people: [], evidence };
 
 test("hydrated Sweetwaters card selects the website phone and labels that phone", () => {

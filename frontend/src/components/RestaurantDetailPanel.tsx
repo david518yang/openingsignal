@@ -61,6 +61,7 @@ export function RestaurantDetailPanel({
   contactEnrichmentTier,
 }: RestaurantDetailPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
+
   const [userContactEnrichments, setUserContactEnrichments] = useState<
     Map<string, UserContactEnrichment>
   >(new Map());
@@ -75,30 +76,40 @@ export function RestaurantDetailPanel({
   const restaurantId = restaurant ? String(restaurant.id) : null;
   useEffect(() => {
     setUserContactEnrichments(new Map());
+
     if (!restaurantId) return;
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
     let cancelled = false;
 
     (async () => {
       try {
         const token = (await supabase.auth.getSession()).data.session?.access_token;
+
         if (!token || cancelled) return;
+
         const response = await fetch(
           `/api/pdl/enrich/stored?restaurantId=${encodeURIComponent(restaurantId)}`,
           { headers: { Authorization: `Bearer ${token}` } }
         );
+
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
         const { enrichments } = (await response.json()) as {
           enrichments?: UserContactEnrichment[];
         };
+
         if (cancelled) return;
 
         const next = new Map<string, UserContactEnrichment>();
+
         for (const row of enrichments || []) {
           const key = normalizeEnrichmentName(row.person_name);
+
           if (key) next.set(key, row);
         }
+
         setUserContactEnrichments(next);
       } catch (error) {
         if (cancelled) return;
@@ -109,6 +120,7 @@ export function RestaurantDetailPanel({
         setUserContactEnrichments(new Map());
       }
     })();
+
     return () => {
       cancelled = true;
     };

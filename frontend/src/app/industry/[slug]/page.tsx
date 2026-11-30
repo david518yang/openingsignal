@@ -15,7 +15,9 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: Params): Metadata {
   const industry = getIndustry(params.slug);
+
   if (!industry) return {};
+
   return createPageMetadata({
     title: industry.metaTitle,
     description: industry.metaDescription,
@@ -27,6 +29,8 @@ export function generateMetadata({ params }: Params): Metadata {
 
 export default async function IndustrySlugPage({ params }: Params) {
   const industry = getIndustry(params.slug);
+
   if (!industry) notFound();
+
   return <IndustryPage industry={industry} />;
 }

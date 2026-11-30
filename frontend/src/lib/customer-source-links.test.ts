@@ -13,6 +13,7 @@ test("exact Texas taxpayer/outlet citation is clickable without widening filing 
   assert.deepEqual(personDisplaySources([{ label: "Government record", url }], [], [
     { field: "Taxpayer / outlet registrant role", sources: [{ label: "Government record", url }] },
   ]), [{ label: "Government record", url, fields: ["Name", "Taxpayer / outlet registrant role"] }]);
+
   for (const invalid of [
     url.replace("https:", "http:"), url.replace("data.texas.gov", "data.texas.gov.evil.test"),
     url.replace("data.texas.gov", "data.texas.gov:443"), url.replace("data.texas.gov", "user@data.texas.gov"),
@@ -47,10 +48,12 @@ test("CA ABC links open the licence page, never the daily export zip", () => {
 
 test("person citations appear once with every supported field", () => {
   const citation = { label: "City filing", url: "https://city.gov/records/123" };
+
   const sources = personDisplaySources([citation, citation], [
     { kind: "phone", sources: [citation] },
     { kind: "email", sources: [citation] },
   ], [{ field: "Filing agent role", sources: [citation] }]);
+
   assert.deepEqual(sources, [{ ...citation, fields: ["Name", "Phone", "Email", "Filing agent role"] }]);
   assert.deepEqual(uniqueDisplaySources([citation, citation]), [citation]);
 });
@@ -60,6 +63,7 @@ test("comingsoonproject.com is never a customer link", () => {
     assert.equal(isNoLinkUrl(url), true, url);
     assert.equal(customerSourceUrl(url), null, url);
   }
+
   assert.equal(isNoLinkUrl("https://notcomingsoonproject.com/x"), false);
   assert.equal(customerSourceUrl("https://eater.com/x"), "https://eater.com/x");
 });
@@ -73,12 +77,15 @@ test("hide-list filing mirrors and lead sellers are never a link or a press card
     assert.equal(isNoLinkUrl(url), true, url);
     assert.equal(customerSourceUrl(url), null, url);
   }
+
   // whatnow.com sells leads but is real local press: it stays.
   assert.equal(isNoLinkUrl("https://whatnow.com/sacramento/restaurants/x/"), false);
+
   const rows = presentPressArticles([
     { url: "https://ribbonleads.com/venue/bts-yoojung-hawaiian-gardens-ca-683791", title: "BTS Yoojung" },
     { url: "https://www.sacbee.com/food/der-biergarten.html", title: "Der Biergarten opens on the waterfront" },
   ], "BTS Yoojung");
+
   assert.deepEqual(rows.map(r => r.host), ["sacbee.com"]);
 });
 

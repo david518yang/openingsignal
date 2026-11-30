@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 
 const mixpanelServerToken =
   process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+
 const mixpanelServer = mixpanelServerToken
   ? Mixpanel.init(mixpanelServerToken)
   : null;
@@ -16,6 +17,7 @@ const mixpanelServer = mixpanelServerToken
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -33,6 +35,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+
     const referralToken =
       typeof body.referral_token === "string" ? body.referral_token.trim() : "";
 
@@ -41,6 +44,7 @@ export async function POST(req: NextRequest) {
     }
 
     const serviceClient = createServiceRoleClient();
+
     const { referral, error, newlyClaimed } = await attributeReferralToUser(
       serviceClient,
       referralToken,
@@ -73,6 +77,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Referral attribute error:", error);
+
     return NextResponse.json({ error: "Failed to attribute referral" }, { status: 500 });
   }
 }

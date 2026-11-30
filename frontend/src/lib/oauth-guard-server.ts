@@ -49,6 +49,7 @@ export async function cleanupRejectedOAuthOrphans(
 ): Promise<void> {
   for (const table of OAUTH_REJECT_CLEANUP_TABLES) {
     const { error } = await admin.from(table).delete().eq("user_id", userId);
+
     if (error) {
       console.error(`OAuth guard failed to delete ${table}:`, error);
     }
@@ -65,6 +66,7 @@ export async function rejectMintedOAuthUser(options: {
   admin: SupabaseClient;
 }): Promise<OAuthGuardResult> {
   const { hasPaidAccess, isMigration } = await loadSignupAccess(options.admin, options.user.id);
+
   const decision = shouldRejectMintedOAuthUser({
     provider: options.user.app_metadata?.provider,
     // An initialized migration login must survive a later tab without cookies.
@@ -84,6 +86,7 @@ export async function rejectMintedOAuthUser(options: {
   const { error: deleteError } = await options.admin.auth.admin.deleteUser(
     options.user.id
   );
+
   if (deleteError) {
     console.error("OAuth guard failed to delete minted user:", deleteError);
   }

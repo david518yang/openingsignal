@@ -11,6 +11,7 @@ export async function PATCH(req: NextRequest) {
   try {
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -57,6 +58,7 @@ export async function PATCH(req: NextRequest) {
           { status: 400 }
         );
       }
+
       updates.name = name.trim();
     }
 
@@ -94,6 +96,7 @@ export async function PATCH(req: NextRequest) {
 
     if (updateError) {
       console.error("Error updating team settings:", updateError);
+
       return NextResponse.json(
         { error: "Failed to update team settings" },
         { status: 500 }
@@ -112,6 +115,7 @@ export async function PATCH(req: NextRequest) {
     });
   } catch (error) {
     console.error("Update team settings error:", error);
+
     return NextResponse.json(
       { error: "Failed to update team settings" },
       { status: 500 }

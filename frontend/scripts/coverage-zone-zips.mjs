@@ -12,11 +12,14 @@ import { expansionAreas } from "./coverage-expansion-metros.mjs";
 import { zoneAllowlist } from "./generate-coverage-data.mjs";
 
 const ZIPS_PATH = new URL("./coverage-expansion-zips.json", import.meta.url);
+
 const zonesFile = JSON.parse(
   await fs.readFile(new URL("./coverage-zones.json", import.meta.url), "utf8"),
 );
+
 const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice(7).split(",");
 const existing = JSON.parse(await fs.readFile(ZIPS_PATH, "utf8"));
+
 const output = {
   _comment: [
     "ZIPs each expansion metro claims on /coverage (counting and the promoted tile).",
@@ -25,14 +28,18 @@ const output = {
     `(${zonesFile._source.split(" ")[0]}).`,
   ],
 };
+
 for (const config of expansionAreas) {
   if (only && !only.includes(config.key)) {
     output[config.key] = existing[config.key];
     continue;
   }
+
   const zip3 = zonesFile.zones[config.zone];
+
   if (!zip3) throw new Error(`${config.key}: unknown zone ${config.zone}`);
   const zips = await zoneAllowlist(config, zip3);
+
   if (!zips.length) throw new Error(`${config.key}: no ZIPs in zone ${config.zone}`);
   const before = existing[config.key]?.zips ?? [];
   console.log(
@@ -40,4 +47,5 @@ for (const config of expansionAreas) {
   );
   output[config.key] = { zone: config.zone, zips };
 }
+
 await fs.writeFile(ZIPS_PATH, `${JSON.stringify(output, null, 2)}\n`);

@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { createEnrichmentPostHandler } from "./handler";
 
 type Op = { method: string; args: unknown[] };
+
 type Result = { data: unknown; error: { code?: string; message: string } | null };
 
 /**
@@ -26,44 +27,60 @@ function prodLikeDb(lead: Record<string, unknown>) {
     const eqs = Object.fromEntries(
       ops.filter((op) => op.method === "eq").map((op) => [String(op.args[0]), op.args[1]])
     );
+
     const write = ops.find((op) => ["upsert", "update", "insert"].includes(op.method));
     const selected = String(ops.find((op) => op.method === "select")?.args[0] ?? "");
 
     if (table === "profiles" && !write) {
       return { data: { tier: "pro", subscription_status: "active" }, error: null };
     }
+
     if (table === "restaurants_prod") {
       if (write) db.leadUpdates += 1;
+
       return { data: write ? null : lead, error: null };
     }
+
     if (table === "contact_enrichment_results") {
       if (write?.method === "upsert") {
         const row = write.args[0] as Record<string, unknown>;
         db.results.set(`${row.restaurant_id}|${row.person_key}`, row);
+
         return { data: null, error: null };
       }
+
       return { data: db.results.get(`${eqs.restaurant_id}|${eqs.person_key}`) ?? null, error: null };
     }
+
     if (table === "user_contact_enrichments") {
       if (write?.method === "upsert") {
         const row = write.args[0] as Record<string, unknown>;
+
         if ("phone" in row) {
           return { data: null, error: { code: "PGRST204", message: "Could not find the 'carrier' column of 'user_contact_enrichments' in the schema cache" } };
         }
+
         const key = `${row.user_id}|${row.restaurant_id}|${row.person_name}`;
         const options = (write.args[1] ?? {}) as { ignoreDuplicates?: boolean };
+
         if (db.unlocks.has(key) && !options.ignoreDuplicates) {
           return { data: null, error: { code: "42501", message: 'new row violates row-level security policy (USING expression) for table "user_contact_enrichments"' } };
         }
+
         db.unlocks.add(key);
+
         return { data: null, error: null };
       }
+
       if (selected.includes("phone")) {
         return { data: null, error: { code: "42703", message: "column user_contact_enrichments.has_direct_contact does not exist" } };
       }
+
       const key = `${eqs.user_id}|${eqs.restaurant_id}|${eqs.person_name}`;
+
       return { data: db.unlocks.has(key) ? { user_id: eqs.user_id } : null, error: null };
     }
+
     return { data: null, error: null };
   }
 
@@ -74,9 +91,12 @@ function prodLikeDb(lead: Record<string, unknown>) {
           return (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
             Promise.resolve(run(table, ops)).then(resolve, reject);
         }
+
         return (...args: unknown[]) => {
           const next = [...ops, { method: String(prop), args }];
+
           if (prop === "maybeSingle" || prop === "single") return Promise.resolve(run(table, next));
+
           return chain(table, next);
         };
       },
@@ -87,6 +107,7 @@ function prodLikeDb(lead: Record<string, unknown>) {
     auth: { getUser: async () => ({ data: { user: { id: db.userId } } }) },
     from: (table: string) => chain(table, []),
   };
+
   return { db, client };
 }
 
@@ -127,22 +148,28 @@ function setup(
   const providerUrls: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: unknown) => {
     providerUrls.push(String(url));
+
     return new Response(JSON.stringify(rawBody ?? { rows: "1", people: { person } }), { status: 200 });
   });
+
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => client) as never,
     createServiceRoleClient: (() => client) as never,
     getMonthlyEnrichmentCount: (async () => 0) as never,
   });
+
   const enrich = async (userId: string) => {
     db.userId = userId;
+
     const response = await handler(new NextRequest("http://localhost/api/pdl/enrich", {
       method: "POST",
       headers: { authorization: "Bearer test-token", "content-type": "application/json" },
       body: JSON.stringify({ restaurantId: "lead-1", personName: "Sadie Newman" }),
     }));
+
     return { status: response.status, body: await response.json() };
   };
+
   return { db, providerUrls, enrich };
 }
 
@@ -228,6 +255,7 @@ describe("POST /api/pdl/enrich paid result persistence (FM-OS-241)", () => {
       assert.equal(again.body.phone, null);
       assert.equal(again.body.lookupCount, 0);
     }
+
     assert.equal(providerUrls.length, 1);
     assert.equal(db.unlocks.size, 0);
   });

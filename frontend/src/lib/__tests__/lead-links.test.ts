@@ -119,6 +119,7 @@ test("reads a nested Maps website url", () => {
     place_id: "ChIJexample",
     website: { url: "https://first-party.example/menu" },
   });
+
   assert.equal(url, "https://first-party.example/menu");
 });
 
@@ -131,6 +132,7 @@ test("does not promote Maps directory websites as official", () => {
       },
     },
   });
+
   assert.deepEqual(links, []);
 
   assert.equal(
@@ -148,6 +150,7 @@ test("an unverified Maps row is not a website source", () => {
       google_maps: { found: false, website: "https://first-party.example/" },
     },
   });
+
   assert.deepEqual(links, []);
 });
 
@@ -157,6 +160,7 @@ test("does not promote a bare legacy official_website hint", () => {
       web_presence: { official_website: { url: "https://nested-official.example/" } },
     },
   });
+
   assert.deepEqual(links, []);
 });
 
@@ -167,6 +171,7 @@ test("copies a verified Maps website onto web_presence.official_website", () => 
       website: "https://first-party.example/",
     },
   });
+
   const official = evidence?.web_presence as { official_website?: { url?: string } };
   assert.equal(official?.official_website?.url, "https://first-party.example/");
 });
@@ -179,6 +184,7 @@ test("does not overwrite an existing official website with the Maps copy", () =>
       website: "https://maps-copy.example/",
     },
   });
+
   const official = evidence?.web_presence as { official_website?: { url?: string } };
   assert.equal(official?.official_website?.url, "https://official.example/");
 });
@@ -197,6 +203,7 @@ test("accepted web_presence official site still outranks the Maps website", () =
       },
     },
   });
+
   assert.equal(links[0].domain, "official.example");
 });
 
@@ -214,6 +221,7 @@ test("does not call a stored Parma press candidate an official top link", () => 
       },
     },
   });
+
   assert.deepEqual(links, []);
 });
 
@@ -231,6 +239,7 @@ test("does not use a rejected selected web presence URL to outrank Maps", () => 
       google_maps: { place_id: "ChIJexample", website: "https://maps-copy.example/" },
     },
   });
+
   assert.deepEqual(links.map((link) => link.domain), ["maps-copy.example"]);
 });
 

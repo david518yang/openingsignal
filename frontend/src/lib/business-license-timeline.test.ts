@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { businessLicenseTimelineEvent } from "@/lib/business-license-timeline";
 
 const now = Date.parse("2026-09-11T12:00:00Z");
+
 // A human-readable record page. Raw Socrata `/resource/*.json` API URLs are not
 // customer links (customerSourceUrl, #207); see the last test in this file.
 const url = "https://onestopapp.nola.gov/Redirect.aspx?SearchString=417025";

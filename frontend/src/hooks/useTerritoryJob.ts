@@ -76,9 +76,11 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
   const cleanup = useCallback(() => {
     if (channelRef.current) {
       const supabase = getSupabaseClient();
+
       if (supabase) {
         supabase.removeChannel(channelRef.current);
       }
+
       channelRef.current = null;
     }
   }, []);
@@ -89,12 +91,14 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     cleanup();
 
     const supabase = getSupabaseClient();
+
     if (!supabase) {
       console.error('Supabase client not available');
       setState((prev) => ({
         ...prev,
         error: REALTIME_CONNECTION_ERROR,
       }));
+
       return;
     }
 
@@ -129,9 +133,11 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
 
         // Track recent restaurants (look for restaurant-related logs)
         let recentRestaurants = prev.recentRestaurants;
+
         if (log.message) {
           // Check for researching (in progress)
           const researchingMatch = log.message.match(/Researching[:\s]+(.+)/i);
+
           if (researchingMatch && researchingMatch[1]) {
             const restaurantName = researchingMatch[1].trim();
             recentRestaurants = [...prev.recentRestaurants, {
@@ -140,12 +146,15 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
               status: 'researching' as const,
             }].slice(-20);
           }
+
           // Check for saved/found (complete)
           const savedMatch = log.message.match(/(?:Saved|Found|Processing)[:\s]+(.+)/i);
+
           if (savedMatch && savedMatch[1] && !researchingMatch) {
             const restaurantName = savedMatch[1].trim();
             // Update existing researching entry to found, or add new
             const existingIdx = recentRestaurants.findIndex(r => r.name === restaurantName && r.status === 'researching');
+
             if (existingIdx >= 0) {
               recentRestaurants = [...recentRestaurants];
               recentRestaurants[existingIdx] = {
@@ -207,12 +216,14 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
     // Subscribe to discovery complete events
     channel.on('broadcast', { event: 'discovery_complete' }, ({ payload }) => {
       const discovery = payload as DiscoveryCompleteEvent;
+
       const totalDiscovered =
         typeof discovery.total_discovered === 'number'
           ? discovery.total_discovered
           : typeof discovery.count === 'number'
           ? discovery.count
           : 0;
+
       const leadsToProcess =
         typeof discovery.leads_to_process === 'number'
           ? discovery.leads_to_process
@@ -265,6 +276,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           ...prev,
           error: 'Please provide at least one zip code',
         }));
+
         return;
       }
 
@@ -273,6 +285,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           ...prev,
           error: 'User authentication required',
         }));
+
         return;
       }
 
@@ -281,6 +294,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           ...prev,
           error: 'Access token required',
         }));
+
         return;
       }
 
@@ -344,6 +358,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
 
     // Fetch current job state from database
     const supabase = getSupabaseClient();
+
     if (supabase) {
       try {
         // Fetch job details using select('*') to avoid column-name mismatches
@@ -363,6 +378,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
             isLoading: true,
           }));
           subscribeToJobUpdates(jobId);
+
           return;
         }
 
@@ -377,6 +393,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           .then(res => {
             // Silently ignore if job_id column doesn't exist
             if (res.error) return { data: null, error: res.error };
+
             return res;
           });
 
@@ -386,6 +403,7 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           // Flexible column name lookup (schema may vary)
           const totalCount =
             job.total_restaurants ?? job.restaurant_count ?? job.total ?? 0;
+
           const processedCount =
             (Array.isArray(job.restaurant_ids) ? job.restaurant_ids.length : null) ??
             job.processed_count ?? job.processed_restaurants ?? 0;

@@ -3,6 +3,7 @@ import type { Restaurant, RestaurantPin } from "@/lib/api";
 
 /** Same window as the server pin cache (PIN_CACHE_TTL_MS). */
 export const LEAD_CACHE_FRESH_MS = 60_000;
+
 /** A scope the user left more than this long ago is dropped. */
 export const LEAD_CACHE_GC_MS = 10 * 60_000;
 
@@ -49,7 +50,9 @@ export function readCached<T>(
   now = Date.now()
 ): { data: T; fresh: boolean } | null {
   const state = client.getQueryState<T>(key);
+
   if (!state || state.data === undefined) return null;
+
   return {
     data: state.data,
     fresh: now - state.dataUpdatedAt < LEAD_CACHE_FRESH_MS,
@@ -76,6 +79,7 @@ let cachedUserId: string | null | undefined;
 export function getLeadQueryClient(): QueryClient {
   if (typeof window === "undefined") return createLeadQueryClient();
   browserClient ??= createLeadQueryClient();
+
   return browserClient;
 }
 

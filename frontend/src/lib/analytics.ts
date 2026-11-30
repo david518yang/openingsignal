@@ -39,7 +39,9 @@ type QueuedEvent = {
 
 let authToken: string | null = null;
 let leadContext: LeadContext = {};
+
 type PendingEvent = { event: QueuedEvent; token: string | null; attempts: number };
+
 const queue: PendingEvent[] = [];
 let flushing = false;
 let fallbackAnonymousId = "";
@@ -60,19 +62,24 @@ export function randomId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
+
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
     const value = Math.floor(Math.random() * 16);
+
     return (c === "x" ? value : (value & 3) | 8).toString(16);
   });
 }
 
 export function getAnonymousId() {
   if (typeof window === "undefined") return "";
+
   try {
     const existing = localStorage.getItem(ANONYMOUS_ID_KEY);
+
     if (existing) return existing;
     const created = randomId();
     localStorage.setItem(ANONYMOUS_ID_KEY, created);
+
     return created;
   } catch {
     return fallbackAnonymousId ||= randomId();
@@ -90,9 +97,12 @@ export function setAnalyticsAuthToken(token: string | null, userId: string | nul
   if (identity && identity !== userId) {
     sessionTracker.reset();
     fallbackAnonymousId = randomId();
+
     try { localStorage.setItem(ANONYMOUS_ID_KEY, fallbackAnonymousId); } catch { /* optional */ }
+
     leadContext = {};
   }
+
   identity = userId;
   authToken = token;
 }
@@ -104,11 +114,17 @@ export function setLeadTrackingContext(next: LeadContext) {
 export function applyGa4Campaign(props: Record<string, unknown>) {
   if (typeof window === "undefined" || typeof window.gtag !== "function") return;
   const campaign: Record<string, string> = {};
+
   if (typeof props.utm_source === "string") campaign.source = props.utm_source;
+
   if (typeof props.utm_medium === "string") campaign.medium = props.utm_medium;
+
   if (typeof props.utm_campaign === "string") campaign.name = props.utm_campaign;
+
   if (typeof props.utm_content === "string") campaign.content = props.utm_content;
+
   if (typeof props.utm_term === "string") campaign.term = props.utm_term;
+
   if (Object.keys(campaign).length === 0) return;
   window.gtag("set", { campaign });
 }
@@ -130,6 +146,7 @@ function currentPageContext() {
   if (typeof window === "undefined") {
     return { page_path: "", page_url: "" };
   }
+
   return {
     page_path: window.location.pathname,
     page_url: safeAnalyticsUrl(window.location.href),
@@ -138,19 +155,24 @@ function currentPageContext() {
 
 export async function flushQueue() {
   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+
   if (flushing || !queue.length) return;
   flushing = true;
   // One authentication snapshot per batch, captured when each event happened.
   const token = queue[0].token;
   const batch: PendingEvent[] = [];
   let bytes = 0;
+
   while (queue.length && batch.length < MAX_BATCH && queue[0].token === token) {
     const size = new TextEncoder().encode(JSON.stringify(queue[0].event)).length;
+
     if (batch.length && bytes + size > 48_000) break;
     bytes += size;
     batch.push(queue.shift()!);
   }
+
   let retry = false;
+
   try {
     const response = await fetch("/api/analytics/events", {
       method: "POST",
@@ -159,10 +181,13 @@ export async function flushQueue() {
       keepalive: true,
       signal: AbortSignal.timeout(8000),
     });
+
     retry = response.status === 429 || response.status >= 500;
   } catch { retry = true; }
+
   if (retry) queue.unshift(...batch.filter((item) => ++item.attempts < 3));
   flushing = false;
+
   if (queue.length) scheduleFlush(retry ? 2000 : 50);
 }
 
@@ -179,7 +204,9 @@ export function persistEngagementEvent(
 ) {
   if (typeof window === "undefined") return;
   const merged = sanitizeEventProperties(props);
+
   if (!shouldPersistEvent(name, merged)) return;
+
   if (queue.length >= MAX_QUEUE) return;
 
   const page = currentPageContext();
@@ -213,6 +240,7 @@ export function persistEngagementEvent(
 
 export function analyticsContext(props?: Record<string, unknown>) {
   const session = sessionTracker.touch();
+
   return {
     isNewSession: session.isNew,
     properties: sanitizeEventProperties({
@@ -248,19 +276,24 @@ export function attachOutboundLinkTracking(
     "click",
     (event) => {
       const target = event.target;
+
       if (!(target instanceof Element)) return;
       const anchor = target.closest("a[href]");
+
       if (!(anchor instanceof HTMLAnchorElement)) return;
 
       const href = anchor.getAttribute("href");
+
       if (!href) return;
 
       const classified = classifyOutboundHref(href, window.location.origin);
+
       if (!classified?.track) return;
 
       const surface =
         anchor.closest("[data-analytics-surface]")?.getAttribute("data-analytics-surface") ||
         undefined;
+
       const restaurantId =
         anchor.closest("[data-analytics-lead-id]")?.getAttribute("data-analytics-lead-id") ||
         leadContext.restaurant_id ||
@@ -281,6 +314,7 @@ export function attachOutboundLinkTracking(
   const flush = () => {
     void flushQueue();
   };
+
   window.addEventListener("pagehide", flush);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") flush();

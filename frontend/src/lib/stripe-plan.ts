@@ -15,6 +15,7 @@ const tierPriceEnvNames = {
 
 export function tierFromPrices(prices: Array<{ id: string } | null>) {
   const tiers = new Set<string>();
+
   for (const price of prices) {
     for (const [tier, names] of Object.entries(tierPriceEnvNames)) {
       if (price && names.some((name) => process.env[name]?.trim() === price.id)) {
@@ -22,12 +23,15 @@ export function tierFromPrices(prices: Array<{ id: string } | null>) {
       }
     }
   }
+
   if (tiers.size > 1) throw new Error("Subscription contains conflicting plan prices");
+
   return tiers.values().next().value ?? null;
 }
 
 export function tierFromMetadata(metadata: Stripe.Metadata | null | undefined) {
   const tier = metadata?.tier?.trim().toLowerCase();
+
   return tier && Object.hasOwn(tierPriceEnvNames, tier) ? tier : null;
 }
 

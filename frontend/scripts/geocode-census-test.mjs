@@ -60,6 +60,7 @@ async function main() {
     } else {
       console.log(`   ❌ No match found`);
     }
+
     console.log("");
 
     await new Promise(r => setTimeout(r, 1000)); // Rate limit

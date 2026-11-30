@@ -16,12 +16,14 @@ test("Panini Valencia ABC officer stays a filing contact without invented permit
       source_url: "https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=681531",
     },
   } as Person;
+
   const display = personRoleDisplay(mike);
   assert.equal(display.label, "Filing contact");
   assert.equal(display.listedAs, "President · CEO (ABC applicant)");
   assert.equal(display.external, true);
   assert.equal(display.note, "");
   assert.doesNotMatch(display.note, /architect|expediter|building permit/i);
+
   for (const source_url of ["https://city.example/permit/123", "https://abc.ca.gov.example.com/record/123"]) {
     const permit = personRoleDisplay({ ...mike, provenance: { source_url } });
     assert.equal(permit.label, "Permit applicant");
@@ -42,11 +44,13 @@ test.skip("reviewed current brand founder owner card agrees with the supported o
     role_evidence: [{ roles: ["Founder / Owner"], status: "supported", source_kind: "web",
       sources: [{ url: "https://thelocolemon.godaddysites.com/", label: "The Loco Lemon operator website" }] }],
   } as Person;
+
   const display = personRoleDisplay(founder);
   assert.equal(display.label, "Founder · Owner");
   assert.equal(display.note, "Brand/group scope");
   assert.equal(display.listedAs, null);
   assert.equal(display.external, false);
+
   for (const patch of [
     { owner_verified: false }, { role_verified: false }, { location_scope: "other_location" },
     { is_outreach_contact: false }, { verification_status: "held" },
@@ -74,6 +78,7 @@ test("a held SOS officer who is also the agent is listed with contacts, not hedg
       { name: "Ana Arch", role: "Architect", roles: ["Architect"], role_class: "architect", role_confidence: 0.9, is_outreach_contact: false },
     ] as Person[],
   }, []);
+
   const ziyad = rows.find(row => row.name === "Ziyad N Zeidan");
   assert.ok(ziyad);
   assert.equal(ziyad.thirdParty, false);

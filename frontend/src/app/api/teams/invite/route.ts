@@ -10,6 +10,7 @@ export const runtime = "nodejs";
 
 const mixpanelServerToken =
   process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+
 const mixpanelServer = mixpanelServerToken
   ? Mixpanel.init(mixpanelServerToken)
   : null;
@@ -19,6 +20,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -66,6 +68,7 @@ export async function POST(req: NextRequest) {
 
     if (updateError) {
       console.error("Error updating team:", updateError);
+
       return NextResponse.json(
         { error: "Failed to update team" },
         { status: 500 }
@@ -106,6 +109,7 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
+
     const joinUrl = `${origin}/team/join/${team.id}`;
 
     // Send emails
@@ -162,6 +166,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Team invite error:", error);
+
     return NextResponse.json(
       { error: "Failed to send invites" },
       { status: 500 }

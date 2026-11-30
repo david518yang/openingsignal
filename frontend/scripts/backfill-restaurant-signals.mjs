@@ -34,10 +34,13 @@ const SIGNAL_COLUMNS = [
 
 function parseMaybeJson(value) {
   if (value === null || value === undefined) return null;
+
   if (typeof value === "object") return value;
+
   if (typeof value !== "string") return null;
 
   const trimmed = value.trim();
+
   if (!trimmed) return null;
 
   try {
@@ -49,11 +52,15 @@ function parseMaybeJson(value) {
 
 function isTruthyFlag(value) {
   if (typeof value === "boolean") return value;
+
   if (typeof value === "number") return value === 1;
+
   if (typeof value === "string") {
     const normalized = value.trim().toLowerCase();
+
     return ["true", "1", "yes", "y", "on", "present", "exists", "available"].includes(normalized);
   }
+
   return false;
 }
 
@@ -65,8 +72,10 @@ function parseInstagramFromEvidence(evidence) {
   if (!evidence || typeof evidence !== "object") return false;
   const webPresence = evidence.web_presence ?? evidence;
   const social = webPresence?.social_media;
+
   if (!social || typeof social !== "object") return false;
   const instagram = social.instagram;
+
   return !!(
     (instagram && typeof instagram === "object"
       ? isNonEmptyString(instagram.url) || isNonEmptyString(instagram.handle)
@@ -78,8 +87,10 @@ function parseFacebookFromEvidence(evidence) {
   if (!evidence || typeof evidence !== "object") return false;
   const webPresence = evidence.web_presence ?? evidence;
   const social = webPresence?.social_media;
+
   if (!social || typeof social !== "object") return false;
   const facebook = social.facebook;
+
   return !!(
     (facebook && typeof facebook === "object"
       ? isNonEmptyString(facebook.url) || isNonEmptyString(facebook.handle)
@@ -91,8 +102,10 @@ function parseYelpFromEvidence(evidence) {
   if (!evidence || typeof evidence !== "object") return false;
   const webPresence = evidence.web_presence ?? evidence;
   const social = webPresence?.social_media;
+
   if (!social || typeof social !== "object") return false;
   const yelp = social.yelp;
+
   return !!(
     (yelp && typeof yelp === "object"
       ? isNonEmptyString(yelp.url) || isNonEmptyString(yelp.handle)
@@ -105,6 +118,7 @@ function parseWebsiteFromEvidence(evidence) {
   const webPresence = evidence.web_presence ?? evidence;
   const official = webPresence?.official_website;
   const url = official?.url || webPresence?.website_url || webPresence?.website;
+
   return isNonEmptyString(url);
 }
 
@@ -129,6 +143,7 @@ function buildMissingUpdates(row, supportedCols, leadAnalysis, evidence) {
   const leadInstagram = isNonEmptyString(leadAnalysis?.instagram);
   const leadFacebook = isNonEmptyString(leadAnalysis?.facebook);
   const leadYelp = isNonEmptyString(leadAnalysis?.yelp);
+
   const leadWebsite =
     isNonEmptyString(leadAnalysis?.website) ||
     isNonEmptyString(leadAnalysis?.official_website);
@@ -139,6 +154,7 @@ function buildMissingUpdates(row, supportedCols, leadAnalysis, evidence) {
   const evidenceWebsite = parseWebsiteFromEvidence(evidence);
 
   const sourceWebPresence = isTruthyFlag(leadAnalysis?.web_presence) || evidenceWebsite || leadWebsite;
+
   const shouldSet = (column, value) =>
     supportedCols.has(column) &&
     ((overwrite && row[column] !== value) || (!overwrite && (row[column] === null || row[column] === undefined)));
@@ -172,6 +188,7 @@ async function main() {
 
   if (supportedCols.size === 0) {
     console.log("No signal columns found in restaurants. Run the SQL block first.");
+
     return;
   }
 
@@ -194,6 +211,7 @@ async function main() {
     }
 
     if (!rows || rows.length === 0) break;
+
     for (const row of rows) {
       if (scanned >= MAX_ROWS) break;
       scanned += 1;
@@ -208,6 +226,7 @@ async function main() {
       }
 
       allUpdates.push({ id: row.id, updates });
+
       if (isDryRun) continue;
 
       const { error: updateError } = await supabase
@@ -228,10 +247,12 @@ async function main() {
 
   if (isDryRun) {
     console.log(`Dry run complete: scanned=${scanned}, would-update=${allUpdates.length}, unchanged=${unchanged}`);
+
     return;
   }
 
   console.log(`Backfill complete: scanned=${scanned}, updated=${changed}, unchanged=${unchanged}`);
+
   if (allUpdates.length !== changed) {
     console.log(
       "Note: updates were already skipped if no new signal flags were required."

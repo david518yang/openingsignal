@@ -12,6 +12,7 @@ import type { Person } from "../src/components/detail-panel/helpers";
 import retained from "./fixtures/watershed-project-contacts.json";
 
 const restaurant = {...retained, operational_status:"pre_open", city:"Austin", state:"TX", phone_numbers:[], emails:[]} as unknown as Restaurant;
+
 function wrap(children: React.ReactNode) {
   return renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}><TooltipProvider>{children}</TooltipProvider></AppRouterContext.Provider>);
 }
@@ -26,6 +27,7 @@ test("retained Watershed list summary does not turn development partners into ow
 test("retained Watershed detail preserves all names, exact roles and source links", () => {
   const people = collectNormalizedPersonContacts(restaurant) as Person[];
   const html = wrap(<DetailPanelContacts restaurant={restaurant} allPeople={people} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />);
+
   for (const name of ["Patrick Gartner", "Austin Pfiester", "Austin Berry", "Walter Long"]) assert.match(html, new RegExp(name));
   assert.match(html, /Development partner \(Verified Hospitality\)/);
   assert.match(html, /Development partner \(Lost Herd Enterprises\)/);
