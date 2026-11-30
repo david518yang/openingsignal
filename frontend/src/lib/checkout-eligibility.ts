@@ -64,8 +64,7 @@ export type CheckoutEligibilityDecision = {
   trialAllowed?: boolean;
   /**
    * Signed up through Matt's post-demo link (`utm_source=demo` /
-   * `utm_campaign=matt_demo`) or stamped `demo_completed`. Max then gets a
-   * 14-day Stripe trial; Pro stays at a free month.
+   * `utm_campaign=matt_demo`) or stamped `demo_completed`.
    */
   demoSignup?: boolean;
 };
@@ -100,9 +99,8 @@ export function decideCheckoutAccess(
   };
 }
 
-export const INDIVIDUAL_CHECKOUT_TRIAL_DAYS = 30;
-/** Max after Matt's post-demo signup link; Pro still uses a free month. */
-export const DEMO_MAX_CHECKOUT_TRIAL_DAYS = 14;
+/** Every new individual Pro/Max checkout gets a 14-day trial. */
+export const INDIVIDUAL_CHECKOUT_TRIAL_DAYS = 14;
 
 function normalizedAttribution(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -175,13 +173,9 @@ export function shouldOfferIndividualCheckoutTrial(profile: {
 export function individualCheckoutTrialPeriodDays(options: {
   tier: string;
   trialAllowed: boolean;
-  demoSignup?: boolean;
 }): number | undefined {
   if (options.tier === "team") return undefined;
   if (!options.trialAllowed) return undefined;
-  if (options.tier === "max" && options.demoSignup) {
-    return DEMO_MAX_CHECKOUT_TRIAL_DAYS;
-  }
   return INDIVIDUAL_CHECKOUT_TRIAL_DAYS;
 }
 

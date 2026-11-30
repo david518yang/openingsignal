@@ -259,11 +259,8 @@ export async function POST(req: NextRequest) {
     const trialPeriodDays = individualCheckoutTrialPeriodDays({
       tier,
       trialAllowed: eligibility.trialAllowed !== false,
-      demoSignup: eligibility.demoSignup === true,
     });
-    // New individual checkouts get a 30-day trial, except Max after Matt's
-    // post-demo signup link (`utm_source=demo`), which is 14 days. Pro stays
-    // at a free month. Churned Pro/Max users (canceled subscription) pay
+    // New individual Pro/Max checkouts get a 14-day trial. Churned Pro/Max users (canceled subscription) pay
     // today instead of activating another trial. Referred users still use
     // the normal trial; referrer reward is applied later when that trial
     // converts to paid.

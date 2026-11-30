@@ -47,7 +47,7 @@ export default function ReferralInvite({
 
           <Section style={ctaSection}>
             <Button href={demoUrl} style={ctaButton}>
-              Book a demo to claim your first free month
+              Book a demo to start your 14-day free trial
             </Button>
           </Section>
 

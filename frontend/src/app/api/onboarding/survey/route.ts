@@ -5,7 +5,7 @@ import {
 } from "@/lib/supabase-server";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { resolveZipLimit } from "@/lib/zip-limits";
-import { getPostAuthRedirect, hasPaidAccess, isDemoMaxTrial, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
+import { getPostAuthRedirect, hasPaidAccess, ONBOARDING_PROFILE_SELECT, skipsNewsletterGate } from "@/lib/onboarding-routing";
 import { isDemoSignupUtm } from "@/lib/signup-access";
 import {
   isMissingColumnError,
@@ -290,10 +290,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: upsertError.message }, { status: 500 });
     }
 
-    // Direct-checkout customers and Matt's Max trials get instant map access.
-    // Other subscribers wait for their first newsletter.
+    // Direct-checkout customers, Pro, and Matt's Max trials get instant map
+    // access. Other Max subscribers wait for their first newsletter.
     // map_access_granted_at is a billing column only the service role can set.
-    if ((existingProfile.unlimited_zipcodes === true || isDemoMaxTrial(existingProfile)) && data) {
+    if ((existingProfile.unlimited_zipcodes === true || skipsNewsletterGate(existingProfile)) && data) {
       const mapAccessGrantedAt = existingProfile.map_access_granted_at ?? new Date().toISOString();
       const { error: mapAccessError } = await createServiceRoleClient()
         .from("profiles")

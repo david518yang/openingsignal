@@ -93,7 +93,7 @@ export function EndCta() {
     <section className="mt-12 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <p className="font-semibold">See pre-open leads in your territory</p>
-        <p className="mt-0.5 text-sm text-slate-600">Pro is $50 a month for 30 ZIP codes, with a free first month.</p>
+        <p className="mt-0.5 text-sm text-slate-600">Pro is $50 a month for 30 ZIP codes, with a 14-day free trial.</p>
       </div>
       <div className="flex shrink-0 gap-2">
         <Link href="/pricing" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">

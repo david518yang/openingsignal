@@ -158,9 +158,23 @@ test('Matt signup cannot complete the survey before Stripe checkout', async () =
   assert.deepEqual(profileWrites(), []);
 });
 
-test('Pro trials, paid Max and non-demo Max trials keep the newsletter gate after the survey', async () => {
+test('Pro opens the map after the survey: Pro has no newsletter', async () => {
   for (const state of [
     { tier: 'pro', subscription_status: 'trialing', utm_source: 'demo' },
+    { tier: 'pro', subscription_status: 'active', utm_source: null },
+  ]) {
+    log = [];
+    profile = { user_id: 'user-1', ...state };
+    const res = await quiet(() => survey(request('/api/onboarding/survey', { company_name: 'Acme', industry: 'hvac', zipcodes: ['90012'] })));
+    assert.equal(res.status, 200);
+    assert.equal((await res.json()).redirect, '/restaurantmap');
+    const stamps = profileWrites().filter(q => q.payload.map_access_granted_at);
+    assert.ok(stamps.length > 0 && stamps.every(q => q.client === 'service'));
+  }
+});
+
+test('paid Max and non-demo Max trials keep the newsletter gate after the survey', async () => {
+  for (const state of [
     { tier: 'max', subscription_status: 'active', utm_source: 'demo' },
     { tier: 'max', subscription_status: 'trialing', utm_source: 'referral' },
   ]) {
