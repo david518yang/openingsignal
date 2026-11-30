@@ -818,15 +818,13 @@ function addressFromRecord(
 function missingFieldLabels(
   entries: Array<[label: string, value: unknown]>
 ): string[] {
-  return entries.flatMap(([label, value]) => (isMissingFieldValue(value) ? [label] : []));
-}
+  return entries.flatMap(([label, value]) => {
+    if (typeof value === "number") return Number.isFinite(value) ? [] : [label];
 
-function isMissingFieldValue(value: unknown): boolean {
-  if (typeof value === "number") return !Number.isFinite(value);
+    if (typeof value === "string") return value.trim().length === 0 ? [label] : [];
 
-  if (typeof value === "string") return value.trim().length === 0;
-
-  return !value;
+    return value ? [] : [label];
+  });
 }
 
 function isRegulatoryEvidenceRenderable(item: NormalizedRegulatoryEvidence): boolean {
