@@ -60,7 +60,6 @@ export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPan
           {unverified && (
             <span
               className="flex-shrink-0 rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800"
-              title="Not confirmed as this restaurant's Instagram account"
             >
               Unverified
             </span>

@@ -41,7 +41,8 @@ test("stored unverified possible match renders with its unverified label", () =>
     },
   }]);
   assert.match(html, /555-?0100/);
-  assert.match(html, /did not match the lead/);
+  assert.match(html, /Unverified possible match/);
+  assert.doesNotMatch(html, /may be a different person/);
 });
 
 test("an unlock row without stored values shows no contact", () => {
