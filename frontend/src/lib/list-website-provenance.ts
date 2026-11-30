@@ -13,9 +13,11 @@ export async function collectWebsiteEvidencePages<T>(
   pageSize = WEBSITE_EVIDENCE_PAGE_SIZE,
 ): Promise<T[]> {
   const rows: T[] = [];
+
   for (let from = 0; ; from += pageSize) {
     const page = await fetchPage(from, from + pageSize - 1);
     rows.push(...page);
+
     if (page.length < pageSize) return rows;
   }
 }
@@ -29,6 +31,7 @@ export function withVerifiedWebsiteUrls<T extends { id: string | number }>(
     const verified_website_urls = resolveVerifiedLeadWebsites({
       evidence: evidenceByLead.get(String(row.id)),
     });
+
     return { ...row, verified_website_url: verified_website_urls[0] ?? null, verified_website_urls };
   });
 }

@@ -10,6 +10,7 @@ import { normalizePhoneNumbers, normalizeEmails } from "../src/lib/restaurant-co
 
 function render(phone_numbers: unknown[], people: Person[] = []) {
   const restaurant = {id: "contact-fixture", restaurant_name: "Love Notes Coffee & Wine", phone_numbers, people} as Restaurant;
+
   return renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
     <DetailPanelContacts restaurant={restaurant} allPeople={people} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
@@ -51,6 +52,7 @@ test("specific operator roles render before clearly qualified project contacts",
     {name:"Montrese Chandler", role:"founder", attribution_sources:[{label:"WhatNow LA",url:"https://whatnow.com/story"}]},
     {name:"Jo Member", role:"managing_member", attribution_sources:[{label:"Business filing",url:"https://state.gov/filing"}]},
   ]);
+
   assert.ok(html.indexOf("Montrese Chandler") < html.indexOf("Pat Planner"));
   assert.match(html, /Founder/);
   assert.match(html, /Managing member/);
@@ -93,6 +95,7 @@ test("organization contacts render provenance without person enrichment while hu
     contact_name_quality: "organization",
     attribution_sources: [{ label: "City permit", url: "https://city.gov/permit/123" }],
   }]);
+
   assert.match(organization, /aria-label="Organization contact"/);
   assert.match(organization, /Picchi Boka Restaurant Group/);
   assert.match(organization, /Organization/);
@@ -104,6 +107,7 @@ test("organization contacts render provenance without person enrichment while hu
     role: "owner",
     attribution_sources: [{ label: "State license", url: "https://state.gov/license/456" }],
   }]);
+
   assert.match(person, /aria-label="Person contact"/);
   assert.match(person, /Source: <a href="https:\/\/state.gov\/license\/456"/);
   assert.match(person, />Enrich</);
@@ -112,9 +116,11 @@ test("organization contacts render provenance without person enrichment while hu
 test("a filing with no owner and no contact still says so under Contacts", () => {
   // The Loco Lemon (c77ce626): business-license filing, no people, no phone or email.
   const restaurant = {id: "loco-lemon", restaurant_name: "THE LOCO LEMON", latest_official_filing_date: "2025-12-01", phone_numbers: [], emails: [], people: [], evidence: {business_license: {}}} as unknown as Restaurant;
+
   const html = renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
     <DetailPanelContacts restaurant={restaurant} allPeople={[]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
+
   assert.match(html, /Contacts<\/h3>/);
   assert.match(html, /No contact yet/);
 });
@@ -123,9 +129,11 @@ test("a filing owner without a record link is listed, never called missing", () 
   // CHOROK (75ee8ef7): LA City business license names a sole proprietor, no detail URL.
   const owner = {name: "RUTH JANG", role: "Owner (sole proprietor)", source: "business_license:la_city_naics"};
   const restaurant = {id: "chorok", restaurant_name: "CHOROK", latest_official_filing_date: "2025-11-04", phone_numbers: [], emails: [], people: [owner]} as unknown as Restaurant;
+
   const html = renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
     <DetailPanelContacts restaurant={restaurant} allPeople={[owner as Person]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
+
   assert.match(html, /Owner listed: Ruth Jang · Source: Business filing/);
   assert.doesNotMatch(html, /not found in filing/);
 });

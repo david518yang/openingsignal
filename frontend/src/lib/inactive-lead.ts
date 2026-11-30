@@ -60,6 +60,7 @@ export type InactiveLeadRow = {
 
 function retiredRecord(row: InactiveLeadRow): unknown {
   let blob = row.opening_estimate_json;
+
   if (typeof blob === "string") {
     try {
       blob = JSON.parse(blob);
@@ -67,7 +68,9 @@ function retiredRecord(row: InactiveLeadRow): unknown {
       return null;
     }
   }
+
   if (!blob || typeof blob !== "object" || Array.isArray(blob)) return null;
+
   return (blob as { retired?: unknown }).retired ?? null;
 }
 
@@ -77,24 +80,31 @@ export function retiredReason(row: InactiveLeadRow): string | null {
     for (const tag of row.tags) {
       if (typeof tag !== "string") continue;
       const text = tag.trim();
+
       if (text.toLowerCase().startsWith(RETIRED_PREFIX)) {
         return text.slice(RETIRED_PREFIX.length).trim().toLowerCase() || "unspecified";
       }
     }
   }
+
   const record = retiredRecord(row);
+
   if (record && typeof record === "object" && !Array.isArray(record)) {
     const reason = (record as { reason?: unknown }).reason;
+
     if (typeof reason === "string" && reason.trim()) return reason.trim().toLowerCase();
   }
+
   if (typeof row.display_eligible_reason === "string") {
     for (const token of row.display_eligible_reason.split("|")) {
       const text = token.trim();
+
       if (text.toLowerCase().startsWith(RETIRED_PREFIX)) {
         return text.slice(RETIRED_PREFIX.length).trim().toLowerCase() || "unspecified";
       }
     }
   }
+
   return null;
 }
 
@@ -102,14 +112,17 @@ function hiddenReason(row: InactiveLeadRow): string | null {
   if (typeof row.display_eligible_reason === "string") {
     for (const token of row.display_eligible_reason.split("|")) {
       const text = token.trim().toLowerCase();
+
       for (const [pattern, reason] of HIDDEN_REASON_TO_RETIRE_REASON) {
         if (pattern.test(text)) return reason;
       }
     }
   }
+
   if (typeof row.operational_status === "string") {
     return OPERATIONAL_STATUS_TO_RETIRE_REASON[row.operational_status.trim().toLowerCase()] ?? null;
   }
+
   return null;
 }
 
@@ -123,10 +136,13 @@ export function inactiveLeadFromProdRow(
   if (!row || row.display_eligible === true) return null;
   const name = typeof row.name === "string" && row.name.trim() ? row.name.trim() : "This lead";
   const retired = retiredReason(row);
+
   if (retired) {
     return { status: "retired", name, reason_label: RETIRE_REASON_LABELS[retired] ?? null };
   }
+
   const hidden = hiddenReason(row);
+
   return { status: "hidden", name, reason_label: hidden ? RETIRE_REASON_LABELS[hidden] : null };
 }
 
@@ -140,6 +156,7 @@ export async function findInactiveLead(
     .select("name,tags,display_eligible,display_eligible_reason,operational_status,opening_estimate_json")
     .eq("id", id)
     .maybeSingle();
+
   return inactiveLeadFromProdRow(data as InactiveLeadRow | null);
 }
 
@@ -150,6 +167,7 @@ export async function findInactiveLead(
  */
 export function inactiveLeadHeadline(notice: Pick<InactiveLeadNotice, "status" | "name" | "reason_label">): string {
   const definite = notice.status === "retired" || Boolean(notice.reason_label);
+
   return definite
     ? `${notice.name} is no longer an active opening`
     : `${notice.name} is no longer on the map`;
@@ -159,8 +177,11 @@ export function inactiveLeadHeadline(notice: Pick<InactiveLeadNotice, "status" |
 export function parseInactiveLeadNotice(body: unknown): InactiveLeadNotice | null {
   if (!body || typeof body !== "object") return null;
   const { status, name, reason_label } = body as Record<string, unknown>;
+
   if (status !== "retired" && status !== "hidden") return null;
+
   if (typeof name !== "string" || !name.trim()) return null;
+
   return {
     status,
     name: name.trim(),

@@ -33,7 +33,9 @@ export interface ZipRestaurantCountResponse {
 
 async function parseJsonSafe(response: Response) {
   const text = await response.text();
+
   if (!text) return {};
+
   try {
     return JSON.parse(text);
   } catch {
@@ -63,6 +65,7 @@ export const territoryService = {
       });
 
       const data = await parseJsonSafe(response);
+
       if (!response.ok) {
         throw new Error(
           data?.error || `HTTP ${response.status}: ${response.statusText}`
@@ -76,6 +79,7 @@ export const territoryService = {
       return { job_id: data.job_id };
     } catch (error) {
       console.error("Failed to pre-discover territory job:", error);
+
       return {
         job_id: "",
         error: error instanceof Error ? error.message : "Unknown error",
@@ -114,6 +118,7 @@ export const territoryService = {
       });
 
       const data = await parseJsonSafe(response);
+
       if (!response.ok) {
         throw new Error(
           data?.error || `HTTP ${response.status}: ${response.statusText}`
@@ -127,6 +132,7 @@ export const territoryService = {
       return { job_id: data.job_id };
     } catch (error) {
       console.error("Failed to start territory job:", error);
+
       return {
         job_id: "",
         error: error instanceof Error ? error.message : "Unknown error",
@@ -151,6 +157,7 @@ export const territoryService = {
     );
 
     const data = await parseJsonSafe(response);
+
     if (!response.ok) {
       throw new Error(data?.error || `Failed to fetch count for ${zip}`);
     }

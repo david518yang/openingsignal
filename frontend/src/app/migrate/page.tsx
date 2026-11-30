@@ -24,10 +24,13 @@ function MigrateContent() {
   useLayoutEffect(() => {
     const captureLink = () => {
       const incoming = new URLSearchParams(window.location.hash.slice(1)).get("transfer");
+
       if (incoming && /^[a-f0-9]{64}$/.test(incoming)) {
         // Email links can target an already-open /migrate tab without remounting it.
         window.history.replaceState(null, "", window.location.pathname + window.location.search);
+
         try { sessionStorage.setItem("os_migration_token", incoming); } catch { /* current page still works */ }
+
         setMode("loading");
         setVerificationToken(incoming);
         setReloadCount(count => count + 1);
@@ -35,8 +38,10 @@ function MigrateContent() {
         try { setVerificationToken(sessionStorage.getItem("os_migration_token")); } catch { /* no stored link */ }
       }
     };
+
     captureLink();
     window.addEventListener("hashchange", captureLink);
+
     return () => window.removeEventListener("hashchange", captureLink);
   }, []);
   const [completedSwitch, setCompletedSwitch] = useState<{ sourceEmail: string; destinationEmail: string; destinationAvailable: boolean } | null>(null);
@@ -58,8 +63,10 @@ function MigrateContent() {
       captureSignUpUnlockFromWindow();
       rememberSignUpUnlock("migration");
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         if (active) setMode(verificationToken ? "signin" : "signup");
+
         return;
       }
 
@@ -69,6 +76,7 @@ function MigrateContent() {
 
       if (!session) {
         if (active) setMode(verificationToken ? "signin" : "signup");
+
         return;
       }
 
@@ -90,28 +98,37 @@ function MigrateContent() {
 
       if (profileError || !profile) {
         setLoadError("Couldn't load your account. Try again.");
+
         return;
       }
+
       setSignedInEmail(session.user.email ?? "");
       setSignedInId(session.user.id);
       const remembered = readMigrationSource();
       setSource(remembered?.userId !== session.user.id ? remembered : null);
       const nextMode = resolveMigrationMode(session.user.id, profile, remembered, verificationToken);
+
       if (nextMode === "recover") {
         const response = await fetch("/api/migrate/status", {
           headers: { Authorization: `Bearer ${session.access_token}` }, cache: "no-store",
         });
+
         const status = await response.json() as {
           completed?: boolean; sourceEmail?: string; destinationEmail?: string; destinationAvailable?: boolean;
         };
+
         if (!response.ok) throw new Error("Couldn't load your account switch.");
+
         if (!active) return;
+
         if (status.completed && status.sourceEmail && status.destinationEmail) {
           setCompletedSwitch({ sourceEmail: status.sourceEmail, destinationEmail: status.destinationEmail, destinationAvailable: status.destinationAvailable === true });
           setMode("completed");
+
           return;
         }
       }
+
       setMode(nextMode);
     };
 
@@ -120,9 +137,11 @@ function MigrateContent() {
         if (active) setLoadError("Couldn't load your account. Try again.");
       });
     };
+
     safelyLoad();
 
     const supabase = getSupabaseClient();
+
     const subscription = supabase
       ? supabase.auth.onAuthStateChange((event, session) => {
           if (event === "SIGNED_IN" && session) {
@@ -158,10 +177,13 @@ function MigrateContent() {
           <Button disabled={switching} onClick={async () => {
             setSwitching(true);
             setSwitchError(null);
+
             try {
               const supabase = getSupabaseClient();
+
               if (!supabase) throw new Error("Couldn't continue. Try again.");
               const { error } = await supabase.auth.signOut({ scope: "local" });
+
               if (error) throw error;
               window.location.replace("/sign-in");
             } catch { setSwitchError("Couldn't continue. Try again."); }
@@ -201,12 +223,15 @@ function MigrateContent() {
         <Button className="min-h-11 w-full" disabled={switching} onClick={async () => {
           setSwitching(true);
           setSwitchError(null);
+
           try {
             const supabase = getSupabaseClient();
+
             if (!supabase) throw new Error("Couldn't continue. Try again.");
             // Remember only the address; never carry the old account's session.
             rememberMigrationSource(signedInId, signedInEmail);
             const { error } = await supabase.auth.signOut({ scope: "local" });
+
             if (error) throw error;
             setMode("signup");
           } catch (error) {

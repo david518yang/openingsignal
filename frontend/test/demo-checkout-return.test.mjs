@@ -12,14 +12,18 @@ const originalFetch = globalThis.fetch;
 const router = { push: path => redirects.push(path), replace: path => redirects.push(path) };
 
 mock.module('react', { defaultExport: React, namedExports: { ...React, useEffect: fn => effects.push(fn) } });
+
 mock.module('next/navigation', { namedExports: {
   useRouter: () => router,
   useSearchParams: () => params,
 } });
+
 mock.module('@/lib/supabase-client', { namedExports: {
   getSupabaseClient: () => ({ auth: { getSession: async () => ({ data: { session } }) } }),
 } });
+
 mock.module('@/lib/mixpanel', { namedExports: { trackEvent() {} } });
+
 const { default: CheckoutSuccessPage } = await import('../src/app/checkout/success/page.tsx');
 
 beforeEach(() => {
@@ -27,14 +31,17 @@ beforeEach(() => {
   session = { access_token: 'signed-in-user-token' };
   params = new URLSearchParams({ session_id: 'cs_test_123' });
 });
+
 afterEach(() => { globalThis.fetch = originalFetch; });
 
 test('checkout return keeps auth and waits for saved Stripe confirmation before onboarding', async () => {
   let finishConfirmation;
   globalThis.fetch = async (url, init) => {
     requests.push({ url, ...init });
+
     return new Promise(resolve => { finishConfirmation = resolve; });
   };
+
   const html = renderToStaticMarkup(React.createElement(CheckoutSuccessPage));
   assert.doesNotMatch(html, /next few days|first newsletter/);
   effects[0]();
@@ -53,6 +60,7 @@ test('checkout return keeps auth and waits for saved Stripe confirmation before 
 test('lost auth returns through sign-in with the same checkout session', async () => {
   session = null;
   globalThis.fetch = async () => { throw new Error('must sign in first'); };
+
   renderToStaticMarkup(React.createElement(CheckoutSuccessPage));
   effects[0]();
   await new Promise(setImmediate);

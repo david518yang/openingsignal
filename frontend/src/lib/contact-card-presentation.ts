@@ -12,6 +12,7 @@ export function getContactCardPresentation(
   contact: Parameters<typeof getContactEnrichmentEligibility>[0] & { is_outreach_contact?: boolean },
 ): ContactCardPresentation {
   const isOrganization = isOrganizationContact(contact);
+
   return {
     isOrganization,
     sourceLabel: isOrganization ? "Organization source:" : "Person source:",

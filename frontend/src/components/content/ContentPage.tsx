@@ -31,6 +31,7 @@ export function PageIntro({ h1, answer, meta }: { h1: string; answer: string; me
 
 export function SimpleTable({ rows, caption }: { rows: string[][]; caption?: string }) {
   const [head, ...body] = rows;
+
   return (
     <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
       <table className="w-full text-left text-sm">
@@ -62,6 +63,7 @@ export function SimpleTable({ rows, caption }: { rows: string[][]; caption?: str
 
 export function FaqList({ faqs, heading = "Questions" }: { faqs: { question: string; answer: string }[]; heading?: string }) {
   if (faqs.length === 0) return null;
+
   return (
     <section className="mt-12">
       <h2 className="text-xl font-semibold tracking-tight">{heading}</h2>

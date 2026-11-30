@@ -22,11 +22,14 @@ import { cn } from "@/lib/utils";
 /** Shared chrome for small evidence chips (status, leftover facts, identifiers). */
 const EVIDENCE_CHIP_SM =
   "inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none";
+
 /** Shared chrome for larger source / signal chips. */
 const EVIDENCE_CHIP_LG =
   "inline-flex h-7 max-w-full items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium leading-none shadow-sm transition-colors";
+
 const EVIDENCE_CHIP_ICON_TILE =
   "inline-flex h-4 w-4 flex-shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-white/80 ring-1 ring-black/5";
+
 import { stripRevokedEvidence } from "@/lib/evidence-revocation";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
@@ -215,13 +218,16 @@ const TIMELINE_EVENT_CARD_TYPES = new Set<string>([
  */
 function isTimelineEventCard(card: EvidenceCard): boolean {
   if (TIMELINE_EVENT_CARD_TYPES.has(card.type)) return true;
+
   // Dated official filings from the bucketed lane now have a timeline slot.
   // Undated ones stay here — a pending ABC with no applied_date is still a
   // card a rep needs to see.
   if (card.type.startsWith("bucket:")) {
     const bucket = card.type.slice("bucket:".length) as EvidenceBucket;
+
     return isOfficialTimelineBucket(bucket) && Boolean(card.date);
   }
+
   return false;
 }
 
@@ -280,6 +286,7 @@ interface NormalizedMediaFeedEntry {
 const toStringValue = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   return trimmed.length > 0 ? trimmed : null;
 };
 
@@ -290,19 +297,24 @@ const toRecordValue = (value: unknown): Record<string, unknown> | null =>
 
 const normalizeUrl = (value: unknown): string | null => {
   const raw = toStringValue(value);
+
   if (!raw) return null;
+
   if (/^https?:\/\//i.test(raw)) return raw;
+
   return `https://${raw}`;
 };
 
 const comparableUrl = (value: unknown): string | null => {
   const normalized = normalizeUrl(value);
+
   if (!normalized) return null;
 
   try {
     const parsed = new URL(normalized);
     const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
     const pathname = parsed.pathname.replace(/\/+$/, "").toLowerCase();
+
     return `${host}${pathname}`;
   } catch {
     return normalized.split(/[?#]/)[0].replace(/\/+$/, "").toLowerCase();
@@ -311,6 +323,7 @@ const comparableUrl = (value: unknown): string | null => {
 
 function isInstagramPhoto(photo: LeadPhoto): boolean {
   const source = photo.source?.toLowerCase() ?? "";
+
   return source.includes("instagram") || source === "ig" || source.startsWith("ig_");
 }
 
@@ -322,14 +335,18 @@ function getStoredInstagramPhotos(
   const instagramPhotos = (photos ?? []).filter(
     (photo) => photo.public_url && isInstagramPhoto(photo)
   );
+
   if (instagramPhotos.length === 0) return [];
 
-  const postKeys = postUrls.map(instagramPostUrl).filter((key): key is string => Boolean(key));
+  const postKeys = postUrls.flatMap((url) => instagramPostUrl(url) || []);
+
   if (postKeys.length > 0) {
     const matched = instagramPhotos.filter((photo) => {
       const sourceKey = instagramPostUrl(photo.source_url);
+
       return Boolean(sourceKey && postKeys.includes(sourceKey));
     });
+
     if (matched.length > 0) return matched;
   }
 
@@ -346,6 +363,7 @@ function normalizeOpeningDate(rawDate: unknown): {
 
   const payload = rawDate as Record<string, unknown>;
   const exactDate = toStringValue(payload.exact_date);
+
   if (exactDate) {
     return {
       text: formatDate(exactDate),
@@ -357,6 +375,7 @@ function normalizeOpeningDate(rawDate: unknown): {
 
   const startDate = formatDate(toStringValue(payload.date_range_start));
   const endDate = formatDate(toStringValue(payload.date_range_end));
+
   if (startDate && endDate) {
     return {
       text: `${startDate} - ${endDate}`,
@@ -378,10 +397,13 @@ function normalizeNumber(value: unknown): number | undefined {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : undefined;
   }
+
   if (typeof value === "string") {
     const parsed = Number(value);
+
     return Number.isFinite(parsed) ? parsed : undefined;
   }
+
   return undefined;
 }
 
@@ -391,8 +413,11 @@ function normalizePlatform(value: unknown): string {
 
 function normalizeSourceType(value: unknown): string | undefined {
   const sourceType = toStringValue(value);
+
   if (!sourceType) return undefined;
+
   if (/restaurant\s*finder/i.test(sourceType)) return "OpeningSignal";
+
   return formatSnakeCaseLabel(sourceType) || sourceType;
 }
 
@@ -437,10 +462,12 @@ function formatMediaFeedSourceLabel(
 ): string | null {
   if (value) {
     const lower = value.trim().toLowerCase();
+
     if (MEDIA_FEED_SOURCE_LABELS[lower]) {
       return MEDIA_FEED_SOURCE_LABELS[lower];
     }
   }
+
   const named = articleSourceLabel({
     url,
     feedSource: value,
@@ -448,8 +475,11 @@ function formatMediaFeedSourceLabel(
     publisher: namedOutlet?.publisher,
     outlet: namedOutlet?.outlet,
   });
+
   if (named) return named;
+
   if (!value || isGenericArticleSourceLabel(value)) return null;
+
   return value
     .trim()
     .split(/[_\s-]+/)
@@ -466,16 +496,20 @@ function normalizeMediaFeedSignalType(
   value: unknown
 ): MediaFeedSignalType | undefined {
   const normalized = toStringValue(value)?.toLowerCase();
+
   if (!normalized) return undefined;
+
   if (normalized in MEDIA_FEED_SIGNAL_TYPE_CONFIG) {
     return normalized as MediaFeedSignalType;
   }
+
   return undefined;
 }
 
 function formatConfidencePercent(value: number | undefined): string | null {
   if (value === undefined || !Number.isFinite(value)) return null;
   const percent = value <= 1 ? value * 100 : value;
+
   return `${Math.round(percent)}% confidence`;
 }
 
@@ -491,10 +525,12 @@ function normalizeMediaFeedPayload(raw: unknown): NormalizedMediaFeedEntry[] {
       if (!entry || typeof entry !== "object") return null;
 
       const payload = entry as MediaFeedEvidence & Record<string, unknown>;
+
       const extractionRaw =
         payload.extraction && typeof payload.extraction === "object"
           ? payload.extraction
           : null;
+
       const extraction =
         extractionRaw as (MediaFeedEvidence["extraction"] & Record<string, unknown>) | null;
 
@@ -552,6 +588,7 @@ function domainFromUrl(value: string): string | null {
 
 function canonicalDomainFromValue(value: unknown): string | null {
   const url = normalizeUrl(value);
+
   return url ? domainFromUrl(url)?.toLowerCase() ?? null : null;
 }
 
@@ -559,13 +596,17 @@ function canonicalSocialKey(platform: string, url: string | undefined): string |
   if (!url) return null;
   const normalizedPlatform = normalizePlatform(platform);
   const destination = getSocialDestinationKind(normalizedPlatform, url);
+
   if (destination !== "profile") {
     return `${normalizedPlatform}:${url.replace(/[?#].*$/, "").replace(/\/$/, "")}`;
   }
+
   const handle = extractSocialHandle(normalizedPlatform, url)?.toLowerCase();
+
   if (handle) return `${normalizedPlatform}:${handle}`;
 
   const domain = canonicalDomainFromValue(url);
+
   return domain ? `${normalizedPlatform}:${domain}` : null;
 }
 
@@ -576,21 +617,27 @@ function asRecordArray(value: unknown): Record<string, unknown>[] {
         Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)
     );
   }
+
   const record = toRecordValue(value);
+
   return record ? [record] : [];
 }
 
 function firstStringValue(...values: unknown[]): string | null {
   for (const value of values) {
     const str = toStringValue(value);
+
     if (str) return str;
   }
+
   return null;
 }
 
 function formatPortalLabel(value: unknown): string | null {
   const raw = toStringValue(value);
+
   if (!raw) return null;
+
   const known: Record<string, string> = {
     ladbs: "LA DBS",
     chino_hills_energov: "Chino Hills EnerGov",
@@ -598,19 +645,25 @@ function formatPortalLabel(value: unknown): string | null {
     burbank_ccpa: "Burbank Public Access",
     sd_deh: "SD DEH",
   };
+
   const lower = raw.toLowerCase();
+
   return known[lower] ?? formatSnakeCaseLabel(lower) ?? raw;
 }
 
 function formatCurrency(value: unknown): string | null {
   const amount = normalizeNumber(value);
+
   if (amount === undefined || amount <= 0) return null;
+
   return `$${Math.round(amount).toLocaleString()}`;
 }
 
 function formatNumberLabel(value: unknown, suffix: string): string | null {
   const number = normalizeNumber(value);
+
   if (number === undefined || number <= 0) return null;
+
   return `${Math.round(number).toLocaleString()} ${suffix}`;
 }
 
@@ -620,18 +673,23 @@ function getPermitSignalTitle(
   workDesc: string | null
 ): string {
   const combined = [permitType, workclass, workDesc].filter(Boolean).join(" ").toLowerCase();
+
   if (/\brestaurant\b|\bcafe\b|\bcoffee\b|\bkitchen\b|\bfood\b|\bbar\b/.test(combined)) {
     return "Restaurant Buildout";
   }
+
   if (/tenant improvement|t\.?i\.?|\bti\b|alter\/repair|alteration/.test(combined)) {
     return "Tenant Improvement";
   }
+
   if (/sign|awning/.test(combined)) {
     return "Sign Permit";
   }
+
   if (/plan check|review/.test(combined)) {
     return "Plan Check";
   }
+
   return "Building Permit";
 }
 
@@ -691,16 +749,21 @@ interface NormalizedRegulatoryEvidence {
 
 function toDisplayValue(value: unknown): string | null {
   const stringValue = toStringValue(value);
+
   if (stringValue) return stringValue;
+
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+
   return null;
 }
 
 function firstDisplayValue(...values: unknown[]): string | null {
   for (const value of values) {
     const display = toDisplayValue(value);
+
     if (display) return display;
   }
+
   return null;
 }
 
@@ -714,16 +777,20 @@ function recordArrayFromRaw(
 ): Record<string, unknown>[] {
   if (Array.isArray(raw)) return asRecordArray(raw);
   const record = toRecordValue(raw);
+
   if (!record) return [];
+
   for (const key of nestedKeys) {
     if (Array.isArray(record[key])) return asRecordArray(record[key]);
   }
+
   return [record];
 }
 
 function appendDistinctAddressPart(parts: string[], value: string | null) {
   if (!value) return;
   const normalizedValue = value.toLowerCase();
+
   if (parts.some((part) => part.toLowerCase().includes(normalizedValue))) return;
   parts.push(value);
 }
@@ -744,19 +811,20 @@ function addressFromRecord(
   appendDistinctAddressPart(parts, city);
   appendDistinctAddressPart(parts, state);
   appendDistinctAddressPart(parts, zip);
+
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
 function missingFieldLabels(
   entries: Array<[label: string, value: unknown]>
 ): string[] {
-  return entries
-    .filter(([, value]) => {
-      if (typeof value === "number") return !Number.isFinite(value);
-      if (typeof value === "string") return value.trim().length === 0;
-      return !value;
-    })
-    .map(([label]) => label);
+  return entries.flatMap(([label, value]) => {
+    if (typeof value === "number") return Number.isFinite(value) ? [] : [label];
+
+    if (typeof value === "string") return value.trim().length === 0 ? [label] : [];
+
+    return value ? [] : [label];
+  });
 }
 
 function isRegulatoryEvidenceRenderable(item: NormalizedRegulatoryEvidence): boolean {
@@ -788,6 +856,7 @@ function regulatoryChipClasses(tone: RegulatoryTone = "neutral"): string {
     sky: "border-sky-200 bg-sky-50 text-sky-700",
     teal: "border-teal-200 bg-teal-50 text-teal-700",
   };
+
   return classes[tone];
 }
 
@@ -819,9 +888,12 @@ function regulatoryChipClasses(tone: RegulatoryTone = "neutral"): string {
  *  overwhelmingly uppercase, leaving acronyms and unit numbers intact. */
 function softenPortalCaps(value: string): string {
   const letters = value.replace(/[^A-Za-z]/g, "");
+
   if (letters.length < 6) return value;
   const upper = value.replace(/[^A-Z]/g, "").length;
+
   if (upper / letters.length < 0.8) return value;
+
   return value
     .toLowerCase()
     .replace(/\b[a-z]/g, (c) => c.toUpperCase())
@@ -837,10 +909,13 @@ function alreadySaid(candidate: string | null, ...seen: (string | null | undefin
   if (!candidate) return true;
   const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
   const c = norm(candidate);
+
   if (!c) return true;
+
   return seen.some((other) => {
     if (!other) return false;
     const o = norm(other);
+
     return o.includes(c) || c.includes(o);
   });
 }
@@ -851,9 +926,12 @@ function alreadySaid(candidate: string | null, ...seen: (string | null | undefin
 function stripLeadingSubject(body: string, subject: string | null): string {
   if (!subject) return body;
   const trimmed = body.trimStart();
+
   if (!trimmed.toLowerCase().startsWith(subject.toLowerCase())) return body;
   const rest = trimmed.slice(subject.length).replace(/^[\s,:;.\u2013\u2014-]+/, "");
+
   if (rest.length < 12) return body;
+
   return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
@@ -861,8 +939,10 @@ function stripLeadingSubject(body: string, subject: string | null): string {
 function railDate(value: string | null): { primary: string; full: string } | null {
   if (!value) return null;
   const monthOnly = value.trim().match(/^(\d{4})-(\d{2})$/);
+
   if (monthOnly) {
     const parsed = new Date(Date.UTC(Number(monthOnly[1]), Number(monthOnly[2]) - 1, 1));
+
     return {
       primary: parsed.toLocaleDateString("en-US", {
         month: "short",
@@ -876,9 +956,12 @@ function railDate(value: string | null): { primary: string; full: string } | nul
       }),
     };
   }
+
   const parsed = new Date(value);
+
   if (Number.isNaN(parsed.getTime())) return null;
   const sameYear = parsed.getUTCFullYear() === new Date().getUTCFullYear();
+
   // Day precision for this year, month-and-year for older records. Keeping the
   // day on a 2024 filing wrapped the rail column and bought nothing — nobody
   // schedules outreach off the exact day of a two-year-old permit.
@@ -887,6 +970,7 @@ function railDate(value: string | null): { primary: string; full: string } | nul
     : `${parsed.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })} \u2019${String(
         parsed.getUTCFullYear()
       ).slice(2)}`;
+
   return {
     primary,
     full: parsed.toLocaleDateString("en-US", {
@@ -904,9 +988,12 @@ function railDate(value: string | null): { primary: string; full: string } | nul
 function recencyInk(value: string | null): number {
   if (!value) return 0.45;
   const parsed = new Date(value).getTime();
+
   if (Number.isNaN(parsed)) return 0.45;
   const days = (Date.now() - parsed) / 86_400_000;
+
   if (days <= 60) return 1;
+
   return Math.max(0.45, 1 - ((days - 60) / 670) * 0.55);
 }
 
@@ -921,6 +1008,7 @@ function recencyInk(value: string | null): number {
 /** Portal status words, minus storage tokens: `coming_soon` → "Coming Soon". */
 function statusDisplay(value: string): string {
   if (/_/.test(value)) return formatSnakeCaseLabel(value) ?? value;
+
   return value === value.toLowerCase() ? value.charAt(0).toUpperCase() + value.slice(1) : value;
 }
 
@@ -932,6 +1020,7 @@ function PermitNumber({ code, label }: { code: string; label: string }) {
 function StatusPill({ label: rawLabel }: { label: string }) {
   const label = statusDisplay(rawLabel);
   const token = label.toLowerCase();
+
   // Order matters, because agencies build their in-progress words out of their
   // finished ones. "IntakeComplete" and "Incomplete" both contain "complete",
   // and neither is a granted record — testing for the finished word first
@@ -978,6 +1067,7 @@ function StatusPill({ label: rawLabel }: { label: string }) {
 
 /** The lead's address, so a card can skip repeating it (the header shows it). */
 const LeadAddressContext = createContext<string | null>(null);
+
 /** The lead's state, for records that do not name their own (most CA ABC rows). */
 const LeadStateContext = createContext<string | null>(null);
 
@@ -987,23 +1077,29 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   const metrics = item.metrics?.filter((metric) => metric.label && metric.value) ?? [];
   // "Web" under a "Web presence" title tells the reader nothing new.
   const titleKey = item.title.toLowerCase().replace(/[^a-z0-9]/g, "");
+
   const meta =
     item.secondaryMeta?.filter(
       (entry): entry is string =>
         Boolean(entry) && !titleKey.includes(entry.toLowerCase().replace(/[^a-z0-9]/g, ""))
     ) ?? [];
+
   const links = item.links?.flatMap((link) => {
     const url = customerSourceUrl(link.url);
+
     return url ? [{ ...link, url }] : [];
   }) ?? [];
+
   const recordLink = links[0] ?? sourceHeaderLink(item.source, item.record);
 
   const headline = filingHeadline(item.title, item.status);
+
   // Portals store machine tokens (`plan_check`) in the same columns as human
   // labels, and a qualifier the headline already stated is noise.
   const chips = rawChips
     .map((chip) => ({ ...chip, label: formatSnakeCaseLabel(chip.label) ?? chip.label }))
     .filter((chip) => !alreadySaid(chip.label, item.title, headline.text));
+
   const date = railDate(item.date);
   const ink = recencyInk(item.date);
   // Trust follows the link the reader will open, not the lane that fetched it —
@@ -1014,6 +1110,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // line when it is genuinely new next to the headline and the body.
   const rawBody = item.summary ?? item.description ?? null;
   const rawSubject = item.headline ?? null;
+
   // A listing that headlines its street address says it again on the address
   // line, which carries the city too.
   const subject =
@@ -1022,16 +1119,20 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
     !(item.address && alreadySaid(rawSubject, item.address))
       ? softenPortalCaps(rawSubject)
       : null;
+
   const body = rawBody
     ? softenPortalCaps(stripLeadingSubject(rawBody, subject ?? rawSubject))
     : null;
+
   const address =
     item.address && !isLeadStreetAddress(item.address, leadAddress)
       ? softenPortalCaps(item.address)
       : null;
+
   // A body that only restates the subject or the status is not worth its own
   // line ("Coming Soon" under a "Coming Soon" chip).
   const statusText = item.status ? statusDisplay(String(item.status)) : null;
+
   const bodyText =
     body && !alreadySaid(body, subject, item.title, statusText) ? body : null;
 
@@ -1042,10 +1143,12 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // kind of record this is before a word is read. The date moves inline, where
   // it costs nothing when absent.
   const BucketIcon = item.icon ?? FileText;
+
   // A recognizable mark identifies the issuing body faster than a generic
   // bucket glyph — the portal is the whole reason the record is credible.
   const recordUrl =
     item.links?.find((link) => link.url)?.url ?? bucketedRecordUrl(item.source, item.record);
+
   const leadState = useContext(LeadStateContext);
   const resolvedBrand = brandForSource(item.source, recordUrl, item.record, leadState);
   // Wide lockups are unreadable in a 20px tile; those keep the bucket glyph.
@@ -1057,6 +1160,7 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
   // used to render last, in grey, at the size of a footnote.
   const rec = isPlainRecord(item.record) ? item.record : {};
   const filingAgents = ndFilingAgents(rec);
+
   const valueFacts = compactRegulatoryMetrics([
     {
       label: "job",
@@ -1077,12 +1181,15 @@ function RegulatoryEvidenceCard({ item }: { item: NormalizedRegulatoryEvidence }
       value: alcoholProgramLabel(rec.license_type, rec.license_type_label) ?? "",
     },
   ]);
+
   // The normalizer's metrics restate these under their own labels ("Size").
   for (const metric of metrics) {
     if (/valuation|sq ft|square|size|seats/i.test(metric.label)) continue;
+
     if (valueFacts.some((fact) => fact.value === metric.value)) continue;
     valueFacts.push(metric);
   }
+
   return (
     <div
       key={item.key}
@@ -1346,17 +1453,24 @@ interface HearingDocumentView {
 
 function formatHearingSchedule(date?: string | null, time?: string | null): string | null {
   const parts: string[] = [];
+
   if (date) parts.push(formatDate(date));
+
   if (time) parts.push(time);
+
   return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 function alcoholChipLabel(alcoholType?: string | null): string | null {
   if (!alcoholType) return null;
   const normalized = alcoholType.toLowerCase();
+
   if (normalized.includes("full_line")) return "Full-line alcohol";
+
   if (normalized.includes("beer_wine")) return "Beer & wine";
+
   if (normalized.includes("none")) return null;
+
   return formatSnakeCaseLabel(alcoholType);
 }
 
@@ -1367,6 +1481,7 @@ function normalizeHearingDocument(
   const snippetsRaw = Array.isArray(document.exact_snippets)
     ? document.exact_snippets
     : [];
+
   const snippets = snippetsRaw
     .map((entry) => toRecordValue(entry))
     .filter((entry): entry is Record<string, unknown> => Boolean(entry))
@@ -1422,25 +1537,34 @@ function normalizeHearingEvidence(raw: Record<string, unknown>): {
   const primaryRaw =
     toRecordValue(raw.primary_document) ??
     toRecordValue(raw);
+
   if (!primaryRaw) return null;
 
   const relatedRaw = [
     ...asRecordArray(raw.related_documents),
     ...asRecordArray(raw.documents).filter((document) => {
       const role = firstDisplayValue(document.document_role);
+
       return role === "related_context";
     }),
   ];
+
   const primary = normalizeHearingDocument(primaryRaw, "primary");
-  const related = relatedRaw
-    .map((document) => normalizeHearingDocument(document, "related_context"))
-    .filter((document) => document.caseNumber || document.requestedAction);
+
+  const related = relatedRaw.flatMap((raw) => {
+    const document = normalizeHearingDocument(raw, "related_context");
+
+    return document.caseNumber || document.requestedAction ? [document] : [];
+  });
 
   const seen = new Set<string>();
+
   const dedupedRelated = related.filter((document) => {
     const key = document.caseNumber ?? document.hearingDocUrl ?? document.requestedAction ?? "";
+
     if (!key || seen.has(key)) return false;
     seen.add(key);
+
     return document.documentRole === "related_context"
       || document.caseNumber !== primary.caseNumber;
   });
@@ -1538,6 +1662,7 @@ function HearingDocumentSection({
 
 function LaCityPlanningHearingCard({ raw }: { raw: Record<string, unknown> }) {
   const normalized = normalizeHearingEvidence(raw);
+
   if (!normalized) return null;
   const link = sourceHeaderLink("la_city_planning_hearing", raw);
 
@@ -1618,17 +1743,23 @@ const CARD_TYPE_EVIDENCE_KEY: Readonly<Record<string, string>> = {
 function evidenceKeyOfCard(card: EvidenceCard): string | null {
   if (card.evidenceKey) return baseSource(card.evidenceKey);
   const mapped = CARD_TYPE_EVIDENCE_KEY[card.type];
+
   if (mapped) return mapped;
+
   if (card.type.startsWith("bucket:")) return null;
+
   return card.type;
 }
 
 function evidenceKeysWithRenderedCards(cards: EvidenceCard[]): Set<string> {
   const rendered = new Set<string>();
+
   for (const card of cards) {
     const key = evidenceKeyOfCard(card);
+
     if (key) rendered.add(key);
   }
+
   return rendered;
 }
 
@@ -1681,9 +1812,11 @@ function lookupAlias(index: Map<string, unknown>, keys: string[]): string | null
   for (const key of keys) {
     for (const candidate of aliasCandidates(index, key)) {
       const value = toDisplayValue(candidate);
+
       if (value) return value;
     }
   }
+
   return null;
 }
 
@@ -1691,6 +1824,7 @@ function bucketedRecordUrl(source: string, record: Record<string, unknown>): str
   if (record.source_portal === "nd_sos_firststop") {
     return "https://firststop.sos.nd.gov/search/business";
   }
+
   return resolvedPublicRecordUrl(baseSource(source), record, [
     record.source_record_url,
     record.detail_url,
@@ -1733,7 +1867,9 @@ function normalizeBucketedRecord(
 
   const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
   const facts = officialFacts(record);
+
   if (bucket === "press_media" && isGovOpenDataPressItem(record)) return null;
+
   let headline =
     bucket === "press_media"
       ? pressArticleTitle(record, leadName)
@@ -1744,24 +1880,31 @@ function normalizeBucketedRecord(
         facts.dba ??
         facts.entity ??
         null;
+
   const rawIdentifier =
     (ndAgents.length ? firstDisplayValue(record.control_number) : null) ??
     official?.licenseNumber ??
     facts.identifier ??
     lookupAlias(fields, aliases.identifier);
+
   const identifier = isOpaqueRecordId(rawIdentifier) ? null : rawIdentifier;
+
   const status =
     (ndAgents.length ? firstDisplayValue(record.entity_status) : null) ??
     // State filing writers also store a fetch status such as "success".
     // Display the entity's legal standing before that transport metadata.
     (bucket === "business_entity" ? lookupAlias(fields, aliases.status) : null) ??
     official?.status ?? facts.status ?? lookupAlias(fields, aliases.status);
+
   const permitPresentation = austinPermitEventPresentation(source, record, status);
   const displayStatus = permitPresentation?.headlineStatus ?? status;
+
   let date = coerceEvidenceDate(
     officialCardDate(record, bucket, official?.issued ?? facts.issued)
   );
+
   const description = customerEvidenceNote(lookupAlias(fields, aliases.description));
+
   const actor =
     lookupAlias(fields, aliases.actor) ??
     official?.personnel[0]?.name ??
@@ -1772,6 +1915,7 @@ function normalizeBucketedRecord(
 
   const hearingPeriod =
     typeof record.hearing_period === "string" ? record.hearing_period.trim() : "";
+
   if (
     date &&
     hearingPeriod &&
@@ -1785,18 +1929,24 @@ function normalizeBucketedRecord(
     "address", "site_location", "work_location", "facility_address",
     "street_address", "formatted_address", "resolved_address", "location",
   ]);
+
   // A commercial-real-estate listing headlines its own address. Printing it
   // twice reads as two facts.
   let address = rawAddress && rawAddress === headline ? null : rawAddress;
+
   if (!address) address = indianaAtcAddress(record, leadAddress);
+
   // The panel header already shows the lead's address. Only a different
   // address is news on a card.
   if (isLeadStreetAddress(address, leadAddress)) address = null;
+
   if (isLeadStreetAddress(headline, leadAddress)) headline = null;
 
   const kind =
     official?.licenseType ?? facts.kind ?? lookupAlias(fields, aliases.kind);
+
   const kindIsDisposition = Boolean(kind && indianaAtcDispositionLabel(kind));
+
   const chips = compactRegulatoryChips([
     permitPresentation?.statusFact
       ? { label: permitPresentation.statusFact, tone: "slate" }
@@ -1821,6 +1971,7 @@ function normalizeBucketedRecord(
           "estimated_value", "job_value", "award_amount",
         ])
       );
+
       return valuation ? { label: "Valuation", value: valuation, tone: "green" as const } : null;
     })(),
     (() => {
@@ -1828,6 +1979,7 @@ function normalizeBucketedRecord(
         lookupAliasRaw(fields, ["square_footage", "size_sqft", "sqft"]),
         "sq ft"
       );
+
       return size ? { label: "Size", value: size } : null;
     })(),
     facts.firstSales
@@ -1841,6 +1993,7 @@ function normalizeBucketedRecord(
   // silently discards rows the renderer would have drawn fine, because a
   // status, an address or a chip is a fact too.
   const url = bucketedRecordUrl(source, record);
+
   // A link to the record is a fact too: a Facebook page with no other field
   // still earns its card.
   if (
@@ -1914,25 +2067,34 @@ function pushBucketedCards(
   // What the reader sees, across every key: two cards that read the same are
   // one card twice, whichever lane or URL they came from.
   const seen = new Set<string>();
+
   for (const [key, payload] of Object.entries(evidence)) {
     if (key.startsWith("_")) continue;
     const base = baseSource(key);
+
     // A hand-written card that drew something speaks for its key. One that drew
     // nothing does not, whatever the source list says.
     // Reviewed location citations belong to the web card, including rejected rows
     // that must never fall back to a generic field dump.
     if (isReviewedLocationWebSource(key)) continue;
+
     if (alreadyRendered.has(base)) continue;
+
     if (EDITORIAL_EVIDENCE_KEYS.has(base)) continue;
+
     if (isNonDisplaySource(key)) continue;
+
     if (isWhatsOpeningPayload(payload)) continue;
+
     if (isPrivatePressPayload(payload)) continue;
     // Portals repeat a row per joined child record — every `license_rows`
     // payload we sampled from `tn_abc_rlps_licenses` carried the same licence
     // three times. Keep the first of each rendered shape.
     collectBucketRecords(payload).forEach((record, index) => {
       let item = normalizeBucketedRecord(key, record, index, leadName, leadAddress);
+
       if (!item) return;
+
       // Compare what the card shows: link labels, not URLs (manual overlays copy
       // one quote onto every item; two link-only "Google Maps" cards read the
       // same), and no headline the card hides for repeating the lead's name.
@@ -1941,17 +2103,20 @@ function pushBucketedCards(
         headline: alreadySaid(item.headline ?? null, item.title, item.leadName) ? null : item.headline,
         links: item.links?.map((link) => ({ ...link, url: link.label })),
       });
+
       if (seen.has(fingerprint)) return;
       seen.add(fingerprint);
       // Sort by the bucket the record actually rendered as. Two records under
       // one key can differ now that a named link can re-bucket one of them.
       const bucket = bucketForRecord(key, bucketedRecordUrl(key, record));
+
       // A record that links an Instagram account or post already on the page
       // repeats it. A social record is only that link, so it is skipped; any
       // other record keeps its facts and names its source without the link.
       const repeatLink = instagramShown
         ? item.links?.find((link) => !claimInstagramLink(link.url, instagramShown))
         : undefined;
+
       if (repeatLink) {
         if (bucket === "social") return;
         const links = item.links?.filter((link) => link !== repeatLink);
@@ -1961,6 +2126,7 @@ function pushBucketedCards(
           secondaryMeta: links?.length ? item.secondaryMeta : [...(item.secondaryMeta ?? []), repeatLink.label],
         };
       }
+
       pushRegulatoryCard(cards, item, BUCKET_SORT_ORDER[bucket]);
     });
   }
@@ -1992,18 +2158,21 @@ function normalizeBuildingPermitRecord(
     permit.number,
     permit.case_number
   );
+
   const headline = firstDisplayValue(
     permit.project_name,
     permit.business_name,
     permit.dba,
     permit.tenant_name
   );
+
   const status = firstDisplayValue(
     permit.permit_status,
     permit.status,
     permit.status_desc,
     permit.record_status
   );
+
   const permitType = firstDisplayValue(
     permit.permit_type,
     permit.type,
@@ -2011,12 +2180,14 @@ function normalizeBuildingPermitRecord(
     permit.permit_category,
     permit.permit_sub_type
   );
+
   const workclass = firstDisplayValue(
     permit.workclass,
     permit.work_class,
     permit.business_unit,
     permit.record_type
   );
+
   const workDescription = firstDisplayValue(
     permit.work_description,
     permit.project_description,
@@ -2027,6 +2198,7 @@ function normalizeBuildingPermitRecord(
     permit.request_summary,
     permit.job_description
   );
+
   const date = firstDisplayValue(
     permit.permit_issue_date,
     permit.issue_date,
@@ -2040,13 +2212,16 @@ function normalizeBuildingPermitRecord(
     permit.application_date,
     permit.applied_date
   );
+
   const valuation = formatCurrency(
     permit.valuation ?? permit.project_valuation ?? permit.estimated_value ?? permit.job_value
   );
+
   const squareFootage = formatNumberLabel(
     permit.square_footage ?? permit.sqft ?? permit.area,
     "sq ft"
   );
+
   const applicant = firstDisplayValue(
     permit.applicant_name,
     permit.contractor_name,
@@ -2054,14 +2229,17 @@ function normalizeBuildingPermitRecord(
     permit.licensed_professional,
     permit.contact_name
   );
+
   const portalLabel = formatPortalLabel(permit.source_portal);
   const address = addressFromRecord(permit);
   const title = getPermitSignalTitle(permitType, workclass, workDescription);
+
   const chips = [
     permitType ? { label: permitType, tone: "sky" as const } : null,
     workclass && workclass !== permitType ? { label: workclass, tone: "blue" as const } : null,
     portalLabel ? { label: portalLabel, tone: "slate" as const } : null,
   ];
+
   const metrics = [
     valuation ? { label: "Valuation", value: valuation, tone: "green" as const } : null,
     squareFootage ? { label: "Size", value: squareFootage } : null,
@@ -2097,11 +2275,17 @@ function normalizeBuildingPermitRecord(
 
 function getHealthSignalTitle(description: string | null, fallback = "Health Inspection"): string {
   const combined = (description ?? "").toUpperCase();
+
   if (/PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(combined)) return "Health Plan Review";
+
   if (/\bCOMMISSARY\b/.test(combined)) return "Commissary Permit";
+
   if (/\bMOBILE\b|FOOD TRUCK/.test(combined)) return "Mobile Food Permit";
+
   if (/WALK ?THR(U|OUGH)/.test(combined)) return "Health Walkthrough";
+
   if (/RE0?\d|RE1\d|ROUTINE/.test(combined)) return "Health Permit";
+
   return fallback;
 }
 
@@ -2110,6 +2294,7 @@ function stripTrailingTag(value: string | null): { tag: string | null; text: str
   const tagMatch = value.match(/\[([^\]]+)\]\s*$/);
   const tag = tagMatch ? tagMatch[1] : null;
   const text = value.replace(/\s*\[[^\]]+\]\s*$/, "").trim();
+
   return { tag, text: text || value };
 }
 
@@ -2119,15 +2304,18 @@ function normalizeHealthFacilityRecord(
 ): NormalizedRegulatoryEvidence | null {
   const headline = firstDisplayValue(facility.name, facility.facility_name, facility.business_name);
   const address = addressFromRecord(facility, ["address", "facility_address", "street_address"]);
+
   const date = firstDisplayValue(
     facility.last_inspection_date,
     facility.inspection_date,
     facility.date,
     facility.collected_at
   );
+
   const rawScore = facility.score ?? facility.inspection_score;
   const score = firstDisplayValue(rawScore);
   const city = firstDisplayValue(facility.city, facility.facility_city);
+
   const identifier = firstDisplayValue(
     facility.facility_id,
     facility.record_number,
@@ -2168,6 +2356,7 @@ function normalizeHealthInspectionRecord(
     inspection.approved_date,
     inspection.collected_at
   );
+
   const rawDescription = firstDisplayValue(
     inspection.description,
     inspection.inspection_type,
@@ -2175,20 +2364,24 @@ function normalizeHealthInspectionRecord(
     inspection.program_element,
     inspection.result_description
   );
+
   const { tag, text: description } = stripTrailingTag(rawDescription);
   const status = firstDisplayValue(inspection.status, inspection.result, inspection.disposition);
   const grade = firstDisplayValue(inspection.grade);
+
   const score = firstDisplayValue(
     inspection.score,
     inspection.inspection_score,
     idx === 0 ? lastScore : undefined
   );
+
   const headline = firstDisplayValue(
     inspection.facility_name,
     inspection.business_name,
     inspection.dba,
     inspection.name
   );
+
   const identifier = firstDisplayValue(
     inspection.record_number,
     inspection.record_id,
@@ -2196,11 +2389,13 @@ function normalizeHealthInspectionRecord(
     inspection.permit_number,
     inspection.id
   );
+
   const address = addressFromRecord(inspection, [
     "facility_address",
     "address",
     "street_address",
   ]);
+
   const jurisdiction = firstDisplayValue(inspection.jurisdiction, inspection.county, inspection.source_portal);
   const detailHref = normalizeUrl(inspection.detail_href);
 
@@ -2296,6 +2491,7 @@ function normalizePlanningCaseRecord(
   const caseTypeLabel = caseType ? getCaseTypeLabel(caseType) || caseType : null;
   const summary = firstDisplayValue(planningCase.request_summary, planningCase.project_name);
   const description = firstDisplayValue(planningCase.description, planningCase.scope, planningCase.notes);
+
   const date = firstDisplayValue(
     planningCase.signal_date,
     planningCase.application_date,
@@ -2303,17 +2499,20 @@ function normalizePlanningCaseRecord(
     planningCase.filing_date,
     planningCase.date
   );
+
   const status = firstDisplayValue(
     planningCase.status,
     planningCase.case_status,
     planningCase.case_determination,
     planningCase.determination
   );
+
   const address = addressFromRecord(planningCase, [
     "facility_address",
     "project_address",
     "address",
   ]);
+
   const owner = firstDisplayValue(planningCase.owner_name, planningCase.applicant_name);
   const conceptHint = firstDisplayValue(planningCase.concept_hint);
   const confidence = firstDisplayValue(planningCase.relevance_confidence);
@@ -2357,9 +2556,11 @@ function normalizeBusinessLicenseRecord(
   license: Record<string, unknown>
 ): NormalizedRegulatoryEvidence | null {
   const laCityData = toRecordValue(license.la_city_data) ?? {};
+
   const firstNestedLic = Array.isArray(license.licenses) && license.licenses.length > 0
     ? toRecordValue(license.licenses[0]) ?? {}
     : {};
+
   const licenseType = firstDisplayValue(
     license.license_type,
     license.business_type,
@@ -2368,6 +2569,7 @@ function normalizeBusinessLicenseRecord(
     laCityData.naics_code_description,
     firstNestedLic.description
   );
+
   const owner = firstDisplayValue(
     license.owner,
     license.owner_name,
@@ -2375,6 +2577,7 @@ function normalizeBusinessLicenseRecord(
     laCityData.owner_name,
     laCityData.business_owner
   );
+
   const headline = firstDisplayValue(
     license.business_name,
     license.dba,
@@ -2382,6 +2585,7 @@ function normalizeBusinessLicenseRecord(
     laCityData.business_name,
     laCityData.dba_name
   );
+
   const actualDate = firstDisplayValue(
     license.application_date,
     license.issue_date,
@@ -2390,31 +2594,38 @@ function normalizeBusinessLicenseRecord(
     firstNestedLic.issue_date,
     license.application_submitted_at
   );
+
   const queryFromDate = firstDisplayValue(license.source_query_from_date, license.query_from_date);
   const queryToDate = firstDisplayValue(license.source_query_to_date, license.query_to_date);
   const date = actualDate ?? queryToDate ?? queryFromDate;
+
   const expirationDate = firstDisplayValue(
     license.expiration_date,
     license.expiry_date,
     firstNestedLic.expiration_date
   );
+
   const address = addressFromRecord(
     { ...laCityData, ...firstNestedLic, ...license },
     ["address", "street_address", "business_address"]
   );
+
   const portalLabel = formatPortalLabel(license.source_portal ?? laCityData.source_portal);
   const councilDistrict = firstDisplayValue(laCityData.council_district, license.council_district);
+
   const status = firstDisplayValue(
     license.status,
     license.license_status,
     firstNestedLic.status,
     queryToDate || queryFromDate ? "recently listed" : undefined
   );
+
   const identifier = firstDisplayValue(
     license.license_number,
     license.account_num,
     firstNestedLic.license_number
   );
+
   const queryWindow =
     queryFromDate && queryToDate
       ? `${formatDate(queryFromDate)}-${formatDate(queryToDate)}`
@@ -2423,6 +2634,7 @@ function normalizeBusinessLicenseRecord(
         : queryFromDate
           ? `since ${formatDate(queryFromDate)}`
           : null;
+
   const portalDoesNotExposeLicenseNumber =
     String(license.source_portal ?? "").toLowerCase().endsWith("_hdl");
 
@@ -2470,18 +2682,22 @@ function normalizePlanCheckRecord(
   const reviews = Array.isArray(planCheck.plan_reviews)
     ? asRecordArray(planCheck.plan_reviews)
     : [];
+
   const firstReviewDate = reviews.length > 0
     ? firstDisplayValue(reviews[0].date, reviews[0].review_date)
     : null;
+
   const date = firstDisplayValue(planCheck.approved_date, planCheck.date, firstReviewDate);
   const status = firstDisplayValue(planCheck.status, planCheck.result);
   const identifier = firstDisplayValue(planCheck.sr_number, planCheck.record_number, planCheck.id);
   const stage = firstDisplayValue(planCheck.current_stage, planCheck.stage);
   const program = firstDisplayValue(planCheck.program_element, planCheck.program, planCheck.description);
+
   const reviewMeta = reviews.slice(0, 3).map((review) => {
     const reviewType = firstDisplayValue(review.review_type, review.type);
     const reviewDate = firstDisplayValue(review.date, review.review_date);
     const reviewStatus = firstDisplayValue(review.status, review.result);
+
     return [
       reviewType ? formatSnakeCaseLabel(reviewType) ?? reviewType : null,
       reviewDate ? formatDate(reviewDate) : null,
@@ -2527,6 +2743,7 @@ function sharedPlatformFor(
 function extractSocialHandle(platform: string, rawUrl: string): string | undefined {
   const platformKey = platform.toLowerCase();
   const sharedPlatform = sharedPlatformFor(platformKey);
+
   if (sharedPlatform) {
     // Guarded: post/reel/story/system URLs yield no handle (a shortcode is
     // not a username), and the host must belong to the platform.
@@ -2535,11 +2752,13 @@ function extractSocialHandle(platform: string, rawUrl: string): string | undefin
 
   try {
     const parsed = new URL(rawUrl);
+
     const firstSegment = parsed.pathname
       .split("/")
       .map((segment) => segment.trim())
       .filter(Boolean)
       .map((segment) => segment.replace(/^@/, ""))[0];
+
     if (firstSegment) {
       return firstSegment;
     }
@@ -2548,6 +2767,7 @@ function extractSocialHandle(platform: string, rawUrl: string): string | undefin
       parsed.searchParams.get("user") ||
       parsed.searchParams.get("username") ||
       parsed.searchParams.get("handle");
+
     if (handleFromQuery) {
       return handleFromQuery.replace(/^@/, "");
     }
@@ -2569,28 +2789,36 @@ function getSocialDestinationKind(
   rawUrl: string
 ): SocialDestinationKind {
   const normalizedPlatform = platform.toLowerCase();
+
   try {
     const parsed = new URL(rawUrl);
     const path = parsed.pathname.toLowerCase();
 
     if (normalizedPlatform.includes("instagram")) {
       if (/^\/(reel|reels)\//.test(path)) return "reel";
+
       if (/^\/p\//.test(path)) return "post";
+
       if (/^\/stories\//.test(path)) return "story";
     }
+
     if (normalizedPlatform.includes("tiktok") && /\/video\//.test(path)) {
       return "video";
     }
+
     if (normalizedPlatform.includes("facebook")) {
       if (/\/(reel|videos?|watch)\//.test(path)) return "video";
+
       if (/\/(posts?|permalink)\//.test(path)) return "post";
     }
+
     if (
       (normalizedPlatform === "x" || normalizedPlatform.includes("twitter")) &&
       /\/status\//.test(path)
     ) {
       return "post";
     }
+
     if (normalizedPlatform.includes("linkedin") && /\/posts?\//.test(path)) {
       return "post";
     }
@@ -2630,6 +2858,7 @@ function formatSocialLabel(
 function formatRelevanceScore(score: number | undefined): string | undefined {
   if (score === undefined) return undefined;
   const percent = score <= 1 ? score * 100 : score;
+
   return `relevance ${Math.round(percent)}%`;
 }
 
@@ -2783,12 +3012,14 @@ function brandFromDef(def: WebSourceBrandDef): WebSourceBrand {
 
 function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
   const sample = group.sources[0];
+
   // Domain identifies the brand; free text is only trusted for the outlet
   // and sourceType fields (titles/captions routinely contain brand words).
   const domainHaystack = [group.domain, sample?.url]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
+
   const outletHaystack = [sample?.outlet, sample?.sourceType]
     .filter(Boolean)
     .join(" ")
@@ -2799,6 +3030,7 @@ function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
       return brandFromDef(def);
     }
   }
+
   if (outletHaystack) {
     for (const def of WEB_SOURCE_BRAND_DEFS) {
       if (def.outletTokens?.some((token) => outletHaystack.includes(token))) {
@@ -2808,6 +3040,7 @@ function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
   }
 
   const host = articleHostFromUrl(sample?.url) || group.domain;
+
   return {
     label: host,
     iconSrc: faviconUrlForHost(host) ?? undefined,
@@ -2818,21 +3051,27 @@ function getWebSourceBrand(group: SourceDomainGroup): WebSourceBrand {
 
 function trimTextAtWord(value: string, maxLength: number): string {
   const compact = value.replace(/\s+/g, " ").trim();
+
   if (compact.length <= maxLength) return compact;
   const sliced = compact.slice(0, maxLength);
   const lastSpace = sliced.lastIndexOf(" ");
+
   return `${sliced.slice(0, lastSpace > 80 ? lastSpace : maxLength).trim()}...`;
 }
 
 function isLowValueSocialSentence(value: string): boolean {
   const lower = value.toLowerCase();
+
   if (/\b(follow|save this|tag someone|link in bio|comment|share|sign up|log in|see more)\b/.test(lower)) {
     return true;
   }
+
   if (/\byour first taste\b|\bfavorite froyo\b|\bfoodie\b|\bdelicious\b/.test(lower)) {
     return true;
   }
+
   const words = lower.split(/\s+/).filter(Boolean);
+
   return words.length <= 2 && !/\d/.test(lower);
 }
 
@@ -2862,6 +3101,7 @@ function formatWebResearchSummaryForDisplay(value: string): string {
   }
 
   const selected: string[] = [];
+
   for (const sentence of sentences) {
     if (selected.length === 0) {
       selected.push(sentence);
@@ -2870,6 +3110,7 @@ function formatWebResearchSummaryForDisplay(value: string): string {
 
     const isAddressLike = /\b\d{1,6}\s+[A-Za-z0-9]/.test(sentence);
     const hasTimingSignal = /\b(open|opened|opening|coming soon|grand opening|soft opening|available)\b/i.test(sentence);
+
     if (isAddressLike || hasTimingSignal || selected.length < 2) {
       selected.push(sentence);
     }
@@ -2882,6 +3123,7 @@ function formatWebResearchSummaryForDisplay(value: string): string {
 
 function formatSourceDetailText(value: string | undefined, maxLength = 220): string | null {
   if (!value) return null;
+
   const cleaned = value
     .replace(/\s+/g, " ")
     .replace(/\bRight now\s+\.{2,}\s*/gi, "")
@@ -2892,18 +3134,25 @@ function formatSourceDetailText(value: string | undefined, maxLength = 220): str
     )
     .replace(/\s+([,.!?])/g, "$1")
     .trim();
+
   return cleaned ? trimTextAtWord(cleaned, maxLength) : null;
 }
 
 function firstUrlFromValue(value: unknown): string | undefined {
   const direct = normalizeUrl(value);
+
   if (direct) return direct;
+
   if (!Array.isArray(value)) return undefined;
+
   for (const entry of value) {
     const url = normalizeUrl(entry);
+
     if (url) return url;
+
     if (entry && typeof entry === "object") {
       const record = entry as Record<string, unknown>;
+
       const nestedUrl = normalizeUrl(
         record.src ??
           record.url ??
@@ -2911,9 +3160,11 @@ function firstUrlFromValue(value: unknown): string | undefined {
           record.thumbnail ??
           record.display_url
       );
+
       if (nestedUrl) return nestedUrl;
     }
   }
+
   return undefined;
 }
 
@@ -2957,6 +3208,7 @@ function extractWebSourceUrl(entry: Record<string, unknown>): string | undefined
 function extractHandleFromText(value: string | undefined): string | undefined {
   if (!value) return undefined;
   const match = value.match(/@([A-Za-z0-9_.]{2,30})/);
+
   return match ? `@${match[1]}` : undefined;
 }
 
@@ -2971,17 +3223,21 @@ function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSo
         : brand.label === "TikTok"
           ? ("tiktok" as const)
           : undefined;
+
   const urlHandle =
     brandPlatform && source.url
       ? extractGuardedSocialHandle(brandPlatform, source.url)
       : undefined;
+
   const poster = (
     (urlHandle ? `@${urlHandle}` : null) ||
     source.author ||
     extractHandleFromText(source.title) ||
     (source.outlet ? normalizeSourceDisplay(source.outlet) : null)
   );
+
   if (!poster || poster.toLowerCase() === brand.label.toLowerCase()) return null;
+
   if (
     brand.label === "Instagram" &&
     !poster.startsWith("@") &&
@@ -2989,6 +3245,7 @@ function formatWebSourcePoster(source: NormalizedWebResearchSignal, brand: WebSo
   ) {
     return `@${poster.replace(/^@/, "")}`;
   }
+
   return poster;
 }
 
@@ -3003,7 +3260,9 @@ function formatWebSourcePostTitle(source: NormalizedWebResearchSignal, brand: We
     .replace(/\s*·\s*(Instagram|Facebook|TikTok)\b.*$/i, "")
     .replace(/\s+/g, " ")
     .trim();
+
   if (!cleaned || cleaned.toLowerCase() === brand.label.toLowerCase()) return null;
+
   return cleaned;
 }
 
@@ -3022,6 +3281,7 @@ function formatWebSourceChipLabel(
   if (url && domain && /(^|\.)(instagram|facebook|tiktok|x|twitter)\.com$/.test(domain)) {
     const destination = getSocialDestinationKind(brand.label, url);
     const destinationLabel = `${brand.label} ${destination}`;
+
     return poster ? `${destinationLabel} · ${poster}` : destinationLabel;
   }
 
@@ -3033,9 +3293,13 @@ function formatWebSourceChipLabel(
   ) {
     const host = url ? articleHostFromUrl(url) : "";
     const knownBrand = WEB_SOURCE_BRAND_DEFS.some((def) => def.label === brand.label);
+
     if (host && !knownBrand) return host;
+
     if (host && isGenericArticleSourceLabel(brand.label)) return host;
+
     if (knownBrand) return `${brand.label} article`;
+
     return host || brand.label;
   }
 
@@ -3049,16 +3313,20 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const brand = getWebSourceBrand(group);
   const primarySource = group.sources.find((source) => customerSourceUrl(source.url));
+
   const chipLabel = group.sources[0]
     ? formatWebSourceChipLabel(group.sources[0], brand)
     : brand.label;
+
   const triggerLabel = primarySource?.url
     ? `Open ${chipLabel} in a new tab`
     : `Show ${chipLabel} details`;
+
   const triggerClassName = cn(
     EVIDENCE_CHIP_LG,
     "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 hover:bg-amber-100/80"
   );
+
   const triggerContent = (
     <>
       <span className={EVIDENCE_CHIP_ICON_TILE}>
@@ -3087,6 +3355,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
       clearTimeout(closeTimer.current);
       closeTimer.current = null;
     }
+
     setOpen(true);
   };
 
@@ -3146,6 +3415,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
             const title = formatSourceDetailText(source.title, 140) ?? source.title;
             const postTitle = formatWebSourcePostTitle(source, brand);
             const inlineTitle = postTitle ?? (!poster ? "Source post" : null);
+
             const row = (
               <>
                 <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white">
@@ -3199,6 +3469,7 @@ function WebResearchSourceChip({ group }: { group: SourceDomainGroup }) {
             );
 
             const safeUrl = customerSourceUrl(source.url);
+
             return safeUrl ? (
               <a
                 key={source.url ?? `${source.title}-${index}`}
@@ -3251,32 +3522,40 @@ const THIRD_PARTY_WEBSITE_LABELS: Record<string, string> = {
 
 function websiteLinkKind(url: string): OnlineEvidenceLink["kind"] {
   const domain = canonicalDomainFromValue(url);
+
   if (!domain) return "community";
 
   const normalizedDomain = domain.replace(/^www\./, "");
+
   const isKnownThirdParty = Object.keys(THIRD_PARTY_WEBSITE_LABELS).some(
     (candidate) =>
       normalizedDomain === candidate || normalizedDomain.endsWith(`.${candidate}`)
   );
+
   const isSocial = /(^|\.)(instagram|facebook|tiktok|x|twitter|linkedin)\.com$/.test(
     normalizedDomain
   );
+
   const isPublisher = /(^|\.)(eater|whatnow|theinfatuation|expressnews|culturemap|sacurrent|ksat|ajc|chron|houstonchronicle|dallasnews|austinchronicle|roughdraftatlanta|atlantamagazine|businessdebut|decaturish)\.com$/.test(
     normalizedDomain
   );
 
   if (isPublisher) return "press";
+
   if (isSocial) {
     const platform = normalizedDomain.split(".").at(-2) ?? normalizedDomain;
+
     return getSocialDestinationKind(platform, url) === "profile"
       ? "official"
       : "community";
   }
+
   return isKnownThirdParty ? "community" : "official";
 }
 
 function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string {
   const domain = canonicalDomainFromValue(url)?.replace(/^www\./, "");
+
   if (!domain) return "Website";
 
   const socialPlatform = domain === "x.com" || domain.endsWith(".x.com")
@@ -3285,6 +3564,7 @@ function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string
         (platform) =>
           domain === `${platform}.com` || domain.endsWith(`.${platform}.com`)
       );
+
   if (socialPlatform) {
     return formatSocialLabel(
       socialPlatform,
@@ -3296,14 +3576,18 @@ function websiteLinkLabel(url: string, kind: OnlineEvidenceLink["kind"]): string
   const thirdPartyLabel = Object.entries(THIRD_PARTY_WEBSITE_LABELS).find(
     ([candidate]) => domain === candidate || domain.endsWith(`.${candidate}`)
   )?.[1];
+
   if (thirdPartyLabel) return thirdPartyLabel;
   // The hostname alone, as the press chips beside it print theirs: a
   // "tdlr.texas.gov source" suffix adds a word and no information.
   const host = canonicalDomainFromValue(url) ?? url;
+
   if (kind === "official") {
     const path = new URL(url).pathname.replace(/\/$/, "");
+
     return path ? `${host}${path}` : "Official website";
   }
+
   return host;
 }
 
@@ -3313,15 +3597,21 @@ function addWebsiteLink(
   presentation?: { kind: "official" | "press" | "directory" | "source"; label: string }
 ) {
   const url = normalizeUrl(value);
+
   if (!url) return;
   const domain = canonicalDomainFromValue(url);
+
   if (!domain) return;
+
   const kind = presentation?.kind === "official" ? "official"
     : presentation?.kind === "press" ? "press"
     : presentation ? "community"
     : websiteLinkKind(url);
+
   const key = evidenceUrlKey(url);
+
   if (!key) return;
+
   if (links.has(key)) return;
   const { icon } = getSourceIconAndDomain(url);
   links.set(key, {
@@ -3358,7 +3648,9 @@ function addSocialLink(
       url = `https://www.tiktok.com/@${handle}/`;
     }
   }
+
   if (!url) return;
+
   if (
     normalizedPlatform.includes("instagram") &&
     getSocialDestinationKind(normalizedPlatform, url) === "profile" &&
@@ -3367,6 +3659,7 @@ function addSocialLink(
 
   const key = canonicalSocialKey(normalizedPlatform, url) ??
     (handle ? `${normalizedPlatform}:${handle.toLowerCase()}` : null);
+
   if (!key || links.has(key)) return;
 
   const displayHandle = handle || extractSocialHandle(normalizedPlatform, url);
@@ -3388,19 +3681,23 @@ function collectOnlineWebsiteLinks(
   const links = new Map<string, OnlineEvidenceLink>();
 
   for (const record of savedEvidenceRecords(evidence.website)) addWebsiteLink(links, record.url);
+
   if (typeof evidence.website === "string" && /^https?:\/\//i.test(evidence.website)) addWebsiteLink(links, evidence.website);
+
   // Web research and web presence contain the same legacy URL spellings. Both
   // must pass the selected-record resolver before this panel labels a link
   // Official, rather than inferring authority from an unfamiliar domain.
   for (const source of ["web_research", "web_presence"] as const) {
     for (const record of savedEvidenceRecords(evidence[source])) {
       const presentation = resolveWebsitePresentation(record);
+
       if (presentation) addWebsiteLink(links, presentation.url, presentation);
     }
   }
 
   return Array.from(links.values());
 }
+
 function collectOnlineSocialLinks(
   evidence: Record<string, unknown>,
   webResearch: NormalizedWebResearch
@@ -3417,27 +3714,36 @@ function collectOnlineSocialLinks(
 
   for (const webPresence of savedEvidenceRecords(evidence.web_presence)) {
     const resolved = resolvedInstagramProfile(webPresence);
+
     if (resolved) addSocialLink(links, "instagram", resolved.url, resolved.handle);
+
     if (Array.isArray(webPresence?.social_urls_found)) {
       for (const value of webPresence.social_urls_found) {
         if (typeof value !== "string") continue;
         const platform = socialPlatformForUrl(value);
+
         if (platform) addSocialLink(links, platform, value);
       }
     }
+
     if (Array.isArray(webPresence.social_media)) {
       for (const value of webPresence.social_media) {
         const record = toRecordValue(value);
+
         if (record) addSocialLink(links, toStringValue(record.platform) ?? "source", record.url, record.handle);
       }
     }
+
     const socialMedia = toRecordValue(webPresence?.social_media);
+
     if (socialMedia) {
       const claudeAnalysis = toRecordValue(socialMedia.claude_analysis);
       const accountsFound = claudeAnalysis?.accounts_found;
+
       if (Array.isArray(accountsFound)) {
         for (const account of accountsFound) {
           const record = toRecordValue(account);
+
           if (!record) continue;
           addSocialLink(links, toStringValue(record.platform) ?? "source", record.url, record.handle);
         }
@@ -3446,6 +3752,7 @@ function collectOnlineSocialLinks(
       for (const [platform, value] of Object.entries(socialMedia)) {
         if (platform === "claude_analysis") continue;
         const record = toRecordValue(value);
+
         if (record) {
           addSocialLink(links, platform, record.url, record.handle);
         } else {
@@ -3454,11 +3761,13 @@ function collectOnlineSocialLinks(
       }
     }
   }
+
   return Array.from(links.values());
 }
 
 function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
   const safeUrl = customerSourceUrl(link.url);
+
   const className = cn(
         EVIDENCE_CHIP_LG,
         link.kind === "official" &&
@@ -3468,6 +3777,7 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
         link.kind === "ordering" &&
           "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
       );
+
   const content = <>
       <span className={EVIDENCE_CHIP_ICON_TILE}>
         {link.iconSrc ? (
@@ -3486,6 +3796,7 @@ function OnlineEvidenceChip({ link }: { link: OnlineEvidenceLink }) {
       <span className="truncate">{link.label}</span>
       {safeUrl && <ExternalLink className="h-2.5 w-2.5 flex-shrink-0 opacity-60" />}
     </>;
+
   return safeUrl ? (
     <a href={safeUrl} target="_blank" rel="noopener noreferrer" title={safeUrl}
       aria-label={`Open ${link.label} in a new tab`} className={className}>{content}</a>
@@ -3496,6 +3807,7 @@ function normalizeWebResearchPayload(raw: unknown): NormalizedWebResearch {
   const records = savedEvidenceRecords(raw);
   const versions = records.map(normalizeWebResearchRecord);
   const uniqueText = (values: Array<string | undefined>) => Array.from(new Set(values.filter(Boolean))).join("\n\n") || undefined;
+
   return {
     summary: uniqueText(versions.map((v) => v.summary)),
     openingDateText: uniqueText(versions.map((v) => v.openingDateText)),
@@ -3531,17 +3843,23 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
     toStringValue(payload.ai_summary) ||
     toStringValue(payload.answer) ||
     toStringValue(payload.results_summary);
+
   if (!summary && Array.isArray(payload.results)) {
     const snippets: string[] = [];
+
     for (const r of (payload.results as unknown[]).slice(0, 3)) {
       if (!r || typeof r !== "object") continue;
+
       const snip =
         toStringValue((r as Record<string, unknown>).snippet) ||
         toStringValue((r as Record<string, unknown>).title);
+
       if (snip) snippets.push(snip.length > 160 ? snip.slice(0, 160) + "…" : snip);
     }
+
     if (snippets.length > 0) summary = snippets.join(" · ");
   }
+
   const opening = normalizeOpeningDate(payload.opening_date);
 
   const ownWebsite = normalizeUrl(
@@ -3557,6 +3875,7 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
     url: string;
     handle?: string;
   }> = [];
+
   if (payload.social_media && typeof payload.social_media === "object") {
     for (const [platformRaw, platformValue] of Object.entries(
       payload.social_media as Record<string, unknown>
@@ -3566,7 +3885,9 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
           ? platformValue
           : (platformValue as Record<string, unknown>)?.url
       );
+
       const url = normalizedPlatform;
+
       if (url) {
         socialFromWebPresence.push({
           platform: platformRaw,
@@ -3578,13 +3899,16 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
   }
 
   const socialFromResearch: Array<{ platform: string; url: string; handle?: string }> = [];
+
   if (Array.isArray(payload.social_media_pages)) {
     for (const entry of payload.social_media_pages as unknown[]) {
       if (!entry || typeof entry !== "object") continue;
       const platform = normalizePlatform((entry as Record<string, unknown>).platform);
       const rawUrlValue = toStringValue((entry as Record<string, unknown>).url);
+
       if (!rawUrlValue || !rawUrlValue.includes(".")) continue;
       const url = normalizeUrl(rawUrlValue);
+
       if (!url) continue;
 
       socialFromResearch.push({
@@ -3613,7 +3937,9 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
           if (!entry || typeof entry !== "object") return null;
           const platform = normalizePlatform((entry as Record<string, unknown>).platform);
           const url = normalizeUrl((entry as Record<string, unknown>).url);
+
           if (!url) return null;
+
           return { platform, url };
         })
         .filter((entry): entry is { platform: string; url: string } =>
@@ -3628,7 +3954,9 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
             if (!entry || typeof entry !== "object") return null;
             const platform = normalizePlatform((entry as Record<string, unknown>).platform);
             const url = normalizeUrl((entry as Record<string, unknown>).url);
+
             if (!url) return null;
+
             return { platform, url };
           })
           .filter((entry): entry is { platform: string; url: string } =>
@@ -3649,12 +3977,15 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
   const sourceRows = webResearchSourceRows(payload);
 
   const newsArticles: Array<NormalizedWebResearchSignal> = [];
+
   if (Array.isArray(payload.news_articles)) {
     for (const entry of payload.news_articles as unknown[]) {
       if (!entry || typeof entry !== "object") continue;
+
       const title =
         toStringValue((entry as Record<string, unknown>).title) ||
         toStringValue((entry as Record<string, unknown>).headline);
+
       if (!title) continue;
       const entryRecord = entry as Record<string, unknown>;
       const url = extractWebSourceUrl(entryRecord);
@@ -3680,23 +4011,28 @@ function normalizeWebResearchRecord(raw: unknown): NormalizedWebResearch {
     .map((entry) => {
       if (!entry || typeof entry !== "object") return null;
       const entryRecord = entry as Record<string, unknown>;
+
       const title =
         toStringValue(entryRecord.title) ||
         toStringValue(entryRecord.headline) ||
         toStringValue(entryRecord.name) ||
         toStringValue(entryRecord.details) ||
         reviewedWebResultFallback(entryRecord)?.title;
+
       if (!title) return null;
       const url = extractWebSourceUrl(entryRecord);
+
       const sourceType =
         normalizeSourceType(
           entryRecord.source_type ??
             entryRecord.sourceType
         ) ?? "Signal";
+
       const relevance = normalizeNumber(
         entryRecord.relevance_score ??
           entryRecord.relevanceScore
       );
+
       return {
         title,
         url: url ?? undefined,
@@ -3757,6 +4093,7 @@ function HeaderIconLink({
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const safeUrl = customerSourceUrl(link?.url);
   const showImage = Boolean(iconSrc) && failedSrc !== iconSrc;
+
   const content = (
     <>
       {showImage ? (
@@ -3807,10 +4144,12 @@ function sourceHeaderLink(
   label?: string,
 ): EvidenceHeaderLink | null {
   const url = sourceRecordUrl(source, record ?? null);
+
   if (!url) return null;
   // The link's own host is the best answer to "where does this record live":
   // a Serper-fetched row pointing at yelp.com is Yelp, not "serper name web".
   const txt = label ?? sourceLabel(source, record, url);
+
   return {
     url,
     label: `View on ${txt}`,
@@ -3882,6 +4221,7 @@ function StatusBadge({
   const isPositive = positiveValues.some((v) => matchesStatusWord(lower, v));
   const isWarning = warningValues.some((v) => matchesStatusWord(lower, v));
   const StatusIcon = isPositive ? CheckCircle : isWarning ? AlertTriangle : Eye;
+
   return (
     <span
       title={status}
@@ -3903,6 +4243,7 @@ function StatusBadge({
 function ExpandableCaption({ text, lines = 3 }: { text: string; lines?: 2 | 3 | 4 }) {
   const compactText = text.replace(/\s+/g, " ").trim();
   const lineClampClass = lines === 2 ? "line-clamp-2" : lines === 4 ? "line-clamp-4" : "line-clamp-3";
+
   return (
     <p className={cn("break-words text-[10px] leading-[1.45] text-slate-700", lineClampClass)}>
       {compactText}
@@ -3938,6 +4279,7 @@ function InstagramPostImage({
   const [errored, setErrored] = useState<Record<string, boolean>>({});
   const available = images.filter((image) => !errored[image.id]);
   const active = available[Math.min(activeIdx, Math.max(available.length - 1, 0))];
+
   const mediaAspectClass = featured
     ? "aspect-square"
       : compact
@@ -3964,6 +4306,7 @@ function InstagramPostImage({
         <Instagram className={compact ? "h-5 w-5" : "h-6 w-6"} />
       </div>
     );
+
     if (postUrl) {
       return (
         <a href={postUrl} target="_blank" rel="noopener noreferrer" className="block">
@@ -3971,6 +4314,7 @@ function InstagramPostImage({
         </a>
       );
     }
+
     return content;
   }
 
@@ -4023,6 +4367,7 @@ function InstagramPostImage({
               type="button"
               onClick={() => {
                 const nextIdx = available.findIndex((image) => image.id === imageCandidate.id);
+
                 if (nextIdx >= 0) setActiveIdx(nextIdx);
               }}
               aria-label={`Show Instagram image ${idx + 1}`}
@@ -4125,6 +4470,7 @@ function SocialPostHeader({
   // trip the page error boundary.
   const theme = SOCIAL_POST_KIND_THEME[kind] ?? SOCIAL_POST_KIND_THEME.press;
   const Icon = theme.icon;
+
   // Press and RSS cards carry the publication's own mark when we ship one —
   // "WhatNow" with its tile reads as a source; a generic RSS glyph does not.
   // Referred-url / web_article rows fall back to the site favicon + hostname.
@@ -4137,21 +4483,28 @@ function SocialPostHeader({
           feedSource: source,
           outlet: source,
         }) || source;
+
   const urlBrand = kind === "instagram" ? null : brandForUrl(actionUrl);
   const brand = isSquareBrand(urlBrand) ? urlBrand : null;
+
   const hostFavicon =
     kind === "instagram" ? null : faviconSrc || faviconUrlForArticle(actionUrl);
+
   const iconSrc =
     kind === "instagram"
       ? "/icons/Instagram_icon.webp"
       : brand?.iconSrc ?? hostFavicon ?? undefined;
+
   const iconAlt = kind === "instagram" ? "Instagram" : brand?.label ?? resolvedSource ?? "";
+
   const defaultActionLabel =
     kind === "instagram" ? "Open post" : kind === "press" ? "Read article" : "Open article";
+
   const meta = [
     resolvedSource && resolvedSource !== title ? resolvedSource : null,
     date ? formatDate(date) : null,
   ].filter(Boolean);
+
   const headerLink = actionUrl
     ? {
         url: actionUrl,
@@ -4269,9 +4622,12 @@ function readNormalizedRecordCards(rawData: unknown): SocialPostCardData[] {
   if (!rawData || typeof rawData !== "object") return [];
   const obj = rawData as Record<string, unknown>;
   const block = obj.normalized;
+
   if (!block || typeof block !== "object") return [];
   const cards = (block as Record<string, unknown>).cards;
+
   if (!Array.isArray(cards)) return [];
+
   // Only accept kinds this build knows how to theme. A card written by a
   // newer normalizer (or a corrupted row) must not reach SocialPostCardRender,
   // where an unknown kind resolves to `undefined` in KIND_TO_THEME /
@@ -4293,8 +4649,11 @@ function readNormalizedRecordCards(rawData: unknown): SocialPostCardData[] {
 
 function fmtCardCount(n: number | null | undefined): string {
   if (n == null) return "";
+
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+
   return String(n);
 }
 
@@ -4306,11 +4665,13 @@ function SocialPostChips({
   themeKind: "instagram" | "press" | "rss";
 }) {
   if (!chips || chips.length === 0) return null;
+
   return (
     <div className="flex flex-wrap gap-1">
       {chips.slice(0, 6).map((chip, idx) => {
         const chipBase =
           "inline-flex items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] max-w-[150px]";
+
         const cls =
           chip.kind === "opening_date"
             ? `${chipBase} bg-indigo-50 text-indigo-700 border border-indigo-100`
@@ -4321,6 +4682,7 @@ function SocialPostChips({
                 : chip.kind === "signal"
                   ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : themeKind === "rss" ? "bg-rose-50 text-rose-700 border border-rose-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
                   : `${chipBase} bg-slate-100 text-slate-700`;
+
         return (
           <span key={`${chip.kind}-${idx}`} className={cls} title={chip.label}>
             <span className="truncate tabular-nums">{monthTokenDisplay(chip.label)}</span>
@@ -4343,13 +4705,17 @@ function SocialPostCardRender({
   // readNormalizedCards filters unknown kinds, but a card that slips through
   // (e.g. handed in by a future call site) must not crash the panel — skip it.
   const themeKind = KIND_TO_THEME[card.kind];
+
   if (!themeKind) return null;
   const handle = card.source?.handle ?? null;
+
   const publication = articlePublicationName(
     card.source?.publication,
     card.source?.publisher
   ) ?? null;
+
   const feedSource = card.source?.feed_source ?? null;
+
   // Subhead context line under the title.
   const sourceLabel =
     handle ||
@@ -4510,6 +4876,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     ...savedEvidenceRecords(evidence?.instagram_analysis),
     ...savedEvidenceRecords(evidence?.instagram_community_feed),
   ], restaurant.photos, { city: restaurant.city });
+
   const instagramShown = shownInstagram(instagramEvidence);
   // Only the lead's own column handle, or an account the verifier attached with
   // a street/zip/official-link match, is shown as the lead's account. Other
@@ -4519,10 +4886,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // With no Instagram evidence card, the lead's own account and its stored
   // photos stand in as a gallery card. It claims the account the same way.
   const leadInstagram = resolveLeadInstagram(restaurant);
+
   const instagramGallery = instagramEvidence.length === 0 && leadInstagram &&
     restaurant.photos?.some((photo) => photo.public_url && isInstagramPhoto(photo))
     ? leadInstagram
     : null;
+
   if (instagramGallery) claimInstagramLink(instagramGallery.url, instagramShown);
 
   // --- Business entity filing (CA SOS / business license / FBN) ---
@@ -4533,6 +4902,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // that produced the name, so a business-license-sourced entity is not
   // presented as a Secretary of State filing.
   const evidenceSos = evidence?.ca_sos;
+
   const sosFilingDate = firstDisplayValue(
     evidenceSos?.initial_filing_date,
     evidenceSos?.filing_date,
@@ -4540,13 +4910,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // documents[] when the top-level fields are empty.
     evidenceSos?.source_event_date
   );
+
   const sosStatus = firstDisplayValue(evidenceSos?.status);
   const sosEntityName = firstDisplayValue(evidenceSos?.entity_name);
+
   const sosEntityNumber = firstDisplayValue(
     evidenceSos?.entity_number,
     evidenceSos?.entity_num,
     evidenceSos?.record_num
   );
+
   // A failed lookup still writes a `ca_sos` row, and its `status` field carries
   // the probe's outcome rather than the entity's. 164 of 1,805 prod rows are
   // failed lookups; 11 of those carried enough fields to draw a filing card,
@@ -4554,9 +4927,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const sosLookupFailed =
     evidenceSos?.success === false ||
     Boolean(firstDisplayValue(evidenceSos?.error));
+
   const hasSosRecord =
     !sosLookupFailed &&
     Boolean(sosFilingDate || sosStatus || sosEntityName || sosEntityNumber);
+
   const entityName =
     restaurant.business_entity_name ?? restaurant.llc_name ?? sosEntityName;
 
@@ -4564,13 +4939,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const sosEntityType = firstDisplayValue(evidenceSos?.entity_type);
     const sosStanding = firstDisplayValue(evidenceSos?.standing);
     const sosDba = firstDisplayValue(evidenceSos?.dba_name);
+
     const sosPurpose = firstDisplayValue(
       evidenceSos?.purpose,
       restaurant.business_description
     );
+
     const sosLatestSoi = firstDisplayValue(evidenceSos?.latest_soi_date);
     const sosPrincipalAddress = firstDisplayValue(evidenceSos?.principal_address);
     const sosFilingAgent = firstDisplayValue(evidenceSos?.filing_agent);
+
     // Dedupe by name: SOI parses often repeat the same person per document.
     const sosPeople = Array.from(
       asRecordArray(evidenceSos?.people_from_documents)
@@ -4590,6 +4968,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         )
         .values()
     ).slice(0, 3);
+
     // "Good"/"Not Good Standing" defeats word-boundary badge matching
     // ("not good standing" still contains "good standing"), so decide the
     // tone here and hand StatusBadge an exact match.
@@ -4691,7 +5070,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         // A negative probe ("we looked, found nothing") is not a filing.
         (record) => record.found !== false && record.found !== "false"
       ) ?? null;
+
     const fbnRaw = toRecordValue(evidence?.fbn_filing);
+
     const fbnRecord = fbnRaw && fbnRaw.found !== false
       ? toRecordValue(fbnRaw.la_county_fbn) ?? fbnRaw
       : null;
@@ -4701,12 +5082,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       const nestedLicense = asRecordArray(licenseRecord.licenses)[0] ?? {};
       const mergedLicense = { ...laCityData, ...nestedLicense, ...licenseRecord };
       const licenseFields = lowercaseFieldIndex(mergedLicense);
+
       const licenseNumber = lookupAlias(licenseFields, [
         "license_number",
         "account_number",
         "account_num",
       ]);
+
       if (licenseNumber) licenseNumbersShownAsEntity.add(String(licenseNumber).trim());
+
       const licenseType = lookupAlias(licenseFields, [
         "license_type",
         "business_type",
@@ -4715,11 +5099,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         "business_description",
         "description",
       ]);
+
       const licenseStatus = lookupAlias(licenseFields, [
         "status",
         "license_status",
         "current_license_status",
       ]);
+
       const licenseDate = coerceEvidenceDate(
         lookupAliasRaw(licenseFields, [
           "application_date",
@@ -4730,6 +5116,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           "application_submitted_at",
         ])
       );
+
       const licenseExpiration = coerceEvidenceDate(
         lookupAliasRaw(licenseFields, [
           "expiration_date",
@@ -4737,17 +5124,21 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           "expiry_date",
         ])
       );
+
       const licenseBusinessName = lookupAlias(licenseFields, [
         "business_name",
         "dba",
         "dba_name",
       ]);
+
       const ownerFirstName = lookupAlias(licenseFields, [
         "principal_owner_first_name",
       ]);
+
       const ownerLastName = lookupAlias(licenseFields, [
         "principal_owner_last_name",
       ]);
+
       const licenseOwner =
         lookupAlias(licenseFields, [
           "owner",
@@ -4757,6 +5148,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           "principal_owner",
         ]) ??
         ([ownerFirstName, ownerLastName].filter(Boolean).join(" ") || null);
+
       const composedStreet = [
         lookupAlias(licenseFields, ["location_street_number"]),
         lookupAlias(licenseFields, ["location_direction"]),
@@ -4765,6 +5157,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       ]
         .filter(Boolean)
         .join(" ");
+
       const licenseAddress =
         addressFromRecord(mergedLicense, [
           "address",
@@ -4781,6 +5174,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               .filter(Boolean)
               .join(", ")
           : null);
+
       const licensePortal = formatPortalLabel(
         licenseRecord.source_portal ?? laCityData.source_portal
       );
@@ -4902,8 +5296,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           feedSource: card.source?.feed_source,
         }) ??
         card.title;
+
       return { ...card, title };
     });
+
   // Give each article its own destination so the shared source grouping can
   // combine press/media copies while retaining alternate excerpts in details.
   pressCoverageNormalized.forEach((card, idx) => {
@@ -4927,8 +5323,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       : presentPressArticles(pressCoverage, leadName).sort((a, b) => {
           const ta = a.publishedAt ? new Date(a.publishedAt).getTime() : 0;
           const tb = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
+
           return tb - ta;
         });
+
   if (pressArticles.length > 0) {
     const latestDate = pressArticles[0]?.publishedAt ?? null;
     cards.push({
@@ -4953,17 +5351,21 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           <div className="space-y-1.5">
             {pressArticles.map((article, idx) => {
               const raw = article.raw;
+
               const operator =
                 typeof raw.operator_name === "string" ? raw.operator_name : null;
+
               const anticipatedOpening =
                 typeof raw.anticipated_opening === "string"
                   ? raw.anticipated_opening
                   : typeof raw.opening_date === "string"
                     ? raw.opening_date
                     : null;
+
               const keyQuote = Array.isArray(raw.key_quotes)
                 ? raw.key_quotes.find((s: unknown) => typeof s === "string" && (s as string).trim())
                 : null;
+
               const sourceMeta = [article.publication, article.host].find(
                 (value) => value && value !== article.title
               ) ?? null;
@@ -5022,6 +5424,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     : Array.isArray(restaurant.alcohol_license_details)
       ? restaurant.alcohol_license_details
       : [];
+
   // Keep any row the agency actually returned. A row is dropped only when the
   // probe found nothing — never for lacking a *license* number, because the
   // pending application that has not been granted one yet is the earliest and
@@ -5035,14 +5438,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         "not_found" &&
       lic.found !== false
   );
+
   // Extract contextual note from the raw evidence (e.g., "All licenses are PRIOR TENANTS")
   const abcNote: string | null = (() => {
     const raw = evidence?.abc_licenses;
+
     if (Array.isArray(raw)) {
       for (const item of raw) {
         if (item?.note && typeof item.note === "string") return item.note;
       }
     }
+
     return null;
   })();
 
@@ -5070,26 +5476,34 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const isGranted = isGrantedLicenseRecord(lic);
     const licenseType = official.licenseType;
     const licenseStatus = official.status;
+
     const isPending =
       licenseStatus === "Pending" || isPendingApplicationRecord(lic);
+
     const {
       bestDate,
       dateLabel,
       labeledDate,
       dateGrain,
     } = abcLicenseDates(lic, isPending);
+
     const entityName = official.entity;
     const dbaName = official.dba;
+
     const showDba =
       Boolean(dbaName) &&
       dbaName!.toLowerCase() !== (entityName ?? "").toLowerCase();
+
     const officialAddress = officialAbcAddressLine(official);
+
     const licenseAddress = officialAddress
       ?? (indiana ? indianaAtcAddress(lic, restaurant.address) : null);
+
     const hearingDisplay =
       dateGrain === "month"
         ? formatHearingPeriod(labeledDate ?? bestDate)
         : null;
+
     // Agency/jurisdiction from the row. Never stamp Indiana as California ABC.
     const agency = firstStringValue(
       official.agency,
@@ -5101,6 +5515,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         ? `${lic.state_name} Alcohol Authority`
         : null
     );
+
     const cardTitle = indiana
       ? "Alcohol License"
       : isPending
@@ -5108,6 +5523,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           ? "Alcohol License (pending action)"
           : "Alcohol License Application"
         : "Alcohol License";
+
     const alcoholProgram = indiana
       ? null
       : alcoholProgramLabel(licenseType, lic.license_type_label);
@@ -5318,6 +5734,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const healthFacilityAddr: string | null = typeof healthEvidence?.facility_address === "string" ? healthEvidence.facility_address : null;
   const health = healthEvidence?.inspections;
   const healthLastScore = healthEvidence?.last_score;
+
   const healthFacilities = Array.isArray(healthEvidence?.facilities)
     ? asRecordArray(healthEvidence.facilities)
     : [];
@@ -5343,6 +5760,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const sortedFacilities = [...healthFacilities].sort((a, b) => {
       const dateA = firstStringValue(a.last_inspection_date, a.inspection_date, a.date);
       const dateB = firstStringValue(b.last_inspection_date, b.inspection_date, b.date);
+
       return new Date(dateB || 0).getTime() - new Date(dateA || 0).getTime();
     });
 
@@ -5355,6 +5773,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const sortedHealth = asRecordArray(health).sort((a, b) => {
       const dateA = new Date(firstDisplayValue(a.inspection_date, a.date) || 0).getTime();
       const dateB = new Date(firstDisplayValue(b.inspection_date, b.date) || 0).getTime();
+
       return dateB - dateA; // newest first
     });
 
@@ -5373,12 +5792,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     "records",
     "results",
   ]);
+
   sdDehPermits.slice(0, 3).forEach((permit, idx) => {
     pushRegulatoryCard(cards, normalizeSdDehPermitRecord(permit, idx), idx);
   });
 
   // --- CUB/Zoning Entitlement ---
   const cubEntitlement = evidence?.cub_entitlement;
+
   if (cubEntitlement) {
     const cubDetermination = cubEntitlement.case_determination || cubEntitlement.status;
     const cubDescription = cubEntitlement.short_description || cubEntitlement.description;
@@ -5437,12 +5858,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- LA City Planning Hearing (ENS notice PDFs) ---
   const laPlanningHearing = toRecordValue(evidence?.la_city_planning_hearing);
+
   if (laPlanningHearing && normalizeHearingEvidence(laPlanningHearing)) {
     const hearingDate = firstDisplayValue(
       laPlanningHearing.hearing_date,
       toRecordValue(laPlanningHearing.primary_document)?.hearing_date,
       laPlanningHearing.signal_date
     );
+
     cards.push({
       type: "la_city_planning_hearing",
       date: hearingDate,
@@ -5457,6 +5880,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     "records",
     "results",
   ]);
+
   laPlanningCases.slice(0, 3).forEach((planningCase, idx) => {
     pushRegulatoryCard(cards, normalizePlanningCaseRecord(planningCase, idx), idx);
   });
@@ -5471,6 +5895,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     asRecordArray(evidence.business_license)
       .filter((license) => {
         const number = license.license_number ?? license.account_num;
+
         return !(number && licenseNumbersShownAsEntity.has(String(number).trim()));
       })
       .slice(0, 2)
@@ -5489,17 +5914,22 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // --- Google Maps ---
   const gmaps = evidence?.google_maps;
   const gmapsHasPlace = hasVerifiedGoogleMapsPlace(gmaps);
+
   if (gmapsHasPlace) {
     const rawGmapsPhone = gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone;
+
     const gmapsPhone = typeof rawGmapsPhone === "string"
       ? rawGmapsPhone
       : rawGmapsPhone && typeof rawGmapsPhone === "object" && rawGmapsPhone.number
         ? String(rawGmapsPhone.number)
         : null;
+
     const rawGmapsWebsite: unknown = gmaps.website ?? gmaps.website_url;
+
     const gmapsWebsiteHref = typeof rawGmapsWebsite === "string" && rawGmapsWebsite.trim()
       ? rawGmapsWebsite.startsWith("http") ? rawGmapsWebsite : `https://${rawGmapsWebsite}`
       : null;
+
     // Maps often lists an Instagram profile as the website. Drop it when the
     // page already shows that account; otherwise label it by handle.
     const gmapsWebsite = gmapsWebsiteHref && claimInstagramLink(gmapsWebsiteHref, instagramShown) ? gmapsWebsiteHref : null;
@@ -5510,6 +5940,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const rawGmapsName = typeof gmaps.name === "string" ? gmaps.name : null;
     const gmapsCategory = typeof gmaps.category === "string" ? gmaps.category : null;
     const gmapsMatchType = typeof gmaps.match_type === "string" ? gmaps.match_type : null;
+
     const gmapsAddressMatched =
       typeof gmaps.address_matched === "boolean" ? gmaps.address_matched : null;
 
@@ -5518,25 +5949,31 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // when Maps disagrees with the lead — the disagreement is the signal.
     const loose = (value: string | null | undefined) =>
       (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
     const gmapsName =
       rawGmapsName && loose(rawGmapsName) !== loose(restaurant.restaurant_name)
         ? rawGmapsName
         : null;
+
     // "United States" appears on every domestic listing and never tells one
     // apart from another.
     const trimmedGmapsAddress = gmapsAddress
       ? gmapsAddress.replace(/,\s*(United States|USA)\.?\s*$/i, "").trim()
       : null;
+
     const leadAddressKey = loose(restaurant.address);
+
     const showGmapsAddress = Boolean(
       trimmedGmapsAddress &&
         leadAddressKey &&
         !loose(trimmedGmapsAddress).startsWith(leadAddressKey)
     );
+
     // "Exact" on its own reads as unexplained jargon. It only earns space when
     // the match is imperfect, where it warns the reader.
     const showMatchType = Boolean(gmapsMatchType && gmapsAddressMatched === false);
     const closedBizRaw = gmaps.closed_businesses_at_address;
+
     const closedBusinesses: any[] = Array.isArray(closedBizRaw)
       ? closedBizRaw
       : Array.isArray(closedBizRaw?.businesses)
@@ -5677,8 +6114,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const yelpVerdictRaw = typeof yelp?.verdict === "string" ? yelp.verdict : null;
   const yelpAddressesMatch = typeof yelp?.addresses_match === "boolean" ? yelp.addresses_match : null;
   const yelpAddressOnYelp = typeof yelp?.address_on_yelp === "string" ? yelp.address_on_yelp : null;
+
   const isYelpNoise = yelpVerdictRaw === "no_match"
     || (yelpAddressesMatch === false && !yelpAddressOnYelp && !yelpVerdictRaw);
+
   if (yelpHasData && !isYelpNoise) {
     const yelpVerdict = typeof yelp.verdict === "string" ? yelp.verdict : null;
     const yelpClosed = typeof yelp.closed_status === "string" ? yelp.closed_status : null;
@@ -5689,9 +6128,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const yelpNewest = typeof yelp.newest_review_date === "string" ? yelp.newest_review_date : null;
     const yelpRating = typeof yelp.rating === "number" || typeof yelp.rating === "string" ? yelp.rating : null;
     const yelpReviewCount = typeof yelp.review_count === "number" || typeof yelp.review_count === "string" ? yelp.review_count : null;
+
     const yelpCategories: string[] = Array.isArray(yelp.categories)
       ? yelp.categories.filter((c: unknown) => typeof c === "string") as string[]
       : [];
+
     const yelpVerdictReasons: string[] = Array.isArray(yelp.verdict_reasons)
       ? yelp.verdict_reasons.filter((r: unknown) => typeof r === "string") as string[]
       : [];
@@ -5700,18 +6141,22 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // on Yelp. A business first reviewed >18mo ago is NOT newly_operational
     // (R17) even if its verdict is match_open.
     let yelpAgeDays: number | null = null;
+
     if (yelpOldest) {
       const parsed = Date.parse(yelpOldest);
+
       if (!isNaN(parsed)) {
         yelpAgeDays = Math.round((Date.now() - parsed) / 86400000);
       }
     }
+
     const yelpEstablished = yelpAgeDays !== null && yelpAgeDays > 365;
     const yelpVeryEstablished = yelpAgeDays !== null && yelpAgeDays > 1825;
 
     const isPositive = yelpVerdict === "predecessor_closed"; // green: turnover signal
     const isKillReview = yelpVerdict === "predecessor_active" || yelpVerdict === "match_closed";
     const isOpenMatch = yelpVerdict === "match_open";
+
     // Weak/host signals — not actionable, shouldn't be rendered as kill-review
     const isWeakSignal = yelpVerdict === "predecessor_dormant"
       || yelpVerdict === "predecessor_unknown"
@@ -5845,21 +6290,27 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   const onlineWebsiteLinks = collectOnlineWebsiteLinks(evidence ?? {}, normalizedWebResearch)
     .filter((link) => claimInstagramLink(link.url, instagramShown));
+
   const socialLinks = new Map(collectOnlineSocialLinks(evidence ?? {}, normalizedWebResearch).map((link) => [link.key, link]));
   addSocialLink(socialLinks, "instagram", leadInstagram?.url ?? restaurant.instagram_url, leadInstagram?.handle ?? restaurant.instagram_handle);
+
   const onlineSocialLinks = Array.from(socialLinks.values())
     .filter((link) => claimInstagramLink(link.url, instagramShown))
     .map((link) => {
       const handle = /instagram\.com/i.test(link.url) ? instagramProfileKey(link.url) : null;
+
       return handle && !igVerification.isVerified(handle) ? { ...link, unverified: true } : link;
     });
+
   // Research sources render as "Community & press" chips. One that points at an
   // Instagram account or post already on the page is a repeat. Filter here, not
   // in render(), so rendering twice cannot drop the survivors.
   const webResearchSources = normalizedWebResearch.sources.filter(
     (source) => !source.url || claimInstagramLink(source.url, instagramShown)
   );
+
   const instagramNote = Array.from(new Set(savedEvidenceRecords(evidence?.instagram).map((record) => toStringValue(record.note)).filter(Boolean))).join(" · ");
+
   const hasWebResearchContent =
     onlineWebsiteLinks.length > 0 || onlineSocialLinks.length > 0 || Boolean(instagramNote) ||
     (Boolean(normalizedWebResearch.summary) && !isEmptyResearchSummary(normalizedWebResearch.summary)) ||
@@ -5883,16 +6334,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 evidenceUrlKey(other.url) === evidenceUrlKey(link.url)
             )
         );
+
         const officialLinks = pageLinks.filter((link) => link.kind === "official" && !link.unverified);
         const unverifiedLinks = pageLinks.filter((link) => link.unverified);
         const communityLinks = pageLinks.filter((link) => link.kind !== "official" && !link.unverified);
+
         const pageLinkUrls = new Set(
           pageLinks.map((link) => evidenceUrlKey(link.url))
         );
+
         const sourceGroups = webResearchSources
           .filter((source, index, all) => {
             if (!source.url) return true;
             const key = evidenceUrlKey(source.url);
+
             return (
               !pageLinkUrls.has(key) &&
               index ===
@@ -5908,19 +6363,25 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               : source.sourceType || `web source ${index + 1}`,
             sources: [source],
           }));
+
         const sourceDomains = new Set(
           sourceGroups.map((group) => group.domain.toLowerCase())
         );
+
         const orderingLinks = normalizedWebResearch.deliveryApps
           .map((app, idx): OnlineEvidenceLink | null => {
             const url = normalizeUrl(app.url);
+
             if (!url) return null;
             const domain = canonicalDomainFromValue(url);
+
             if (domain && sourceDomains.has(domain)) return null;
+
             const brand = getWebSourceBrand({
               domain: domain ?? app.platform,
               sources: [{ title: app.platform, url, sourceType: "Delivery" }],
             });
+
             return {
               key: `ordering:${domain ?? idx}`,
               label: brand.label || normalizeSourceDisplay(app.platform),
@@ -5931,14 +6392,19 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           })
           .filter((link): link is OnlineEvidenceLink => Boolean(link))
           .filter((link, index, all) => index === all.findIndex((other) => other.key === link.key));
+
         const visibleCommunityLinks = communityLinks.slice(0, 8);
+
         const visibleSourceGroups = sourceGroups.slice(
           0,
           Math.max(0, 8 - visibleCommunityLinks.length)
         );
+
         const communityAndPressCount = communityLinks.length + sourceGroups.length;
+
         const visibleCommunityAndPressCount =
           visibleCommunityLinks.length + visibleSourceGroups.length;
+
         const displayedSummary =
           normalizedWebResearch.summary && !isEmptyResearchSummary(normalizedWebResearch.summary)
             ? formatWebResearchSummaryForDisplay(normalizedWebResearch.summary)
@@ -6040,6 +6506,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- FBN Filing ---
   const fbnFiling = evidence?.fbn_filing;
+
   if (fbnFiling && fbnFiling.found !== false) {
     const fbn = fbnFiling.la_county_fbn ?? fbnFiling;
     const filing = fbnFilingDetails(fbnFiling);
@@ -6099,26 +6566,33 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // is `{found, menu_live, pages:[{url, platform, menu_live}]}`, which the
   // generic fallback could not title.
   const deliveryMenu = toRecordValue(evidence?.delivery_menu);
+
   if (deliveryMenu) {
     const menuPages = asRecordArray(deliveryMenu.pages).filter((page) =>
       typeof page.url === "string" && page.url.trim()
     );
+
     const candidateUrls = Array.isArray(deliveryMenu.candidate_urls)
       ? deliveryMenu.candidate_urls.filter(
           (value: unknown): value is string => typeof value === "string"
         )
       : [];
+
     const livePage = menuPages.find((page) => page.menu_live === true);
+
     const menuUrl =
       (livePage?.url as string | undefined) ??
       (menuPages[0]?.url as string | undefined) ??
       candidateUrls[0] ??
       null;
+
     const menuLive = deliveryMenu.menu_live === true || Boolean(livePage);
+
     const platform =
       toStringValue(livePage?.platform) ??
       toStringValue(menuPages[0]?.platform) ??
       (menuUrl ? domainFromUrl(menuUrl) : null);
+
     const checkedAt = normalizeEvidenceDate(deliveryMenu.checked_at);
 
     if (menuUrl) {
@@ -6166,15 +6640,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // resolved URL into it, so it is the website on ~2,100 rows where every
     // other spelling is absent.
     const wpPresentation = resolveWebsitePresentation(webPresence);
+
     const mapsWebsite = firstPartyWebsiteFromMapsRecord(
       toRecordValue(evidence.google_maps) ?? {}
     );
+
     // A selected press or directory page remains useful source context, but
     // cannot be rendered as the business website. Bare legacy URL fields are
     // not enough to make an authority claim, so they stay off this primary row.
     const wpRejected = websitePresentationVetoed(webPresence);
     const wpWebsiteCandidate = wpPresentation?.url ?? (wpRejected ? null : mapsWebsite);
     const wpWebsiteLabel = wpPresentation?.label ?? (!wpRejected && mapsWebsite ? "Official website" : null);
+
     // `social_urls_found` (a flat URL list) is the newer shape; `social_media`
     // (a keyed map) is the older one. Normalize the list into the map the card
     // already knows how to render.
@@ -6183,12 +6660,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       // `social_media` when the recon pass wrote an array rather than the
       // keyed map the card was built for.
       const rawUrlLists = [webPresence.social_urls_found, webPresence.social_media];
+
       const urls = rawUrlLists
         .filter((value: unknown): value is unknown[] => Array.isArray(value))
         .flat()
         .filter((value: unknown): value is string => typeof value === "string");
+
       if (urls.length === 0) return null;
       const map: Record<string, { url: string }> = {};
+
       for (const url of urls) {
         const platform = /instagram\.com/i.test(url)
           ? "instagram"
@@ -6201,16 +6681,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 : /yelp\.com/i.test(url)
                   ? "yelp"
                   : null;
+
         if (platform && !map[platform]) map[platform] = { url };
       }
+
       return Object.keys(map).length > 0 ? map : null;
     })();
+
     const wpSocialMediaRaw =
       webPresence.social_media &&
       typeof webPresence.social_media === "object" &&
       !Array.isArray(webPresence.social_media)
         ? webPresence.social_media
         : wpSocialFromUrls;
+
     // Extract social accounts from either flat {instagram: {url}} or nested claude_analysis.accounts_found
     const wpSocialMedia: Record<string, { url?: string; handle?: string }> | null = (() => {
       if (!wpSocialMediaRaw) return null;
@@ -6218,34 +6702,43 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       // Check for nested claude_analysis.accounts_found structure
       const claudeAnalysis = raw.claude_analysis as Record<string, unknown> | undefined;
       const accountsFound = claudeAnalysis?.accounts_found;
+
       if (Array.isArray(accountsFound) && accountsFound.length > 0) {
         const result: Record<string, { url?: string; handle?: string }> = {};
+
         for (const acct of accountsFound as any[]) {
           if (!acct?.platform || !acct?.url) continue;
           const p = String(acct.platform).toLowerCase();
           result[p] = { url: acct.url, handle: acct.handle };
         }
+
         return Object.keys(result).length > 0 ? result : null;
       }
+
       // Flat structure: {instagram: {url: "..."}} or {instagram: "@handle"}
       const WP_SM_KEYS = new Set(["instagram", "facebook", "twitter", "x", "tiktok", "yelp", "linkedin", "youtube", "pinterest", "snapchat", "threads"]);
       // System paths that are not valid Instagram profiles
       const INSTAGRAM_SYSTEM_PATHS = new Set(["p", "reel", "reels", "stories", "explore", "accounts", "tv", "direct", "share"]);
       const flat: Record<string, { url?: string; handle?: string }> = {};
+
       for (const [key, val] of Object.entries(raw)) {
         const platformKey = key.toLowerCase();
+
         if (!WP_SM_KEYS.has(platformKey)) continue;
         const isInstagram = platformKey === "instagram";
 
         if (typeof val === "string" && val.trim()) {
           const trimmed = val.trim();
+
           if (trimmed.startsWith("http")) {
             // It's a URL — for Instagram, validate it's a real profile page
             if (isInstagram) {
               try {
                 const parsed = new URL(trimmed);
+
                 if (parsed.hostname.replace(/^www\./, "") !== "instagram.com") continue; // not instagram.com
                 const firstSegment = parsed.pathname.split("/").filter(Boolean)[0]?.toLowerCase();
+
                 if (firstSegment && INSTAGRAM_SYSTEM_PATHS.has(firstSegment)) continue; // post/reel/explore page
                 // Strip to canonical profile URL
                 const handle = parsed.pathname.split("/").filter(Boolean)[0];
@@ -6257,7 +6750,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           } else {
             // It's a handle (e.g. "@handle", "@handle.ext", "handle")
             const handle = trimmed.replace(/^@/, "");
+
             if (!handle) continue;
+
             if (isInstagram) {
               flat[key] = { handle: `@${handle}`, url: `https://www.instagram.com/${handle}/` };
             } else if (trimmed.includes(".")) {
@@ -6267,27 +6762,34 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           }
         } else if (val && typeof val === "object" && (val as any).url) {
           const entry = val as { url?: string; handle?: string };
+
           if (isInstagram && entry.url) {
             // Validate the stored URL is a real Instagram profile
             try {
               const parsed = new URL(entry.url.startsWith("http") ? entry.url : `https://${entry.url}`);
+
               if (parsed.hostname.replace(/^www\./, "") !== "instagram.com") {
                 // URL is not instagram.com — fall back to handle if available
                 if (entry.handle) {
                   const handle = entry.handle.replace(/^@/, "");
                   flat[key] = { handle: `@${handle}`, url: `https://www.instagram.com/${handle}/` };
                 }
+
                 continue;
               }
+
               const firstSegment = parsed.pathname.split("/").filter(Boolean)[0]?.toLowerCase();
+
               if (firstSegment && INSTAGRAM_SYSTEM_PATHS.has(firstSegment)) {
                 // It's a post/reel/explore page — if we have a handle, use it; otherwise skip
                 if (entry.handle) {
                   const handle = entry.handle.replace(/^@/, "");
                   flat[key] = { handle: `@${handle}`, url: `https://www.instagram.com/${handle}/` };
                 }
+
                 continue;
               }
+
               // Strip to canonical profile URL
               const profileHandle = parsed.pathname.split("/").filter(Boolean)[0];
               flat[key] = { url: `https://www.instagram.com/${profileHandle}/`, handle: profileHandle ? `@${profileHandle}` : entry.handle };
@@ -6297,8 +6799,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           }
         }
       }
+
       return Object.keys(flat).length > 0 ? flat : null;
     })();
+
     // The IG resolver writes its pick to `best_instagram_url` (+ handle) and
     // the search lane keeps scored `instagram_candidates` /
     // `social_urls_found`. Hundreds of visible leads held a resolved profile
@@ -6306,11 +6810,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     // older `social_media` spellings. An explicit `social_media.instagram`
     // entry still wins.
     const wpResolvedInstagram = resolvedInstagramProfile(webPresence);
+
     const wpSocialWithInstagram: Record<string, { url?: string; handle?: string }> | null =
       !wpResolvedInstagram || wpSocialMedia?.instagram
         ? wpSocialMedia
         : { ...(wpSocialMedia ?? {}), instagram: wpResolvedInstagram };
+
     const showWebPresenceBasics = !hasWebResearchContent;
+
     // Chips render only without the online-links card. An Instagram chip for an
     // account already shown on the page (or on an earlier record) is dropped.
     const wpSocial = wpSocialWithInstagram
@@ -6318,31 +6825,40 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           !showWebPresenceBasics || platform.toLowerCase() !== "instagram" || !data?.url ||
           claimInstagramLink(String(data.url).startsWith("http") ? data.url : `https://${data.url}`, instagramShown)))
       : null;
+
     // Up to five verified sources render. One that points at an Instagram
     // account or post already on the page is skipped.
     const wpVerifiedSources: Array<{ title: string; url: string }> = [];
+
     for (const src of Array.isArray(webPresence.verified_sources) ? webPresence.verified_sources : []) {
       if (wpVerifiedSources.length >= 5) break;
+
       if (!isPlainRecord(src)) continue;
       const title = typeof src.title === "string" ? src.title : "";
       const url = typeof src.url === "string" ? src.url : "";
+
       if (!title && !url) continue;
+
       if (url && !claimInstagramLink(url, instagramShown)) continue;
       wpVerifiedSources.push({ title, url });
     }
+
     // A website that is an Instagram account already on the page is a repeat.
     const wpWebsite = wpWebsiteCandidate && !instagramLinkShown(wpWebsiteCandidate, instagramShown)
       ? wpWebsiteCandidate
       : null;
+
     const wpEmails: string[] = Array.isArray(webPresence.emails)
       ? webPresence.emails.filter((e: unknown) => typeof e === "string")
       : typeof webPresence.email === "string"
         ? [webPresence.email]
         : [];
+
     const KNOWN_SOCIAL_PLATFORMS = new Set([
       "instagram", "facebook", "twitter", "x", "tiktok", "yelp",
       "linkedin", "youtube", "pinterest", "snapchat", "threads",
     ]);
+
     const wpSocialPlatforms: string[] = Array.isArray(webPresence.social_platforms)
       ? webPresence.social_platforms
           .filter((p: unknown) => typeof p === "string")
@@ -6351,43 +6867,54 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       : [];
 
     const hasSocialEntries = wpSocial && Object.keys(wpSocial).length > 0;
+
     const wpTechnologies = Array.isArray((webPresence as any).technologies)
       ? ((webPresence as any).technologies as unknown[])
       : [];
+
     const hasWebPresenceDetails =
       wpVerifiedSources.length > 0 ||
       wpEmails.length > 0 ||
       wpTechnologies.length > 0;
+
     // The analysis card lifts the best pages to the top of the panel, so a
     // web-presence card whose only content is one of those links renders the
     // same fact twice, a screen apart.
     const liftedDomains = new Set(
       getLeadTopLinks(restaurant).map((link) => link.domain.replace(/^www\./, ""))
     );
+
     const wpWebsiteAlreadyLifted = (() => {
       if (!wpWebsite) return false;
+
       try {
         const host = new URL(
           String(wpWebsite).startsWith("http") ? String(wpWebsite) : `https://${wpWebsite}`
         ).hostname.toLowerCase().replace(/^www\./, "");
+
         return liftedDomains.has(host);
       } catch {
         return false;
       }
     })();
+
     const websiteWorthShowing = Boolean(wpWebsite) && !wpWebsiteAlreadyLifted;
+
     const hasContent =
       hasWebPresenceDetails ||
       (showWebPresenceBasics &&
         (websiteWorthShowing || hasSocialEntries || wpSocialPlatforms.length > 0));
+
     const wpWebsiteHref = wpWebsite
       ? String(wpWebsite).startsWith("http")
         ? String(wpWebsite)
         : `https://${wpWebsite}`
       : null;
+
     const wpWebsiteDisplay = wpWebsite
       ? String(wpWebsite).replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")
       : null;
+
     if (hasContent && wpWebsiteHref) claimInstagramLink(wpWebsiteHref, instagramShown);
 
     if (hasContent) {
@@ -6411,16 +6938,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(wpSocial!).map(([platform, data]) => {
                   const url = data?.url;
+
                   if (!url) return null;
                   const isInstagram = platform.toLowerCase() === "instagram";
                   const finalUrl = String(url).startsWith("http") ? url : `https://${url}`;
+
                   // For Instagram, hard-validate the URL is actually instagram.com
                   if (isInstagram) {
                     try {
                       const parsed = new URL(finalUrl);
+
                       if (parsed.hostname.replace(/^www\./, "") !== "instagram.com") return null;
                     } catch { return null; }
                   }
+
                   return (
                     <a
                       key={platform}
@@ -6459,6 +6990,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 {wpVerifiedSources.map((src, i) => {
                   const srcUrl = linkableUrl(src.url);
                   const srcTitle = src.title || (srcUrl ? domainFromUrl(srcUrl.startsWith("http") ? srcUrl : `https://${srcUrl}`) : null) || "Source";
+
                   return srcUrl ? (
                     <a
                       key={i}
@@ -6493,8 +7025,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             )}
             {wpTechnologies.length > 0 && (() => {
               type LocMatch = { status: "own" | "other_location" | "ambiguous"; reason?: string; other_slugs?: string[] };
+
               type VT = { provider: string; display_name?: string; service_categories?: string[]; confidence?: string; evidence?: Array<{ snippet?: string; source_url?: string }>; detected_urls?: string[]; location_match?: LocMatch };
+
               const techs = wpTechnologies as VT[];
+
               const groups: Array<{ key: string; label: string; cats: string[]; dot: string }> = [
                 { key: "ordering", label: "POS & Ordering", cats: ["pos", "online_ordering"], dot: "bg-emerald-500" },
                 { key: "reservations", label: "Reservations", cats: ["reservations"], dot: "bg-indigo-500" },
@@ -6503,17 +7038,21 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 { key: "payments", label: "Payments", cats: ["gift_cards", "payments"], dot: "bg-amber-500" },
                 { key: "website", label: "Website", cats: ["website_creation", "cms"], dot: "bg-slate-400" },
               ];
+
               const placed = new Set<string>();
-              const rows = groups
-                .map((g) => {
-                  const vendors = techs.filter(
-                    (t) => !placed.has(t.provider) && (t.service_categories ?? []).some((c) => g.cats.includes(c))
-                  );
-                  vendors.forEach((t) => placed.add(t.provider));
-                  return { group: g, vendors };
-                })
-                .filter((r) => r.vendors.length > 0);
+
+              const rows = groups.flatMap((g) => {
+                const vendors = techs.filter(
+                  (t) => !placed.has(t.provider) && (t.service_categories ?? []).some((c) => g.cats.includes(c))
+                );
+
+                vendors.forEach((t) => placed.add(t.provider));
+
+                return vendors.length > 0 ? [{ group: g, vendors }] : [];
+              });
+
               if (rows.length === 0) return null;
+
               return (
                 <div className="pt-1.5 space-y-1">
                   <p className="text-[10px] text-gray-500">Technology Stack</p>
@@ -6521,15 +7060,19 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                     const vendorEl = vendors.map((v, i) => {
                       const firstUrl = v.detected_urls?.[0];
                       const otherLoc = v.location_match?.status === "other_location";
+
                       const tooltipParts = [
                         (v.service_categories ?? []).map((c) => c.replace(/_/g, " ")).join(", "),
                         v.confidence ? `Confidence: ${v.confidence}` : "",
                       ];
+
                       if (otherLoc && v.location_match?.other_slugs?.length) {
                         tooltipParts.push(`Links reference: ${v.location_match.other_slugs.join(", ")}`);
                       }
+
                       const tooltip = tooltipParts.filter(Boolean).join(" · ");
                       const name = v.display_name || v.provider;
+
                       return (
                         <span key={v.provider}>
                           {i > 0 && <span className="text-gray-300"> · </span>}
@@ -6552,6 +7095,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                         </span>
                       );
                     });
+
                     return (
                       <div key={group.key} className="flex items-baseline gap-2 text-[11px] leading-tight">
                         <span className="flex items-center gap-1.5 text-gray-500 w-[104px] flex-shrink-0">
@@ -6577,14 +7121,18 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     instagramHandle(leadInstagram?.handle),
     ...savedEvidenceRecords(evidence?.instagram_analysis).map((record) => instagramHandle(record.handle)),
   ]);
+
   const communityInstagramHandles = new Set(
     savedEvidenceRecords(evidence?.instagram_community_feed).map((record) => instagramHandle(record.source_handle))
   );
+
   const isInstagramMention = (ig: InstagramEvidence) => {
     const handle = instagramHandle(ig.handle);
+
     return ig.relationship === "community" ||
       Boolean(handle && communityInstagramHandles.has(handle) && !ownInstagramHandles.has(handle));
   };
+
   // All Instagram storage lanes share one compatibility model and post identity.
   instagramEvidence.forEach((ig, idx) => {
     cards.push({
@@ -6597,6 +7145,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         unverified={!isInstagramMention(ig) && !igVerification.isVerified(ig.handle)} />,
     });
   });
+
   if (instagramGallery) {
     cards.push({
       type: "instagram_gallery",
@@ -6608,6 +7157,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Opening Analysis ---
   const openingAnalysis = evidence?.opening_analysis;
+
   if (openingAnalysis && typeof openingAnalysis === "object" && openingAnalysis.status) {
     const oaStatus = openingAnalysis.status;
     // Analyst reasoning is LLM scratch: it is where "no positive evidence" /
@@ -6655,6 +7205,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Manual Audit ---
   const manualAudit = evidence?.manual_audit;
+
   // Manual-audit notes are written by internal reviewers and routinely carry
   // workflow ids, rule codes and kill-guard language ("FALSE KILL REVERSED",
   // "absence-of-evidence sweep"). Sanitize before deciding whether the card has
@@ -6662,6 +7213,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   const maNotes = manualAudit && typeof manualAudit === "object"
     ? sanitizeCustomerAnalysisText(manualAudit.notes)
     : null;
+
   if (manualAudit && typeof manualAudit === "object" && (maNotes || manualAudit.status)) {
     const maStatus = manualAudit.status;
     const maDate = manualAudit.date;
@@ -6701,6 +7253,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // Prefer the normalized contract written by mcp_server/media_feeds/storage.
   const mediaFeedNormalized = readNormalizedCards(mediaFeedForCards);
+
   if (mediaFeedNormalized.length > 0) {
     mediaFeedNormalized.forEach((card, idx) => {
       cards.push({
@@ -6723,6 +7276,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const signalConfig = entry.extraction.signalType
       ? MEDIA_FEED_SIGNAL_TYPE_CONFIG[entry.extraction.signalType]
       : null;
+
     const sourceLabel =
       formatMediaFeedSourceLabel(entry.feedSource, entry.articleUrl, {
         publication: entry.publication,
@@ -6731,22 +7285,27 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       }) ??
       (entry.articleUrl ? domainFromUrl(entry.articleUrl) : null) ??
       "Media Feed";
+
     const feedTypeLabel = entry.feedType
       ? entry.feedType.length <= 4
         ? entry.feedType.toUpperCase()
         : formatSnakeCaseLabel(entry.feedType)
       : null;
+
     const confidenceLabel = formatConfidencePercent(entry.extraction.confidence);
+
     const detailChips = [
       entry.extraction.neighborhood,
       entry.extraction.city,
       entry.extraction.cuisineType,
       entry.extraction.openingDateEstimate,
     ].filter((value): value is string => Boolean(value));
+
     const locationLine = [
       entry.extraction.address,
       entry.extraction.zipCode,
     ].filter((value): value is string => Boolean(value)).join(" • ");
+
     const articleLabel =
       entry.articleTitle ??
       (entry.articleUrl ? domainFromUrl(entry.articleUrl) : null) ??
@@ -6843,6 +7402,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Job Postings ---
   const evidenceJobPostings = asRecordArray(evidence?.job_postings)[0];
+
   if (
     evidenceJobPostings &&
     (
@@ -6859,12 +7419,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       posted_days_ago: number;
     }>
       : [];
+
     const postings = Array.isArray(evidenceJobPostings.postings) ? evidenceJobPostings.postings : [];
     const jobCount = normalizeNumber(evidenceJobPostings.job_count) ?? (jobs.length || postings.length);
     const entityStatus = firstStringValue(evidenceJobPostings.entity_status) ?? undefined;
     const parentGroup = firstStringValue(evidenceJobPostings.parent_group);
     const mostRecentDay = Math.min(...jobs.map((j) => j.posted_days_ago));
     const collectedAt = firstStringValue(evidenceJobPostings.collected_at);
+
     const sortDate = jobs.length > 0 && mostRecentDay >= 0
       ? new Date(Date.now() - mostRecentDay * 86400000).toISOString()
       : collectedAt;
@@ -6872,14 +7434,17 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const entityName = firstStringValue(evidenceJobPostings.entity_name) ?? undefined;
     const segment = firstStringValue(evidenceJobPostings.segment) ?? undefined;
     const platform = firstStringValue(evidenceJobPostings.platform) ?? undefined;
+
     const sourceName = platform
       ? platform.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())
       : platformForUrl(evidenceJobPostings.url)?.label ?? (articleHostFromUrl(evidenceJobPostings.url) || "Culinary Agents");
+
     const sourceUrl = customerSourceUrl(firstStringValue(evidenceJobPostings.url));
     const jobInstagramUrl = firstStringValue(evidenceJobPostings.instagram_url);
     const instagramUrl = jobInstagramUrl && claimInstagramLink(jobInstagramUrl, instagramShown) ? jobInstagramUrl : null;
     const instagramAccount = instagramProfileKey(instagramUrl);
     const facebookUrl = firstStringValue(evidenceJobPostings.facebook_url);
+
     const entityStatusLabel = entityStatus
       ? formatSnakeCaseLabel(entityStatus) ?? entityStatus
       : null;
@@ -7006,6 +7571,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- CEQA CUP (CEQAnet filings — earliest pre-opening signal) ---
   const ceqa = evidence?.ceqa_cup;
+
   if (ceqa && (ceqa.case_numbers || ceqa.entitlements || ceqa.project_description)) {
     const caseNumbers: string[] = Array.isArray(ceqa.case_numbers) ? ceqa.case_numbers : [];
     const entitlements: string[] = Array.isArray(ceqa.entitlements) ? ceqa.entitlements : [];
@@ -7058,19 +7624,26 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Planning Entitlement (Burbank caselog objects OR Glendale string cases) ---
   const planning = evidence?.planning_entitlement;
+
   if (planning && (planning.cases?.length > 0 || planning.case_number || planning.description)) {
     const casesRaw = Array.isArray(planning.cases) ? planning.cases : [];
+
     const caseObjects = casesRaw.filter(
       (c: unknown): c is Record<string, unknown> => Boolean(c && typeof c === "object")
     );
+
     const caseStrings = casesRaw.filter((c: unknown): c is string => typeof c === "string");
     const top = caseObjects[0] || {};
+
     const status =
       firstDisplayValue(top.status, planning.status) || null;
+
     const description =
       firstDisplayValue(top.description, planning.description) || null;
+
     const planner =
       firstDisplayValue(top.planner, planning.planner, planning.planner_name) || null;
+
     const caseLabel =
       firstDisplayValue(
         top.project_number,
@@ -7078,6 +7651,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         planning.case_number,
         caseStrings[0]
       ) || null;
+
     const date =
       firstDateValue(
         top.application_date,
@@ -7087,6 +7661,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         planning.hearing_date,
         planning.application_date
       ) || null;
+
     cards.push({
       type: "planning_entitlement",
       date,
@@ -7140,6 +7715,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     evidence?.gov_decision_letter ||
     evidence?.glendale_decision_letter ||
     evidence?.gov_record;
+
   if (
     govLetter &&
     (govLetter.cases?.length ||
@@ -7154,6 +7730,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
           typeof c === "string" ? c : firstDisplayValue((c as any)?.case_number, (c as any)?.project_number)
         ).filter(Boolean)
       : [];
+
     const date =
       firstDateValue(
         govLetter.source_event_date,
@@ -7161,8 +7738,10 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
         govLetter.approval_date,
         govLetter.hearing_date
       ) || null;
+
     const jurisdiction =
       firstDisplayValue(govLetter.jurisdiction, govLetter.city) || "Municipal";
+
     const concept = firstDisplayValue(govLetter.concept_name, govLetter.concept);
     cards.push({
       type: "gov_decision_letter",
@@ -7264,6 +7843,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     signal_date?: unknown;
     extracted?: unknown;
   };
+
   type PressKey =
     | "press_article"
     | "whatnow_press"
@@ -7271,6 +7851,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     | "ceqanet_pdf"
     | "yelp_predecessor"
     | "manual_context";
+
   const PRESS_META: Record<PressKey, { icon: typeof Newspaper; title: string; tone: string }> = {
     press_article:        { icon: Newspaper,  title: "Press article",        tone: "border-l-emerald-400" },
     whatnow_press:        { icon: Newspaper,  title: "WhatNow article",      tone: "border-l-emerald-500" },
@@ -7279,53 +7860,66 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     yelp_predecessor:     { icon: Globe2,     title: "Yelp predecessor",     tone: "border-l-rose-400" },
     manual_context:       { icon: FileText,   title: "Manual context",       tone: "border-l-slate-400" },
   };
+
   for (const key of Object.keys(PRESS_META) as PressKey[]) {
     const raw = evidence?.[key];
+
     if (!raw) continue;
     const items: PressLike[] = Array.isArray(raw) ? (raw as PressLike[]) : [raw as PressLike];
     items.forEach((item, i) => {
       if (!item || typeof item !== "object") return;
+
       if (isWhatsOpeningPayload(item)) return;
       const { icon: Icon, title } = PRESS_META[key];
       const url = toStringValue(item.url);
       const itemTitle = toStringValue(item.title);
+
       const summary =
         toStringValue(item.summary) ||
         toStringValue(item.project_summary) ||
         toStringValue(item.concept);
+
       const operator =
         toStringValue(item.operator_name) ||
         toStringValue(item.applicant_name) ||
         (typeof item.extracted === "object" && item.extracted !== null
           ? toStringValue((item.extracted as Record<string, unknown>).operator_name)
           : null);
+
       const operatorHandle = toStringValue(item.operator_handle);
+
       const publisher =
         toStringValue(item.publisher) ||
         toStringValue(item.publisher_host) ||
         toStringValue(item.publisher_handle);
+
       const address =
         toStringValue(item.address_disclosed) || toStringValue(item.address_confirmed);
+
       const openingWindow = toStringValue(item.opening_window);
       const date = toStringValue(item.signal_date);
       const ceqaId = toStringValue(item.ceqa_id);
       const phone = toStringValue(item.applicant_phone);
       const email = toStringValue(item.applicant_email);
+
       const itemHref = url
         ? String(url).startsWith("http")
           ? String(url)
           : `https://${url}`
         : null;
+
       // An Instagram post or account already on the page keeps its facts here
       // but not a second link.
       const href = itemHref && claimInstagramLink(itemHref, instagramShown) ? itemHref : null;
       const isInstagramPressPost = key === "instagram_press_post";
+
       const article = articleSourcePresentation({
         url: href,
         publication: toStringValue(item.publication) ?? undefined,
         publisher,
         fallback: title,
       });
+
       const headerTitle = itemTitle || article.label || title;
 
       cards.push({
@@ -7408,12 +8002,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   pvBlogs.slice(0, 2).forEach((entry, idx) => {
     const businessName = firstDisplayValue(entry.business_name, entry.name, entry.title);
     const blogSource = firstDisplayValue(entry.blog_source, entry.source, entry.publication);
+
     const date = firstDisplayValue(
       entry.source_event_date,
       entry.published_at,
       entry.published_date,
       entry.date
     );
+
     const address = addressFromRecord(entry);
     const summary = firstDisplayValue(entry.description, entry.summary, entry.notes);
 
@@ -7455,6 +8051,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- Burbank EconDev (city press-release biz signal) ---
   const econdev = evidence?.burbank_econdev;
+
   if (econdev?.name || econdev?.source_event_date || econdev?.published_at || econdev?.published_date) {
     const econdevDate = firstDisplayValue(
       econdev.source_event_date,
@@ -7462,6 +8059,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       econdev.published_date,
       econdev.event_date
     );
+
     cards.push({
       type: "burbank_econdev",
       date: econdevDate,
@@ -7493,12 +8091,14 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // --- SD County DEH (live ACA portal) ---
   // Socrata sd_deh_permit rows render through the normalized regulatory card above.
   const sdDehAca: any = (evidence as any)?.sd_county_deh_aca;
+
   if (sdDehAca?.record_number) {
     const dehDate =
       sdDehAca.signal_date ||
       sdDehAca.application_date ||
       sdDehAca.last_updated ||
       sdDehAca.issue_date;
+
     const recordId = sdDehAca.record_number;
     const status = sdDehAca.permit_status || sdDehAca.status;
     cards.push({
@@ -7538,11 +8138,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- SB County DPH official portal ---
   const sbOfficial: any = (evidence as any)?.sb_county_official;
+
   if (sbOfficial?.facility_id) {
     const inspDate =
       sbOfficial.earliest_inspection_date ||
       sbOfficial.signal_date ||
       sbOfficial.latest_inspection_date;
+
     const insps = Array.isArray(sbOfficial.inspections) ? sbOfficial.inspections : [];
     cards.push({
       type: "sb_county_official",
@@ -7574,9 +8176,11 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   // --- SD City development permits ---
   const sdCity: any = (evidence as any)?.sd_city_dev_permit;
+
   if (sdCity?.approval_id || sdCity?.permit_number) {
     const permitDate =
       sdCity.issue_date || sdCity.application_date || sdCity.signal_date;
+
     cards.push({
       type: "sd_city_dev_permit",
       date: permitDate || null,
@@ -7617,13 +8221,16 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   // --- Chula Vista + Anaheim Accela cases (generic Accela renderer) ---
   for (const src of ["chula_vista_building", "chula_vista_planning", "anaheim_planning"] as const) {
     const ev: any = (evidence as any)?.[src];
+
     if (!ev?.record_number) continue;
     const evDate = ev.signal_date || ev.application_date || ev.date;
+
     const labelMap: Record<string, string> = {
       chula_vista_building: "Chula Vista Building",
       chula_vista_planning: "Chula Vista Planning",
       anaheim_planning: "Anaheim Planning",
     };
+
     const Icon = src.includes("building") ? HardHat : Gavel;
     const sourceCopy: string = src;
     const evCopy = ev;
@@ -7672,10 +8279,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
   const webCard = cards.find((card) => card.type === "web_research");
   const webDetails = cards.filter((card) => card.type === "web_presence");
+
   if (webCard && webDetails.length > 0) {
     for (let index = cards.length - 1; index >= 0; index--) {
       if (cards[index].type === "web_presence") cards.splice(index, 1);
     }
+
     const renderWeb = webCard.render;
     webCard.render = () => <>{renderWeb()}<details className="mt-3 border-t border-slate-100 pt-2">
       <summary className="cursor-pointer text-xs font-medium text-slate-600">Website details</summary>
@@ -7687,9 +8296,13 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
   cards.sort((a, b) => {
     const dateA = a.date ? new Date(a.date).getTime() : 0;
     const dateB = b.date ? new Date(b.date).getTime() : 0;
+
     if (dateA && dateB) return dateB - dateA;
+
     if (dateA && !dateB) return -1;
+
     if (!dateA && dateB) return 1;
+
     return a.sortOrder - b.sortOrder;
   });
 
@@ -7699,6 +8312,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 function EvidenceSourceGroup({ cards }: { cards: EvidenceCard[] }) {
   const [primary, ...additional] = cards;
   const theme = getEvidenceTheme(primary.type);
+
   return (
     <div style={{ "--evidence-icon-bg": theme.iconBg, "--evidence-icon-color": theme.iconColor } as React.CSSProperties}>
       {primary.render()}
@@ -7718,13 +8332,17 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   // A card that links to the same page as a timeline event is not repeated here.
   const onTimeline = timelineEventUrls(restaurant);
   const governmentRecordOnTimeline = timelineCoversGovernmentRecord(restaurant);
+
   const shownOnTimeline = (card: EvidenceCard) => {
     if (governmentRecordOnTimeline && card.evidenceKey?.split(":")[0] === "government_record") return true;
+
     return [card.sourceUrl, card.recordUrl].some((url) => {
       const key = evidenceUrlKey(url);
+
       return Boolean(key && onTimeline.has(key));
     });
   };
+
   const cards = buildEvidenceFeed(restaurant).filter((card) => !isWhatsOpeningSourceValue(card.type) && !isWhatsOpeningSourceValue(card.evidenceKey) && !shownOnTimeline(card));
   const sourceGroups = groupEvidenceSources(cards);
   const isInstagramGroup = (group: EvidenceCard[]) => group.some((card) => card.type.startsWith("instagram"));
@@ -7732,6 +8350,7 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   const isFilingGroup = (group: EvidenceCard[]) => group.every((card) => (filingTypes.has(card.type) || isTimelineEventCard(card)) && Boolean(card.date));
   const filingGroups = sourceGroups.filter(isFilingGroup);
   const otherGroups = sourceGroups.filter((group) => !isInstagramGroup(group) && !isFilingGroup(group));
+
   if (cards.length === 0) return null;
 
   return (

@@ -19,6 +19,7 @@ export function buildReferralDemoUrl(referralToken: string): string {
   url.searchParams.set("utm_medium", "email");
   url.searchParams.set("utm_campaign", "referral_invite");
   url.searchParams.set("utm_content", referralToken);
+
   return url.toString();
 }
 
@@ -37,9 +38,11 @@ export function buildDemoSignupUrl(options?: {
   url.searchParams.set("utm_source", DEMO_SIGNUP_UTM_SOURCE);
   url.searchParams.set("utm_medium", options?.medium ?? DEMO_SIGNUP_UTM_MEDIUM);
   url.searchParams.set("utm_campaign", options?.campaign ?? DEMO_SIGNUP_UTM_CAMPAIGN);
+
   if (options?.content) {
     url.searchParams.set("utm_content", options.content);
   }
+
   return url.toString();
 }
 
@@ -67,5 +70,6 @@ export function buildReferralSignupUrl(referralToken: string): string {
   url.searchParams.set("utm_source", "referral");
   url.searchParams.set("utm_medium", "email");
   url.searchParams.set("utm_campaign", "referral_signup");
+
   return url.toString();
 }

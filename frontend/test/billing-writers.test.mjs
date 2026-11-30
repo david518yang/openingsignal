@@ -7,7 +7,9 @@ import { NextRequest } from 'next/server.js';
 import { fakeSupabase, writes } from './fixtures/fake-supabase.mjs';
 
 process.env.STRIPE_MAX_MONTHLY_PRICE_ID = 'price_max';
+
 delete process.env.MIXPANEL_TOKEN;
+
 delete process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 
 let log;
@@ -20,16 +22,22 @@ let ownsTeam;
 const respond = (q) => {
   if (q.table === 'profiles' && q.op === 'select') {
     if (q.filters['not.user_id'] !== undefined) return { data: null, count: 0, error: null };
+
     return { data: profile, error: null };
   }
+
   if (q.table === 'profiles') {
     Object.assign(profile, q.payload);
+
     return { data: q.op === 'upsert' ? { ...profile } : [{ user_id: 'user-1' }], error: null };
   }
+
   if (q.table === 'teams' && q.filters.owner_id) {
     return ownsTeam ? { data: { id: 'team-1', owner_id: 'user-1' }, error: null } : { data: null, error: { code: 'PGRST116' } };
   }
+
   if (q.table === 'teams') return { data: { id: 'team-1', owner_id: 'owner', seat_count: 5, owner_uses_seat: false }, error: null };
+
   return { data: null, error: null };
 };
 
@@ -37,23 +45,32 @@ mock.module('@/lib/supabase-server', { namedExports: {
   createServerClient: () => fakeSupabase('user', log, respond),
   createServiceRoleClient: () => fakeSupabase('service', log, respond),
 } });
+
 mock.module('@/lib/stripe', { namedExports: { getStripe: () => ({
   checkout: { sessions: {
     retrieve: async () => checkoutSession,
     create: async () => ({ id: 'cs_new', url: 'https://checkout.stripe.test' }),
   } },
-  subscriptions: { retrieve: async () => subscription, update: async (id, body) => { stripeUpdates.push(body); return {}; } },
+  subscriptions: { retrieve: async () => subscription, update: async (id, body) => { stripeUpdates.push(body);
+
+ return {}; } },
   customers: {
     create: async () => ({ id: 'cus_new' }),
     retrieve: async () => ({ id: 'cus_1' }),
-    update: async (id, body) => { stripeUpdates.push(body); return {}; },
+    update: async (id, body) => { stripeUpdates.push(body);
+
+ return {}; },
   },
 }) } });
+
 mock.module('@sentry/nextjs', { namedExports: { captureException: () => {} } });
+
 mock.module('@/lib/marketing-events', { namedExports: { recordMarketingLeadEvent: async () => {} } });
+
 mock.module('@/lib/checkout-eligibility-server', { namedExports: {
   resolveCheckoutEligibility: async () => ({ allowed: true, trialAllowed: false, demoSignup: false }),
 } });
+
 mock.module('@/lib/referral-server', { namedExports: {
   attributeReferralToUser: async () => {},
   getReferralByToken: async () => null,
@@ -69,12 +86,16 @@ const { syncProfileFromCheckout } = await import('../src/lib/stripe-checkout-syn
 const request = (path, body, method = 'POST') => new NextRequest(`https://www.openingsignal.com${path}`, {
   method, headers: { authorization: 'Bearer valid', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
+
 const profileWrites = () => writes(log).filter((q) => q.table === 'profiles');
+
 const quiet = async (fn) => {
   const saved = [console.error, console.warn, console.log];
   console.error = console.warn = console.log = () => {};
+
   try { return await fn(); } finally { [console.error, console.warn, console.log] = saved; }
 };
+
 const activeSub = (id = 'sub_new') => ({
   id, status: 'active', customer: 'cus_1', metadata: { tier: 'pro' }, trial_end: null,
   items: { data: [{ price: { id: 'price_max', recurring: { interval: 'month' } }, quantity: 1 }] },
@@ -140,6 +161,7 @@ test('Matt Max trial saves Stripe billing before the survey, then opens the map 
   const saved = await quiet(() => survey(request('/api/onboarding/survey', {
     company_name: 'Acme', industry: 'hvac', zipcodes: ['02108', '90012', '02108'],
   })));
+
   const body = await saved.json();
   assert.equal(saved.status, 200);
   assert.equal(body.redirect, '/restaurantmap');
@@ -150,10 +172,12 @@ test('Matt Max trial saves Stripe billing before the survey, then opens the map 
 
 test('Matt signup cannot complete the survey before Stripe checkout', async () => {
   profile.utm_source = 'demo';
+
   const res = await quiet(() => survey(request('/api/onboarding/survey', {
     company_name: 'Acme', industry: 'hvac', zipcodes: ['02108'],
     plan: 'max', subscription_status: 'trialing', source: 'direct_checkout_survey',
   })));
+
   assert.equal(res.status, 403);
   assert.deepEqual(profileWrites(), []);
 });
@@ -200,6 +224,7 @@ test('direct checkout link stamps map access only when it is missing', async () 
     customerName: null, tier: 'max', billingCycle: 'monthly', subscriptionStatus: 'active',
     isPaid: true, isActiveSubscription: true, trialEndAt: null,
   };
+
   await quiet(() => syncProfileFromCheckout({ userId: 'user-1', userEmail: 'u@example.com', snapshot, grantUnlimitedZipcodes: true }));
   const stamp = profileWrites().find((q) => q.payload.map_access_granted_at);
   assert.equal(stamp.client, 'service');

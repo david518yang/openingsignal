@@ -22,7 +22,9 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: Params): Metadata {
   const competitor = getCompetitor(params.slug);
+
   if (!competitor) return {};
+
   return createPageMetadata({
     title: competitor.metaTitle,
     description: competitor.metaDescription,
@@ -39,11 +41,13 @@ function capitalize(value: string) {
 
 export default function ComparePage({ params }: Params) {
   const competitor = getCompetitor(params.slug);
+
   if (!competitor) notFound();
 
   const themLabel = capitalize(competitor.name);
   const checked = dateFormat.format(new Date(competitor.checked));
   const structuredData = { "@context": "https://schema.org", ...faqStructuredData(competitor.faqs) };
+
   const related = [
     ...COMPETITORS.filter((other) => other.slug !== competitor.slug).map((other) => ({
       href: comparePath(other.slug),

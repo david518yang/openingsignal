@@ -18,6 +18,7 @@ test("ND registry evidence shows registered agents with a working public lookup,
       source_value: "RICHARD LEWIS\n1531 UNIVERSITY DR S", entity_id: 426916, control_number: "0007528971",
       source_url: "https://firststop.sos.nd.gov/api/FilingDetail/business/426916/false" }],
   };
+
   const restaurant = { ...consolidationFixture, evidence: { business_entity: raw } } as unknown as Restaurant;
   const html = buildEvidenceFeed(restaurant).map((card) => renderToStaticMarkup(<>{card.render()}</>)).join("");
   assert.ok(html.includes("Registered agent:"), html || "No registry cards rendered");
@@ -34,6 +35,7 @@ test("saved variants consolidate into one online section and one account with ev
   assert.equal(cards.filter((card) => card.type === "instagram_analysis").length, 1);
   assert.equal(cards.filter((card) => ["website", "instagram", "web_presence", "instagram_community_feed"].includes(card.type)).length, 0);
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={consolidationFixture} />);
+
   for (const text of ["More posts &amp; details", "Hiring now.", "Operator confirmed.", "Fall opening announced.", "The patio is under construction.", "Timeline details", "Website details"]) assert.ok(html.includes(text), text);
   assert.equal((html.match(/>Official website</g) || []).length, 1);
 });
@@ -51,6 +53,7 @@ test("legacy media remains visible alongside normalized media", () => {
     {normalized: {cards: [{kind: "rss_article", source: {label: "News"}, posted_at: null, post_url: "https://news.example/one", title: "First article", caption: "First story", images: [], meta: {}, chips: []}]}},
     {article_title: "Legacy second article", article_url: "https://news.example/two", extraction: {key_excerpt: "Second story"}},
   ]}} as unknown as Restaurant;
+
   const cards = buildEvidenceFeed(restaurant);
   assert.equal(cards.filter((card) => card.type === "media_feed").length, 2);
 });
@@ -69,6 +72,7 @@ test("account profiles appear once across Instagram and web sources while other 
     instagram_community_feed: [],
     instagram: [{url: "https://instagram.com/cityfood/"}, {url: "https://instagram.com/samplecafe/"}],
   }} as unknown as Restaurant;
+
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.equal((html.match(/href="https:\/\/www.instagram.com\/cityfood\/"/g) || []).length, 1);
   const web = buildEvidenceFeed(restaurant).find((card) => card.type === "web_research");
@@ -80,6 +84,7 @@ test("account profiles appear once across Instagram and web sources while other 
 
 const instagramLead = (evidence: Record<string, unknown>) =>
   ({ id: "instagram-dedupe", restaurant_name: "Sample Cafe", city: "Los Angeles", photos: [], evidence }) as unknown as Restaurant;
+
 const profileLinks = (html: string, handle: string) =>
   (html.match(new RegExp(`href="https://(?:www\\.)?instagram\\.com/${handle}/?"`, "g")) || []).length;
 
@@ -94,11 +99,13 @@ test("three records for one Instagram account render one card with every post on
       { source_handle: "sameacct", post_url: "https://instagram.com/p/Older/", caption: "Lease signed." },
     ],
   });
+
   const cards = buildEvidenceFeed(restaurant).filter((card) => card.type === "instagram_analysis");
   assert.equal(cards.length, 1);
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.equal(profileLinks(html, "sameacct"), 1);
   assert.ok(html.includes('href="https://www.instagram.com/p/Newest/" target="_blank" rel="noopener noreferrer" aria-label="Open Instagram post"'));
+
   for (const post of ["Newest", "Older", "Oldest"]) assert.ok(html.includes(`instagram.com/p/${post}/`), post);
   assert.ok(html.indexOf("instagram.com/p/Older/") < html.indexOf("instagram.com/p/Oldest/"));
   assert.equal((html.match(/>Instagram post · /g) || []).length, 2);
@@ -110,6 +117,7 @@ test("a Web Presence chip and job link for the card's account are dropped so the
     instagram_analysis: { handle: "sameacct", posts: [{ post_url: "https://instagram.com/p/Post/", caption: "Opening soon." }] },
     job_postings: { entity_name: "Sample Cafe", url: "https://jobs.example/sample", instagram_url: "https://www.instagram.com/sameacct/" },
   });
+
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.equal(profileLinks(html, "sameacct"), 1);
   assert.ok(html.includes(">@sameacct</a>"), "the card links the account by handle");
@@ -123,6 +131,7 @@ test("two different Instagram accounts each show once, labeled by handle", () =>
     web_presence: { social_media: { instagram: "https://instagram.com/chefowner" } },
     job_postings: { entity_name: "Sample Cafe", url: "https://jobs.example/sample", instagram_url: "https://instagram.com/chefowner/" },
   });
+
   assert.equal(buildEvidenceFeed(restaurant).filter((card) => card.type === "instagram_analysis").length, 1);
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.equal(profileLinks(html, "samplecafe"), 1);
@@ -149,6 +158,7 @@ test("every other Instagram path defers to the card: research sources, verified 
     apify_instagram_v1: { profile_url: "https://instagram.com/sameacct", username: "sameacct", full_name: "Same Acct", biography: "Opening soon", followers_count: 120 },
     instagram_press_post: { url: "https://www.instagram.com/p/Post/", title: "Opening soon", summary: "Doors open in October." },
   });
+
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.equal(accountLinks(html, "sameacct"), 1, "the card links the account once");
   assert.ok(html.includes('href="https://news.example/story"'), "other research sources stay");
@@ -163,6 +173,7 @@ test("the account gallery claims the lead's account when there is no Instagram c
   ] } }), instagram_handle: "sameacct", photos: [
     { id: "p1", public_url: "https://cdn.example/1.jpg", source: "instagram", source_url: null },
   ] } as unknown as Restaurant;
+
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.ok(html.includes("Open profile"), "the gallery renders");
   assert.equal(accountLinks(html, "sameacct"), 1);
@@ -174,6 +185,7 @@ test("an underscore handle and an app link count as the same account", () => {
     web_presence: { social_media: ["https://www.instagram.com/_sameacct/?hl=en"] },
     job_postings: { entity_name: "Sample Cafe", url: "https://jobs.example/sample", instagram_url: "https://instagram.com/_u/_sameacct" },
   });
+
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.equal(accountLinks(html, "_sameacct"), 1);
   assert.ok(!html.includes("instagram.com/_u/"));
@@ -183,6 +195,7 @@ test("a community account is labeled as a mention, not the lead's own account", 
   const restaurant = instagramLead({
     instagram_community_feed: [{ source_handle: "cityfood", post_url: "https://instagram.com/p/Mention/", caption: "Sample Cafe opens soon." }],
   });
+
   const html = renderToStaticMarkup(<EvidenceFeed restaurant={restaurant} />);
   assert.ok(html.includes("Mentioned by "), html.slice(0, 400));
   assert.ok(html.includes(">@cityfood</a>"));
@@ -195,6 +208,7 @@ test("reviewed official-location suffix keeps its link beside canonical research
     source_assertion:{basis:"direct_source_review",reviewed_at:"2026-10-01T12:37:00Z",text:"Castle Rock, 5949 Alpine Vista Circle, CO80108. Opening date unannounced."},
     evidence_gate:{relevance:"evidence"},
   };
+
   const research={sources:[{title:"Original news",url:"https://news.example/castle-rock"}]};
   const lead={...consolidationFixture,evidence:{web_research:research,"web_research:official_location":official}} as unknown as Restaurant;
   const cards=buildEvidenceFeed(lead);
@@ -206,6 +220,7 @@ test("reviewed official-location suffix keeps its link beside canonical research
 
 test("reviewed-source aggregation never exposes private, held, rejected or audit payloads", () => {
   const accepted={found:true,source_title:"Reviewed location",source_url:"https://operator.example/location",source_assertion:{basis:"direct_source_review",reviewed_at:"2026-10-01T12:37:00Z",text:"Coming soon"},evidence_gate:{relevance:"evidence"}};
+
   for (const patch of [{revoked_at:"2026-10-01"},{found:false},{rejected:true},{status:"rejected"},{held:true},{requires_review:true},{verification_status:"held"},{evidence_gate:{relevance:"rejected"}},{evidence_gate:{address_match:false}},{source_url:"https://newopeningsnyc.substack.com/p/private"},{source_assertion:{basis:"unreviewed_search"}}]) {
     for (const canonical of [true,false]) {
       const evidence={...(canonical?{web_research:{sources:[{title:"Public news",url:"https://news.example/public"}]}}:{}),"web_research:official_location":{...accepted,...patch,internal_review_details:{source_url:"https://private.example/audit"}}};
@@ -218,11 +233,13 @@ test("reviewed-source aggregation never exposes private, held, rejected or audit
 
 test("accepted reviewed citation never exposes nested audit URLs or unreviewed candidates", () => {
   const url="https://operator.example/castle-rock";
+
   const evidence={web_research:{sources:[{title:"Public news",url:"https://news.example/public"}]},"web_research:official_location":{
     source_url:url,source_title:"Reviewed operator entry",source_assertion:{basis:"direct_source_review",text:"Exact location is coming soon"},
     internal_review_details:{source_url:"https://private.example/audit"},
     results:[{title:"Unreviewed candidate",url:"https://candidate.example/wrong-door"}],
   }};
+
   const html=buildEvidenceFeed({...consolidationFixture,evidence} as unknown as Restaurant).map(card=>renderToStaticMarkup(<>{card.render()}</>)).join("");
   assert.match(html,/https:\/\/operator.example\/castle-rock/);
   assert.doesNotMatch(html,/private.example|candidate.example/);

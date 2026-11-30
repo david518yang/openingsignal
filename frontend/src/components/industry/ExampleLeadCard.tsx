@@ -56,6 +56,7 @@ export default function ExampleLeadCard({ industry }: { industry: Industry }) {
   const opened = lead.opened === true;
   const SignalIcon = SIGNAL_ICONS[signal.kind] ?? FileCheck2;
   const [street, ...rest] = lead.address.split(", ");
+
   const initials = lead.owner
     .split(" ")
     .map((part) => part[0])
@@ -95,6 +96,7 @@ export default function ExampleLeadCard({ industry }: { industry: Industry }) {
         <div className="-mt-1 flex flex-wrap gap-1.5">
           {lead.fields.map(([label, value]) => {
             const Icon = FIELD_ICONS[label] ?? Info;
+
             return (
               <span
                 key={label}

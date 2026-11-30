@@ -29,22 +29,28 @@ type LeadPointerRow = {
 
 export function survivorFromLeadRow(row: LeadPointerRow | null | undefined): string | null {
   if (!row) return null;
+
   if (Array.isArray(row.tags)) {
     for (const tag of row.tags) {
       const match = typeof tag === "string" ? DUPLICATE_OF.exec(tag.trim()) : null;
+
       if (match) return match[1].toLowerCase();
     }
   }
+
   if (typeof row.display_eligible_reason === "string") {
     const match = MERGED_INTO.exec(row.display_eligible_reason);
+
     if (match) return match[1].toLowerCase();
   }
+
   return null;
 }
 
 export function survivorFromRegistryReason(reason: unknown): string | null {
   if (typeof reason !== "string" || !reason.startsWith("duplicate_merged_into:")) return null;
   const match = MERGED_INTO.exec(reason);
+
   return match ? match[1].toLowerCase() : null;
 }
 
@@ -54,7 +60,9 @@ async function nextHop(supabase: SupabaseClient, id: string): Promise<string | n
     .select("tags,display_eligible_reason")
     .eq("id", id)
     .maybeSingle();
+
   const fromProd = survivorFromLeadRow(prod as LeadPointerRow | null);
+
   if (fromProd) return fromProd;
 
   const { data: staging } = await supabase
@@ -62,8 +70,11 @@ async function nextHop(supabase: SupabaseClient, id: string): Promise<string | n
     .select("tags")
     .eq("id", id)
     .maybeSingle();
+
   const fromStaging = survivorFromLeadRow(staging as LeadPointerRow | null);
+
   if (fromStaging) return fromStaging;
+
   if (prod || staging) return null;
 
   const { data: registry } = await supabase
@@ -73,6 +84,7 @@ async function nextHop(supabase: SupabaseClient, id: string): Promise<string | n
     .like("kill_reason", "duplicate_merged_into:%")
     .order("killed_at", { ascending: false })
     .limit(1);
+
   return survivorFromRegistryReason(registry?.[0]?.kill_reason);
 }
 
@@ -84,11 +96,14 @@ export async function resolveMergedLeadId(
   if (!new RegExp(`^${UUID}$`, "i").test(id)) return null;
   const seen = new Set([id.toLowerCase()]);
   let current = id.toLowerCase();
+
   for (let hop = 0; hop < MAX_HOPS; hop += 1) {
     const next = await nextHop(supabase, current);
+
     if (!next || seen.has(next)) break;
     seen.add(next);
     current = next;
   }
+
   return current === id.toLowerCase() ? null : current;
 }

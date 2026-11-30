@@ -29,14 +29,17 @@ function isInCalifornia(lat, lng) {
 
 async function geocodeBatch(addresses) {
   const url = `https://api.geocod.io/v1.9/geocode?api_key=${geocodioKey}`;
+
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(addresses),
   });
+
   if (!response.ok) {
     throw new Error(`Geocodio error: ${response.status}`);
   }
+
   return response.json();
 }
 
@@ -63,6 +66,7 @@ async function main() {
 
   for (const [address, data] of Object.entries(results.results)) {
     const result = data.response?.results?.[0];
+
     const restaurant = restaurants.find(
       (r) => [r.address, r.city, r.state || "CA", r.zip_code].filter(Boolean).join(", ") === address
     );
@@ -84,6 +88,7 @@ async function main() {
     } else {
       console.log(`   ❌ No result`);
     }
+
     console.log("");
   }
 }

@@ -48,6 +48,7 @@ export function PipelineStageBadge({
   };
 
   const isEditable = !disabled && onChange;
+
   const badgeClassName = cn(
     "inline-flex items-center gap-1 rounded-md border-2 font-medium shadow-sm transition-all",
     sizes[size].badge,

@@ -4,8 +4,10 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { build } = require('esbuild');
+
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hubspot-lead-'));
+
   try {
     const outfile = path.join(dir, 'lead.cjs');
     await build({ entryPoints: ['src/lib/salesforce/lead.ts'], outfile, bundle: true, platform: 'node', format: 'cjs', plugins: [{ name: 'server-only-test', setup(builder) {
@@ -16,20 +18,31 @@ const { build } = require('esbuild');
     const id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
     const calls = [];
     let failed = false;
+
     const access = async () => ({ ok: true, supabase: { from(table) {
       calls.push(table);
+
       const query = {
-        select(columns) { calls.push(columns); return this; },
-        eq(key, value) { calls.push([key, value]); return this; },
-        is(key, value) { calls.push([key, value]); return this; },
+        select(columns) { calls.push(columns);
+
+ return this; },
+        eq(key, value) { calls.push([key, value]);
+
+ return this; },
+        is(key, value) { calls.push([key, value]);
+
+ return this; },
         order() { return this; },
         async maybeSingle() { return { data: { id, restaurant_name: 'Cafe', instagram_handle: 'cafe' }, error: null }; },
         async limit() { return { error: failed ? { message: 'unavailable' } : null, data: [
           { id: '1', restaurant_id: id, source: 'web_presence', collected_at: '2026-09-16', raw_data: { best_website_url: 'https://cafe.example' } },
           { id: '2', restaurant_id: id, source: 'web_presence', collected_at: '2026-09-17', raw_data: { best_website_url: 'https://revoked.example', revoked_at: '2026-09-17' } },
         ] }; },
-      }; return query;
+      };
+
+ return query;
     } } });
+
     const result = await canonicalLead(new Request('https://example.com'), id, access, true);
     assert.equal(result.lead.instagram_handle, 'cafe');
     assert.equal(result.lead.evidence.web_presence.best_website_url, 'https://cafe.example');

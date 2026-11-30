@@ -19,6 +19,7 @@ export const CONTACT_ROLE_CLASSES = [
   "expediter", "architect", "contractor", "landlord", "realtor", "press_mention",
   "prior_tenant", "business_line", "unknown",
 ] as const;
+
 export type ContactRoleClass = (typeof CONTACT_ROLE_CLASSES)[number];
 
 const ROLE_CLASS_SET: ReadonlySet<string> = new Set(CONTACT_ROLE_CLASSES);
@@ -82,9 +83,12 @@ const text = (value: unknown): string | null =>
 
 function httpUrl(value: unknown): string | null {
   const candidate = text(value);
+
   if (!candidate || !/^https?:\/\//i.test(candidate)) return null;
+
   try {
     const url = new URL(candidate);
+
     return url.username || url.password ? null : url.href;
   } catch {
     return null;
@@ -98,7 +102,9 @@ function record(value: unknown): Record<string, unknown> | null {
 /** The backend `provenance` object, or null when absent or empty. */
 export function readContactProvenance(value: unknown): ContactProvenance | null {
   const raw = record(value);
+
   if (!raw) return null;
+
   const out: ContactProvenance = {
     sourceType: text(raw.source_type),
     sourceLabel: text(raw.source_label),
@@ -107,6 +113,7 @@ export function readContactProvenance(value: unknown): ContactProvenance | null 
     recordId: text(raw.record_id),
     field: text(raw.source_field),
   };
+
   return Object.values(out).some(Boolean) ? out : null;
 }
 
@@ -117,9 +124,12 @@ export function isContactRoleClass(value: unknown): value is ContactRoleClass {
 /** Role label fields of one stored entry; null for rows the backend has not labelled. */
 export function readContactRole(entry: unknown): ContactRole | null {
   const raw = record(entry);
+
   if (!raw || !isContactRoleClass(raw.role_class)) return null;
+
   const confidence = typeof raw.role_confidence === "number" && Number.isFinite(raw.role_confidence)
     ? raw.role_confidence : null;
+
   return {
     roleClass: raw.role_class,
     confidence,
@@ -137,6 +147,7 @@ export function contactRoleFields(raw: Record<string, unknown> | null | undefine
   provenance?: Record<string, unknown>;
 } {
   if (!raw || !isContactRoleClass(raw.role_class)) return {};
+
   return {
     role_class: raw.role_class,
     ...(typeof raw.role_confidence === "number" ? { role_confidence: raw.role_confidence } : {}),
@@ -167,11 +178,16 @@ export function contactRoleLabel(role: Pick<ContactRole, "roleClass">): string {
  */
 export function contactChannelRoleTitle(role: Pick<ContactRole, "roleClass" | "basis">, kind: "phone" | "email"): string {
   const noun = kind === "phone" ? "phone" : "email";
+
   if (role.roleClass === "expediter" || (role.basis === "shared_line" && role.roleClass !== "business_line"))
     return kind === "phone" ? "Shared/expediter line" : "Shared/expediter email";
+
   if (role.basis === "shared_line") return kind === "phone" ? "Shared line (several businesses)" : "Shared email (several businesses)";
+
   if (role.roleClass === "unknown") return kind === "phone" ? "Phone" : "Email";
+
   if (role.roleClass === "prior_tenant") return `Prior tenant / other business ${noun}`;
+
   return `${PERSON_LABELS[role.roleClass]} ${noun}`;
 }
 
@@ -186,8 +202,10 @@ export function contactFrom(provenance: ContactProvenance | null, fallback?: Con
     // A generic web word names the site it links to.
     const generic = !provenance.sourceLabel || /^(public web|web search)$/i.test(provenance.sourceLabel.trim());
     const label = (generic && provenance.url ? hostLabel(provenance.url) : null) ?? provenance.sourceLabel;
+
     if (label) return { label, url: provenance.url ?? fallback?.url ?? null };
   }
+
   return fallback ?? null;
 }
 
@@ -202,5 +220,6 @@ export type EnrichDecision =
 /** Paid Enrich never runs on a clear non-owner; unlabelled rows keep the older rules. */
 export function enrichDecisionForRole(entry: { role_class?: unknown }): EnrichDecision {
   if (!isContactRoleClass(entry.role_class) || !NON_OWNER_ROLE_CLASSES.has(entry.role_class)) return { allowed: true };
+
   return { allowed: false, reason: "non_owner_role", roleClass: entry.role_class };
 }

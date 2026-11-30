@@ -10,6 +10,7 @@ export default function IndustryHeader() {
 
   useEffect(() => {
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
     void supabase.auth.getSession().then(({ data }) => setSession(data.session));
   }, []);

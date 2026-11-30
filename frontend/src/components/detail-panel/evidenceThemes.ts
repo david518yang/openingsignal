@@ -391,9 +391,12 @@ const BUCKET_TYPE_PREFIX = "bucket:";
  */
 export function getEvidenceTheme(type: string): EvidenceTheme {
   const direct = evidenceThemes[type];
+
   if (direct) return direct;
+
   const bucket = type.startsWith(BUCKET_TYPE_PREFIX)
     ? (type.slice(BUCKET_TYPE_PREFIX.length) as EvidenceBucket)
     : bucketForSource(type);
+
   return BUCKET_THEME[bucket] ?? FALLBACK_EVIDENCE_THEME;
 }

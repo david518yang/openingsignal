@@ -9,7 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint . --ext .js,.jsx,.ts,.tsx",
+    "lint": "eslint . --ext .js,.jsx,.ts,.tsx && npm run lint:slop",
+    "lint:slop": "oxlint -c .oxlintrc.json --quiet",
     "lint:next": "next lint",
     "typecheck": "tsc --noEmit",
     "e2e": "tsx scripts/e2e-smoke.ts",
@@ -90,11 +91,13 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@oxlint/plugins": "1.96.0",
     "@react-email/preview-server": "^5.2.8",
     "@types/mixpanel-browser": "^2.60.0",
     "eslint": "^8.57.0",
     "eslint-config-next": "^14.2.35",
     "eslint-plugin-react-hooks": "^4.6.0",
+    "oxlint": "1.96.0",
     "playwright": "^1.58.0",
     "puppeteer": "^24.36.1",
     "server-only": "^0.0.1",

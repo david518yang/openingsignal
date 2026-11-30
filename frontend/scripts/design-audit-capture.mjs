@@ -5,6 +5,7 @@ import puppeteer from "puppeteer";
 
 const baseUrl = process.env.DESIGN_AUDIT_BASE_URL ?? "http://127.0.0.1:3100";
 const phase = process.env.DESIGN_AUDIT_PHASE ?? "before";
+
 const outputRoot = path.resolve(
   process.cwd(),
   process.env.DESIGN_AUDIT_OUTPUT ?? `artifacts/design-audit/${phase}`,
@@ -23,12 +24,14 @@ const routes = [
   { name: "evidence-gallery", path: "/evidence-gallery" },
   { name: "restaurant-map", path: "/restaurantmap" },
 ];
+
 const routeFilter = new Set(
   (process.env.DESIGN_AUDIT_ROUTES ?? "")
     .split(",")
     .map((value) => value.trim())
     .filter(Boolean),
 );
+
 const selectedRoutes = routeFilter.size
   ? routes.filter(
       (route) => routeFilter.has(route.name) || routeFilter.has(route.path),
@@ -73,11 +76,13 @@ try {
       page.on("pageerror", (error) => consoleErrors.push(error.message));
 
       let responseStatus = null;
+
       try {
         const response = await page.goto(`${baseUrl}${route.path}`, {
           waitUntil: "domcontentloaded",
           timeout: 30_000,
         });
+
         responseStatus = response?.status() ?? null;
         await new Promise((resolve) => setTimeout(resolve, 1_200));
       } catch (error) {
@@ -88,6 +93,7 @@ try {
         const visible = (element) => {
           const style = window.getComputedStyle(element);
           const rect = element.getBoundingClientRect();
+
           return (
             style.visibility !== "hidden" &&
             style.display !== "none" &&
@@ -99,9 +105,11 @@ try {
         const controls = Array.from(
           document.querySelectorAll("button, input, select, textarea, [role='button']"),
         ).filter(visible);
+
         const smallControls = controls
           .map((element) => {
             const rect = element.getBoundingClientRect();
+
             return {
               label:
                 element.getAttribute("aria-label") ||
@@ -127,6 +135,7 @@ try {
         const ids = Array.from(document.querySelectorAll("[id]"))
           .map((element) => element.id)
           .filter(Boolean);
+
         const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
 
         return {

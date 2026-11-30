@@ -35,6 +35,7 @@ function makeToast(input: ToastInput, variant: ToastVariant = "default") {
       : { variant, ...input }
 
   const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
+
   const record: ToastRecord = {
     id,
     duration: 4000,
@@ -59,8 +60,11 @@ type ToastFn = ((input: ToastInput) => string) & {
 }
 
 const toast = ((input: ToastInput) => makeToast(input)) as ToastFn
+
 toast.success = (input: ToastInput) => makeToast(input, "success")
+
 toast.error = (input: ToastInput) => makeToast(input, "destructive")
+
 toast.dismiss = (id?: string) => {
   emit(id ? memoryState.filter((toast) => toast.id !== id) : [])
 }
@@ -70,6 +74,7 @@ function Toaster() {
 
   React.useEffect(() => {
     listeners.add(setToasts)
+
     return () => {
       listeners.delete(setToasts)
     }

@@ -64,6 +64,7 @@ describe("abcLicenseDates", () => {
       { status: "PENDING", abc_export_report_date: "2026-08-10" },
       true
     );
+
     assert.equal(dates.bestDate, null);
     assert.equal(dates.dateLabel, null);
     assert.equal(dates.reportDate, "2026-08-10");
@@ -81,6 +82,7 @@ describe("abcLicenseDates", () => {
       },
       true
     );
+
     assert.equal(dates.bestDate, "2026-04-09");
     assert.equal(dates.dateLabel, "pending since");
     assert.equal(dates.labeledDate, "2026-04-09");
@@ -96,6 +98,7 @@ describe("abcLicenseDates", () => {
       },
       false
     );
+
     assert.equal(dates.dateLabel, "issued");
     assert.equal(dates.bestDate, "2026-05-12");
   });
@@ -105,6 +108,7 @@ describe("abcLicenseDates", () => {
       { status: "ACTIVE", issue_date: "12-May-2026", report_date: "2026-08-17" },
       false
     );
+
     assert.equal(issued.bestDate, "2026-05-12");
     assert.equal(issued.dateLabel, "issued");
     assert.equal(issued.labeledDate, "2026-05-12");
@@ -113,6 +117,7 @@ describe("abcLicenseDates", () => {
       { status: "PENDING", applied_date: "2026-07-01", report_date: "2026-08-17" },
       true
     );
+
     assert.equal(filed.bestDate, "2026-07-01");
     assert.equal(filed.dateLabel, "filed");
     assert.equal(filed.labeledDate, "2026-07-01");
@@ -133,6 +138,7 @@ describe("abcLicenseDates", () => {
       { permit_code: "RR2943552", hearing_period: "2026-04-01" },
       false
     );
+
     assert.equal(dates.bestDate, "2026-04-01");
     assert.equal(dates.dateLabel, "hearing");
     assert.equal(dates.dateGrain, "month");
@@ -157,6 +163,7 @@ describe("abcLicenseDates", () => {
       },
       false
     );
+
     assert.equal(dates.issueDate, "1/23/2024");
     assert.equal(dates.expirationDate, "1/23/2027");
     assert.equal(dates.renewedDate, "2/10/2026");

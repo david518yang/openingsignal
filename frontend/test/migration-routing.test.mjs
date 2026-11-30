@@ -9,9 +9,11 @@ test('cold rejected signup stays gated and only migration visitors recover to mi
   const cold = middleware(new NextRequest('https://www.openingsignal.com' + OAUTH_SIGNUP_BLOCKED_HREF));
   assert.equal(cold.headers.get('location'), null);
   assert.equal(cold.cookies.get('os_oauth_unlock'), undefined);
+
   const response = middleware(new NextRequest('https://www.openingsignal.com' + OAUTH_SIGNUP_BLOCKED_HREF, {
     headers: { cookie: 'os_oauth_unlock=migration' },
   }));
+
   assert.equal(response.headers.get('location'), 'https://www.openingsignal.com/migrate');
 });
 
@@ -28,6 +30,7 @@ test('OAuth Site URL fallback carries migration into the callback', () => {
   const response = middleware(new NextRequest('https://openingsignal.com/?code=example', {
     headers: { cookie: 'os_oauth_unlock=migration' },
   }));
+
   const target = new URL(response.headers.get('location'));
   assert.equal(target.pathname, '/auth/callback');
   assert.equal(target.searchParams.get('unlock'), 'migration');

@@ -21,10 +21,13 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 // A compact card is about 140 px tall; rows are measured after they render.
 const ESTIMATED_CARD_HEIGHT = 140;
 const CARD_GAP = 8;
+
 // Cards rendered above and below the screen, so a fast scroll shows no gaps.
 const OVERSCAN = 6;
+
 // Ask the server for more leads when the last rendered card is this close.
 const NEAR_END = 5;
+
 // Only the first screen of cards slides in; cards reached by scrolling do not.
 const ANIMATED_CARDS = 8;
 const VISIBLE_IDS_DELAY_MS = 150;
@@ -67,18 +70,24 @@ function VirtualLeadListInner<T>(
   useLayoutEffect(() => {
     const list = listRef.current;
     const scroller = scrollRef.current;
+
     if (!list || !scroller) return;
+
     const measure = () => {
       const margin =
         list.getBoundingClientRect().top -
         scroller.getBoundingClientRect().top +
         scroller.scrollTop;
+
       setScrollMargin((prev) => (Math.abs(prev - margin) < 1 ? prev : margin));
     };
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(scroller);
+
     if (list.parentElement) observer.observe(list.parentElement);
+
     return () => observer.disconnect();
   }, [scrollRef]);
 
@@ -93,6 +102,7 @@ function VirtualLeadListInner<T>(
   });
 
   const virtualItems = virtualizer.getVirtualItems();
+
   const lastIndex = virtualItems.length
     ? virtualItems[virtualItems.length - 1].index
     : -1;
@@ -106,10 +116,12 @@ function VirtualLeadListInner<T>(
   const visibleKey = virtualItems.map((row) => String(row.key)).join(",");
   useEffect(() => {
     if (!onVisibleIdsChange || !visibleKey) return;
+
     const timer = setTimeout(
       () => onVisibleIdsChange(visibleKey.split(",")),
       VISIBLE_IDS_DELAY_MS
     );
+
     return () => clearTimeout(timer);
   }, [visibleKey, onVisibleIdsChange]);
 
@@ -123,17 +135,21 @@ function VirtualLeadListInner<T>(
     () => ({
       scrollToId: (id: string) => {
         const index = items.findIndex((item) => getId(item) === id);
+
         if (index < 0) return false;
+
         // A rendered card scrolls smoothly; a far one jumps (its height is
         // only an estimate until it renders).
         const rendered = listRef.current?.querySelector<HTMLElement>(
           `[data-lead-id="${CSS.escape(id)}"]`
         );
+
         if (rendered) {
           rendered.scrollIntoView({ behavior: "smooth", block: "center" });
         } else {
           virtualizer.scrollToIndex(index, { align: "center" });
         }
+
         return true;
       },
     }),
@@ -149,6 +165,7 @@ function VirtualLeadListInner<T>(
         const item = items[row.index];
         const id = String(row.key);
         const animate = row.index < ANIMATED_CARDS && !animatedIds.current.has(id);
+
         return (
           <div
             key={id}

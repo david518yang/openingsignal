@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
+
 if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) {
   throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be set");
 }
@@ -16,12 +17,15 @@ function generateSearchTags(restaurant) {
     tags.push(restaurant.cuisine.toLowerCase());
     restaurant.cuisine.split('/').forEach(word => {
       const w = word.trim().toLowerCase();
+
       if (w && !tags.includes(w)) tags.push(w);
     });
   }
   
   if (restaurant.city) tags.push(restaurant.city.toLowerCase());
+
   if (restaurant.zip) tags.push(restaurant.zip);
+
   if (restaurant.confidence) tags.push(`confidence:${restaurant.confidence}`);
   
   return tags;
@@ -57,6 +61,7 @@ async function main() {
   
   for (let i = 0; i < restaurants.length; i++) {
     const r = restaurants[i];
+
     try {
       const record = transformRestaurant(r);
       
@@ -106,6 +111,7 @@ async function main() {
   if (errors.length > 0) {
     console.log('\nErrors:');
     errors.slice(0, 10).forEach(e => console.log(`  - ${e}`));
+
     if (errors.length > 10) console.log(`  ... and ${errors.length - 10} more`);
   }
   
@@ -117,6 +123,7 @@ async function main() {
   const { count } = await supabase
     .from('restaurants')
     .select('*', { count: 'exact', head: true });
+
   console.log(`Total restaurants in DB: ${count}`);
   
   const { data: highConf } = await supabase

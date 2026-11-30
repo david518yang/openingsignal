@@ -21,6 +21,7 @@ interface DetailPanelInstagramProps {
  */
 export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPanelInstagramProps) {
   const account = resolveLeadInstagram(restaurant);
+
   if (!account) return null;
   const handle = account.handle.replace(/^@/, "");
   const profileUrl = account.url;
@@ -32,6 +33,7 @@ export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPan
     (photo): photo is LeadPhoto =>
       Boolean(photo?.public_url) && isInstagramSource(photo?.source)
   );
+
   const grid = photos.slice(0, 3);
   const latestCaption = grid.find((photo) => photo.caption?.trim())?.caption?.trim();
 
@@ -83,6 +85,7 @@ export function DetailPanelInstagram({ restaurant, embedded = false }: DetailPan
                   loading="lazy"
                 />
               );
+
               return isInstagramPostUrl(photo.source_url) ? (
                 <a
                   key={photo.id}
@@ -123,8 +126,10 @@ function isInstagramSource(source: unknown): boolean {
 
 function isInstagramPostUrl(value: unknown): boolean {
   if (typeof value !== "string") return false;
+
   try {
     const parsed = new URL(value);
+
     return (
       parsed.hostname.toLowerCase().replace(/^www\./, "") === "instagram.com" &&
       /^\/(?:p|reel|tv)\//i.test(parsed.pathname)

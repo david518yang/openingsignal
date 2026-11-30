@@ -22,6 +22,7 @@ const PHOTOS: Record<string, { alt: string; width: number; height: number }> = {
 
 function structuredData(industry: Industry) {
   const url = absoluteUrl(industryPath(industry.slug));
+
   return [
     {
       "@context": "https://schema.org",
@@ -57,12 +58,14 @@ function structuredData(industry: Industry) {
 
 function Timeline({ industry }: { industry: Industry }) {
   const { timeline, engageAt } = industry;
+
   return (
     <div>
       <h2 className="text-xs font-semibold text-slate-900">When to reach out</h2>
       <ol className="mt-4 flex items-start">
         {timeline.map((step, index) => {
           const active = index === engageAt;
+
           return (
             <li key={step.stage} className="flex min-w-0 flex-1 flex-col items-center px-0.5">
               <div className="flex w-full items-center" aria-hidden>

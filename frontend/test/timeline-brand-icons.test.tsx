@@ -28,6 +28,7 @@ test("CA ABC application and CA SOS filing show their agency marks", () => {
       ca_sos: { initial_filing_date: "2026-03-02", status: "Active" },
     },
   });
+
   assert.match(html, /Alcohol Application Filed/);
   assert.match(html, /Business Filed/);
   assert.match(html, /src="\/icons\/caabc.png"/);
@@ -41,6 +42,7 @@ test("an out-of-state alcohol record keeps the generic glyph", () => {
     state: "NY",
     evidence: { abc_licenses: { licenses: [caPending] } },
   });
+
   assert.match(html, /Alcohol Application Filed/);
   assert.doesNotMatch(html, /caabc\.png/);
 });
@@ -54,6 +56,7 @@ test("LA City planning case shows the city seal", () => {
       la_city_planning_case: { case_number: "ZA-2026-1234-CUB", signal_date: "2026-02-01" },
     },
   });
+
   assert.match(html, /src="\/icons\/city-of-los-angeles-seal.webp"/);
 });
 
@@ -69,9 +72,11 @@ test("generic sources resolve their department from the record's portal", () => 
     ["abc_licenses", {}, "FL", "/icons/agencies/fl-seal.png"],
     ["abc_licenses", {}, "CA", "/icons/caabc.png"],
   ];
+
   for (const [source, record, leadState, icon] of cases) {
     assert.equal(brandForSource(source, null, record, leadState)?.iconSrc, icon, `${source} ${JSON.stringify(record)}`);
   }
+
   // A county or city with no free icon keeps the glyph.
   assert.equal(brandForSource("maricopa_county_food_permits", null, {}), null);
   assert.equal(brandForSource("abc_licenses", null, {}, "GA"), null);

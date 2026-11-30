@@ -34,5 +34,6 @@ export function markInternalDevice(): void {
 
 export function isInternalDevice(): boolean {
   if (typeof window === "undefined") return false;
+
   try { return localStorage.getItem(INTERNAL_DEVICE_KEY) === "1"; } catch { return false; }
 }

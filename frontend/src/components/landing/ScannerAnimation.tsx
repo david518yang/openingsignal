@@ -57,12 +57,14 @@ function useCountUp(target: number, duration = 600) {
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       setValue(Math.round(from + (target - from) * eased));
+
       if (progress < 1) {
         rafRef.current = requestAnimationFrame(animate);
       }
     };
 
     rafRef.current = requestAnimationFrame(animate);
+
     return () => cancelAnimationFrame(rafRef.current);
   }, [target, duration]);
 
@@ -71,6 +73,7 @@ function useCountUp(target: number, duration = 600) {
 
 function AnimatedCount({ target, color }: { target: number; color: string }) {
   const display = useCountUp(target, 700);
+
   return (
     <p className={`text-2xl sm:text-3xl font-mono font-bold ${color} tabular-nums`}>
       {display}
@@ -92,6 +95,7 @@ export default function ScannerAnimation() {
         setIsFlipping(false);
       }, 500);
     }, 3000);
+
     return () => clearInterval(interval);
   }, []);
 
@@ -130,6 +134,7 @@ export default function ScannerAnimation() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {county.signals.map((signal) => {
             const Icon = signal.icon;
+
             return (
               <div
                 key={signal.name}

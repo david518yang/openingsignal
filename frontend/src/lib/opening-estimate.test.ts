@@ -20,6 +20,7 @@ function assertCustomerSurfacesAgree(lead: unknown) {
     assert.notEqual(opening.status, "unsure");
     assert.notEqual(opening.status, "pre_open");
   }
+
   if (
     card.status === "pre_open" ||
     card.status === "opening_soon" ||
@@ -28,6 +29,7 @@ function assertCustomerSurfacesAgree(lead: unknown) {
     assert.equal(notOpen, true);
     assert.equal(isRestaurantNowOpen(lead), false);
   }
+
   if (card.status === "operational") {
     assert.equal(opening.status, "operational");
     assert.equal(isRestaurantNowOpen(lead), true);
@@ -40,6 +42,7 @@ describe("Not Open quick filter vs card pill", () => {
       operational_status: "newly_operational",
       opening_estimate_json: { lead_status: "operational" },
     };
+
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Newly Operational");
     assert.equal(getRestaurantOpeningPill(lead).label, "Newly Operational");
     assertCustomerSurfacesAgree(lead);
@@ -50,6 +53,7 @@ describe("Not Open quick filter vs card pill", () => {
       operational_status: "established",
       opening_estimate_json: { lead_status: "operational" },
     };
+
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Established");
     assert.equal(getRestaurantOpeningPill(lead).label, "Established");
     assertCustomerSurfacesAgree(lead);
@@ -60,6 +64,7 @@ describe("Not Open quick filter vs card pill", () => {
       operational_status: "newly_operational",
       opening_estimate_json: { lead_status: "hold" },
     };
+
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Hold");
   });
 
@@ -74,6 +79,7 @@ describe("Not Open quick filter vs card pill", () => {
     const lead = {
       opening_estimate_json: { lead_status: "newly_operational" },
     };
+
     assert.equal(
       getRestaurantOperationalStatusPill(lead).label,
       "Newly Operational"
@@ -95,6 +101,7 @@ describe("Not Open quick filter vs card pill", () => {
         estimated_opening_end: "2026-03-01",
       },
     };
+
     assert.equal(
       getRestaurantOperationalStatusPill(lead).label,
       "Newly Operational"
@@ -116,6 +123,7 @@ describe("Not Open quick filter vs card pill", () => {
         confidence: "insufficient_data",
       },
     };
+
     assert.equal(
       getRestaurantOperationalStatusPill(lead).label,
       "Newly Operational"
@@ -135,6 +143,7 @@ describe("Not Open quick filter vs card pill", () => {
         estimated_opening_end: "2026-08-01",
       },
     };
+
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Operational");
     assert.equal(getRestaurantOpeningPill(lead).status, "operational");
     assert.equal(matchesNotOpenQuickFilter(lead), false);
@@ -147,6 +156,7 @@ describe("Not Open quick filter vs card pill", () => {
       operational_status: "newly_operational",
       opening_estimate_json: { lead_status: "pre_open_signal" },
     };
+
     assert.equal(
       getRestaurantOperationalStatusPill(lead).label,
       "Newly Operational"
@@ -160,6 +170,7 @@ describe("Not Open quick filter vs card pill", () => {
       operational_status: "pre_open",
       opening_estimate_json: { lead_status: "active" },
     };
+
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Pre Open");
     assert.equal(matchesNotOpenQuickFilter(lead), true);
     assert.equal(isRestaurantNowOpen(lead), false);

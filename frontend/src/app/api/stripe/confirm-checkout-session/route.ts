@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
   try {
     const stripe = getStripe();
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
     const sessionId = body?.session_id as string | undefined;
+
     if (!sessionId) {
       return NextResponse.json(
         { error: "session_id is required" },
@@ -62,6 +64,7 @@ export async function POST(req: NextRequest) {
       | undefined;
 
     const session = await stripe.checkout.sessions.retrieve(sessionId);
+
     const sessionCustomerId =
       typeof session.customer === "string" ? session.customer : null;
 
@@ -76,6 +79,7 @@ export async function POST(req: NextRequest) {
 
     if (!customerMatch && !userIdMatch) {
       console.error(`Ownership verification failed for user ${user.id}, session ${sessionId}`);
+
       return NextResponse.json(
         { error: "Session does not belong to this user" },
         { status: 403 }
@@ -85,9 +89,11 @@ export async function POST(req: NextRequest) {
     // One writer for checkout grants. Tier comes from the subscription price.
     const snapshot = await buildCheckoutSessionSnapshot(session);
     const confirmed = snapshot.isPaid && snapshot.isActiveSubscription;
+
     // Never let an older checkout replace the profile's current subscription.
     const isCurrent =
       !currentSubscriptionId || currentSubscriptionId === snapshot.subscriptionId;
+
     if (!confirmed || !isCurrent) {
       return NextResponse.json({ confirmed: false, tier: null });
     }
@@ -97,6 +103,7 @@ export async function POST(req: NextRequest) {
       userEmail: user.email,
       snapshot,
     });
+
     console.log(`Successfully processed checkout for user ${user.id} confirmed=${confirmed}`);
 
     // Read back the saved subscription before deciding whether onboarding is next.
@@ -105,6 +112,7 @@ export async function POST(req: NextRequest) {
       .select(ONBOARDING_PROFILE_SELECT)
       .eq("user_id", user.id)
       .single();
+
     if (profileError || !savedProfile) {
       throw profileError ?? new Error("Could not read the saved subscription");
     }
@@ -121,6 +129,7 @@ export async function POST(req: NextRequest) {
     Sentry.captureException(e, {
       tags: { route: "stripe/confirm-checkout-session" },
     });
+
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }

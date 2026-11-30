@@ -10,9 +10,11 @@ import {collectNormalizedPersonContacts} from "../src/lib/person-contacts";
 
 const inbox={address:"castlerock@ramirezhg.com",source:"web_presence",source_type:"official_website",
  contact_type:"business",source_url:"https://losdospotrillos.com/",notes:"website"};
+
 function render(emails: unknown[]) {
  const restaurant={id:"fc4ec9b5-20be-432f-89b1-e6691357b288",restaurant_name:"Los Dos Potrillos",emails} as Restaurant;
  const allPeople=collectNormalizedPersonContacts(restaurant);
+
  return renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
   <DetailPanelContacts restaurant={restaurant} allPeople={allPeople} userContactEnrichments={new Map()} contactEnrichmentTier="pro"/>
  </AppRouterContext.Provider>);
@@ -46,6 +48,7 @@ test("unverified metadata qualifies the role without hiding an otherwise usable 
 test("independent verified business proof does not borrow rejected person names or sources",()=>{
  const html=render([{...inbox,is_outreach_contact:true,verification_status:"verified",source_url:"https://losdospotrillos.com/contact"},
   {...inbox,is_outreach_contact:false,person_name:"Rejected Person",role:"Owner",source_url:"https://state.example/person/1"}]);
+
  assert.match(html,/mailto:castlerock@ramirezhg.com/);
  assert.match(html,/https:\/\/losdospotrillos.com\/contact/);
  assert.doesNotMatch(html,/Rejected Person|state.example|Owner email/);

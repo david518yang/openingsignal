@@ -27,10 +27,12 @@ function DropdownMenu({
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false)
   const isControlled = open !== undefined
   const resolvedOpen = isControlled ? open : uncontrolledOpen
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (!isControlled) {
       setUncontrolledOpen(nextOpen)
     }
+
     onOpenChange?.(nextOpen)
   }
 
@@ -62,6 +64,7 @@ const DropdownMenuContent = React.forwardRef<
     />
   </PopoverPrimitive.Portal>
 ))
+
 DropdownMenuContent.displayName = "DropdownMenuContent"
 
 interface DropdownMenuItemProps
@@ -85,6 +88,7 @@ const DropdownMenuItem = React.forwardRef<HTMLButtonElement, DropdownMenuItemPro
         )}
         onClick={(event) => {
           onClick?.(event)
+
           if (event.defaultPrevented) return
           onSelect?.()
           menu?.close()
@@ -94,6 +98,7 @@ const DropdownMenuItem = React.forwardRef<HTMLButtonElement, DropdownMenuItemPro
     )
   }
 )
+
 DropdownMenuItem.displayName = "DropdownMenuItem"
 
 const DropdownMenuLabel = ({
@@ -153,6 +158,7 @@ const DropdownMenuRadioItem = React.forwardRef<
     </DropdownMenuItem>
   )
 })
+
 DropdownMenuRadioItem.displayName = "DropdownMenuRadioItem"
 
 export {

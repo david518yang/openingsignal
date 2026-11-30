@@ -1,4 +1,5 @@
 "use client";
+
 import { contactRolePresentation } from "@/lib/contact-presentation";
 import { selectLeadPhone } from "@/lib/lead-phone-selection";
 
@@ -67,35 +68,45 @@ function truncateAddress(address: string | undefined, restaurant?: Restaurant): 
     if (!address || address.trim() === "") return "Mobile / Home-Based";
     // If address is just city/state/zip with no street, show home-based label
     const parts = address.split(",").map(p => p.trim()).filter(Boolean);
+
     if (parts.length <= 2) return "Mobile / Home-Based";
   }
+
   if (!address) return "Address pending";
   const streetOnly = address.split(",")[0].trim();
+
   if (streetOnly.length > 40) {
     return streetOnly.slice(0, 40) + "...";
   }
+
   return streetOnly;
 }
 
 function extractPhoneNumber(phone: unknown): string | null {
   if (!phone) return null;
+
   if (typeof phone === 'string') return normalizePhoneNumberText(phone);
+
   // Handle object format with {notes, number, source, person_name}
   if (typeof phone === 'object' && "number" in phone) {
     return normalizePhoneNumberText(phone.number);
   }
+
   return null;
 }
 
 function formatPhoneForDisplay(phone: string | null | undefined): string | null {
   if (!phone) return null;
   const digits = phone.replace(/\D/g, "");
+
   if (digits.length === 10) {
     return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
+
   if (digits.length === 11 && digits.startsWith("1")) {
     return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
   }
+
   return phone;
 }
 
@@ -115,14 +126,17 @@ function getKnownPersonRoles(person: NormalizedPersonContact): string[] {
     ...(Array.isArray(person.roles) ? person.roles : []),
     person.role,
   ];
+
   const seen = new Set<string>();
   const output: string[] = [];
 
   for (const role of roles) {
     if (typeof role !== "string") continue;
     const trimmed = role.replace(/\s+/g, " ").trim();
+
     if (!trimmed) continue;
     const key = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
     if (
       !key ||
       GENERIC_PERSON_ROLE_LABELS.has(key) ||
@@ -131,6 +145,7 @@ function getKnownPersonRoles(person: NormalizedPersonContact): string[] {
     ) {
       continue;
     }
+
     seen.add(key);
     output.push(trimmed);
   }
@@ -143,7 +158,9 @@ function getPersonContactSnapshot(
 ): { name: string; roleText: string | null } | null {
   for (const person of people) {
     const name = person.name.replace(/\s+/g, " ").trim();
+
     if (!name || person.contact_name_quality === "unknown_person") continue;
+
     return {
       name,
       roleText: getKnownPersonRoles(person).join(", ") || null,
@@ -167,8 +184,11 @@ function getDisplayName(restaurant: Restaurant): string {
 function shortenLabel(value: string | null | undefined, maxLength = 28): string | null {
   if (!value) return null;
   const normalized = value.trim();
+
   if (!normalized) return null;
+
   if (normalized.length <= maxLength) return normalized;
+
   return `${normalized.slice(0, maxLength - 1)}…`;
 }
 
@@ -199,15 +219,18 @@ function SignalIconsCompact({
   };
 
   // Sort signals by chronological order, only include present signals
-  const orderedSignals = signalOrder
-    .map(id => signals.find(s => s.id === id))
-    .filter((signal): signal is SignalSource => signal?.present === true);
+  const orderedSignals = signalOrder.flatMap((id) => {
+    const signal = signals.find(s => s.id === id);
+
+    return signal?.present === true ? [signal] : [];
+  });
 
   return (
     <div className="flex items-center gap-1.5">
       {/* Signal icons in chronological order: SOS → Permits → ABC → Health → Instagram → Yelp → Website → Facebook → Phone */}
       {orderedSignals.map((signal) => {
         const config = signalIconConfig[signal.id];
+
         if (!config) return null;
 
         // Evidence icons stay neutral — card color is reserved for timing.
@@ -276,23 +299,28 @@ export function RestaurantCardCompact({
   const phoneDisplay = formatPhoneForDisplay(phone) || phone;
   const personContact = getPersonContactSnapshot(peopleContacts);
   const restaurantEmails = normalizeOutreachEmails(restaurant.emails);
+
   const fallbackEmail = restaurantEmails.find((email) => email.address?.trim())
     ?.address?.trim() ?? null;
+
   const phoneConfidence =
     typeof phoneSnapshot.confidence === "number"
       ? Math.round(phoneSnapshot.confidence * 100)
       : null;
+
   const displayName = getDisplayName(restaurant);
   const statusPill = getRestaurantOperationalStatusPill(restaurant);
   const leadStatusTone = getLeadStatusTone(restaurant, statusPill.status);
   const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
   const statusBadgeTooltip = statusPill.tooltip;
+
   const StatusBadgeIcon =
     statusPill.status === "operational" ||
     statusPill.status === "confirmed_open" ||
     statusPill.status === "established"
       ? CheckCircle2
       : Clock;
+
   const truncatedAddress = truncateAddress(restaurant.address, restaurant);
   const homeBasedBusiness = isHomeBased(restaurant);
   const leadAnalysis = restaurant.lead_analysis_json ?? null;
@@ -320,11 +348,14 @@ export function RestaurantCardCompact({
   };
 
   const handleCardClick = () => onClick?.();
+
   const handleToggleSaved = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
+
     if (isSavePending) return;
     onToggleSaved?.(restaurant);
   };
+
   const saveButtonLabel = isSaved ? "Saved" : "Save";
 
   const statusTextClass = {
@@ -344,9 +375,11 @@ export function RestaurantCardCompact({
       ? restaurant.restaurant_type
       : null) ||
     (isRetailDisplay(restaurant) ? "Retail" : null);
+
   const metaLine = [shortenLabel(cuisineLabel, 24), truncatedAddress]
     .filter(Boolean)
     .join(" · ");
+
   const metaTitle = [
     cuisineLabel,
     restaurant.address || (homeBasedBusiness ? "Mobile / Home-Based" : "Address pending"),
@@ -360,18 +393,23 @@ export function RestaurantCardCompact({
   // (Newly Operational + gray Pre Open).
   const fitTags = (() => {
     const tags: Array<{ label: string; title: string; tone?: "retail" }> = [];
+
     if (isRetailDisplay(restaurant)) {
       const category = retailSubcategoryLabel(retailSubcategory(restaurant));
       tags.push({ label: category ?? "Retail", title: category ? `Retail · ${category}` : "Retail lead", tone: "retail" });
       const operator = operatorLabel(restaurant);
+
       if (operator) tags.push({ label: operator, title: `Operator: ${operator}` });
     }
+
     if (restaurant.has_alcohol_license) {
       tags.push({ label: "Alcohol", title: "Alcohol" });
     }
+
     if (homeBasedBusiness) {
       tags.push({ label: "Home-based", title: "Home-based" });
     }
+
     return tags.slice(0, 3).map((tag) => ({
       ...tag,
       label:

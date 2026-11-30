@@ -1,4 +1,5 @@
 import dotenv from "dotenv";
+
 dotenv.config({ path: ".env.local" });
 
 const geocodioKey = process.env.GEOCODIO_API_KEY;
@@ -10,6 +11,7 @@ async function main() {
   ];
 
   const url = `https://api.geocod.io/v1.9/geocode?api_key=${geocodioKey}`;
+
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

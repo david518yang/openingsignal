@@ -42,6 +42,7 @@ export async function getReferralByToken(
 
   if (error) {
     console.error("Referral lookup failed:", error);
+
     return null;
   }
 
@@ -69,6 +70,7 @@ async function advanceReferral(
 
     if (error) {
       console.error(`Referral update failed for ${referral.id}:`, error);
+
       return null;
     }
 
@@ -92,6 +94,7 @@ async function advanceReferral(
       `Referral advance to ${nextStatus} failed for ${referral.id}:`,
       error
     );
+
     return null;
   }
 
@@ -103,9 +106,11 @@ export async function markReferralOpened(
   token: string
 ): Promise<ReferralRow | null> {
   const referral = await getReferralByToken(supabase, token);
+
   if (!referral) return null;
 
   const normalized = normalizeReferralStatus(referral.status);
+
   if (normalized !== "sent" && normalized !== "opened") {
     return referral;
   }
@@ -121,6 +126,7 @@ export async function attributeReferralToUser(
   userId: string
 ): Promise<{ referral: ReferralRow | null; error?: string; newlyClaimed?: boolean }> {
   const referral = await getReferralByToken(supabase, token);
+
   if (!referral) {
     return { referral: null, error: "Token not found" };
   }
@@ -144,6 +150,7 @@ export async function attributeReferralToUser(
   }
 
   const now = new Date().toISOString();
+
   const updated = await advanceReferral(supabase, referral, "account_created", {
     referred_user_id: userId,
     account_created_at: referral.account_created_at ?? now,
@@ -177,6 +184,7 @@ export async function markReferralFreeTrial(
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+
     referral = (data as ReferralRow | null) ?? null;
   }
 
@@ -195,6 +203,7 @@ export async function markReferralFreeTrial(
   }
 
   const now = new Date().toISOString();
+
   return advanceReferral(supabase, referral, "free_trial", {
     referred_user_id: referral.referred_user_id ?? opts.userId ?? null,
     referred_stripe_customer_id: opts.stripeCustomerId,
@@ -243,6 +252,7 @@ export async function markReferralActiveSubscription(
 
   if (existingError) {
     console.error("Referral activation lookup failed:", existingError);
+
     return null;
   }
 
@@ -259,6 +269,7 @@ export async function claimReferrerReward(
   referrerStripeSubscriptionId: string
 ): Promise<ReferralRow | null> {
   const now = new Date().toISOString();
+
   const { data, error } = await supabase
     .from("referrals")
     .update({
@@ -274,6 +285,7 @@ export async function claimReferrerReward(
 
   if (error) {
     console.error("Referral reward claim failed:", error);
+
     return null;
   }
 

@@ -14,24 +14,30 @@ export function flattenObjectArrayField(
   singleItemMetaKeys: string[] = []
 ): unknown[] {
   const out: unknown[] = [];
+
   const extractField = (item: unknown) => {
     if (Array.isArray(item)) {
       for (const el of item) extractField(el);
+
       return;
     }
+
     if (!item || typeof item !== "object") return;
     const record = item as Record<string, unknown>;
     const value = record[field];
+
     // A parent's record URL may identify only one child. Do not apply it to
     // every license in a multi-record bundle; each child needs its own URL.
     const metaKeys = parentMetaKeys.concat(
       !Array.isArray(value) || value.length === 1 ? singleItemMetaKeys : []
     );
+
     const parentMeta = Object.fromEntries(
-      metaKeys
-        .filter((key) => record[key] !== undefined && record[key] !== null)
-        .map((key) => [key, record[key]])
+      metaKeys.flatMap((key) =>
+        record[key] !== undefined && record[key] !== null ? [[key, record[key]]] : []
+      )
     );
+
     if (Array.isArray(value)) {
       out.push(
         ...value.map((entry) =>
@@ -45,8 +51,10 @@ export function flattenObjectArrayField(
       out.push(item);
     }
   };
+
   for (const payload of payloads) {
     extractField(payload);
   }
+
   return out;
 }

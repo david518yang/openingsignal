@@ -26,6 +26,7 @@ test("platform subdomains get the platform mark", () => {
     ["www.opentable.com", "OpenTable"],
     ["exploretock.com", "Tock"],
   ];
+
   for (const [host, label] of cases) {
     assert.equal(bundledSiteBrand(host)?.label, label, host);
   }

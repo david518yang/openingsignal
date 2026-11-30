@@ -16,6 +16,7 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   try {
     const sessionId = req.nextUrl.searchParams.get("session_id")?.trim();
+
     if (!sessionId) {
       return NextResponse.json(
         { error: "session_id is required" },
@@ -24,17 +25,22 @@ export async function GET(req: NextRequest) {
     }
 
     const stripe = getStripe();
+
     const session = await stripe.checkout.sessions.retrieve(sessionId, {
       expand: ["line_items.data.price"],
     });
+
     const snapshot = await buildCheckoutSessionSnapshot(session, {
       expandLineItems: false,
     });
+
     const pending = await getPendingCheckout(sessionId);
 
     let claimedByUserId: string | null = pending?.claimed_by_user_id ?? null;
+
     if (!claimedByUserId && snapshot.customerId) {
       const profile = await getProfileByStripeCustomerId(snapshot.customerId);
+
       if (
         profile?.user_id &&
         profile.subscription_status &&
@@ -65,6 +71,7 @@ export async function GET(req: NextRequest) {
     Sentry.captureException(e, {
       tags: { route: "stripe/verify-checkout-session" },
     });
+
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }

@@ -176,6 +176,7 @@ const WINE_BAR_LABEL = /\bwine[\s-]?bar\b/i;
 const CLUB_LABEL = /\b(night[\s-]?club|dance[\s-]?club)\b/i;
 const CAFE_LABEL = /\b(coffee shop|coffeehouse|caf[eé]|tea house|tea shop|juice bar|acai|smoothie bar)\b/i;
 const CAFE_FALSE = /\bcafeteria\b/i;
+
 // Bakery, dessert, ice cream and donut shops are snack bars (NAICS 722515),
 // the same group as coffee and juice, so they share the Cafe pill. A lead
 // typed as a restaurant stays a restaurant even with a dessert menu focus.
@@ -287,7 +288,9 @@ export function getSupportedOperatorProfile(profile: {
 } | null | undefined): { operator_scale: string; ownership_model: string; basis: string } | null {
   if (!profile) return null;
   const basis = operatorToken(profile.basis);
+
   if (!PROFILE_BASES.has(basis)) return null;
+
   return {
     operator_scale: operatorToken(profile.operator_scale),
     ownership_model: basis === "source_evidence" ? operatorToken(profile.ownership_model) : "unknown",
@@ -297,9 +300,13 @@ export function getSupportedOperatorProfile(profile: {
 
 function operatorFromScope(value: unknown): "independent" | "local_expansion" | "chain" | "franchise" | null {
   const scope = operatorToken(value);
+
   if (scope === "franchise" || scope === "franchisee" || scope === "franchise_expansion") return "franchise";
+
   if (CHAIN_SCOPES.has(scope)) return "chain";
+
   if (EXPANSION_SCOPES.has(scope)) return "local_expansion";
+
   if (
     scope === "independent" ||
     scope === "independent_operator" ||
@@ -308,11 +315,13 @@ function operatorFromScope(value: unknown): "independent" | "local_expansion" | 
   ) {
     return "independent";
   }
+
   return null;
 }
 
 export function sanitizeOperators(values: unknown): string[] {
   if (!Array.isArray(values)) return [];
+
   return values
     .map((value) => String(value).trim().toLowerCase())
     .filter((value) => OPERATOR_VALUES.has(value));
@@ -328,22 +337,32 @@ export function classifyOperator(
 ): "independent" | "local_expansion" | "chain" | "franchise" | null {
   const analysis = restaurant.lead_analysis_json ?? {};
   const profile = getSupportedOperatorProfile(analysis.operator_profile);
+
   if (profile) {
     if (profile.ownership_model === "franchisee") return "franchise";
+
     if (profile.operator_scale === "national_chain" || profile.operator_scale === "regional_chain") return "chain";
+
     if (profile.operator_scale === "second_location" || profile.operator_scale === "small_multi") {
       return "local_expansion";
     }
+
     if (profile.operator_scale === "first_location") return "independent";
   }
+
   const tags = Array.isArray(restaurant.tags) ? restaurant.tags : [];
+
   const classes = new Set(tags.flatMap((tag) => {
     if (typeof tag !== "string" || !/^scale:/i.test(tag)) return [];
     const category = operatorFromScope(tag.slice("scale:".length));
+
     return category ? [category] : [];
   }));
+
   if (classes.size > 1) return null;
+
   if (classes.size === 1) return classes.values().next().value ?? null;
+
   return operatorFromScope(analysis.scale_scope);
 }
 
@@ -354,6 +373,7 @@ const CUISINE_VALUES = new Set(CUISINE_FILTER_OPTIONS.map((option) => option.val
 
 export function sanitizeConceptTypes(values: unknown): string[] {
   if (!Array.isArray(values)) return [];
+
   return values
     .map((value) => String(value).trim().toLowerCase())
     .filter((value) => TYPE_VALUES.has(value));
@@ -361,6 +381,7 @@ export function sanitizeConceptTypes(values: unknown): string[] {
 
 export function sanitizeCuisines(values: unknown): string[] {
   if (!Array.isArray(values)) return [];
+
   return values
     .map((value) => String(value).trim().toLowerCase().replace(/^cuisine:/, ""))
     .filter((value) => CUISINE_VALUES.has(value));
@@ -373,6 +394,7 @@ export function cuisineTagValues(cuisines: string[]): string[] {
 /** Stored spellings for a server-side `tags` overlap: `cuisine:x` plus the bare legacy `x`. */
 export function cuisineStoredTagValues(cuisines: string[]): string[] {
   const namespaced = cuisineTagValues(cuisines);
+
   return [...namespaced, ...namespaced.map((tag) => tag.replace(/^cuisine:/, ""))];
 }
 
@@ -397,11 +419,13 @@ export function toggleCategoryValue(selected: string[], value: string): string[]
 function hasAnyTag(tags: string[], wanted: string[]): boolean {
   if (!wanted.length) return false;
   const set = new Set(tags);
+
   return wanted.some((tag) => set.has(tag) || set.has(tag.replace(/^cuisine:/, "")));
 }
 
 function analysisText(restaurant: LeadForCategory): string {
   const analysis = restaurant.lead_analysis_json ?? {};
+
   return normalizeToken(
     [
       restaurant.restaurant_type,
@@ -419,15 +443,18 @@ function conceptSignals(restaurant: LeadForCategory) {
   const label = analysisText(restaurant);
   const analysis = restaurant.lead_analysis_json ?? {};
   const establishment = normalizeToken(analysis.establishment_type);
+
   const isWineBar =
     type === "wine bar" ||
     hasAnyTag(tags, TYPE_TAGS.wine_bar) ||
     WINE_BAR_LABEL.test(label);
+
   const isClub =
     type === "nightclub" ||
     type === "club" ||
     hasAnyTag(tags, TYPE_TAGS.club) ||
     CLUB_LABEL.test(label);
+
   const isCafe =
     type === "cafe" ||
     type === "cafes" ||
@@ -443,17 +470,22 @@ function conceptSignals(restaurant: LeadForCategory) {
       !isGenericRestaurantType(type, establishment)) ||
     hasAnyTag(tags, TYPE_TAGS.cafe) ||
     (CAFE_LABEL.test(label) && !CAFE_FALSE.test(label));
+
   // The analyzer's establishment_type counts when restaurant_type is empty.
   const isBar =
     (type === "bar" || type === "bar lounge" || (!type && establishment === "bar")) &&
     !isWineBar &&
     !isClub;
+
   const isBrewery = type === "brewery" || establishment === "brewery";
+
   const isFoodTruck =
     type === "food truck" ||
     FOOD_TRUCK_TYPE.test(type) ||
     establishment === "food truck";
+
   const isCatering = type === "catering" || establishment === "catering";
+
   return { tags, type, label, isWineBar, isClub, isCafe, isBar, isBrewery, isFoodTruck, isCatering };
 }
 
@@ -478,6 +510,7 @@ export function classifyRestaurantService(
 ): "qsr" | "fsr" | "restaurant" | null {
   const { tags, type, label, isWineBar, isClub, isCafe, isBar, isBrewery, isFoodTruck, isCatering } =
     conceptSignals(restaurant);
+
   if (isCafe || isWineBar || isClub || isBar || isBrewery || isFoodTruck || isCatering) {
     return null;
   }
@@ -485,26 +518,33 @@ export function classifyRestaurantService(
   const analysis = restaurant.lead_analysis_json ?? {};
   const labelOnly = normalizeToken(analysis.establishment_type_label);
   const establishment = normalizeToken(analysis.establishment_type);
+
   const explicitQsr =
     QSR_SERVICE.test(labelOnly) ||
     QSR_SERVICE.test(type) ||
     hasAnyTag(tags, TYPE_TAGS.qsr);
+
   const explicitFsr =
     FSR_SERVICE.test(labelOnly) ||
     FSR_SERVICE.test(type) ||
     hasAnyTag(tags, TYPE_TAGS.fsr);
 
   if (explicitQsr && !explicitFsr) return "qsr";
+
   if (explicitFsr && !explicitQsr) return "fsr";
+
   if (explicitQsr && explicitFsr) {
     return FSR_SERVICE.test(labelOnly) ? "fsr" : "qsr";
   }
 
   if (/\bbowl\b/.test(labelOnly) && /\b(bbq|korean)\b/.test(labelOnly)) return "qsr";
+
   if (QSR_FORMAT.test(labelOnly) || QSR_FORMAT.test(label)) return "qsr";
+
   if (FSR_FORMAT.test(labelOnly) || FSR_FORMAT.test(label)) return "fsr";
 
   if (isGenericRestaurantType(type, establishment)) return "restaurant";
+
   return null;
 }
 
@@ -545,8 +585,10 @@ export function matchesCategoryFilters(
   operator: string[] = [],
 ): boolean {
   const wantedOperator = sanitizeOperators(operator);
+
   if (wantedOperator.length) {
     const actual = classifyOperator(restaurant);
+
     if (!actual || !wantedOperator.includes(actual)) return false;
   }
 
@@ -559,13 +601,17 @@ export function matchesCategoryFilters(
   }
 
   const wantedCuisine = sanitizeCuisines(cuisine);
+
   if (wantedCuisine.length) {
     const cuisineTags = cuisineTagValues(wantedCuisine);
+
     const cuisineTypes = wantedCuisine.flatMap(
       (value) => CUISINE_RESTAURANT_TYPES[value] ?? []
     );
+
     const matchesCuisine =
       hasAnyTag(tags, cuisineTags) || cuisineTypes.includes(currentType);
+
     if (!matchesCuisine) return false;
   }
 
@@ -580,14 +626,19 @@ export function matchesCategoryFilters(
  */
 export function categoryKeys(restaurant: LeadForCategory): string[] {
   const keys: string[] = [];
+
   for (const { value } of TYPE_FILTER_OPTIONS) {
     if (matchesConceptPill(restaurant, value)) keys.push(`type:${value}`);
   }
+
   for (const { value } of CUISINE_FILTER_OPTIONS) {
     if (matchesCategoryFilters(restaurant, [], [value])) keys.push(`cuisine:${value}`);
   }
+
   const operator = classifyOperator(restaurant);
+
   if (operator) keys.push(`operator:${operator}`);
+
   return keys;
 }
 
@@ -600,8 +651,10 @@ export function matchesCategoryKeys(
   operator: string[] = [],
 ): boolean {
   const set = new Set(keys);
+
   const axis = (prefix: string, wanted: string[]) =>
     !wanted.length || wanted.some((value) => set.has(`${prefix}:${value}`));
+
   return (
     axis("operator", sanitizeOperators(operator)) &&
     axis("type", sanitizeConceptTypes(conceptType)) &&
@@ -620,8 +673,11 @@ export function applyCategoryFilters<
   const cuisineTags = cuisineTagValues(cuisine);
 
   let next = query;
+
   if (typeTokens.length) next = next.in("restaurant_type", typeTokens);
   else if (typeTags.length) next = next.overlaps("tags", typeTags);
+
   if (cuisineTags.length) next = next.overlaps("tags", cuisineStoredTagValues(cuisine));
+
   return next;
 }

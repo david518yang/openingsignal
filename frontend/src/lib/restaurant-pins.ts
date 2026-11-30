@@ -44,6 +44,7 @@ export {
   sortNewestFirst,
   type PinRow,
 } from "@/lib/restaurant-pins-filters";
+
 export { PIN_CACHE_PAGE_SIZE, isLastPinPage, filterRowsByLeadKind } from "@/lib/lead-kind";
 
 export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
@@ -66,6 +67,7 @@ export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
 export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, tags`;
 export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date, ${projectedJsonSelect(FOOD_PIN_CATEGORY_PROJECTION)}`;
 export const RETAIL_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, retail_category, ${projectedJsonSelect(RETAIL_PIN_CATEGORY_PROJECTION)}`;
+
 type PinReadContext = { accessToken: string; zips: string[] };
 
 // Tables whose database lacks the `zip5s` field; checked once per instance.
@@ -81,11 +83,13 @@ async function fetchEligibleRowsFrom(
   context: PinReadContext | undefined,
 ): Promise<PinRow[]> {
   if (!context?.accessToken) throw new Error("A verified map session is required");
+
   // Food RLS is authenticated -> true, so every verified user sees the same
   // eligible set. Only retail needs privileged access. Never cache user state.
   const supabase = table === "restaurants_prod"
     ? createServerClient(context.accessToken)
     : createServiceRoleClient();
+
   const fetchPage = async (
     afterId: string | null,
     limit: number,
@@ -97,10 +101,13 @@ async function fetchEligibleRowsFrom(
       .eq("display_eligible", true)
       .order("id", { ascending: true })
       .limit(limit);
+
     if (afterId !== null) query = query.gt("id", afterId);
     else if (range.gte !== null) query = query.gte("id", range.gte);
+
     if (range.lt !== null) query = query.lt("id", range.lt);
     const useZipIndex = context.zips.length > 0 && !zipIndexMissing.has(table);
+
     if (useZipIndex) {
       // `zip5s` is a computed field over a GIN index (migration
       // 20261125120000_lead_zip_index.sql): reads only the territory's rows.
@@ -110,23 +117,32 @@ async function fetchEligibleRowsFrom(
       // ZIP+4 values. No count or created_at sort: only matching JSON is read.
       query = query.or(context.zips.map(zip => `zip_code.like.*${zip}*`).join(","));
     }
+
     const { data, error } = await query;
+
     if (error && useZipIndex && isMissingZipIndex(error)) {
       // The migration has not run on this database yet: use the LIKE filter.
       zipIndexMissing.add(table);
+
       return fetchPage(afterId, limit, range);
     }
+
     if (error) throw error;
+
     return (data ?? []) as unknown as PinRow[];
   };
+
   const rows = context.zips.length
     ? await collectPinPages(fetchPage)
     : await collectPinPagesByIdRange(fetchPage);
+
   const retail = table === "retail_leads_prod";
+
   const projections = [
     ...PIN_JSON_PROJECTIONS,
     retail ? RETAIL_PIN_CATEGORY_PROJECTION : FOOD_PIN_CATEGORY_PROJECTION,
   ];
+
   // Classify once per cache fill; routes then filter on `category_keys`.
   return rows.map((row) => withCategoryKeys(reassembleProjectedJson(row, projections), retail));
 }
@@ -141,6 +157,7 @@ const cache = createPinRowCache<PinReadContext>((table, context) => fetchEligibl
  * access, vertical, territory, category and ordering rules before returning. */
 export async function getEligiblePinRows(accessToken: string, now = Date.now(), vertical?: string | null, zips?: string[]): Promise<PinRow[]> {
   if (!accessToken) throw new Error("A verified map session is required");
+
   return cache.get(now, vertical, { accessToken, zips: boundedPinZipScope(zips) });
 }
 

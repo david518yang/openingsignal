@@ -10,6 +10,7 @@ const TIGER_BASE =
 
 const SOURCE_PATH = "src/components/landing/coverage-data.ts";
 const PUBLIC_DATA_DIR = "public/data";
+
 // Area list and labels follow the 2026-10-06 coverage review: each area is
 // labelled Live / Expanding / Early from production counts inside its own page
 // ZIPs (scripts/coverage-area-counts.mjs), and areas under 10 visible leads are
@@ -29,15 +30,19 @@ const PUBLIC_DATA_DIR = "public/data";
 // this config.
 const STATE_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query";
+
 const COUNTY_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/" +
   "TIGERweb/State_County/MapServer/1/query";
+
 const PLACE_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/" +
   "TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query";
+
 const CDP_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/" +
   "TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/5/query";
+
 // tigerWMS_Current layer ids used by the ZCTA lookup path.
 const WMS_INCORPORATED_PLACES_LAYER = 28;
 const WMS_CENSUS_DESIGNATED_PLACES_LAYER = 30;
@@ -139,10 +144,13 @@ const zipPrefixRangesByStateFips = {
 
 export function zipBelongsToState(zip, stateFips) {
   const ranges = zipPrefixRangesByStateFips[String(stateFips).padStart(2, "0")];
+
   if (!ranges) {
     throw new Error(`No ZIP prefix ranges configured for state FIPS ${stateFips}`);
   }
+
   const prefix = String(zip).slice(0, 3);
+
   return ranges.some(([low, high]) => prefix >= low && prefix <= high);
 }
 
@@ -1122,23 +1130,37 @@ function slugify(value) {
 
 function stateAbbr(fipsOrState) {
   const value = String(fipsOrState ?? "").toLowerCase();
+
   return stateAbbrByFips[value.padStart(2, "0")] ?? value;
 }
 
 export function areaId(area) {
   if (area.stateFips) return `${stateAbbr(area.stateFips)}-${slugify(area.name)}`;
+
   if (area.name === "Inland Empire") return "ca-riverside-san-bernardino";
+
   if (area.name === "Sacramento Valley") return "ca-sacramento-placer-yolo";
+
   if (area.name === "New York City") return "nyc-borough-counties";
+
   if (area.name === "Nashville") return "tn-davidson-county";
+
   if (area.name === "Louisville") return "ky-jefferson-county";
+
   if (area.name === "Cincinnati") return "oh-hamilton-county";
+
   if (area.name === "Atlanta") return "ga-fulton-dekalb";
+
   if (area.name === "Chicago") return "il-cook-county";
+
   if (area.name === "Austin Metro") return "tx-travis-williamson";
+
   if (area.name === "Dallas-Fort Worth") return "tx-dallas-tarrant";
+
   if (area.name === "Houston") return "tx-harris-fort-bend";
+
   if (area.name === "San Antonio") return "tx-bexar-comal";
+
   return `${stateAbbr(area.countyFips[0].slice(0, 2))}-${slugify(area.name)}`;
 }
 
@@ -1148,18 +1170,31 @@ function territoryId(area, territory) {
 
 function boundaryLabelForArea(area) {
   if (area.name === "Inland Empire") return "Riverside / San Bernardino";
+
   if (area.name === "Sacramento Valley") return "Sacramento / Placer / Yolo";
+
   if (area.name === "New York City") return "NYC borough counties";
+
   if (area.name === "Nashville") return "Davidson County";
+
   if (area.name === "Louisville") return "Jefferson County";
+
   if (area.name === "Cincinnati") return "Hamilton County";
+
   if (area.name === "Atlanta") return "Fulton / DeKalb / Cobb";
+
   if (area.name === "Chicago") return "City of Chicago";
+
   if (area.name === "Chicago Suburbs") return "Cook / DuPage suburbs";
+
   if (area.name === "Austin Metro") return "Travis / Williamson";
+
   if (area.name === "Dallas-Fort Worth") return "Dallas / Tarrant / Collin / Denton";
+
   if (area.name === "Houston") return "Harris / Fort Bend / Montgomery";
+
   if (area.name === "San Antonio") return "Bexar / Comal";
+
   return area.name;
 }
 
@@ -1186,6 +1221,7 @@ async function request(layer, params, method = "GET", attempt = 1) {
         : await fetch(`${url}?${body}`);
 
     const text = await response.text();
+
     if (!response.ok) {
       throw new Error(`${response.status}: ${text.slice(0, 200)}`);
     }
@@ -1194,6 +1230,7 @@ async function request(layer, params, method = "GET", attempt = 1) {
   } catch (error) {
     if (attempt < 5) {
       await sleep(900 * attempt);
+
       return request(layer, params, method, attempt + 1);
     }
 
@@ -1225,6 +1262,7 @@ async function requestBoundaryFeature(endpoint, where, cacheKey, attempt = 1) {
         "User-Agent": "openingsignal-coverage-builder/1.0",
       },
     });
+
     const result = await response.json();
 
     if (!response.ok || result.error) {
@@ -1242,6 +1280,7 @@ async function requestBoundaryFeature(endpoint, where, cacheKey, attempt = 1) {
     }
 
     const feature = result.features[0];
+
     if (
       feature.geometry?.type !== "Polygon" &&
       feature.geometry?.type !== "MultiPolygon"
@@ -1252,10 +1291,12 @@ async function requestBoundaryFeature(endpoint, where, cacheKey, attempt = 1) {
     }
 
     boundaryCache.set(cacheKey, feature);
+
     return feature;
   } catch (error) {
     if (attempt < 5) {
       await sleep(900 * attempt);
+
       return requestBoundaryFeature(endpoint, where, cacheKey, attempt + 1);
     }
 
@@ -1276,6 +1317,7 @@ function getCountyBoundary(fips) {
 function placeWhere(territory) {
   if (territory.geoid) return `GEOID='${territory.geoid}'`;
   const censusName = territory.censusName ?? territory.name;
+
   return `STATE='${territory.state}' AND BASENAME='${escapeCensusLiteral(censusName)}'`;
 }
 
@@ -1284,6 +1326,7 @@ function getPlaceBoundary(territory) {
   // Unincorporated communities (The Woodlands TX, Metairie LA, Spring Valley
   // CA, Brandon FL) are Census Designated Places, a separate TIGER layer.
   const endpoint = territory.cdp ? CDP_ENDPOINT : PLACE_ENDPOINT;
+
   return requestBoundaryFeature(
     endpoint,
     placeWhere(territory),
@@ -1304,6 +1347,7 @@ function combineGeoJsonGeometries(features) {
 
   for (const feature of features) {
     const geometry = feature.geometry;
+
     if (geometry.type === "Polygon") {
       polygons.push(geometry.coordinates);
     } else {
@@ -1326,8 +1370,11 @@ function combineGeoJsonGeometries(features) {
 
 function isOffshoreCoverageBbox(areaName, bbox) {
   if (!bbox) return false;
+
   if (areaName === "San Francisco County") return bbox[2] < -122.7;
+
   if (areaName === "Los Angeles County") return bbox[3] < 33.6;
+
   return false;
 }
 
@@ -1336,6 +1383,7 @@ function filterGeoJsonGeometryForArea(areaName, geometry) {
 
   if (geometry.type === "Polygon") {
     const bbox = bboxFromGeometry(geometry);
+
     return isOffshoreCoverageBbox(areaName, bbox) ? null : geometry;
   }
 
@@ -1343,11 +1391,14 @@ function filterGeoJsonGeometryForArea(areaName, geometry) {
 
   const polygons = geometry.coordinates.filter((polygon) => {
     const bbox = bboxFromGeometry({ type: "Polygon", coordinates: polygon });
+
     return !isOffshoreCoverageBbox(areaName, bbox);
   });
 
   if (polygons.length === geometry.coordinates.length) return geometry;
+
   if (polygons.length === 0) return null;
+
   if (polygons.length === 1) {
     return { type: "Polygon", coordinates: polygons[0] };
   }
@@ -1357,14 +1408,17 @@ function filterGeoJsonGeometryForArea(areaName, geometry) {
 
 function filterEsriGeometryForArea(areaName, geometry) {
   if (!geometry) return geometry;
+
   if (!Array.isArray(geometry.rings)) return geometry;
 
   const rings = geometry.rings.filter((ring) => {
     const bbox = bboxFromGeometry({ rings: [ring] });
+
     return !isOffshoreCoverageBbox(areaName, bbox);
   });
 
   if (rings.length === geometry.rings.length) return geometry;
+
   if (rings.length === 0) return null;
 
   return { ...geometry, rings };
@@ -1373,7 +1427,9 @@ function filterEsriGeometryForArea(areaName, geometry) {
 function filterFeatureForArea(areaName, feature) {
   if (!feature?.geometry) return feature;
   const geometry = filterGeoJsonGeometryForArea(areaName, feature.geometry);
+
   if (!geometry) return null;
+
   return { ...feature, geometry };
 }
 
@@ -1417,10 +1473,13 @@ function bboxFromGeometry(geometry) {
 
   function collect(value) {
     if (!Array.isArray(value)) return;
+
     if (typeof value[0] === "number" && typeof value[1] === "number") {
       coords.push(value);
+
       return;
     }
+
     value.forEach(collect);
   }
 
@@ -1441,6 +1500,7 @@ function bboxFromGeometry(geometry) {
 
 function mergeBbox(bboxes) {
   const valid = bboxes.filter(Boolean);
+
   return valid.reduce(
     ([minLon, minLat, maxLon, maxLat], bbox) => [
       Math.min(minLon, bbox[0]),
@@ -1457,6 +1517,7 @@ function padBbox(bbox) {
   const height = Math.max(0.04, bbox[3] - bbox[1]);
   const xPad = width * 0.08;
   const yPad = height * 0.08;
+
   return [
     round(bbox[0] - xPad),
     round(bbox[1] - yPad),
@@ -1486,12 +1547,15 @@ function intersectBbox(a, b) {
     Math.min(a[2], b[2]),
     Math.min(a[3], b[3]),
   ];
+
   if (bbox[0] >= bbox[2] || bbox[1] >= bbox[3]) return null;
+
   return bbox;
 }
 
 function padPeninsulaBbox(bbox) {
   const pad = 0.01;
+
   return [
     round(bbox[0] - pad),
     round(bbox[1] - pad),
@@ -1502,15 +1566,19 @@ function padPeninsulaBbox(bbox) {
 
 function landZipPoints(areaName, zipPoints) {
   const filter = PENINSULA_LAND_ZIP_FILTERS[areaName];
+
   if (!filter) return zipPoints;
+
   return zipPoints.filter((point) => pointInBbox(point.lon, point.lat, filter));
 }
 
 function cameraBboxForCoverageArea(areaName, zipPoints, polygonBbox) {
   const filter = PENINSULA_LAND_ZIP_FILTERS[areaName];
+
   if (!filter) return padBbox(polygonBbox);
 
   const landZips = landZipPoints(areaName, zipPoints);
+
   if (landZips.length) {
     return padPeninsulaBbox(mergeBbox(landZips.map((point) => point.bbox)));
   }
@@ -1520,14 +1588,17 @@ function cameraBboxForCoverageArea(areaName, zipPoints, polygonBbox) {
 
 function cameraBboxForTerritory(areaName, zipPoints, polygonBbox) {
   const filter = PENINSULA_LAND_ZIP_FILTERS[areaName];
+
   if (!filter) return padBbox(polygonBbox);
 
   const landZips = landZipPoints(areaName, zipPoints);
+
   if (areaName === "San Francisco County") {
     return cameraBboxForCoverageArea(areaName, zipPoints, polygonBbox);
   }
 
   const padded = padBbox(polygonBbox);
+
   if (!landZips.length) {
     return intersectBbox(padded, filter) ?? padded;
   }
@@ -1536,6 +1607,7 @@ function cameraBboxForTerritory(areaName, zipPoints, polygonBbox) {
   // Pacific well past the territory's land ZIP boxes (e.g. South San Francisco).
   const zipUnion = mergeBbox(landZips.map((point) => point.bbox));
   const waterSlack = 0.02;
+
   return [
     round(Math.max(padded[0], filter[0])),
     round(Math.max(padded[1], filter[1])),
@@ -1558,6 +1630,7 @@ function bboxCenter(bbox) {
 
 function squaredDistanceToBboxCenter(point, bbox) {
   const [lon, lat] = bboxCenter(bbox);
+
   return (point.lon - lon) ** 2 + (point.lat - lat) ** 2;
 }
 
@@ -1573,6 +1646,7 @@ function assignZipsOncePerArea(territories) {
   }
 
   const assignedTerritoryByZip = new Map();
+
   for (const [zip, candidates] of candidatesByZip) {
     const [winner] = candidates.sort((a, b) => {
       const distanceDelta =
@@ -1580,6 +1654,7 @@ function assignZipsOncePerArea(territories) {
         squaredDistanceToBboxCenter(b.point, b.territory.bbox);
 
       if (distanceDelta !== 0) return distanceDelta;
+
       return a.territory.name.localeCompare(b.territory.name);
     });
 
@@ -1604,13 +1679,16 @@ function assignZipsOncePerArea(territories) {
 async function getPolygonForTerritory(territory) {
   if (territory.kind === "county") {
     const feature = await getCountyFeature(territory.fips);
+
     return feature?.geometry ?? null;
   }
 
   const censusName = territory.censusName ?? territory.name;
+
   const layer = territory.cdp
     ? WMS_CENSUS_DESIGNATED_PLACES_LAYER
     : WMS_INCORPORATED_PLACES_LAYER;
+
   const data = await request(layer, {
     where: placeWhere(territory),
     outFields: "GEOID,NAME,BASENAME,CENTLAT,CENTLON",
@@ -1623,7 +1701,9 @@ async function getPolygonForTerritory(territory) {
       `Ambiguous Census place ${territory.state}:${censusName} (${data.features.length} matches); set censusName or geoid`,
     );
   }
+
   const feature = data.features?.[0];
+
   if (!feature) {
     // Fail closed: a territory that silently resolves to nothing would ship a
     // tile with no ZIPs (or, before areaForName failed closed, another area).
@@ -1685,7 +1765,9 @@ async function buildTerritory(area, territory) {
     area.name,
     await getPolygonForTerritory(territory),
   );
+
   const stateFips = territoryStateFips(territory);
+
   const zctas = (await getZctasForGeometry(polygon)).filter(
     (zip) =>
       zipBelongsToState(zip.zip, stateFips) &&
@@ -1697,7 +1779,9 @@ async function buildTerritory(area, territory) {
       // its backend territory ingests; place intersection adds border towns.
       (!area.zipAllowlist || area.zipAllowlist.includes(zip.zip)),
   );
+
   const zctaBbox = mergeBbox(zctas.map((zip) => zip.bbox));
+
   const territoryBbox =
     bboxFromGeometry(polygon) ??
     (Number.isFinite(zctaBbox[0]) ? zctaBbox : null);
@@ -1721,13 +1805,17 @@ async function buildTerritory(area, territory) {
 // in its backend zone (config/zones.yaml).
 export async function zoneAllowlist(config, zip3) {
   const stateFips = config.countyFips[0].slice(0, 2);
-  const shapes = [
+
+  const allowlistTerritories = [
     ...config.countyFips.map((fips) => ({ kind: "county", fips })),
     ...config.territories,
   ];
+
   const zips = new Set();
-  for (const territory of shapes) {
+
+  for (const territory of allowlistTerritories) {
     const polygon = await getPolygonForTerritory(territory);
+
     for (const zcta of await getZctasForGeometry(polygon, true)) {
       if (
         zip3.includes(zcta.zip.slice(0, 3)) &&
@@ -1737,6 +1825,7 @@ export async function zoneAllowlist(config, zip3) {
         zips.add(zcta.zip);
     }
   }
+
   return [...zips].sort();
 }
 
@@ -1744,23 +1833,28 @@ export async function zoneAllowlist(config, zip3) {
 // restricted to an explicit, reviewed snapshot of visible production records.
 function insideRing([x, y], ring) {
   let inside = false;
+
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i];
     const [xj, yj] = ring[j];
+
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)
       inside = !inside;
   }
+
   return inside;
 }
 
 // Esri polygons list outer rings and holes together; even-odd over all rings.
 function centroidInEsriPolygon(point, geometry) {
   if (!Array.isArray(geometry?.rings)) return true;
+
   return geometry.rings.reduce((inside, ring) => (insideRing(point, ring) ? !inside : inside), false);
 }
 
 function insideState(point, geometry) {
   const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+
   return polygons.some(([outer, ...holes]) =>
     insideRing(point, outer) && !holes.some((hole) => insideRing(point, hole)),
   );
@@ -1769,29 +1863,37 @@ function insideState(point, geometry) {
 async function loadDakotaProduction(selectedAreas) {
   if (!selectedAreas.some((area) => area.stateFips)) return;
   const arg = process.argv.find((value) => value.startsWith("--dakota-production="));
+
   if (!arg) throw new Error("Dakota generation requires a reviewed visible-production snapshot; both states must pass the release gate");
   const snapshot = JSON.parse(await fs.readFile(arg.slice("--dakota-production=".length), "utf8"));
+
   if (!snapshot.reviewed_at || !Number.isFinite(Date.parse(snapshot.reviewed_at)) || snapshot.both_states_verified !== true)
     throw new Error("Dakota snapshot needs reviewed_at and explicit both_states_verified=true");
   const rows = snapshot.rows;
+
   if (!Array.isArray(rows) || !rows.length) throw new Error("Dakota snapshot rows are empty");
   const ids = new Set();
+
   for (const row of rows) {
     if (!row.id || ids.has(row.id) || !["ND", "SD"].includes(row.state) || row.display_eligible !== true || !row.city?.trim() || !row.address?.trim())
       throw new Error("Dakota snapshot contains duplicate, unscoped, hidden or incomplete production rows");
     ids.add(row.id);
   }
+
   for (const state of ["ND", "SD"])
     if (!rows.some((row) => row.state === state)) throw new Error(`No verified production rows for ${state}`);
+
   for (const area of selectedAreas.filter((entry) => entry.stateFips)) {
     const state = stateAbbr(area.stateFips).toUpperCase();
     const byCity = new Map();
+
     for (const row of rows.filter((entry) => entry.state === state)) {
       const city = row.city.trim();
       const group = byCity.get(city) ?? [];
       group.push(row);
       byCity.set(city, group);
     }
+
     area.territories = [...byCity].sort(([a], [b]) => a.localeCompare(b)).map(([name, cityRows]) => ({
       kind: "place", name, state: area.stateFips,
       observedZips: new Set(cityRows.map((row) => String(row.zip_code ?? "").trim()).filter((zip) => /^\d{5}$/.test(zip))),
@@ -1803,19 +1905,24 @@ async function buildStateArea(area) {
   const boundary = await requestBoundaryFeature(
     STATE_ENDPOINT, `STATE='${area.stateFips}'`, `state:${area.stateFips}`,
   );
+
   const expectedPrefix = area.stateFips === "38" ? "58" : "57";
   const territories = [];
   const zipByCode = new Map();
+
   for (const territory of area.territories) {
     const built = await buildTerritory(area, territory);
+
     const points = built.points.filter((point) =>
       territory.observedZips.has(point.zip) && point.zip.startsWith(expectedPrefix) &&
       insideState([point.lon, point.lat], boundary.geometry),
     );
+
     for (const point of points) zipByCode.set(point.zip, point);
     territories.push({ id: built.id, name: built.name, zips: points.map((point) => point.zip),
       bbox: built.bbox });
   }
+
   return {
     id: areaId(area), name: area.name, market: area.market,
     status: area.status, coverage: area.coverage, refresh: area.refresh,
@@ -1834,10 +1941,13 @@ async function buildRemainderTerritory(area, territories) {
   if (!area.zipAllowlist) return null;
   const stateFips = area.countyFips[0].slice(0, 2);
   const claimed = new Set(territories.flatMap((territory) => territory.zips));
+
   const unclaimed = area.zipAllowlist.filter(
     (zip) => !claimed.has(zip) && zipBelongsToState(zip, stateFips),
   );
+
   if (!unclaimed.length) return null;
+
   const data = await request(
     2,
     {
@@ -1852,9 +1962,12 @@ async function buildRemainderTerritory(area, territories) {
     },
     "POST",
   );
+
   // P.O. box and single-building ZIPs have no ZCTA polygon; they stay off the map.
   const features = (data.features ?? []).filter((feature) => feature.geometry);
+
   if (!features.length) return null;
+
   const points = features
     .map((feature) => ({
       zip: String(feature.properties.ZCTA5),
@@ -1863,6 +1976,7 @@ async function buildRemainderTerritory(area, territories) {
       bbox: turfBbox(feature).map(round),
     }))
     .sort((a, b) => a.zip.localeCompare(b.zip));
+
   const territory = { name: REMAINDER_TERRITORY_NAME };
   const polygonBbox = mergeBbox(points.map((point) => point.bbox));
   remainderByAreaId.set(areaId(area), {
@@ -1873,6 +1987,7 @@ async function buildRemainderTerritory(area, territories) {
     })),
   });
   console.log(`${area.name}: ${points.length} allowlisted ZIPs outside listed cities -> ${REMAINDER_TERRITORY_NAME}`);
+
   return {
     id: territoryId(area, territory),
     name: territory.name,
@@ -1901,15 +2016,19 @@ async function buildArea(area) {
           .map((feature) => {
             if (!feature?.geometry) return null;
             const geometry = filterEsriGeometryForArea(area.name, feature.geometry);
+
             return geometry ? { ...feature, geometry } : null;
           })
           .filter(Boolean)
           .map((feature) => bboxFromGeometry(feature?.geometry ?? {})),
       );
+
   const meceTerritories = assignZipsOncePerArea(territories);
   const remainder = await buildRemainderTerritory(area, meceTerritories);
+
   if (remainder) meceTerritories.push(remainder);
   const zipByCode = new Map();
+
   for (const territory of meceTerritories) {
     for (const point of territory.points) {
       zipByCode.set(point.zip, point);
@@ -1949,16 +2068,19 @@ async function buildBoundaryAssets(selectedAreas = areas) {
 
   for (const area of selectedAreas) {
     const parentId = areaId(area);
+
     if (area.stateFips) {
       const boundary = await requestBoundaryFeature(
         STATE_ENDPOINT,
         `STATE='${area.stateFips}'`,
         `state:${area.stateFips}`,
       );
+
       const common = {
         sourceFeatures: [boundary],
         state: stateAbbr(area.stateFips).toUpperCase(),
       };
+
       coverageFeatures.push(
         buildBoundaryFeature({
           ...common,
@@ -1967,6 +2089,7 @@ async function buildBoundaryAssets(selectedAreas = areas) {
           level: "coverage",
         }),
       );
+
       for (const territory of area.territories) {
         const cityBoundary = await getBoundaryForTerritory(territory);
         cityFeatures.push(buildBoundaryFeature({
@@ -1975,10 +2098,12 @@ async function buildBoundaryAssets(selectedAreas = areas) {
           state: stateAbbr(area.stateFips).toUpperCase(),
         }));
       }
+
       continue;
     }
 
     const remainder = remainderByAreaId.get(parentId);
+
     const countyBoundaries = (
       await Promise.all(
         area.boundaryFromTerritories
@@ -2005,6 +2130,7 @@ async function buildBoundaryAssets(selectedAreas = areas) {
         area.name,
         await getBoundaryForTerritory(territory),
       );
+
       if (!boundary) continue;
       cityFeatures.push(
         buildBoundaryFeature({
@@ -2017,6 +2143,7 @@ async function buildBoundaryAssets(selectedAreas = areas) {
         }),
       );
     }
+
     if (remainder) {
       cityFeatures.push(
         buildBoundaryFeature({
@@ -2032,6 +2159,7 @@ async function buildBoundaryAssets(selectedAreas = areas) {
   }
 
   const allFeatures = [...coverageFeatures, ...cityFeatures];
+
   const bounds = Object.fromEntries(
     allFeatures.map((feature) => {
       const [west, south, east, north] = feature.bbox;
@@ -2067,6 +2195,7 @@ function stringify(value) {
 
 function coverageDataTemplate(builtAreas, plan = planCoverageAreas()) {
   const { comingSoon, expansionStates } = expansionExports(builtAreas, plan);
+
   return `export type CoverageStatus = "Live" | "Expanding" | "Early";
 
 export interface CoverageSourceGroup {
@@ -2133,11 +2262,13 @@ const BOUNDARY_COORDINATE_DECIMALS = 5;
 
 function roundCoordinates(value) {
   if (typeof value === "number") return Number(value.toFixed(BOUNDARY_COORDINATE_DECIMALS));
+
   return value.map(roundCoordinates);
 }
 
 export function compactBoundaryFeature(feature) {
   if (!feature.geometry?.coordinates) return feature;
+
   return {
     ...feature,
     geometry: {
@@ -2166,6 +2297,7 @@ const STATUS_RANK = { Early: 0, Expanding: 1, Live: 2 };
 
 function capStatus(status, maxStatus) {
   if (!maxStatus) return status;
+
   return STATUS_RANK[status] <= STATUS_RANK[maxStatus] ? status : maxStatus;
 }
 
@@ -2176,11 +2308,13 @@ const STATUS_COPY = {
   Expanding: { coverage: "Expanding coverage", refresh: "Ongoing" },
   Early: { coverage: "Early coverage", refresh: "Rolling verification" },
 };
+
 const GENERIC_COVERAGE = new Set(Object.values(STATUS_COPY).map((copy) => copy.coverage));
 
 function withStatus(config, status, counts) {
   const capped = capStatus(status, config.maxStatus);
   const copy = GENERIC_COVERAGE.has(config.coverage) ? STATUS_COPY[capped] : {};
+
   return { ...config, ...copy, status: capped, ...(counts ? { counts } : {}) };
 }
 
@@ -2189,16 +2323,19 @@ let countsAsOf = new Date().toISOString().slice(0, 10);
 
 function leadsFor(config) {
   if (!config.counts) return {};
+
   return { leads: { visible: config.counts.vis, new30: config.counts.new30, asOf: countsAsOf } };
 }
 
 function countsFor(rowsById, area) {
   const row = rowsById.get(areaId(area));
+
   if (!row) {
     throw new Error(
       `Counts file has no row for ${area.name} (${areaId(area)}); rerun npm run coverage:counts-sql`,
     );
   }
+
   return {
     vis: Number(row.vis ?? 0),
     new30: Number(row.new30 ?? 0),
@@ -2227,8 +2364,10 @@ export function planCoverageAreas({
       listed.push(config);
       continue;
     }
+
     const counts = countsFor(rowsById, config);
     const earned = earnedStatus(counts);
+
     if (!earned) thinCore.push({ name: config.name, ...counts });
     else listed.push(withStatus(config, earned, counts));
   }
@@ -2236,12 +2375,15 @@ export function planCoverageAreas({
   for (const config of expansion) {
     if (!rowsById) {
       const committed = committedById.get(areaId(config));
+
       if (committed) listed.push(withStatus(config, committed.status));
       else comingSoon.push(config);
       continue;
     }
+
     const counts = countsFor(rowsById, config);
     const earned = earnedStatus(counts);
+
     if (earned) listed.push(withStatus(config, earned, counts));
     // `alwaysListed`: a metro David asked to show as covered before it reaches
     // the threshold; it stays on the map labelled Early.
@@ -2254,6 +2396,7 @@ export function planCoverageAreas({
 
 function expansionExports(builtAreas, plan) {
   const builtIds = new Set(builtAreas.map((area) => area.id));
+
   const comingSoon = plan.comingSoon.map((config) => ({
     id: areaId(config),
     name: config.name,
@@ -2261,11 +2404,13 @@ function expansionExports(builtAreas, plan) {
     state: config.state,
     stateLabel: config.stateLabel,
   }));
+
   const expansionStates = Object.fromEntries(
     plan.listed
       .filter((config) => config.expansion && builtIds.has(areaId(config)))
       .map((config) => [config.name, { state: config.state, stateLabel: config.stateLabel }]),
   );
+
   return { comingSoon, expansionStates };
 }
 
@@ -2281,6 +2426,7 @@ function expansionExports(builtAreas, plan) {
  */
 export function countTargets(committedAreas, expansion = expansionAreas) {
   const committedIds = new Set(committedAreas.map((area) => area.id));
+
   return [
     ...committedAreas.filter(
       (area) => !expansion.some((config) => areaId(config) === area.id),
@@ -2302,12 +2448,14 @@ export function countTargets(committedAreas, expansion = expansionAreas) {
 // stale tile can never linger.
 function isConfiguredFeature(feature, configuredIds) {
   const { id, level, parentId } = feature.properties;
+
   return level === "territory" ? configuredIds.has(parentId) : configuredIds.has(id);
 }
 
 async function mergeJsonCollection(filePath, newFeatures, configuredIds) {
   const existing = JSON.parse(await fs.readFile(filePath, "utf8"));
   const replaceIds = new Set(newFeatures.map((feature) => feature.properties.id));
+
   // A rebuilt area replaces all of its territory features, so renamed or
   // dropped cities do not survive as orphans.
   const rebuiltParents = new Set(
@@ -2315,6 +2463,7 @@ async function mergeJsonCollection(filePath, newFeatures, configuredIds) {
       .filter((feature) => feature.properties.level === "coverage")
       .map((feature) => feature.properties.id),
   );
+
   existing.features = [
     ...existing.features.filter(
       (feature) =>
@@ -2330,11 +2479,13 @@ async function mergeJsonCollection(filePath, newFeatures, configuredIds) {
 async function mergeBounds(filePath, bounds, configuredIds) {
   const existing = JSON.parse(await fs.readFile(filePath, "utf8"));
   existing.generatedAt = new Date().toISOString();
+
   const rebuiltParents = new Set(
     Object.entries(bounds)
       .filter(([, entry]) => entry.level === "coverage")
       .map(([id]) => id),
   );
+
   existing.areas = {
     ...Object.fromEntries(
       Object.entries(existing.areas).filter(([id, entry]) =>
@@ -2352,7 +2503,9 @@ export async function readCommittedCoverageAreas(sourcePath = SOURCE_PATH) {
   const src = await fs.readFile(sourcePath, "utf8");
   const marker = "export const coverageAreas: CoverageArea[] = ";
   const start = src.indexOf(marker);
+
   if (start < 0) throw new Error("Missing coverageAreas declaration");
+
   return Function(
     `"use strict"; return (${src
       .slice(start + marker.length)
@@ -2367,11 +2520,15 @@ export async function readCommittedCoverageAreas(sourcePath = SOURCE_PATH) {
 // areas not rebuilt is kept as committed.
 export function mergeCoverageAreas(existingAreas, newAreas, configuredAreas = areas) {
   const byId = new Map(existingAreas.map((area) => [area.id, area]));
+
   for (const area of newAreas) byId.set(area.id, area);
+
   return configuredAreas
     .map((config) => {
       const built = byId.get(areaId(config));
+
       if (!built) return null;
+
       return {
         ...built,
         name: config.name,
@@ -2387,7 +2544,9 @@ export function mergeCoverageAreas(existingAreas, newAreas, configuredAreas = ar
 
 function selectedAreaNames() {
   const arg = process.argv.find((value) => value.startsWith("--only="));
+
   if (!arg) return null;
+
   return arg
     .slice("--only=".length)
     .split(",")
@@ -2397,11 +2556,15 @@ function selectedAreaNames() {
 
 async function loadCountsRows() {
   const arg = process.argv.find((value) => value.startsWith("--counts="));
+
   if (!arg) return null;
   const parsed = JSON.parse(await fs.readFile(arg.slice("--counts=".length), "utf8"));
   const rows = Array.isArray(parsed) ? parsed : parsed.rows;
+
   if (!Array.isArray(rows) || !rows.length) throw new Error("Counts file has no rows");
+
   if (parsed.queried_at) countsAsOf = parsed.queried_at;
+
   return rows;
 }
 
@@ -2410,8 +2573,10 @@ function logPlan(plan) {
     const counts = config.counts
       ? ` (vis ${config.counts.vis}, new30 ${config.counts.new30}, created30 ${config.counts.created30})`
       : "";
+
     console.log(`listed      ${config.status.padEnd(9)} ${config.name}${counts}`);
   }
+
   for (const config of plan.comingSoon) {
     const counts = config.counts ? ` (vis ${config.counts.vis})` : "";
     console.log(`coming soon           ${config.name}${counts}`);
@@ -2422,6 +2587,7 @@ async function writeOutputs({ plan, merged, coverageFeatures, cityFeatures, boun
   const missing = plan.listed.filter(
     (config) => !merged.some((area) => area.id === areaId(config)),
   );
+
   if (missing.length) {
     throw new Error(
       `Listed area(s) have no generated geometry yet; run without --labels-only: ${missing
@@ -2429,14 +2595,17 @@ async function writeOutputs({ plan, merged, coverageFeatures, cityFeatures, boun
         .join(", ")}`,
     );
   }
+
   for (const config of plan.listed.filter((entry) => entry.zipAllowlist)) {
     const built = merged.find((area) => area.id === areaId(config));
     const claimed = built.zipPoints.length;
+
     if (claimed < config.zipAllowlist.length * 0.8)
       console.warn(
         `warning: ${config.name} claims ${claimed} of ${config.zipAllowlist.length} allowlisted ZIPs; add places/counties`,
       );
   }
+
   const configuredIds = new Set(plan.listed.map(areaId));
   const outputDirectory = path.resolve(PUBLIC_DATA_DIR);
   await fs.writeFile(SOURCE_PATH, coverageDataTemplate(merged, plan));
@@ -2453,6 +2622,7 @@ async function main() {
   const rows = await loadCountsRows();
   const committed = await readCommittedCoverageAreas();
   const plan = planCoverageAreas({ committedAreas: committed, rows });
+
   if (plan.thinCore.length) {
     throw new Error(
       `Core area(s) under the listing threshold (10 visible); fold or remove them in config: ${plan.thinCore
@@ -2460,11 +2630,13 @@ async function main() {
         .join(", ")}`,
     );
   }
+
   logPlan(plan);
 
   const committedIds = new Set(committed.map((area) => area.id));
   const onlyNames = selectedAreaNames();
   let selectedAreas;
+
   if (process.argv.includes("--labels-only")) {
     // Rewrite status/labels and the Coming soon list without touching
     // geometry or calling TIGERweb.
@@ -2474,6 +2646,7 @@ async function main() {
     selectedAreas = plan.listed.filter(
       (area) => onlyNames.includes(area.name) || onlyNames.includes(areaId(area)),
     );
+
     if (selectedAreas.length !== onlyNames.length) {
       const found = new Set(selectedAreas.flatMap((area) => [area.name, areaId(area)]));
       throw new Error(
@@ -2489,12 +2662,15 @@ async function main() {
 
   await loadDakotaProduction(selectedAreas);
   const builtAreas = [];
+
   for (const area of selectedAreas) builtAreas.push(await buildArea(area));
+
   const { coverageFeatures, cityFeatures, bounds } = selectedAreas.length
     ? await buildBoundaryAssets(selectedAreas)
     : { coverageFeatures: [], cityFeatures: [], bounds: {} };
 
   const fullRebuild = !rows && !onlyNames && !process.argv.includes("--labels-only");
+
   if (fullRebuild) {
     const outputDirectory = path.resolve(PUBLIC_DATA_DIR);
     await fs.writeFile(SOURCE_PATH, coverageDataTemplate(builtAreas, plan));

@@ -45,10 +45,13 @@ const IDENTIFIER_KEYS = [
 
 function displayableString(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   if (!trimmed) return null;
   const lowered = trimmed.toLowerCase();
+
   // Placeholders the scrapers write when a field is absent. Rendering these as
   // a record number tells the reader we hold a record we do not hold.
   if (
@@ -62,6 +65,7 @@ function displayableString(value: unknown): string | null {
   ) {
     return null;
   }
+
   return trimmed;
 }
 
@@ -73,10 +77,13 @@ export function evidenceRecordIdentifier(
   record: Record<string, unknown> | null | undefined
 ): string | null {
   if (!record || typeof record !== "object") return null;
+
   for (const key of IDENTIFIER_KEYS) {
     const value = displayableString(record[key]);
+
     if (value && !GUID_RE.test(value)) return value;
   }
+
   return null;
 }
 
@@ -85,6 +92,7 @@ export function isGrantedLicenseRecord(
   record: Record<string, unknown> | null | undefined
 ): boolean {
   if (!record || typeof record !== "object") return false;
+
   return Boolean(displayableString(record.license_number ?? record.license_no));
 }
 
@@ -100,6 +108,7 @@ export function isPendingApplicationRecord(
 ): boolean {
   if (!record || typeof record !== "object") return false;
   const status = String(record.status ?? record.license_status ?? "").toLowerCase();
+
   if (
     status.includes("pending") ||
     status.includes("submitted") ||
@@ -110,8 +119,11 @@ export function isPendingApplicationRecord(
   ) {
     return true;
   }
+
   if (String(record.type_status ?? "").toUpperCase() === "PEND") return true;
+
   if (String(record.lic_or_app ?? "").toUpperCase() === "APP") return true;
+
   // No licence number but an application id: the application exists, the
   // licence does not.
   return (

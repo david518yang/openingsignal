@@ -158,6 +158,7 @@ describe("official/ABC MyLicense fields (FM-IN-055)", () => {
       details_confirmed_rr3240583: true,
       source_url: ALE_EMPORIUM.source_url,
     });
+
     assert.equal(hinted.licenseNumber, null);
     assert.equal(hinted.entity, null);
   });
@@ -185,6 +186,7 @@ describe("official/ABC MyLicense fields (FM-IN-055)", () => {
   it("never treats or reconstructs an expiring Details.aspx GUID as the href", () => {
     const minted =
       "https://mylicense.in.gov/everification/Details.aspx?result=2130e38f-adc2-406a-a1ac-f42e3d3e546f";
+
     assert.equal(isIndianaMyLicenseDetailsUrl(minted), true);
     assert.equal(withHubOmit(minted, ALE_EMPORIUM), null);
     assert.equal(

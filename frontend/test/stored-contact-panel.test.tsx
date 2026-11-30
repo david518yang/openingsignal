@@ -15,6 +15,7 @@ const owner = { name: "Sadie Newman", role: "Manager, Member", source: "ca_sos" 
 function render(saved: UserContactEnrichment[]) {
   const restaurant = { id: "lead-1", restaurant_name: "Ben's Bagels", people: [owner] } as Restaurant;
   const map = new Map(saved.map((row) => [row.person_name.toLowerCase(), row]));
+
   return renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
     <DetailPanelContacts restaurant={restaurant} allPeople={[owner]} userContactEnrichments={map} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
@@ -26,6 +27,7 @@ test("stored verified contact renders for the unlocking user", () => {
     phone: "+13105550100", email: "sadie@example.com", sources: ["searchbug"],
     confidence: 0.9, retrieved_at: "2026-10-24T00:00:00.000Z", verification_grade: "B", match_status: "verified",
   }]);
+
   assert.match(html, /555-?0100/);
   assert.match(html, /sadie@example\.com/);
   assert.doesNotMatch(html, /Possible match/i);
@@ -40,6 +42,7 @@ test("stored unverified possible match renders with its unverified label", () =>
       provider: "searchbug", basis: [], reasons: [], candidate_count: 1, retrieved_at: "2026-10-24T00:00:00.000Z",
     },
   }]);
+
   assert.match(html, /555-?0100/);
   assert.match(html, /Unverified possible match/);
   assert.doesNotMatch(html, /may be a different person/);

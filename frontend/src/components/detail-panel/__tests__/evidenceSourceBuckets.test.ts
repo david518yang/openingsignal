@@ -333,6 +333,7 @@ describe("ArcGIS issuedDateTime aliases", () => {
       issued_date: "2026-03-01",
       issuedDateTime: 1781009510607,
     });
+
     assert.equal(lookupAliasRaw(index, ["issued_date"]), "2026-03-01");
   });
 });
@@ -343,6 +344,7 @@ describe("aliasesForBucket", () => {
       legal_name: "Honey Pig Cafe 4 LLC", entityid: "20261043564",
       entitystatus: "Good Standing", entityformdate: "2026-01-12", status: "success",
     });
+
     const aliases = aliasesForBucket("business_entity");
     assert.equal(lookupAliasRaw(fields, aliases.identifier), "20261043564");
     assert.equal(lookupAliasRaw(fields, aliases.status), "Good Standing");
@@ -386,6 +388,7 @@ describe("aliasesForBucket", () => {
       status: "Plan In-Review",
       normalized_status: "pre_open",
     });
+
     const aliases = aliasesForBucket(bucketForSource("san_diego_county_dehq_food_plan_check"));
     assert.equal(lookupAliasRaw(fields, aliases.status), "Plan In-Review");
     assert.equal(lookupAliasRaw(lowercaseFieldIndex({ normalized_status: "pre_open" }), aliases.status), "pre_open");
@@ -413,9 +416,11 @@ describe("aliasesForBucket", () => {
 
   test("business licence dates read Chicago's issued/application fields", () => {
     const aliases = aliasesForBucket("business_license");
+
     for (const field of ["date_issued", "license_start_date", "application_created_date"]) {
       assert.ok(aliases.date.includes(field), `missing ${field}`);
     }
+
     assert.ok(
       aliases.date.indexOf("date_issued") < aliases.date.indexOf("application_created_date"),
       "issuance must outrank application intake"
@@ -446,9 +451,11 @@ describe("aliasesForBucket", () => {
   test("planning leads with the outcome date, not the intake date", () => {
     const { date } = aliasesForBucket("planning");
     assert.equal(date[0], "decision_date");
+
     for (const field of ["close_date", "open_date", "hearing_date"]) {
       assert.ok(date.includes(field), `missing ${field}`);
     }
+
     assert.ok(
       date.indexOf("decision_date") < date.indexOf("application_date"),
       "the decision must outrank the application"
@@ -559,6 +566,7 @@ describe("lowercaseFieldIndex", () => {
       issue_date: "2026-01-02",
       issueDate: "1999-01-01",
     });
+
     assert.equal(lookupAliasRaw(index, ["issue_date"]), "2026-01-02");
   });
 });
@@ -609,10 +617,12 @@ describe("BUCKET_ROW_KEYS", () => {
     for (const key of ["near_matches", "listings", "urls"]) {
       assert.equal(BUCKET_ROW_KEYS.includes(key), false, `${key} must not be a row key`);
     }
+
     const payload = {
       business_name: "Real Lead",
       near_matches: [{ business_name: "Someone Else Entirely" }],
     };
+
     const records = collectBucketRecords(payload);
     assert.equal(records.length, 1);
     assert.equal(records[0].business_name, "Real Lead");
@@ -623,6 +633,7 @@ describe("BUCKET_ROW_KEYS", () => {
       source: "some_portal",
       results: [{ title: "First" }, { title: "Second" }],
     });
+
     assert.equal(records.length, 2);
     assert.equal(records[0].title, "First");
     assert.equal(records[0].source, "some_portal");
@@ -639,6 +650,7 @@ describe("BUCKET_ROW_KEYS", () => {
         },
       ],
     });
+
     assert.equal(records.length, 1);
     assert.equal(records[0].case_number, "CUP-2026-0024");
     assert.equal(records[0].apply_date, "2026-08-05");
@@ -656,6 +668,7 @@ describe("commercial_real_estate payloads", () => {
       extracted_at: "2026-08-06T18:41:56.942902+00:00",
       freshness_state: "fresh",
     });
+
     const aliases = aliasesForBucket(bucketForSource("commercial_real_estate"));
     const index = lowercaseFieldIndex(record);
     assert.equal(
@@ -674,6 +687,7 @@ describe("commercial_real_estate payloads", () => {
       snippet: "Retail Property For Sale",
       _extracted_at: "2026-05-07T21:50:01.330128+00:00",
     });
+
     const aliases = aliasesForBucket(bucketForSource("commercial_real_estate"));
     const index = lowercaseFieldIndex(record);
     assert.equal(
@@ -696,6 +710,7 @@ describe("opening_signal", () => {
         "NYS SLA application received 2026-04-20; status: IntakeComplete; county: Nassau; Restaurant",
       description: "generic portal boilerplate",
     });
+
     const aliases = aliasesForBucket("alcohol_license");
     const index = lowercaseFieldIndex(record);
     assert.equal(

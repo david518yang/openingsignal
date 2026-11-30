@@ -100,6 +100,7 @@ describe("a referred-url Do317 row", () => {
       feedSource: "ibj.com",
       source: "web_article",
     });
+
     assert.equal(shown.label, "ibj.com");
     assert.equal(shown.href, null);
     assert.equal(shown.faviconSrc, null);

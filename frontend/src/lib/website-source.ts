@@ -10,16 +10,20 @@ const NON_FIRST_PARTY_HOSTS = [
 
 export function websiteUrlFromValue(value: unknown): string | null {
   const direct = toCleanString(value);
+
   if (direct) {
     try {
       const url = new URL(direct);
+
       if (url.protocol === "http:" || url.protocol === "https:") return url.toString();
     } catch {
       // Nested values are checked below.
     }
   }
+
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
+
   return websiteUrlFromValue(record.url) ?? websiteUrlFromValue(record.website) ??
     websiteUrlFromValue(record.website_url) ?? websiteUrlFromValue(record.href);
 }
@@ -27,6 +31,7 @@ export function websiteUrlFromValue(value: unknown): string | null {
 export function isFirstPartyWebsiteUrl(url: string): boolean {
   try {
     const domain = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+
     return !NON_FIRST_PARTY_HOSTS.some(
       (host) => domain === host || domain.endsWith(`.${host}`)
     );
@@ -39,5 +44,6 @@ export function isFirstPartyWebsiteUrl(url: string): boolean {
 export function firstPartyWebsiteFromMapsRecord(record: Record<string, unknown>): string | null {
   if (!hasVerifiedGoogleMapsPlace(record)) return null;
   const website = websiteUrlFromValue(record.website) ?? websiteUrlFromValue(record.website_url);
+
   return website && isFirstPartyWebsiteUrl(website) ? website : null;
 }

@@ -42,16 +42,21 @@ const GUID_RE =
 
 function asString(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   return trimmed ? trimmed : null;
 }
 
 /** True when a value is a UUID — never a licence number a rep can look up. */
 export function isRottingGuid(value: string | null | undefined): boolean {
   const text = asString(value);
+
   if (!text) return false;
+
   if (GUID_RE.test(text)) return true;
+
   return /Details\.aspx\?result=/i.test(text);
 }
 
@@ -61,11 +66,14 @@ function strippedChipKey(key: string): string {
 
 function chipFieldIndex(record: Json): Map<string, unknown> {
   const index = new Map<string, unknown>();
+
   for (const [key, value] of Object.entries(record)) {
     index.set(key.toLowerCase(), value);
     const stripped = strippedChipKey(key);
+
     if (stripped && !index.has(stripped)) index.set(stripped, value);
   }
+
   return index;
 }
 
@@ -74,17 +82,23 @@ export function firstChipField(
   keys: readonly string[]
 ): string | null {
   if (!record) return null;
+
   for (const key of keys) {
     const value = asString(record[key]);
+
     if (value) return value;
   }
+
   const index = chipFieldIndex(record);
+
   for (const key of keys) {
     const value =
       asString(index.get(key.toLowerCase())) ??
       asString(index.get(strippedChipKey(key)));
+
     if (value) return value;
   }
+
   return null;
 }
 
@@ -97,11 +111,14 @@ export function normalizeAlcoholStatus(
   value: unknown
 ): AlcoholChipStatus | string | null {
   const text = asString(value);
+
   if (!text) return null;
   const lower = text.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
 
   if (/\bescrow\b/.test(lower)) return "In Escrow";
+
   if (/\btransfer\b/.test(lower)) return "Transfer";
+
   if (
     lower === "new" ||
     lower === "pend" ||
@@ -112,7 +129,9 @@ export function normalizeAlcoholStatus(
   ) {
     return "Pending";
   }
+
   if (/\bactive\b/.test(lower)) return "Active";
+
   return text;
 }
 
@@ -121,6 +140,7 @@ export function alcoholChipStatus(
   record: Json | null | undefined
 ): AlcoholChipStatus | string | null {
   if (!record) return null;
+
   const explicit = normalizeAlcoholStatus(
     firstChipField(record, [
       "status",
@@ -129,12 +149,15 @@ export function alcoholChipStatus(
       "record_status",
     ])
   );
+
   if (explicit) return explicit;
+
   return normalizeAlcoholStatus(firstChipField(record, ["disposition"]));
 }
 
 function licenseNumberFrom(record: Json | null | undefined): string | null {
   if (!record) return null;
+
   for (const key of [
     // Live TX TABC (`tx_tabc_license` / `tx_tabc_pending`) before CA/IN spellings.
     "permit_or_license_number",
@@ -149,13 +172,16 @@ function licenseNumberFrom(record: Json | null | undefined): string | null {
     "license_id",
   ] as const) {
     const value = firstChipField(record, [key]);
+
     if (value && !isRottingGuid(value)) return value;
   }
+
   return null;
 }
 
 function licenseTypeFrom(record: Json | null | undefined): string | null {
   if (!record) return null;
+
   for (const key of [
     "permit_type",
     "license_type",
@@ -164,21 +190,27 @@ function licenseTypeFrom(record: Json | null | undefined): string | null {
     "license_type_label",
   ] as const) {
     const value = firstChipField(record, [key]);
+
     if (!value) continue;
+
     // Hearing rows reuse type for "New" / "Transfer Pending". That is status.
     if (indianaAtcDispositionLabel(value)) continue;
+
     return value;
   }
+
   return null;
 }
 
 function parsePersonnel(value: unknown): AlcoholChipPerson[] {
   if (!Array.isArray(value)) return [];
   const people: AlcoholChipPerson[] = [];
+
   for (const entry of value) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const row = entry as Json;
     const name = asString(row.name);
+
     if (!name) continue;
     people.push({
       name,
@@ -186,6 +218,7 @@ function parsePersonnel(value: unknown): AlcoholChipPerson[] {
       startDate: asString(row.start_date),
     });
   }
+
   return people;
 }
 

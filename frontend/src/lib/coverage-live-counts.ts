@@ -23,23 +23,31 @@ export function countLeadsByArea(
   const since = now.getTime() - THIRTY_DAYS_MS;
   const counts: AreaLeadCounts = {};
   const areaIdsByZip = new Map<string, string[]>();
+
   for (const area of areas) {
     counts[area.id] = { visible: 0, new30: 0, asOf };
+
     for (const { zip } of area.zipPoints) {
       const ids = areaIdsByZip.get(zip) ?? [];
+
       if (!ids.includes(area.id)) ids.push(area.id);
       areaIdsByZip.set(zip, ids);
     }
   }
+
   for (const row of rows) {
     const zip = (row.zip_code ?? "").replace(/\D/g, "").slice(0, 5);
+
     const isNew =
       row.first_display_eligible_at !== null &&
       Date.parse(row.first_display_eligible_at) > since;
+
     for (const id of areaIdsByZip.get(zip) ?? []) {
       counts[id].visible += 1;
+
       if (isNew) counts[id].new30 += 1;
     }
   }
+
   return counts;
 }

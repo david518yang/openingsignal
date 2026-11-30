@@ -28,6 +28,7 @@ export type MarketingLeadEventResult = {
 
 function clean(value: string | null | undefined) {
   const trimmed = value?.trim();
+
   return trimmed && trimmed.length > 0 ? trimmed : null;
 }
 
@@ -43,11 +44,13 @@ export async function recordMarketingLeadEvent(
   let eventId: string | null = null;
   let storageStatus: MarketingLeadEventResult["storageStatus"] = "failed";
   let storageError: string | null = null;
+
   const supabase = (() => {
     try {
       return createServiceRoleClient();
     } catch (error) {
       storageError = error instanceof Error ? error.message : String(error);
+
       return null;
     }
   })();

@@ -12,11 +12,14 @@ import {
 
 // Each cached query holds a 10-minute GC timer; clear so the run can exit.
 const clients: QueryClient[] = [];
+
 const newClient = () => {
   const client = createLeadQueryClient();
   clients.push(client);
+
   return client;
 };
+
 afterEach(() => clients.splice(0).forEach((client) => client.clear()));
 
 test("ZIP order does not change the cache key", () => {

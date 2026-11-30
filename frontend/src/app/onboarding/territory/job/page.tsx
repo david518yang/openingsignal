@@ -53,16 +53,20 @@ function TerritoryJobContent() {
   useEffect(() => {
     const checkAuth = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         router.push("/sign-in");
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         router.push("/sign-in");
+
         return;
       }
 
@@ -75,6 +79,7 @@ function TerritoryJobContent() {
 
       if (!profile?.tier || !["basic", "pro", "max", "trial", "team", "admin"].includes(profile.tier)) {
         router.push("/pricing");
+
         return;
       }
 
@@ -115,6 +120,7 @@ function TerritoryJobContent() {
       }
     } else if (status === "completed" || status === "failed") {
       stopTimer();
+
       // For direct navigation to a completed job, show final elapsed time
       if (startedAt) {
         startTimerFrom(startedAt);
@@ -125,6 +131,7 @@ function TerritoryJobContent() {
 
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
     localStorage.removeItem("os_ref");
     await supabase.auth.signOut();
@@ -149,6 +156,7 @@ function TerritoryJobContent() {
   const restaurantsPerMinute = useMemo(() => {
     if (!progress || elapsedMs < 1000) return 0;
     const minutes = elapsedMs / 60000;
+
     return minutes > 0 ? progress.processed / minutes : 0;
   }, [progress, elapsedMs]);
 
@@ -159,10 +167,12 @@ function TerritoryJobContent() {
     const minutesRemaining = remaining / restaurantsPerMinute;
 
     if (minutesRemaining < 1) return "< 1 min";
+
     if (minutesRemaining < 60) return `~${Math.round(minutesRemaining)} min`;
 
     const hours = Math.floor(minutesRemaining / 60);
     const mins = Math.round(minutesRemaining % 60);
+
     return `~${hours}h ${mins}m`;
   }, [progress, restaurantsPerMinute]);
 
@@ -171,6 +181,7 @@ function TerritoryJobContent() {
       job_id: jobIdParam,
       restaurant_count: totalRestaurants,
     });
+
     if (jobIdParam) {
       setIsExiting(true);
 

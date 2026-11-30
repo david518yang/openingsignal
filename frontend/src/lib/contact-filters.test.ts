@@ -8,6 +8,7 @@ const filingAgent = { name: "Maya Chen", role: "Agent for Service of Process", s
 
 test("web owner plus filing agent retains independent role proofs through list/detail round trips", () => {
   let people = collectNormalizedPersonContacts({people: [webOwner, filingAgent]});
+
   for (let i = 0; i < 3; i++) {
     const summary = contactQuality({people});
     assert.equal(summary.ownerIdentified, true);
@@ -36,6 +37,7 @@ test("owner needs a linked record, not a source slug or website homepage", () =>
     assert.equal(matchesContactFilter(input, "ownerIdentified"), false);
     assert.equal(matchesContactFilter(input, "hasContact"), true);
   }
+
   assert.equal(matchesContactFilter({people:[webOwner]}, "ownerIdentified"), true);
   assert.equal(matchesContactFilter({people:[{...filingAgent, role:"Owner"}]}, "ownerFromFiling"), true);
 });
@@ -43,6 +45,7 @@ test("owner needs a linked record, not a source slug or website homepage", () =>
 test("channel source cannot establish the owner's name or filing provenance", () => {
   const input = {people: [{name: "Maya Chen", role:"Owner", contact_sources:["ca_sos"]}],
     emails: [{address:"maya@example.com", person_name:"Maya Chen", role:"Owner", source:"business_license", source_url:"https://state.example/filing/42"}]};
+
   const summary = contactQuality(input);
   assert.equal(summary.hasPhoneEmail, true);
   assert.equal(summary.ownerIdentified, false);
@@ -54,6 +57,7 @@ test("held and unsupported role claims never pass an ownership filter", () => {
   for (const verification_status of ["rejected", "held", "revoked", "unverified", "conflicting", "candidate", "superseded"]) {
     assert.equal(contactQuality({people:[{...webOwner, verification_status}]}).ownerIdentified, false);
   }
+
   assert.equal(contactQuality({people:[{...webOwner, is_outreach_contact:false}]}).hasContact, false);
   assert.equal(contactQuality({people:[{...webOwner, name:"Example Holdings LLC"}]}).ownerIdentified, false);
 });
@@ -69,6 +73,7 @@ test("source-independent filters use normalized channels and names", () => {
     assert.equal(matchesContactFilter(input,"hasPhoneEmail"),true);
     assert.equal(matchesContactFilter(input,"ownerFromFiling"),false);
   }
+
   assert.equal(matchesContactFilter({people:[{name:"Unknown Person"}]}, "hasContact"),false);
   assert.equal(matchesContactFilter({}, ""),true);
 });
@@ -89,6 +94,7 @@ test("Has Contact quick select requires a channel, never a name or filing alone"
   for (const people of [[webOwner], [filingAgent], [{...filingAgent, role:"Owner"}]]) {
     assert.equal(contactQuality({people}).hasPhoneEmail, false);
   }
+
   for (const input of [
     {phone_numbers:["4155551212"]},
     {emails:[{address:"hello@example.com"}]},

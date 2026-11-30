@@ -12,23 +12,30 @@ export function computeRecentlyAdded(
   let mostRecentMs = Number.NEGATIVE_INFINITY;
   let mostRecentDate: string | null = null;
   const dated: Array<{ id: string; ms: number }> = [];
+
   for (const row of rows) {
     if (typeof row.created_at !== "string") continue;
     const ms = Date.parse(row.created_at);
+
     if (Number.isNaN(ms)) continue;
     dated.push({ id: row.id, ms });
+
     if (ms > mostRecentMs) {
       mostRecentMs = ms;
       mostRecentDate = row.created_at;
     }
   }
+
   if (mostRecentDate === null) {
     return { count: 0, restaurant_ids: [], most_recent_date: null };
   }
+
   const threshold = mostRecentMs - RECENT_WINDOW_MS;
+
   const restaurant_ids = dated
     .filter((r) => r.ms >= threshold)
     .sort((a, b) => b.ms - a.ms)
     .map((r) => r.id);
+
   return { count: restaurant_ids.length, restaurant_ids, most_recent_date: mostRecentDate };
 }

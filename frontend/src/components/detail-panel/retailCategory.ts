@@ -52,5 +52,6 @@ export function retailCategoryOf(restaurant: Restaurant): RetailCategory | null 
   const fromColumn = token((restaurant as { retail_category?: unknown }).retail_category);
   const key = RETAIL_CATEGORIES[fromAnalysis] ? fromAnalysis : fromColumn;
   const entry = RETAIL_CATEGORIES[key];
+
   return entry ? { key, ...entry } : null;
 }

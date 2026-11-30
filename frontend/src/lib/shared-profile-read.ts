@@ -27,6 +27,7 @@ type ProfileResult = { data: SharedProfileRow | null; error: { message: string; 
 const SHARE_WINDOW_MS = 5_000;
 
 type Entry<T> = { promise: Promise<T>; startedAt: number };
+
 const profileReads = new Map<string, Entry<ProfileResult>>();
 const enrichmentCountReads = new Map<string, Entry<number>>();
 
@@ -38,6 +39,7 @@ function shared<T>(
 ): Promise<T> {
   const now = Date.now();
   const entry = cache.get(key);
+
   if (!fresh && entry && now - entry.startedAt < SHARE_WINDOW_MS) return entry.promise;
   const promise = load();
   cache.set(key, { promise, startedAt: now });
@@ -45,6 +47,7 @@ function shared<T>(
   promise.catch(() => {
     if (cache.get(key)?.promise === promise) cache.delete(key);
   });
+
   return promise;
 }
 
@@ -59,6 +62,7 @@ export function readSharedProfile(
       .select(SHARED_PROFILE_SELECT)
       .eq("user_id", userId)
       .maybeSingle();
+
     return {
       data: (data as SharedProfileRow | null) ?? null,
       error: error ? { message: error.message, code: error.code } : null,
@@ -76,10 +80,13 @@ export function readSharedMonthlyEnrichmentCount(
     const { data, error } = await supabase.rpc("get_monthly_enrichment_count", {
       p_user_id: userId,
     });
+
     if (error) {
       console.error("Error fetching enrichment count:", error);
+
       return 0;
     }
+
     return Number(data ?? 0);
   });
 }

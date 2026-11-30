@@ -9,12 +9,15 @@ export function trackServerEvent(
 ): Promise<void> {
   // Staff accounts (David, Matt) are not customers.
   if (isInternalUser(properties.distinct_id)) return Promise.resolve();
+
   return new Promise((resolve) => {
     const timeout = setTimeout(resolve, 1500);
+
     const done = () => {
       clearTimeout(timeout);
       resolve();
     };
+
     try {
       client.track(
         name,

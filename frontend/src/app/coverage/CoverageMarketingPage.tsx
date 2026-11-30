@@ -34,9 +34,11 @@ import { getSupabaseClient } from "@/lib/supabase-client";
 import styles from "./coverage.module.css";
 
 type BBox = [number, number, number, number];
+
 type Point = [number, number];
 
 type CoverageRequestStatus = "idle" | "submitting" | "sent";
+
 type CoverageRequestStep = "area" | "email";
 
 const coverageRequestDismissedKey = "coverage-request-dismissed";
@@ -51,6 +53,7 @@ const stateGroups: StateGroup[] = resolvedStateGroups();
 
 // Expansion metros still under the listing threshold: named only, no map.
 const comingSoonStates: ComingSoonState[] = comingSoonByState();
+
 const comingSoonMetroLine = comingSoonStates
   .flatMap((group) => group.metros.map((metro) => metro.name))
   .join(", ");
@@ -330,12 +333,15 @@ const PREVIEW_TERRITORY_COUNT = 4;
 
 function territoriesForDisplay(area: CoverageArea) {
   const order = citySizeOrder[area.name];
+
   if (!order) return area.territories;
 
   const rank = new Map(order.map((name, index) => [name, index]));
+
   return [...area.territories].sort((left, right) => {
     const leftRank = rank.get(left.name) ?? Number.MAX_SAFE_INTEGER;
     const rightRank = rank.get(right.name) ?? Number.MAX_SAFE_INTEGER;
+
     return leftRank - rightRank || left.name.localeCompare(right.name);
   });
 }
@@ -346,6 +352,7 @@ function areaTruncatesCities(area: CoverageArea) {
 
 function previewTerritoriesForArea(area: CoverageArea, expanded: boolean) {
   const territories = territoriesForDisplay(area);
+
   if (
     !areaTruncatesCities(area) ||
     expanded ||
@@ -353,6 +360,7 @@ function previewTerritoriesForArea(area: CoverageArea, expanded: boolean) {
   ) {
     return territories;
   }
+
   return territories.slice(0, PREVIEW_TERRITORY_COUNT);
 }
 
@@ -367,6 +375,7 @@ function areaDescription(area: CoverageArea) {
   if (area.id === "nd-north-dakota" || area.id === "sd-south-dakota") {
     return "Statewide discovery · Early city coverage";
   }
+
   return (
     countyNames[area.name] ??
     territoriesForDisplay(area)
@@ -381,6 +390,7 @@ function centerOfBBox(bbox: BBox): Point {
 
 function zipsForTerritory(area: CoverageArea, territory: CoverageTerritory) {
   const available = new Set(area.zipPoints.map((point) => point.zip));
+
   return territory.zips.filter((zip) => available.has(zip));
 }
 
@@ -390,18 +400,22 @@ function previewZipsForTerritory(
 ) {
   const territoryZips = new Set(territory.zips);
   const [centerLon, centerLat] = centerOfBBox(territory.bbox);
+
   const zips = area.zipPoints
     .filter((point) => territoryZips.has(point.zip))
     .sort((a, b) => {
       const aDistance = (a.lon - centerLon) ** 2 + (a.lat - centerLat) ** 2;
       const bDistance = (b.lon - centerLon) ** 2 + (b.lat - centerLat) ** 2;
+
       return aDistance - bDistance || a.zip.localeCompare(b.zip);
     })
     .map((point) => point.zip);
+
   const visibleZips = zips.slice(0, 3);
   const remainingCount = Math.max(0, territory.zips.length - visibleZips.length);
 
   if (visibleZips.length === 0) return "ZIP coverage pending";
+
   return remainingCount > 0
     ? `${visibleZips.join(" · ")} · +${remainingCount}`
     : visibleZips.join(" · ");
@@ -491,13 +505,17 @@ export default function CoverageMarketingPage({
   const [session, setSession] = useState<Session | null>(null);
   const [selectedStateId, setSelectedStateId] = useState(stateGroups[0].id);
   const [showComingSoon, setShowComingSoon] = useState(false);
+
   const [collapsedAreaIds, setCollapsedAreaIds] = useState<
     Record<string, boolean>
   >({});
+
   const [expandedAreaId, setExpandedAreaId] = useState<string | null>(null);
   const territoryCardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
   const selectedState =
     stateGroups.find((group) => group.id === selectedStateId) ?? stateGroups[0];
+
   const stateAreas = useMemo(
     () =>
       areasForState(selectedState).map((area) =>
@@ -505,29 +523,38 @@ export default function CoverageMarketingPage({
       ),
     [selectedState, leadCounts],
   );
+
   const [selectedAreaName, setSelectedAreaName] = useState(stateAreas[0].name);
+
   const selectedArea =
     (stateAreas.some((area) => area.name === selectedAreaName)
       ? areaForName(selectedAreaName)
       : undefined) ?? stateAreas[0];
+
   const [activeTerritoryName, setActiveTerritoryName] = useState<string | null>(null);
 
   const activeTerritory = selectedArea.territories.find(
     (territory) => territory.name === activeTerritoryName,
   );
+
   const activeZips = useMemo(() => {
     if (activeTerritory) {
       return new Set(zipsForTerritory(selectedArea, activeTerritory));
     }
+
     return new Set<string>();
   }, [activeTerritory, selectedArea]);
+
   useEffect(() => {
     const checkSession = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) return;
+
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       setSession(session);
     };
 
@@ -547,9 +574,11 @@ export default function CoverageMarketingPage({
 
   function toggleAreaCities(area: CoverageArea) {
     setSelectedAreaName(area.name);
+
     if (area.name !== selectedAreaName) {
       setActiveTerritoryName(null);
     }
+
     setExpandedAreaId((current) => (current === area.id ? null : area.id));
   }
 
@@ -598,19 +627,23 @@ export default function CoverageMarketingPage({
     const territory = selectedArea.territories.find(
       (candidate) => candidate.id === territoryId,
     );
+
     if (!territory) return;
 
     focusTerritory(territory);
+
     if (options.revealCard) {
       const previewIndex = territoriesForDisplay(selectedArea).findIndex(
         (candidate) => candidate.id === territoryId,
       );
+
       if (
         areaHasOverflowCities(selectedArea) &&
         previewIndex >= PREVIEW_TERRITORY_COUNT
       ) {
         setExpandedAreaId(selectedArea.id);
       }
+
       setCollapsedAreaIds((current) => ({
         ...current,
         [selectedArea.id]: false,
@@ -789,6 +822,7 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
 
   function dismissRequest() {
     setDismissed(true);
+
     try {
       sessionStorage.setItem(coverageRequestDismissedKey, "1");
     } catch {
@@ -799,6 +833,7 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
   function continueToEmail() {
     if (areaRequest.trim().length < 2) {
       setError("Enter a city or ZIP.");
+
       return;
     }
 
@@ -815,18 +850,21 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
     if (requestedArea.length < 2) {
       setError("Enter a city or ZIP.");
       setStep("area");
+
       return;
     }
 
     if (!contactEmail) {
       setError("Enter your email.");
       setStep("email");
+
       return;
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
       setError("Use a valid email.");
       setStep("email");
+
       return;
     }
 
@@ -850,6 +888,7 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
       if (!response.ok) {
         setError(payload.error || "Could not send this request.");
         setStatus("idle");
+
         return;
       }
 
@@ -1031,9 +1070,11 @@ function CoverageAreaGrid({
   ) => void;
 }) {
   const leadCounts = leadCountLine(area);
+
   const description = leadCounts
     ? `${leadCounts} · ${areaDescription(area)}`
     : areaDescription(area);
+
   const hasOverflow = areaHasOverflowCities(area);
   const visibleTerritories = previewTerritoriesForArea(area, isCitiesExpanded);
   const isTruncated = hasOverflow && !isCitiesExpanded;
@@ -1182,8 +1223,10 @@ function LocaleCoverageCard({
 function coverageFitPadding(map: mapboxgl.Map, tight: boolean) {
   const { width, height } = map.getContainer().getBoundingClientRect();
   const minSide = Math.min(width, height);
+
   if (minSide < 2) return 0;
   const cap = tight ? 48 : 36;
+
   return Math.round(Math.max(16, Math.min(cap, minSide * (tight ? 0.12 : 0.09))));
 }
 
@@ -1194,6 +1237,7 @@ function fitCoverageMap(
 ) {
   map.resize();
   const { width, height } = map.getContainer().getBoundingClientRect();
+
   if (width < 2 || height < 2) return false;
 
   map.fitBounds(bbox, {
@@ -1202,6 +1246,7 @@ function fitCoverageMap(
     essential: true,
     padding: coverageFitPadding(map, Boolean(options.tight)),
   });
+
   return true;
 }
 
@@ -1221,11 +1266,13 @@ function CoverageMap({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const hoveredTerritoryIdRef = useRef<string | null>(null);
+
   const pendingFitRef = useRef<{
     bbox: BBox;
     duration: number;
     tight: boolean;
   } | null>(null);
+
   const onTerritoryClickRef = useRef(onTerritoryClick);
   const onTerritoryHoverRef = useRef(onTerritoryHover);
   const [mapReadyTick, setMapReadyTick] = useState(0);
@@ -1241,6 +1288,7 @@ function CoverageMap({
 
   useEffect(() => {
     const container = mapContainerRef.current;
+
     if (!container) return;
 
     let cancelled = false;
@@ -1250,16 +1298,20 @@ function CoverageMap({
 
     const observer = new ResizeObserver((entries) => {
       const current = mapRef.current;
+
       if (!current) return;
       const size = entries[0]?.contentRect;
       const width = size?.width ?? 0;
       const height = size?.height ?? 0;
       const wasInvalid = lastWidth < 2 || lastHeight < 2;
+
       const sizeChanged =
         Math.abs(width - lastWidth) > 8 || Math.abs(height - lastHeight) > 8;
+
       lastWidth = width;
       lastHeight = height;
       current.resize();
+
       if (
         (wasInvalid || sizeChanged) &&
         width >= 2 &&
@@ -1273,6 +1325,7 @@ function CoverageMap({
         });
       }
     });
+
     observer.observe(container);
 
     const frame = window.requestAnimationFrame(() => {
@@ -1284,6 +1337,7 @@ function CoverageMap({
       try {
         if (!mapboxgl.supported()) {
           setMapUnavailable(true);
+
           return;
         }
 
@@ -1306,6 +1360,7 @@ function CoverageMap({
         });
       } catch {
         setMapUnavailable(true);
+
         return;
       }
 
@@ -1478,8 +1533,10 @@ function CoverageMap({
 
       created.on("mousemove", "territory-fill", (event) => {
         const territoryId = event.features?.[0]?.properties?.id;
+
         if (typeof territoryId === "string") {
           created.getCanvas().style.cursor = "pointer";
+
           if (hoveredTerritoryIdRef.current !== territoryId) {
             hoveredTerritoryIdRef.current = territoryId;
             onTerritoryHoverRef.current(territoryId);
@@ -1494,6 +1551,7 @@ function CoverageMap({
 
       created.on("click", "territory-fill", (event) => {
         const territoryId = event.features?.[0]?.properties?.id;
+
         if (typeof territoryId === "string") {
           onTerritoryClickRef.current(territoryId);
         }
@@ -1514,6 +1572,7 @@ function CoverageMap({
 
   useEffect(() => {
     const map = mapRef.current;
+
     if (!map) return;
 
     const activeTerritory = area.territories.find(
@@ -1524,6 +1583,7 @@ function CoverageMap({
       const pointSource = map.getSource("zip-centroids") as
         | mapboxgl.GeoJSONSource
         | undefined;
+
       const labelSource = map.getSource("territory-label-points") as
         | mapboxgl.GeoJSONSource
         | undefined;

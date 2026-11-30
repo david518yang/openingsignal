@@ -6,6 +6,7 @@ import {
 import { readContactRole, type ContactRole } from "@/lib/contact-roles";
 
 export type ContactSource = { label: string; url: string | null };
+
 export type AttributedContact = {
   kind: "phone" | "email";
   value: string;
@@ -20,19 +21,25 @@ export type AttributedContact = {
   /** Backend role class, confidence and provenance of the first labelled entry. */
   contactRole?: ContactRole;
 };
+
 /** Role marker for a channel stored with `is_outreach_contact: false`. */
 const HELD_ROLE = "Not an outreach contact";
+
 /** Held back from outreach upstream: shown in the detail panel, never counted as a way to reach the lead. */
 export function isHeldContact(contact: { roles: string[] }): boolean {
   return contact.roles.includes(HELD_ROLE);
 }
+
 const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : {};
+
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
 const array = (v: unknown): unknown[] => {
   if (Array.isArray(v)) return v;
+
   if (typeof v === "string") {
     try {
       return array(JSON.parse(v));
@@ -40,39 +47,50 @@ const array = (v: unknown): unknown[] => {
       return [];
     }
   }
+
   return [];
 };
+
 export function contactKey(kind: "phone" | "email", value: string): string {
   if (kind === "email") return value.trim().toLowerCase();
   const digits = value.replace(/\D/g, "");
+
   return digits.length === 11 && digits.startsWith("1")
     ? digits.slice(1)
     : digits;
 }
+
 export function contactSourceUrl(value: unknown): string | null {
   const candidate = text(value);
+
   if (!/^https?:\/\//i.test(candidate)) return null;
+
   try {
     const url = new URL(candidate);
+
     return url.username || url.password ? null : url.href;
   } catch {
     return null;
   }
 }
+
 function urlsInText(value: unknown): string[] {
   return (text(value).match(/https?:\/\/[^\s<>"']+/gi) ?? [])
     .map((v) => contactSourceUrl(v.replace(/[),.;]+$/, "")))
     .filter((v): v is string => !!v);
 }
+
 function namesOf(value: Record<string, unknown>, person = false): string[] {
   const name =
     text(value.person_name) ||
     text(value.person) ||
     (person ? text(value.name) || text(value.full_name) : "");
+
   return name && !/^(unknown( person)?|n\/?a|none|owner|contact)$/i.test(name)
     ? [name]
     : [];
 }
+
 function sourceOf(
   value: Record<string, unknown>,
   fallback = "",
@@ -86,10 +104,10 @@ function sourceOf(
     value.article_url,
     value.url,
     ...array(value.source_urls),
-  ]
-    .map(contactSourceUrl)
-    .filter((v): v is string => !!v);
+  ].flatMap((url) => contactSourceUrl(url) || []);
+
   urls.push(...urlsInText(value.notes), ...urlsInText(value.source));
+
   const label = formatPhoneProvenance({
     number: "",
     source: text(value.source) || fallback,
@@ -99,34 +117,42 @@ function sourceOf(
       (v): v is string => typeof v === "string",
     ),
   });
+
   const output: ContactSource[] = urls.map((url) => ({
     url,
     label:
       text(value.source_title) || new URL(url).hostname.replace(/^www\./, ""),
   }));
+
   if (!output.length) {
     if (label) output.push({ url: null, label });
+
     for (const source of array(value.sources)) {
       const sourceLabel = formatPhoneProvenance({
         number: "",
         source: text(source),
       });
+
       if (sourceLabel && !output.some((item) => item.label === sourceLabel)) {
         output.push({ url: null, label: sourceLabel });
       }
     }
   }
+
   for (const raw of array(value.attribution_sources)) {
     const r = record(raw),
       // Backend evidence rows retain source_url; older frontend rows use url.
       // Both are explicit provenance values, so never infer a URL from a slug.
       url = contactSourceUrl(r.url) ?? contactSourceUrl(r.source_url),
       label = text(r.label) || text(r.source_title);
+
     if (url || label)
       output.push({ url, label: label || new URL(url!).hostname });
   }
+
   return output;
 }
+
 function merge(
   target: AttributedContact,
   names: string[],
@@ -135,9 +161,11 @@ function merge(
 ) {
   for (const role of roles)
     if (role && !target.roles.includes(role)) target.roles.push(role);
+
   for (const name of names)
     if (!target.names.some((n) => n.toLowerCase() === name.toLowerCase()))
       target.names.push(name);
+
   for (const source of sources)
     if (
       !target.sources.some((s) =>
@@ -157,6 +185,7 @@ export function attributeContacts(input: {
   evidence?: unknown;
 }): AttributedContact[] {
   const found = new Map<string, AttributedContact>();
+
   function attached(
     kind: "phone" | "email",
     value: string,
@@ -164,22 +193,29 @@ export function attributeContacts(input: {
   ) {
     const key = `${kind}:${contactKey(kind, value)}`;
     let item = found.get(key);
+
     if (!item) {
       item = { kind, value, names: [], roles: [], sources: [], origins: [] };
       found.set(key, item);
     }
+
     for (const origin of [text(raw.source), text(raw.source_type), ...array(raw.sources).map(text)]) {
       if (origin && !item.origins?.includes(origin)) (item.origins ??= []).push(origin);
     }
+
     const role = readContactRole(raw);
+
     if (role && !item.contactRole) item.contactRole = role;
     const storedType = text(raw.contact_type);
+
     if (storedType && !item.contactTypes?.includes(storedType)) (item.contactTypes ??= []).push(storedType);
     // Company attribution is not a person identity or an owner assertion.
     const company = text(raw.company_name);
+
     if (company && !(item.companies ?? []).some(name => name.toLowerCase() === company.toLowerCase())) {
       (item.companies ??= []).push(company);
     }
+
     merge(
       item,
       namesOf(raw),
@@ -187,10 +223,12 @@ export function attributeContacts(input: {
       [text(raw.role), text(raw.contact_type), ...(raw.location_scope === "other_location" ? ["Other location"] : []), ...(raw.is_outreach_contact === false ? [HELD_ROLE] : []), ...(kind === "email" && text(raw.verification_status).toLowerCase() === "unverified" ? ["Unverified"] : []), ...array(raw.roles).map(text), ...(text(raw.notes).toLowerCase() === "property_owner" ? ["Property owner"] : [])].filter(Boolean),
     );
   }
+
   // Read each entry separately so deduplication cannot discard its second URL.
   for (const raw of array(input.phone_numbers))
     for (const phone of normalizePhoneNumbers([raw]))
       attached("phone", phone.number, { ...record(raw), ...phone });
+
   for (const email of normalizeOutreachEmails(input.emails))
     if (email.address)
       attached("email", email.address, email as Record<string, unknown>);
@@ -204,6 +242,7 @@ export function attributeContacts(input: {
     emails: "email",
     email_address: "email",
   };
+
   const containers = new Set([
     "record",
     "records",
@@ -216,6 +255,7 @@ export function attributeContacts(input: {
     "officers",
     "documents",
   ]);
+
   function walk(
     raw: unknown,
     source: string,
@@ -224,11 +264,15 @@ export function attributeContacts(input: {
     person = false,
   ) {
     if (depth > 6) return;
+
     if (Array.isArray(raw)) {
       for (const r of raw) walk(r, source, inherited, depth + 1, person);
+
       return;
     }
+
     const r = record(raw);
+
     if (
       text(r._method).startsWith("thin_web_enrich") ||
       ["kill", "keep"].includes(text(record(r.classification).decision)) ||
@@ -242,16 +286,20 @@ export function attributeContacts(input: {
       r.same_location === false
     )
       return;
+
     const own = sourceOf(r, source),
       sources = own.some((s) => s.url)
         ? own
         : inherited.length
           ? inherited
           : own;
+
     for (const [field, kind] of Object.entries(contactFields)) {
       const v = r[field];
+
       for (const entry of Array.isArray(v) ? v : [v]) {
         const e = record(entry);
+
         const value =
           typeof entry === "string"
             ? entry
@@ -260,9 +308,12 @@ export function attributeContacts(input: {
                   ? e.number || e.phone || e.phone_number
                   : e.address || e.email || e.email_address,
               );
+
         if (!value) continue;
         const target = found.get(`${kind}:${contactKey(kind, value)}`);
+
         if (!target) continue;
+
         if (
           e.revoked_at ||
           e.rejected_at ||
@@ -286,6 +337,7 @@ export function attributeContacts(input: {
         );
       }
     }
+
     for (const key of Array.from(containers))
       if (r[key])
         walk(
@@ -296,6 +348,7 @@ export function attributeContacts(input: {
           ["people", "owners", "officers", "contacts"].includes(key),
         );
   }
+
   for (const [source, payload] of Object.entries(
     Array.isArray(record(input).contact_attribution)
       ? {}
@@ -309,13 +362,16 @@ export function attributeContacts(input: {
       continue;
     walk(payload, source);
   }
+
   // The detail API recovers from the original accepted records, before evidence
   // envelopes are flattened for display. Merge only the matching attached value.
   for (const raw of array(record(input).contact_attribution)) {
     const r = record(raw),
       kind = r.kind;
+
     if (kind !== "phone" && kind !== "email") continue;
     const target = found.get(`${kind}:${contactKey(kind, text(r.value))}`);
+
     if (target)
       merge(
         target,
@@ -324,5 +380,6 @@ export function attributeContacts(input: {
         array(r.roles).map(text).filter(Boolean),
       );
   }
+
   return Array.from(found.values());
 }

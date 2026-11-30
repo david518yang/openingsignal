@@ -162,6 +162,7 @@ export default function ReferralsPreviewPage() {
               {mockReferrals.map((r) => {
                 const cfg = statusConfig[r.status];
                 const Icon = cfg.icon;
+
                 return (
                   <li
                     key={r.id}

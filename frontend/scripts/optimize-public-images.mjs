@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 const inputPath = fileURLToPath(
   new URL("../public/icons/Instagram_icon.png", import.meta.url),
 );
+
 const outputPath = fileURLToPath(
   new URL("../public/icons/Instagram_icon.webp", import.meta.url),
 );

@@ -8,6 +8,7 @@ export function isOfficialFilingSort(sortBy: unknown): boolean {
 export function officialFilingTimestamp(value: string | null | undefined): number | null {
   if (!value) return null;
   const timestamp = Date.parse(value);
+
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
@@ -22,8 +23,10 @@ export function isFiledWithinDays(
   now: number = Date.now()
 ): boolean {
   const filed = officialFilingTimestamp(value);
+
   if (filed === null) return false;
   const todayStart = Math.floor(now / DAY_MS) * DAY_MS;
+
   return filed >= todayStart - days * DAY_MS && filed <= now;
 }
 
@@ -31,17 +34,23 @@ export function isFiledWithinDays(
 export function compareOfficialFilings(a: DatedLead, b: DatedLead): number {
   const aDate = officialFilingTimestamp(a.latest_official_filing_date);
   const bDate = officialFilingTimestamp(b.latest_official_filing_date);
+
   if (aDate !== bDate) {
     if (aDate === null) return 1;
+
     if (bDate === null) return -1;
+
     return bDate - aDate;
   }
+
   return String(b.id).localeCompare(String(a.id));
 }
 
 export function officialFilingLabel(value: string | null | undefined): string {
   const timestamp = officialFilingTimestamp(value);
+
   if (timestamp === null) return "No dated official filing";
+
   return `Official filing · ${new Intl.DateTimeFormat("en-US", {
     month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
   }).format(timestamp)}`;

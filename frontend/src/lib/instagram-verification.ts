@@ -35,12 +35,14 @@ const VERIFIED_COLUMN_SOURCES: ReadonlySet<string> = new Set([
 ]);
 
 type RecordValue = Record<string, unknown>;
+
 const record = (value: unknown): RecordValue =>
   value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {};
 
 function profileUrlHandle(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const match = value.match(/instagram\.com\/([^/?#]+)/i);
+
   return match ? instagramHandle(match[1]) : null;
 }
 
@@ -48,6 +50,7 @@ function profileUrlHandle(value: unknown): string | null {
 export function instagramEvidenceHandle(raw: unknown): string | null {
   const r = record(raw);
   const account = record(r.account);
+
   return [r.instagram_handle, r.handle, r.source_handle, account.handle, account.username]
     .map(instagramHandle).find(Boolean)
     ?? profileUrlHandle(r.profile_url) ?? profileUrlHandle(account.profile_url) ?? null;
@@ -57,6 +60,7 @@ export function instagramEvidenceHandle(raw: unknown): string | null {
 export function instagramEvidenceStrength(raw: unknown): string | null {
   const r = record(raw);
   const strength = r.match_strength ?? record(r.profile_verification).match_strength;
+
   return typeof strength === "string" && strength.trim() ? strength.trim() : null;
 }
 
@@ -87,24 +91,31 @@ export function instagramVerification(lead: {
 }): InstagramVerification {
   const verified = new Set<string>();
   const column = instagramHandle(lead.instagram_handle);
+
   if (column && typeof lead.instagram_handle_source === "string" &&
       VERIFIED_COLUMN_SOURCES.has(lead.instagram_handle_source)) verified.add(column);
+
   if (!instagramHandleWasCleared(lead.instagram_handle_source)) {
     const evidence = record(lead.evidence);
+
     for (const lane of ACCOUNT_CLAIM_LANES) {
       for (const raw of savedEvidenceRecords(evidence[lane])) {
         const r = record(raw);
+
         if (r.resolver_verdict === false || r.found === false || r.revoked_at) continue;
         const strength = instagramEvidenceStrength(r);
         const handle = instagramEvidenceHandle(r);
+
         if (handle && strength && VERIFIED_ATTACH_STRENGTHS.has(strength)) verified.add(handle);
       }
     }
   }
+
   return {
     verified,
     isVerified: (handle: unknown) => {
       const normalized = instagramHandle(typeof handle === "string" ? handle.replace(/^@/, "") : handle);
+
       return Boolean(normalized && verified.has(normalized));
     },
   };

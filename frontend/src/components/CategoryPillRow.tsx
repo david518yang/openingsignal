@@ -12,6 +12,7 @@ function splitIntoRows(options: CategoryOption[]): [CategoryOption[], CategoryOp
   options.forEach((option, index) => {
     (index % 2 === 0 ? top : bottom).push(option);
   });
+
   return [top, bottom];
 }
 

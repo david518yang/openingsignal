@@ -10,6 +10,7 @@ export async function POST(req: NextRequest) {
     const stripe = getStripe();
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -27,10 +28,12 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
+
     const baseUrl =
       process.env.NEXT_PUBLIC_APP_URL?.trim() ||
       req.headers.get("origin") ||
       req.nextUrl.origin;
+
     const returnUrl =
       (body?.return_url as string | undefined) || `${baseUrl}/settings`;
 
@@ -69,6 +72,7 @@ export async function POST(req: NextRequest) {
     Sentry.captureException(error, {
       tags: { route: "stripe/create-portal-session" },
     });
+
     return NextResponse.json(
       { error: "Failed to create portal session" },
       { status: 500 }

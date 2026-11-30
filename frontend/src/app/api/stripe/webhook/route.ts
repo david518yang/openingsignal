@@ -22,13 +22,16 @@ export const runtime = "nodejs";
 
 const mixpanelServerToken =
   process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+
 const mixpanelServer = mixpanelServerToken
   ? Mixpanel.init(mixpanelServerToken)
   : null;
 
 function requireEnv(name: string): string {
   const v = process.env[name];
+
   if (!v) throw new Error(`${name} is not set`);
+
   return v;
 }
 
@@ -45,8 +48,11 @@ function profileTierForSubscription(
 
 function billingCycleFromSubscription(subscription: Stripe.Subscription | null) {
   const interval = subscription?.items.data[0]?.price?.recurring?.interval;
+
   if (interval === "year") return "annual";
+
   if (interval === "month") return "monthly";
+
   return null;
 }
 
@@ -64,12 +70,15 @@ async function isStaleSubscriptionEvent(
   subscriptionId: string
 ) {
   const live = await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 20 });
+
   return live.data.some((other) => other.id !== subscriptionId && hasActiveSubscriptionStatus(other.status));
 }
 
 function subscriptionIdFromInvoice(invoice: Stripe.Invoice) {
   const subscription = invoice.parent?.subscription_details?.subscription;
+
   if (typeof subscription === "string") return subscription;
+
   return subscription?.id ?? null;
 }
 
@@ -79,6 +88,7 @@ async function updateProfileByCustomerId(
 ) {
   // We store stripe_customer_id on profiles, so we can update profiles by customer.
   const supabaseServer = createServiceRoleClient();
+
   const { error } = await supabaseServer
     .from("profiles")
     .update(updates)
@@ -86,8 +96,10 @@ async function updateProfileByCustomerId(
 
   if (isMigratedBillingError(error)) {
     console.warn(`Webhook: skipped billing for migrated customer ${customerId}`);
+
     return;
   }
+
   if (error) {
     console.error("Webhook: Error updating profile by customer:", error);
     throw error;
@@ -101,6 +113,7 @@ async function linkOwnerProfileToTeam(
   subscriptionId: string
 ) {
   const supabaseServer = createServiceRoleClient();
+
   const { error } = await supabaseServer
     .from("profiles")
     .update({
@@ -111,10 +124,13 @@ async function linkOwnerProfileToTeam(
       subscription_cancel_at: null,
     })
     .eq("user_id", ownerId);
+
   if (isMigratedBillingError(error)) {
     console.warn(`Webhook: skipped team billing for migrated account ${ownerId}`);
+
     return;
   }
+
   if (error) throw error;
 }
 
@@ -125,6 +141,7 @@ async function upsertTeamForOwner(
   seatCount: number
 ) {
   const supabaseServer = createServiceRoleClient();
+
   const { data: existingTeam, error: existingError } = await supabaseServer
     .from("teams")
     .select("id, owner_id, seat_count")
@@ -133,6 +150,7 @@ async function upsertTeamForOwner(
 
   if (existingError) {
     console.error("Error checking for existing team:", existingError);
+
     return null;
   }
 
@@ -151,6 +169,7 @@ async function upsertTeamForOwner(
 
     if (updateError) {
       console.error("Error updating team:", updateError);
+
       return null;
     }
 
@@ -158,6 +177,7 @@ async function upsertTeamForOwner(
     console.log(
       `Updated team ${team.id} for owner ${ownerId} with ${seatCount} seats`
     );
+
     return team;
   }
 
@@ -182,6 +202,7 @@ async function upsertTeamForOwner(
 
       if (conflictError) {
         console.error("Error resolving conflicting team:", conflictError);
+
         return null;
       }
 
@@ -201,6 +222,7 @@ async function upsertTeamForOwner(
 
         if (conflictUpdateError) {
           console.error("Error updating conflicted team:", conflictUpdateError);
+
           return null;
         }
 
@@ -213,17 +235,20 @@ async function upsertTeamForOwner(
         console.log(
           `Resolved duplicate team ${teamFromConflict.id} for owner ${ownerId}`
         );
+
         return teamFromConflict;
       }
     }
 
     console.error("Error creating team:", error);
+
     return null;
   }
 
   await linkOwnerProfileToTeam(ownerId, team.id, customerId, subscriptionId);
 
   console.log(`Created team ${team.id} for owner ${ownerId} with ${seatCount} seats`);
+
   return team;
 }
 
@@ -231,6 +256,7 @@ export async function POST(req: NextRequest) {
   try {
     const stripe = getStripe();
     const sig = req.headers.get("stripe-signature");
+
     if (!sig) {
       return NextResponse.json(
         { error: "Missing stripe-signature header" },
@@ -242,10 +268,12 @@ export async function POST(req: NextRequest) {
     const payload = await req.text();
 
     let event: Stripe.Event;
+
     try {
       event = stripe.webhooks.constructEvent(payload, sig, webhookSecret);
     } catch (err) {
       console.error("Stripe webhook signature verification failed:", err);
+
       return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
     }
 
@@ -255,28 +283,36 @@ export async function POST(req: NextRequest) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         let tier = tierFromMetadata(session.metadata) || "pro";
+
         const metadataBilling =
           session.metadata?.billing_cycle === "annual"
             ? "annual"
             : session.metadata?.billing_cycle === "monthly"
               ? "monthly"
               : null;
+
         const customerId =
           typeof session.customer === "string" ? session.customer : null;
+
         const subscriptionId =
           typeof session.subscription === "string" ? session.subscription : null;
+
         let userId = session.metadata?.supabase_user_id || session.client_reference_id;
+
         // Checkout metadata predates an account transfer. Follow current billing ownership.
         if (customerId) {
           const owner = await supabaseServer.from("profiles").select("user_id")
             .eq("stripe_customer_id", customerId).limit(2);
+
           if (owner.error) throw owner.error;
+
           if (owner.data?.length === 1) userId = owner.data[0].user_id;
         }
 
         console.log(`Webhook: checkout.session.completed - userId=${userId}, customerId=${customerId}, tier=${tier}`);
 
         let subscription: Stripe.Subscription | null = null;
+
         if (subscriptionId) {
           subscription = await stripe.subscriptions.retrieve(subscriptionId);
           tier = tierFromSubscription(subscription) ?? tier;
@@ -286,9 +322,11 @@ export async function POST(req: NextRequest) {
         const subscriptionStatus = subscription?.status ?? null;
         const profileTier = profileTierForSubscription(tier, subscriptionStatus);
         const isActiveSubscription = hasActiveSubscriptionStatus(subscriptionStatus);
+
         const trialEndAt = subscription?.trial_end
           ? new Date(subscription.trial_end * 1000).toISOString()
           : null;
+
         const seatCount =
           tier === "team" ? subscription?.items.data[0]?.quantity || 5 : null;
 
@@ -313,6 +351,7 @@ export async function POST(req: NextRequest) {
             trial_end_at: trialEndAt,
             ...(isActiveSubscription ? { subscription_cancel_at: null } : {}),
           };
+
           const { data: updateData, error: updateError } = await supabaseServer
             .from("profiles")
             .update(profileUpdates)
@@ -323,6 +362,7 @@ export async function POST(req: NextRequest) {
             console.warn(`Webhook: skipped checkout for migrated account ${userId}`);
             break;
           }
+
           if (updateError) {
             console.error("Webhook: Error updating profile:", updateError);
             throw updateError;
@@ -338,10 +378,12 @@ export async function POST(req: NextRequest) {
               console.warn(`Webhook: skipped checkout for migrated account ${userId}`);
               break;
             }
+
             if (insertError) {
               console.error("Webhook: Error inserting profile:", insertError);
               throw insertError;
             }
+
             console.log(`Webhook: Inserted new profile with tier=${tier} for ${userId}`);
           } else {
             console.log(`Webhook: Updated existing profile to tier=${tier} for ${userId}`);
@@ -366,6 +408,7 @@ export async function POST(req: NextRequest) {
 
           // Referral: trial started for attributed user (benefit remains referrer-only).
           const referralToken = session.metadata?.referral_token;
+
           if (customerId) {
             try {
               const referral = await markReferralFreeTrial(supabaseServer, {
@@ -379,6 +422,7 @@ export async function POST(req: NextRequest) {
                 console.log(
                   `Webhook: Referral ${referral.referral_token} marked free_trial`
                 );
+
                 if (mixpanelServer && userId) {
                   await trackServerEvent(mixpanelServer, "Referral Free Trial Started", {
                     distinct_id: userId,
@@ -399,6 +443,7 @@ export async function POST(req: NextRequest) {
               customerId,
               seatCount ?? 5
             );
+
             if (!team) throw new Error(`Team activation failed for ${subscriptionId}`);
           }
         } else if (customerId) {
@@ -423,6 +468,7 @@ export async function POST(req: NextRequest) {
               .select("user_id")
               .eq("stripe_customer_id", customerId)
               .maybeSingle();
+
             if (profile?.user_id) {
               await trackServerEvent(mixpanelServer, "Subscription Created", {
               $insert_id: `stripe:${event.id}:subscription_created`,
@@ -476,21 +522,28 @@ export async function POST(req: NextRequest) {
             );
           }
         }
+
         break;
       }
+
       case "customer.subscription.created":
       case "customer.subscription.updated": {
         // Read current state so a delayed event cannot replay an earlier plan.
         const sub = await stripe.subscriptions.retrieve(
           (event.data.object as Stripe.Subscription).id
         );
+
         const tier = tierFromSubscription(sub);
+
         if (!tier) throw new Error(`Cannot resolve plan for subscription ${sub.id}`);
+
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
+
         const seatCount = sub.items.data[0]?.quantity || 1;
         const billingCycle = billingCycleFromSubscription(sub);
         const isActiveSubscription = hasActiveSubscriptionStatus(sub.status);
+
         const trialEndAt = sub.trial_end
           ? new Date(sub.trial_end * 1000).toISOString()
           : null;
@@ -525,6 +578,7 @@ export async function POST(req: NextRequest) {
               .select("user_id")
               .eq("stripe_customer_id", customerId)
               .maybeSingle();
+
             if (profile?.user_id) {
               await trackServerEvent(mixpanelServer, "Subscription Updated", {
                 distinct_id: profile.user_id,
@@ -536,11 +590,14 @@ export async function POST(req: NextRequest) {
             }
           }
         }
+
         break;
       }
+
       case "customer.subscription.deleted": {
         const sub = event.data.object as Stripe.Subscription;
         const tier = tierFromSubscription(sub);
+
         const customerId =
           typeof sub.customer === "string" ? sub.customer : null;
 
@@ -558,6 +615,7 @@ export async function POST(req: NextRequest) {
               .from("profiles")
               .update({ team_id: null })
               .eq("team_id", team.id);
+
             if (error) throw error;
 
             console.log(`Webhook: Cleared team_id for all members of team ${team.id}`);
@@ -572,6 +630,7 @@ export async function POST(req: NextRequest) {
               .select("user_id")
               .eq("stripe_customer_id", customerId)
               .maybeSingle();
+
             if (profile?.user_id) {
               const interval = sub.items.data[0]?.price?.recurring?.interval;
               const billingCycle = interval === "year" ? "annual" : interval === "month" ? "monthly" : null;
@@ -595,29 +654,37 @@ export async function POST(req: NextRequest) {
             stripe_subscription_id: null,
           });
         }
+
         break;
       }
+
       case "invoice.paid": {
         const invoice = event.data.object as Stripe.Invoice;
         const amountPaid = invoice.amount_paid ?? 0;
+
         const invoiceCustomerId =
           typeof invoice.customer === "string" ? invoice.customer : null;
+
         const invoiceSubscriptionId = subscriptionIdFromInvoice(invoice);
 
         // Skip $0 invoices (e.g. trial starts)
         if (amountPaid <= 0 || !invoiceCustomerId) break;
 
         let subscription: Stripe.Subscription | null = null;
+
         if (invoiceSubscriptionId) {
           subscription = await stripe.subscriptions.retrieve(invoiceSubscriptionId);
         }
 
         const invoiceTier = subscription ? tierFromSubscription(subscription) : null;
+
         if (subscription && !invoiceTier) {
           throw new Error(`Cannot resolve plan for subscription ${subscription.id}`);
         }
+
         const invoiceStatus = subscription?.status ?? "active";
         const invoiceBillingCycle = billingCycleFromSubscription(subscription);
+
         const paidInvoiceProfileUpdates: Record<string, unknown> = {
           subscription_status: invoiceStatus,
           monthly_enrichment_count: 0,
@@ -676,6 +743,7 @@ export async function POST(req: NextRequest) {
           }
 
           const couponId = process.env.STRIPE_REFERRAL_REFERRER_COUPON_ID;
+
           if (!couponId) {
             throw new Error("STRIPE_REFERRAL_REFERRER_COUPON_ID not set");
           }
@@ -686,6 +754,7 @@ export async function POST(req: NextRequest) {
             referral.id,
             referrerProfile.stripe_subscription_id
           );
+
           if (!claimed) break;
 
           try {
@@ -712,8 +781,10 @@ export async function POST(req: NextRequest) {
         } catch (rewardErr) {
           console.error("Webhook: Referral reward error:", rewardErr);
         }
+
         break;
       }
+
       default:
         // Ignore other events
         break;
@@ -731,6 +802,7 @@ export async function POST(req: NextRequest) {
     Sentry.captureException(e, {
       tags: { route: "stripe/webhook" },
     });
+
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }

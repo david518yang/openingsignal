@@ -8,6 +8,7 @@ import {DetailPanelContacts} from "../src/components/detail-panel/DetailPanelCon
 import {contactQuality, leadContactStatus} from "../src/lib/contact-quality";
 import {collectNormalizedPersonContacts} from "../src/lib/person-contacts";
 import type {Restaurant} from "../src/lib/api";
+
 const actual = JSON.parse(readFileSync(new URL("./fixtures/chista-owner-source.json",import.meta.url),"utf8"));
 
 test("actual Chistā owner summary names the saved article host", () => {
@@ -18,12 +19,16 @@ test("actual Chistā owner summary names the saved article host", () => {
 
 test("actual Chistā rendered panel names the article host and keeps all six roles", () => {
   const original = JSON.stringify(actual);
+
   const html = renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
     <DetailPanelContacts restaurant={actual as Restaurant} allPeople={collectNormalizedPersonContacts(actual)} userContactEnrichments={new Map()} contactEnrichmentTier="pro"/>
   </AppRouterContext.Provider>);
+
   assert.ok(html.includes("Source: austinfoodmagazine.com"));
   assert.ok(!html.includes("Source: Web search"));
+
   for (const person of actual.people) assert.ok(html.includes(person.name), person.name);
+
   for (const role of ["Co-owner", "consulting chef", "Executive chef", "Partner", "Beverage director"]) assert.ok(html.toLowerCase().includes(role.toLowerCase()),role);
   assert.ok(html.includes("https://austinfoodmagazine.com/chista-persian-restaurant-austin/"));
   assert.equal(JSON.stringify(actual),original);
@@ -47,6 +52,7 @@ test("unsupported and unsafe role URLs do not create an owner or an official sit
   for (const source_url of [undefined,"javascript:alert(1)","https://user:secret@news.example/story/","https://news.example/"]) {
     assert.equal(contactQuality({people:[{name:"Maya Chen",role:"Owner",source:"web_research",source_url}]}).owner,null);
   }
+
   const quality=contactQuality({people:[{name:"Maya Chen",role:"Owner",source:"web_research",source_url:"https://unrecognized.example/story/"}]});
   assert.equal(quality.owner?.source,"unrecognized.example");
   assert.equal(quality.ownerFromFiling,false);
@@ -66,5 +72,6 @@ test("summary host comes from a supported role citation instead of an earlier ge
       {label:"Role interview",url:"https://publisher.example/owner-interview/"},
     ],
   }]}]});
+
   assert.equal(quality.owner?.source,"publisher.example");
 });

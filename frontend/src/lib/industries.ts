@@ -537,7 +537,9 @@ const ORDER = [
 
 export const INDUSTRIES: Industry[] = ORDER.map((slug) => {
   const industry = INDUSTRY_RECORDS.find((record) => record.slug === slug);
+
   if (!industry) throw new Error(`industries.ts: no record for ${slug}`);
+
   return industry;
 });
 

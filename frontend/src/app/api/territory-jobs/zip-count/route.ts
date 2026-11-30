@@ -6,15 +6,18 @@ import { authenticateTerritoryRequest } from "../_lib";
 export async function GET(request: NextRequest) {
   try {
     const auth = await authenticateTerritoryRequest(request);
+
     if (!auth.ok) return auth.response;
 
     const zip = request.nextUrl.searchParams.get("zip")?.trim() || "";
+
     if (!/^\d{5}$/.test(zip)) {
       return NextResponse.json({ error: "zip must be a 5-digit ZIP code" }, { status: 400 });
     }
 
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     const supabase = createServerClient(token);
+
     // The food map hides store-format rows (isRetailFormatRow), so the count
     // does too. Only restaurant_type is checked here; tag-only rows are rare.
     // A plain neq would also drop NULL types, so keep them explicitly. The

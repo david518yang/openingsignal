@@ -28,7 +28,9 @@ import {
 } from "@/components/detail-panel/evidenceSourceBuckets";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
 type Fixture = { source: string; envelopes: string[]; payload: Record<string, unknown> };
+
 const FIXTURES: Fixture[] = JSON.parse(
   readFileSync(join(here, "prodEvidenceShapes.fixture.json"), "utf8")
 );
@@ -36,10 +38,12 @@ const FIXTURES: Fixture[] = JSON.parse(
 /** Every alias group a bucketed card reads. */
 function resolvedFields(source: string, payload: Record<string, unknown>): string[] {
   const found: string[] = [];
+
   for (const record of collectBucketRecords(payload)) {
     const bucket = bucketForRecord(source, null);
     const aliases = aliasesForBucket(bucket);
     const index = lowercaseFieldIndex(record);
+
     for (const [name, keys] of Object.entries({
       headline: aliases.headline,
       identifier: aliases.identifier,
@@ -52,10 +56,12 @@ function resolvedFields(source: string, payload: Record<string, unknown>): strin
       valuation: aliases.valuation,
     })) {
       const value = lookupAliasRaw(index, keys as string[]);
+
       if (value !== undefined && value !== null && String(value).trim() !== "") {
         if (!found.includes(name)) found.push(name);
       }
     }
+
     // `normalizeBucketedRecord` also keeps a record on a chip, an address or a
     // link alone — a status IS a fact even with no headline. Mirror that here,
     // or the check reports gaps the renderer does not have. `delivery_menu`
@@ -63,16 +69,20 @@ function resolvedFields(source: string, payload: Record<string, unknown>): strin
     for (const chip of ["permit_type", "license_type", "business_type", "record_type"]) {
       if (record[chip] && !found.includes("chip")) found.push("chip");
     }
+
     if ((record.menu_live === true || record.has_alcohol === true) && !found.includes("chip")) {
       found.push("chip");
     }
+
     for (const addr of ["address", "facility_address", "street_address", "site_location", "formatted_address"]) {
       if (record[addr] && !found.includes("address")) found.push("address");
     }
+
     for (const link of ["url", "source_url", "detail_url", "permit_url", "profile_url", "link"]) {
       if (record[link] && !found.includes("link")) found.push("link");
     }
   }
+
   return found;
 }
 
@@ -92,14 +102,19 @@ describe("production evidence shapes render", () => {
     // This is what the envelope change is responsible for. A payload that
     // hides its content in an envelope must still reach the card.
     const blank: string[] = [];
+
     for (const fixture of FIXTURES) {
       if (!fixture.envelopes.length) continue;
+
       if (EDITORIAL.has(fixture.source) || isNonDisplaySource(fixture.source)) continue;
+
       if (fixture.payload.found === false) continue;
+
       if (resolvedFields(fixture.source, fixture.payload).length === 0) {
         blank.push(`${fixture.source} [${fixture.envelopes.join("+")}]`);
       }
     }
+
     assert.deepEqual(blank, [], `nested shapes rendering empty:\n  ${blank.join("\n  ")}`);
   });
 
@@ -107,14 +122,16 @@ describe("production evidence shapes render", () => {
     // Not an assertion of zero. Some are negative probes or pipeline telemetry
     // that SHOULD draw no card, and some are owned by a hand-written branch
     // that already drew. Recorded so the number cannot drift up unnoticed.
-    const blank = FIXTURES.filter(
-      (f) =>
-        !f.envelopes.length &&
-        !EDITORIAL.has(f.source) &&
-        !isNonDisplaySource(f.source) &&
-        f.payload.found !== false &&
-        resolvedFields(f.source, f.payload).length === 0
-    ).map((f) => f.source);
+    const blank = FIXTURES.flatMap((f) =>
+      !f.envelopes.length &&
+      !EDITORIAL.has(f.source) &&
+      !isNonDisplaySource(f.source) &&
+      f.payload.found !== false &&
+      resolvedFields(f.source, f.payload).length === 0
+        ? [f.source]
+        : [],
+    );
+
     assert.ok(
       blank.length <= 9,
       `flat shapes resolving nothing rose to ${blank.length}:\n  ${blank.join("\n  ")}`
@@ -143,6 +160,7 @@ describe("production evidence shapes render", () => {
         source_event_date: "2026-08-14",
       },
     };
+
     const [record] = collectBucketRecords(scc);
     assert.equal(record.name, "HACIENDA PARRILLA BAR");
     assert.equal(record.phone_number, "+14089371196");
@@ -153,6 +171,7 @@ describe("production evidence shapes render", () => {
     assert.equal(record.latest_inspection, undefined);
 
     const fields = resolvedFields("health_inspection", scc);
+
     for (const expected of ["headline", "status", "date", "description", "phone"]) {
       assert.ok(fields.includes(expected), `expected ${expected}, got ${fields.join(",")}`);
     }
@@ -171,6 +190,7 @@ describe("production evidence shapes render", () => {
         },
       ],
     };
+
     const [record] = collectBucketRecords(abc);
     assert.equal(record.license_number, "667910");
     assert.equal(record.business_name, "SOCIAL THYME");
@@ -184,6 +204,7 @@ describe("production evidence shapes render", () => {
       status: "envelope-parent",
       record: { status: "envelope-child" },
     });
+
     assert.equal(record.status, "envelope-child");
   });
 });

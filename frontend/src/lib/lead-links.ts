@@ -53,10 +53,14 @@ const HANDLED_ELSEWHERE = [
 
 function normalizeUrl(value: unknown): string | null {
   const text = toCleanString(value);
+
   if (!text) return null;
+
   try {
     const parsed = new URL(text);
+
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+
     return parsed.toString();
   } catch {
     return null;
@@ -78,16 +82,21 @@ export function iconForDomain(domain: string): string | null {
 
 function labelFor(url: string, title: string | null): string {
   const domain = domainOf(url);
+
   if (!title) return domain;
   const normalized = title.trim().toLowerCase();
+
   if (GENERIC_TITLES.has(normalized)) return domain;
+
   // A title that is just the domain adds nothing over showing the domain.
   if (normalized.replace(/\s+/g, "") === domain.replace(/\./g, "")) return domain;
+
   return title.trim();
 }
 
 function isHandledElsewhere(url: string): boolean {
   const lower = url.toLowerCase();
+
   return HANDLED_ELSEWHERE.some((fragment) => lower.includes(fragment));
 }
 
@@ -109,6 +118,7 @@ export function getLeadTopLinks(
       for (const entry of asArray(record.results)) {
         const item = asRecord(entry);
         const url = normalizeUrl(item.url);
+
         if (!url) continue;
         const relevance = Number(item.relevance_score);
         candidates.push({
@@ -126,6 +136,7 @@ export function getLeadTopLinks(
       // row calls it official; a same-domain article or another branch cannot
       // supply that authority.
       const presentation = resolveWebsitePresentation(record);
+
       if (presentation) {
         candidates.push({
           url: presentation.url,
@@ -138,6 +149,7 @@ export function getLeadTopLinks(
 
     if (base === "google_maps") {
       const mapsWebsite = firstPartyWebsiteFromMapsRecord(record);
+
       if (mapsWebsite) {
         candidates.push({ url: mapsWebsite, title: null, score: 0.95 });
       }
@@ -146,12 +158,17 @@ export function getLeadTopLinks(
 
   const seen = new Set<string>();
   const links: LeadLink[] = [];
+
   for (const candidate of candidates.sort((a, b) => b.score - a.score)) {
     if (isHandledElsewhere(candidate.url)) continue;
+
     if (isPrivatePressUrl(candidate.url)) continue;
+
     if (isWhatsOpeningUrl(candidate.url)) continue;
+
     if (isNoLinkUrl(candidate.url)) continue;
     const domain = domainOf(candidate.url);
+
     if (seen.has(domain)) continue;
     seen.add(domain);
     links.push({
@@ -161,6 +178,7 @@ export function getLeadTopLinks(
       icon: iconForDomain(domain),
       detail: candidate.detail,
     });
+
     if (links.length >= limit) break;
   }
 
@@ -177,9 +195,11 @@ export function applyMapsWebsiteToWebPresence(
 ): Record<string, unknown> | null {
   if (!evidence) return evidence ?? null;
   const mapsWebsite = firstPartyWebsiteFromMapsRecord(asRecord(evidence.google_maps));
+
   if (!mapsWebsite) return evidence;
 
   const existing = asRecord(evidence.web_presence);
+
   const already =
     websiteUrlFromValue(existing.best_website_url) ??
     websiteUrlFromValue(existing.official_website) ??
@@ -188,6 +208,7 @@ export function applyMapsWebsiteToWebPresence(
     (typeof existing.has_website === "string"
       ? normalizeUrl(existing.has_website)
       : null);
+
   if (already) return evidence;
 
   return {

@@ -5,13 +5,17 @@ export function evidenceState(record: Record<string, unknown>): string | null {
   for (const key of ['state', 'state_code', 'state_name']) {
     const value = String(record[key] ?? '').trim().toLowerCase();
     const state = STATES.find(([code, name]) => value === code.toLowerCase() || value === name.toLowerCase());
+
     if (state) return state[0];
   }
+
   const portal = String(record.source_portal ?? record.catalog_key ?? record.source ?? '').toLowerCase();
   // LA and SD are also common California city/county abbreviations.
   const prefix = STATES.find(([code]) => !['LA', 'SD'].includes(code) && portal.startsWith(code.toLowerCase() + '_'));
+
   if (prefix) return prefix[0];
   const context = [portal, record.jurisdiction, record.agency].filter(Boolean).join(' ').toLowerCase().replace(/[_-]/g, ' ');
+
   return STATES.find(([,name]) => new RegExp(`\\b${name.toLowerCase()}\\b`).test(context))?.[0] ?? null;
 }
 
@@ -25,14 +29,19 @@ export function evidenceStateName(record: Record<string, unknown>): string | nul
 export function jurisdictionAllowsUrl(record: Record<string, unknown>, value: string): boolean {
   try {
     const url = new URL(value);
+
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false;
     const state = evidenceState(record);
+
     if (!state) return true;
     const host = url.hostname.toLowerCase();
+
     const linkedState = STATES.find(([code, name]) => {
       const domains = [`${code.toLowerCase()}.gov`, `${code.toLowerCase()}.us`, `${name.toLowerCase().replace(/ /g, '')}.gov`];
+
       return domains.some(domain => host === domain || host.endsWith('.' + domain));
     });
+
     return !linkedState || linkedState[0] === state;
   } catch { return false; }
 }

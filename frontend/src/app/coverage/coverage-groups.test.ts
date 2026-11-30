@@ -53,6 +53,7 @@ function countsRows() {
 function area(name: string): CoverageArea {
   const found = areaForName(name);
   assert.ok(found, `missing coverage area ${name}`);
+
   return found;
 }
 
@@ -67,6 +68,7 @@ describe("coverage page state groups", () => {
         const matches = coverageAreas.filter((candidate) => candidate.name === name);
         assert.equal(matches.length, 1, `${group.id}: ${name} matched ${matches.length} areas`);
       }
+
       assert.equal(areasForState(group).length, group.areaNames.length);
     }
   });
@@ -93,15 +95,18 @@ describe("coverage page state groups", () => {
     for (const group of stateGroups) {
       assert.ok(stateMetroLines[group.id], `${group.id} metro line`);
     }
+
     // Expansion states get a tab as soon as a metro is promoted.
     const states = new Set([
       ...stateGroups.map((group) => group.id),
       ...expansionAreas.map((metro: { state: string }) => metro.state),
     ]);
+
     for (const state of Array.from(states)) {
       const icon = path.join(process.cwd(), "public/icons/states", `outline-${state.toLowerCase()}.svg`);
       assert.ok(fs.existsSync(icon), `${state} icon at ${icon}`);
     }
+
     assert.match(stateMetroLines.TX, /Fort Worth/);
     assert.match(stateMetroLines.CO, /Colorado Springs/);
     assert.doesNotMatch(stateMetroLines.FL, /and more/);
@@ -113,6 +118,7 @@ describe("coverage page state groups", () => {
         const foreign = candidate.zipPoints
           .map((point) => point.zip)
           .filter((zip) => !zipBelongsToState(zip, stateFipsByGroupId[group.id]));
+
         assert.deepEqual(foreign, [], `${candidate.name} has out-of-state ZIPs`);
       }
     }
@@ -129,6 +135,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
   it("names Fort Worth and the north DFW suburbs", () => {
     assert.ok(areaForName("Dallas-Fort Worth"));
     assert.equal(areaForName("Dallas-Ft Worth"), undefined);
+
     for (const city of ["Fort Worth", "Frisco", "McKinney", "Denton", "Celina"])
       assert.ok(territoryNames("Dallas-Fort Worth").includes(city), city);
   });
@@ -136,15 +143,19 @@ describe("coverage areas from the 2026-10-06 review", () => {
   it("adds the LA, OC, San Diego and Inland Empire territories paying users hold", () => {
     for (const city of ["Torrance", "Gardena", "Alhambra", "West Covina", "Santa Clarita", "Downey", "Compton"])
       assert.ok(territoryNames("Los Angeles County").includes(city), city);
+
     for (const city of ["Mission Viejo", "Laguna Niguel", "Dana Point"])
       assert.ok(territoryNames("Orange County").includes(city), city);
+
     for (const city of ["El Cajon", "Santee", "Spring Valley", "Escondido", "San Marcos", "Vista"])
       assert.ok(territoryNames("San Diego County").includes(city), city);
+
     for (const city of ["Temecula", "Murrieta", "Menifee"])
       assert.ok(territoryNames("Inland Empire").includes(city), city);
     assert.deepEqual(territoryNames("Antelope Valley").sort(), ["Lancaster", "Palmdale"]);
     // Uber Eats South Bay and Global Payments Santa Clarita ZIPs are now on the page.
     const la = new Set(area("Los Angeles County").zipPoints.map((point) => point.zip));
+
     for (const zip of ["90501", "90247", "91355", "91801"]) assert.ok(la.has(zip), zip);
     assert.ok(area("Antelope Valley").zipPoints.some((point) => point.zip === "93534"));
   });
@@ -173,6 +184,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
     assert.equal(area("North Bay").status, "Expanding"); // 16 new in 30 days by 2026-11-09
     assert.equal(area("Kern & South Valley").status, "Expanding"); // 28 added in 30 days by 2026-11-11
     assert.equal(area("Sacramento Valley").status, "Early");
+
     // Earned by 2026-10-23.
     for (const name of ["Central Coast", "Louisville", "Cincinnati"])
       assert.equal(area(name).status, "Expanding", name);
@@ -182,16 +194,22 @@ describe("coverage areas from the 2026-10-06 review", () => {
     // The committed labels are exactly what a counted run produces.
     const plan = planCoverageAreas({ committedAreas: coverageAreas, rows: countsRows() });
     assert.deepEqual(plan.thinCore, []);
+
     const planned = Object.fromEntries(
       plan.listed.map((config: { name: string; status: string }) => [config.name, config.status]),
     );
+
     for (const listed of coverageAreas) assert.equal(listed.status, planned[listed.name], listed.name);
+
     // Earned upgrades since the 2026-10-12 review; Boston crossed 100 visible on 2026-10-27.
     for (const name of ["King County", "Denver Metro", "Nashville", "Indianapolis Metro", "Phoenix", "Las Vegas", "Boston"])
       assert.equal(area(name).status, "Live", name);
+
     for (const name of ["New Orleans"])
       assert.equal(area(name).status, "Expanding", name);
+
     for (const name of ["Fort Wayne"]) assert.equal(area(name).status, "Early", name);
+
     // Held back on purpose despite their counts.
     for (const name of ["North Dakota", "South Dakota", "Sacramento Valley"])
       assert.equal(area(name).status, "Early", name);
@@ -199,10 +217,12 @@ describe("coverage areas from the 2026-10-06 review", () => {
 
   it("shows each area's visible-lead count from the counted run, nothing internal", () => {
     const rows = new Map(countsRows().map((row: { area_id: string }) => [row.area_id, row]));
+
     for (const listed of coverageAreas) {
       const row = rows.get(listed.id) as { vis: number; new30: number };
       assert.deepEqual(listed.leads, { visible: row.vis, new30: row.new30, asOf: "2026-11-11" }, listed.name);
     }
+
     assert.equal(leadCountLine(area("Los Angeles County")), "1,654 leads · 319 added in 30 days");
     assert.equal(leadCountLine({ ...area("Chicago"), leads: undefined }), null);
   });
@@ -212,6 +232,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
     assert.equal(area("Chicago").id, "il-cook-county");
     assert.equal(area("Chicago").status, "Live");
     assert.equal(area("Chicago Suburbs").status, "Expanding");
+
     for (const city of ["Evanston", "Oak Park", "Naperville"])
       assert.ok(territoryNames("Chicago Suburbs").includes(city), city);
     const city = new Set(area("Chicago").zipPoints.map((point) => point.zip));
@@ -228,10 +249,12 @@ describe("coverage areas from the 2026-10-06 review", () => {
     assert.equal(earnedStatus({ vis: 123, new30: 7, created30: 3 }), "Early"); // Nashville
     assert.equal(earnedStatus({ vis: 9, new30: 9, created30: 9 }), null); // fold
     assert.equal(earnedStatus({ vis: 500, new30: 90, created30: 0 }), "Expanding");
+
     const [overclaim] = checkAreaStatuses(
       [{ id: "x", name: "X", status: "Live" }],
       [{ area_id: "x", vis: 23, new30: 2, created30: 0 }],
     );
+
     assert.equal(overclaim.ok, false);
   });
 });
@@ -259,9 +282,12 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
         .filter((listed) => !expansionAreaStates[listed.name])
         .flatMap((listed) => listed.zipPoints.map((point) => point.zip)),
     );
+
     const seen = new Set<string>();
+
     for (const metro of expansionAreas) {
       assert.ok(metro.zipAllowlist.length >= 10, `${metro.name} ZIPs`);
+
       for (const zip of metro.zipAllowlist) {
         assert.ok(zipBelongsToState(zip, metro.countyFips[0].slice(0, 2)), `${metro.name} ${zip}`);
         assert.ok(!seen.has(zip), `${zip} in two metros`);
@@ -274,6 +300,7 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
   it("derives every allowlist from the metro's backend zone (config/zones.yaml)", () => {
     const zones = zonesSnapshot.zones as Record<string, string[]>;
     const entries = expansionZips as unknown as Record<string, { zone: string; zips: string[] }>;
+
     for (const metro of expansionAreas) {
       const entry = entries[metro.key];
       assert.equal(entry?.zone, metro.zone, `${metro.name} allowlist written for its zone`);
@@ -287,6 +314,7 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
   it("shows metros under the threshold only in New coverage zones, never on the map", () => {
     const listedIds = new Set(coverageAreas.map((listed) => listed.id));
     assert.equal(comingSoonMetros.length, expansionAreas.length - promoted.length);
+
     for (const metro of comingSoonMetros) assert.ok(!listedIds.has(metro.id), metro.name);
     const groups = comingSoonByState();
     // 2026-11-11: the new statewide zones under 10 visible leads wait here.
@@ -294,6 +322,7 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
       groups.map((group) => group.state),
       ["AL", "CT", "IA", "ID", "WV", "NH", "ME", "MT", "RI", "VT", "WY"],
     );
+
     for (const group of resolvedStateGroups())
       for (const name of group.areaNames) assert.ok(
         !names.includes(name) || promoted.some((metro: { name: string }) => metro.name === name),
@@ -307,14 +336,16 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
     assert.equal(boston.zipPoints.length, 40);
     assert.equal(targets.length, coverageAreas.length + expansionAreas.length - promoted.length);
     const rows = new Set(countsRows().map((row: { area_id: string }) => row.area_id));
+
     for (const target of targets) assert.ok(rows.has(target.id), `fixture row for ${target.id}`);
   });
 
   it("promotes a metro once its counts earn a label, and demotes it again below 10", () => {
-    const withCharleston = (counts: object) =>
+    const withCharleston = (counts: { vis: number }) =>
       countsRows().map((row: { area_id: string }) =>
         row.area_id === "sc-charleston" ? { ...row, ...counts } : row,
       );
+
     const promotedPlan = planCoverageAreas({ committedAreas: coverageAreas, rows: countsRows() });
     const charleston = promotedPlan.listed.find((config: { name: string }) => config.name === "Charleston");
     assert.equal(charleston.status, "Expanding");
@@ -339,11 +370,13 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
 
   it("flags a backend zone with 10+ visible leads and no listed area", () => {
     const zones = { la_county: ["900"], pittsburgh: ["152"], toledo: ["436"] };
+
     const rows = [
       { area_id: "zone:la_county", vis: 1700 },
       { area_id: "zone:pittsburgh", vis: 12 },
       { area_id: "zone:toledo", vis: 9 },
     ];
+
     assert.deepEqual(unlistedZones(coverageAreas, rows, zones), [{ zone: "pittsburgh", vis: 12 }]);
   });
 
@@ -351,6 +384,7 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
     const rows = countsRows().map((row: { area_id: string }) =>
       row.area_id === "la-new-orleans" ? { ...row, vis: 9 } : row,
     );
+
     const plan = planCoverageAreas({ committedAreas: coverageAreas, rows });
     assert.deepEqual(plan.thinCore.map((entry: { name: string }) => entry.name), ["New Orleans"]);
     assert.throws(
@@ -365,10 +399,12 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
     const boston = { ...area("Chicago"), id: "ma-boston", name: "Boston" };
     const columbus = { ...area("Chicago"), id: "oh-columbus", name: "Columbus" };
     const areas = [...coverageAreas, boston, columbus];
+
     const states = {
       Boston: { state: "MA", stateLabel: "Massachusetts" },
       Columbus: { state: "OH", stateLabel: "Ohio" },
     };
+
     const groups = resolvedStateGroups(stateGroups, areas, states);
     assert.deepEqual(groups.find((group) => group.id === "MA")?.areaNames, ["Boston"]);
     assert.deepEqual(groups.find((group) => group.id === "OH")?.areaNames, ["Cincinnati", "Columbus"]);
@@ -393,12 +429,15 @@ describe("generator merge", () => {
     const configured = generatorAreas.filter((candidate: { name: string }) =>
       ["Houston", "North Dakota"].includes(candidate.name),
     );
+
     const houston = area("Houston");
+
     const existing = [
       { ...houston, status: "Expanding", name: "Old Houston" },
       { ...area("North Dakota") },
       { ...houston, id: "fl-manatee-county", name: "Manatee County" },
     ];
+
     const merged = mergeCoverageAreas(existing, [], configured);
     assert.deepEqual(merged.map((candidate: CoverageArea) => candidate.id), ["nd-north-dakota", "tx-harris-fort-bend"]);
     const mergedHouston = merged.find((candidate: CoverageArea) => candidate.id === "tx-harris-fort-bend");
@@ -452,9 +491,11 @@ describe("territoryLabelPoints", () => {
 
     const phoenix = coverageAreas.find((candidate) => candidate.id === "az-phoenix");
     assert.ok(phoenix);
+
     const remainder = phoenix.territories.find(
       (territory) => territory.name === "Surrounding ZIPs",
     );
+
     assert.ok(remainder);
     assert.deepEqual(
       territoryLabelPoints(phoenix, remainder.id),
@@ -467,12 +508,14 @@ describe("territoryLabelPoints", () => {
       for (const point of territoryLabelPoints(area)) {
         const territory = area.territories.find((candidate) => candidate.id === point.id);
         assert.ok(territory);
+
         const ownZip = area.zipPoints.some(
           (zip) =>
             territory.zips.includes(zip.zip) &&
             zip.lon === point.lon &&
             zip.lat === point.lat,
         );
+
         assert.ok(ownZip, `${area.name} / ${point.name}`);
       }
     }

@@ -26,6 +26,7 @@ const salesforce: SalesforceStatus = {
   requiresReconnect: false,
   connection: { salesforceOrgId: "00D000000000001AAA" },
 };
+
 const hubspot: CrmProviderStatus = {
   connected: true,
   enabled: true,
@@ -86,6 +87,7 @@ test("normalizeCrmStatus maps BE #802 slim {salesforce,hubspot,active}", () => {
     hubspot: { connected: true, enabled: true },
     active: "hubspot",
   });
+
   assert.equal(status.activeCrm, "hubspot");
   assert.equal(status.providers.hubspot.connected, true);
   assert.equal(status.providers.hubspot.enabled, true);
@@ -110,6 +112,7 @@ test("normalizeCrmStatus accepts FastAPI snake_case extensions", () => {
     team_available: true,
     can_manage: true,
   });
+
   assert.equal(status.activeCrm, "salesforce");
   assert.equal(status.featureEnabled, true);
   assert.equal(status.pilotAdmin, true);
@@ -173,6 +176,7 @@ test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () =>
     },
     "123",
   );
+
   assert.equal(result.status, "exported");
   assert.equal(result.provider, "hubspot");
   assert.equal(result.recordId, "456");
@@ -195,6 +199,7 @@ test("normalizeCrmExport reports HubSpot people skipped to avoid duplicates", ()
     },
     "123",
   );
+
   assert.deepEqual(result.skippedContacts, ["Sam Lee"]);
   assert.equal(normalizeCrmExport({ ok: true, provider: "hubspot", contact_id: "456" }, "123").skippedContacts, undefined);
 });
@@ -210,6 +215,7 @@ test("normalizeCrmExport builds a HubSpot company record URL when no contact is 
     },
     "123",
   );
+
   assert.equal(result.recordId, "111");
   assert.equal(result.companyId, "111");
   assert.equal(
@@ -232,6 +238,7 @@ test("normalizeCrmExport maps FastAPI Salesforce snake_case receipts", () => {
     undefined,
     "salesforce",
   );
+
   assert.equal(result.provider, "salesforce");
   assert.equal(result.recordId, "00Q000000000001AAA");
   assert.equal(
@@ -257,6 +264,7 @@ test("normalizeSalesforceStatus preserves FastAPI pilot gates and receipts", () 
       record_id: "00Q000000000001AAA",
     },
   });
+
   assert.equal(status.featureEnabled, true);
   assert.equal(status.pilotAdmin, true);
   assert.equal(status.canManage, true);
@@ -271,6 +279,7 @@ test("overlaySalesforceStatus keeps HubSpot active and the FE Salesforce connect
     hubspot: { connected: true, enabled: true },
     active: "hubspot",
   });
+
   const merged = overlaySalesforceStatus(unified, salesforce);
   assert.equal(merged.activeCrm, "hubspot");
   assert.equal(merged.featureEnabled, true);
@@ -315,6 +324,7 @@ test("normalizeCrmStatus reads the Freshworks provider and its org URL", () => {
     },
     active: "freshsales",
   });
+
   assert.equal(status.activeCrm, "freshsales");
   assert.equal(status.providers.freshsales.connected, true);
   assert.equal(status.providers.freshsales.enabled, true);
@@ -337,6 +347,7 @@ test("normalizeCrmExport keeps the Freshworks deal URL", () => {
     undefined,
     "freshsales",
   );
+
   assert.equal(result.provider, "freshsales");
   assert.equal(result.recordUrl, "https://acme.myfreshworks.com/crm/sales/deals/701");
   assert.equal(result.alreadyExported, true);
@@ -349,6 +360,7 @@ test("Freshworks record links allow only deal pages on the org host", () => {
     safeCrmRecordUrl("freshsales", "https://acme.freshsales.io/deals/9"),
     "https://acme.freshsales.io/deals/9",
   );
+
   for (const bad of [
     "http://acme.myfreshworks.com/crm/sales/deals/701",
     "https://acme.myfreshworks.com.evil.com/crm/sales/deals/701",

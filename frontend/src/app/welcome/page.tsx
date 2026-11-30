@@ -14,8 +14,10 @@ function WelcomeContent() {
 
     async function checkAccess() {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         router.replace("/sign-in");
+
         return;
       }
 
@@ -25,6 +27,7 @@ function WelcomeContent() {
 
       if (!session) {
         router.replace("/sign-in?next=/welcome");
+
         return;
       }
 
@@ -37,8 +40,10 @@ function WelcomeContent() {
       if (!active) return;
 
       const destination = getPostAuthRedirectResult(profile).destination;
+
       if (destination !== "/welcome") {
         router.replace(destination);
+
         return;
       }
 

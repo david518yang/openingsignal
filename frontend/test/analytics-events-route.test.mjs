@@ -4,15 +4,21 @@ import { NextRequest } from 'next/server.js';
 
 const writes = [];
 let failStorage = false;
+
 mock.module('@/lib/supabase-server', { namedExports: {
   createServerClient: () => ({ auth: { getUser: async (token) => ({ data: { user: token === 'valid' ? { id: 'verified-user' } : null }, error: null }) } }),
-  createServiceRoleClient: () => ({ from: () => ({ upsert: async (rows, options) => { writes.push({ rows, options }); return { error: failStorage ? new Error('test unavailable') : null, count: rows.length }; } }) }),
+  createServiceRoleClient: () => ({ from: () => ({ upsert: async (rows, options) => { writes.push({ rows, options });
+
+ return { error: failStorage ? new Error('test unavailable') : null, count: rows.length }; } }) }),
 } });
+
 const { POST } = await import('../src/app/api/analytics/events/route.ts');
 const row = { event_id: '11111111-1111-4111-8111-111111111111', event_name: 'Page Viewed', properties: { user_id: 'spoofed' } };
+
 function request(body, extraHeaders = {}) {
   return new NextRequest('https://www.openingsignal.com/api/analytics/events', { method: 'POST', headers: { origin: 'https://www.openingsignal.com', 'Content-Type': 'application/json', ...extraHeaders }, body: JSON.stringify(body) });
 }
+
 test('HTTP ingest validates identity/origin and requests immutable idempotent writes', async () => {
   const unauthorized = await POST(request({ events: [row] }, { authorization: 'Bearer expired' }));
   assert.equal(unauthorized.status, 401);
@@ -29,6 +35,7 @@ test('HTTP ingest validates identity/origin and requests immutable idempotent wr
   failStorage = true;
   const originalError = console.error;
   console.error = () => {};
+
   try { assert.equal((await POST(request({ events: [row] }))).status, 503); }
   finally { console.error = originalError; }
 });

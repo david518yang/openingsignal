@@ -8,8 +8,10 @@ const KEY = "61bf3f24fa4cedb8285fb40f9f94920e"; // served at https://www.opening
 
 async function sitemapUrls() {
   const res = await fetch(`https://${HOST}/sitemap.xml`);
+
   if (!res.ok) throw new Error(`sitemap ${res.status}`);
   const xml = await res.text();
+
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 }
 
@@ -21,5 +23,7 @@ const res = await fetch("https://api.indexnow.org/indexnow", {
   headers: { "Content-Type": "application/json; charset=utf-8" },
   body: JSON.stringify({ host: HOST, key: KEY, keyLocation: `https://${HOST}/${KEY}.txt`, urlList }),
 });
+
 console.log(`IndexNow: ${res.status} ${res.statusText} for ${urlList.length} URLs`);
+
 if (res.status >= 400) process.exit(1);

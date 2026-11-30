@@ -24,12 +24,14 @@ export const runtime = "nodejs";
  */
 export async function POST(req: NextRequest) {
   const authHeader = req.headers.get("authorization");
+
   if (!authHeader) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const token = authHeader.replace("Bearer ", "");
   const supabase = createServerClient(token);
+
   const {
     data: { user },
     error: authError,
@@ -40,6 +42,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
+
   const unlock =
     normalizeOAuthSignupUnlock(
       body && typeof body === "object"
@@ -63,9 +66,11 @@ export async function POST(req: NextRequest) {
   try {
     const admin = createServiceRoleClient();
     const result = await rejectMintedOAuthUser({ user, unlock, admin });
+
     if (!result.blocked) {
       return NextResponse.json({ blocked: false });
     }
+
     return NextResponse.json(
       {
         blocked: true,
@@ -75,10 +80,12 @@ export async function POST(req: NextRequest) {
     );
   } catch (error) {
     console.error("OAuth guard delete failed:", error);
+
     // Existing Google sign-in must not fail if service role is missing.
     if (!localReject.reject) {
       return NextResponse.json({ blocked: false });
     }
+
     return NextResponse.json(
       {
         blocked: true,

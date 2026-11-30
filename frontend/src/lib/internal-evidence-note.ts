@@ -31,17 +31,21 @@ const BARE_ENUM = /^[A-Z]{2,}(?:_[A-Z0-9]+)+[.;]?$/;
 /** The customer-facing part of an evidence note, or null when none is left. */
 export function customerEvidenceNote(value: unknown): string | null {
   if (typeof value !== "string") return null;
+
   // "RECORD_ID=…; RECORD_NAME=…" is a raw source row, not a sentence.
   if (isFieldDump(value)) return null;
   const label = value.match(INTERNAL_LABEL);
+
   // "Matt: mark it just-opened" is an instruction to the operator, and
   // "held-leads review 2026-10-12: wrong open badge; …" is reviewer reasoning.
   if (label?.[1]) return null;
   const rest = value.slice(label?.[0].length ?? 0).trim();
+
   if (INTERNAL_ONLY.test(rest)) return null;
   // "hc1: Venue IG says …" — an agent label before the colon; keep the sentence after it.
   const agentLabel = rest.match(/^([^:\n]{1,90}):\s+/);
   const text = agentLabel && AGENT_MARKER.test(agentLabel[1]) ? rest.slice(agentLabel[0].length) : rest;
+
   // Drop whole sentences that carry agent bookkeeping.
   const kept = text
     .split(/(?<=[.;])\s+/)
@@ -49,5 +53,6 @@ export function customerEvidenceNote(value: unknown): string | null {
     .join(" ")
     .trim()
     .replace(/;$/, "");
+
   return kept.length >= 12 ? kept : null;
 }

@@ -26,6 +26,7 @@ const COLUMNS = "id,state,city,zip_code,address,latitude,longitude,display_eligi
 
 function argValue(name) {
   const arg = process.argv.find((value) => value.startsWith(`--${name}=`));
+
   return arg ? arg.slice(name.length + 3) : null;
 }
 
@@ -35,6 +36,7 @@ function hasFlag(name) {
 
 export async function fetchEligibleRows(client, states = null) {
   const rows = [];
+
   for (let offset = 0; ; offset += PAGE_SIZE) {
     let query = client
       .from("restaurants_prod")
@@ -42,12 +44,16 @@ export async function fetchEligibleRows(client, states = null) {
       .eq("display_eligible", true)
       .order("id")
       .range(offset, offset + PAGE_SIZE - 1);
+
     if (states?.length) query = query.in("state", states);
     const { data, error } = await query;
+
     if (error) throw new Error(`restaurants_prod read failed: ${error.message}`);
     rows.push(...data);
+
     if (data.length < PAGE_SIZE) break;
   }
+
   return rows.sort((a, b) => String(a.id).localeCompare(String(b.id)));
 }
 
@@ -74,15 +80,19 @@ export function buildSnapshot(rows, { states, verified, now = new Date() }) {
 
 async function main() {
   const out = argValue("out");
+
   if (!out) throw new Error("--out=<file> is required");
+
   const states = argValue("states")
     ?.split(",")
     .map((value) => value.trim().toUpperCase())
     .filter(Boolean);
+
   const verified = hasFlag("verified");
 
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY;
+
   if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
 
   const client = createClient(url, key, { auth: { persistSession: false } });

@@ -12,6 +12,7 @@ describe("collectNormalizedPersonContacts", () => {
   it("keeps Nick Carrera's Asado roles attached to the source that records each role", () => {
     const dia = "https://dia.jacksonville.gov/news/asado-life-restaurant-coming-to-jacksonville-shipyards-marina-support-building";
     const official = "https://www.asadolife.com/blog/asado-life-jax-our-next-chapter-on-the-st-johns-river";
+
     // Actual stored Asado Life person shape; the additional citation is a negative control.
     const [person] = collectNormalizedPersonContacts({ people: [{
       name: "Nick Carrera", role: "Owner", roles: ["Owner", "Co-founder"],
@@ -23,8 +24,10 @@ describe("collectNormalizedPersonContacts", () => {
       ],
       is_outreach_contact: true,
     }] });
+
     const sources = personDisplaySources(person.attribution_sources || [], [],
       (person.role_evidence || []).map(claim => ({field: `${claim.roles.join(" · ")} role`, sources: claim.sources})));
+
     assert.deepEqual(sources.map(source => [source.url, source.fields]), [
       [dia, ["Name", "Owner role"]],
       [official, ["Name", "Co-founder role"]],
@@ -34,12 +37,14 @@ describe("collectNormalizedPersonContacts", () => {
 
   it("preserves explicit role evidence and leaves aggregate-only roles unlinked", () => {
     const claim = {roles: ["Manager"], sources: [{label: "Filing", url: "https://example.com/filing"}], source_kind: "filing", status: "verified"};
+
     const [explicit, empty, aggregate] = collectNormalizedPersonContacts({people: [
       {name: "Maya Chen", role: "Owner", source_url: "https://example.com/other", role_evidence: [claim]},
       {name: "Sarah Kim", role: "Owner", source_url: "https://example.com/other", role_evidence: []},
       {name: "John Lee", roles: ["Owner", "Chef"], source_url: "https://example.com/unqualified",
         attribution_sources: [{url: "https://example.com/filing", label: "Filing", roles: ["Manager", "Member"], source: "ca_sos"}]},
     ]});
+
     assert.deepEqual(explicit.role_evidence, [claim]);
     assert.deepEqual(empty.role_evidence, []);
     assert.deepEqual(aggregate.role_evidence?.find(claim => claim.sources.length)?.roles, ["Manager", "Member"]);
@@ -52,6 +57,7 @@ describe("collectNormalizedPersonContacts", () => {
       name, role: "Co-founder", is_outreach_contact: true,
       source_url: "https://www.eatwildroots.com/about-1",
     })) });
+
     assert.deepEqual(people.map(p => [p.name, p.role, p.contact_name_quality, p.phone, p.email]), [
       ["Sean", "Co-founder", "person", null, null],
       ["Andreanna", "Co-founder", "person", null, null],
@@ -60,6 +66,7 @@ describe("collectNormalizedPersonContacts", () => {
 
   it("does not promote unsourced, held, generic, or channel-only founder first names", () => {
     const linked = {role:"Co-founder", is_outreach_contact:true, source_url:"https://example.com/about"};
+
     for (const person of [
       {...linked, name:"Sean", source_url:null},
       {...linked, name:"Sean", source_url:"not a public URL"},
@@ -78,6 +85,7 @@ describe("collectNormalizedPersonContacts", () => {
       phone_numbers: [{ number: "3304137186", person_name: "ERIC WRIGHT", source: "building_permits" }],
       evidence: { abc_key_people: [{ name: "Eric Wright", role: "owner" }] },
     };
+
     assert.deepEqual(collectNormalizedPersonContacts(restaurant), []);
     assert.equal(restaurant.emails[0].address, "ewright@sojournarchitects.com");
   });
@@ -90,6 +98,7 @@ describe("collectNormalizedPersonContacts", () => {
       ],
       phone_numbers: [{ number: "3304137186", person_name: "Other Person", is_outreach_contact: false }],
     });
+
     assert.deepEqual(people.map(person => person.name), ["Maya Chen"]);
   });
 
@@ -97,6 +106,7 @@ describe("collectNormalizedPersonContacts", () => {
     const people = collectNormalizedPersonContacts({
       people: [{ first_name: "Maya", last_name: "Chen", phone: "404-555-0199" }],
     });
+
     assert.equal(people.length, 1);
     assert.equal(people[0].name, "Maya Chen");
     assert.equal(people[0].phone, "404-555-0199");
@@ -108,6 +118,7 @@ describe("collectNormalizedPersonContacts", () => {
         { address: "maya@example.com", person_name: "Maya Chen", source: "tabc" },
       ],
     });
+
     assert.equal(people.length, 1);
     assert.equal(people[0].name, "Maya Chen");
     assert.equal(people[0].email, "maya@example.com");
@@ -119,6 +130,7 @@ describe("collectNormalizedPersonContacts", () => {
         { number: "214-555-0100", person_name: "Luis Ortega", source: "tx_sales_tax" },
       ],
     });
+
     assert.equal(people.length, 1);
     assert.equal(people[0].name, "Luis Ortega");
     assert.equal(people[0].phone, "214-555-0100");
@@ -128,6 +140,7 @@ describe("collectNormalizedPersonContacts", () => {
     const people = collectNormalizedPersonContacts({
       phone_numbers: [{ number: "214-555-0100" }],
     });
+
     assert.equal(people.length, 0);
   });
 
@@ -140,11 +153,13 @@ describe("collectNormalizedPersonContacts", () => {
         { name: "Apex Builders LLC", position: "contractor" },
       ],
     });
+
     const byRole = new Map(
       people.flatMap((person) =>
         (person.roles ?? []).map((role) => [role.toLowerCase(), person.name])
       )
     );
+
     assert.equal(people.length, 4);
     assert.equal(byRole.get("owner"), "Priya Shah");
     assert.equal(byRole.get("licensee"), "Luis Ortega");
@@ -186,6 +201,7 @@ describe("organization contact classification", () => {
         source_url: "https://city.example/permits/123",
       }],
     });
+
     const [renormalizedOrganization] = collectNormalizedPersonContacts({ people: [storedOrganization] });
 
     assert.equal(storedOrganization.entity_type, "organization");
@@ -213,6 +229,7 @@ describe("organization contact classification", () => {
         { name: "hello@example.com", entity_type: "organization", role: "operator" },
       ],
     });
+
     assert.equal(people.length, 0);
   });
 
@@ -223,6 +240,7 @@ describe("organization contact classification", () => {
         { name: "Morgan Stanley", role: "owner", source_url: "https://state.example/license/1" },
       ],
     });
+
     assert.equal(people.length, 2);
     assert.equal(people.filter(isOrganizationContact).length, 1);
     assert.equal(people.filter(person => !isOrganizationContact(person))[0].contact_name_quality, "person");

@@ -19,6 +19,7 @@ function requireRecord(value, label) {
   if (!isRecord(value)) {
     throw new TypeError(`${label} must be an object`);
   }
+
   return value;
 }
 
@@ -26,22 +27,27 @@ function requireFiniteNumber(value, label) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new TypeError(`${label} must be a finite number`);
   }
+
   return value;
 }
 
 function requireScore(value, label) {
   const score = requireFiniteNumber(value, label);
+
   if (score < 0 || score > 1) {
     throw new RangeError(`${label} must be between 0 and 1`);
   }
+
   return score;
 }
 
 function requireNonNegative(value, label) {
   const metric = requireFiniteNumber(value, label);
+
   if (metric < 0) {
     throw new RangeError(`${label} must be non-negative`);
   }
+
   return metric;
 }
 
@@ -54,6 +60,7 @@ function readAuditMetric(audits, auditId, reportPath) {
     audits[auditId],
     `${reportPath}.audits.${auditId}`,
   );
+
   return requireNonNegative(
     audit.numericValue,
     `${reportPath}.audits.${auditId}.numericValue`,
@@ -63,14 +70,17 @@ function readAuditMetric(audits, auditId, reportPath) {
 function parseLighthouseMetrics(value, reportPath) {
   const report = requireRecord(value, reportPath);
   const categories = requireRecord(report.categories, `${reportPath}.categories`);
+
   const performance = requireRecord(
     categories.performance,
     `${reportPath}.categories.performance`,
   );
+
   const accessibility = requireRecord(
     categories.accessibility,
     `${reportPath}.categories.accessibility`,
   );
+
   const audits = requireRecord(report.audits, `${reportPath}.audits`);
 
   return {
@@ -114,6 +124,7 @@ async function loadLighthouseRun(reportPath) {
   }
 
   let value;
+
   try {
     value = JSON.parse(source);
   } catch (error) {
@@ -172,9 +183,11 @@ function deltaMetrics(candidate, baseline) {
 
 function parseReportPaths(value, optionName) {
   const paths = value.split(",").map((reportPath) => reportPath.trim());
+
   if (paths.length === 0 || paths.some((reportPath) => reportPath.length === 0)) {
     throw new Error(`${optionName} requires comma-separated JSON report paths`);
   }
+
   return paths;
 }
 
@@ -184,30 +197,37 @@ function parseArguments(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     const separatorIndex = argument.indexOf("=");
+
     const optionName =
       separatorIndex === -1 ? argument : argument.slice(0, separatorIndex);
 
     if (optionName !== "--baseline" && optionName !== "--candidate") {
       throw new Error(`Unknown option: ${optionName}`);
     }
+
     if (options.has(optionName)) {
       throw new Error(`Duplicate option: ${optionName}`);
     }
 
     const inlineValue =
       separatorIndex === -1 ? undefined : argument.slice(separatorIndex + 1);
+
     const value = inlineValue ?? argv[index + 1];
+
     if (!value || value.startsWith("--")) {
       throw new Error(`${optionName} requires a value`);
     }
+
     if (inlineValue === undefined) {
       index += 1;
     }
+
     options.set(optionName, value);
   }
 
   const baseline = options.get("--baseline");
   const candidate = options.get("--candidate");
+
   if (!baseline || !candidate) {
     throw new Error(
       "Usage: npm run compare:lighthouse -- --baseline report1.json,report2.json --candidate report1.json,report2.json",
@@ -228,6 +248,7 @@ try {
   for (const reportPath of reportPaths.baseline) {
     baselineRuns.push(await loadLighthouseRun(reportPath));
   }
+
   for (const reportPath of reportPaths.candidate) {
     candidateRuns.push(await loadLighthouseRun(reportPath));
   }

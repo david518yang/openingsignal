@@ -420,6 +420,7 @@ export class RestaurantAPI {
     const headers: HeadersInit = {
       "Content-Type": "application/json",
     };
+
     if (accessToken) {
       headers['Authorization'] = `Bearer ${accessToken}`;
     }
@@ -430,6 +431,7 @@ export class RestaurantAPI {
         headers,
         body: JSON.stringify(params || {})
       });
+
       console.log("Response status:", response.status, response.statusText);
 
       if (!response.ok) {
@@ -442,12 +444,14 @@ export class RestaurantAPI {
         );
         throw new Error(`Failed to fetch restaurants: ${response.statusText}`);
       }
+
       const data = await response.json();
       console.log(
         "Successfully fetched restaurants:",
         data.total,
         "restaurants"
       );
+
       return data;
     } catch (error) {
       console.error("Network error:", error);
@@ -468,6 +472,7 @@ export class RestaurantAPI {
     const headers: HeadersInit = {
       "Content-Type": "application/json",
     };
+
     if (accessToken) {
       headers['Authorization'] = `Bearer ${accessToken}`;
     }
@@ -478,13 +483,16 @@ export class RestaurantAPI {
         headers,
         body: JSON.stringify(params || {})
       });
+
       if (!response.ok) {
         const errorText = await response.text();
         console.error("Pins API error:", response.status, errorText);
         throw new Error(`Failed to fetch pins: ${response.statusText}`);
       }
+
       const data = await response.json();
       console.log("✅ Pins fetched:", data.total, "restaurants");
+
       return data;
     } catch (error) {
       console.error("Pins fetch error:", error);
@@ -511,6 +519,7 @@ export class RestaurantAPI {
         zip_codes: data.zip_code_options?.length || 0,
         confidence: data.confidence_options?.length || 0,
       });
+
       return data;
     } catch (error) {
       console.error("Error fetching filters:", error);
@@ -524,21 +533,27 @@ export class RestaurantAPI {
     vertical?: string
   ): Promise<RestaurantDetailResponse> {
     const headers: HeadersInit = {};
+
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
     }
 
     const query = vertical ? `?vertical=${encodeURIComponent(vertical)}` : "";
+
     const response = await fetch(`${this.baseUrl}/api/restaurants/${id}${query}`, {
       headers,
     });
+
     if (response.status === 410) {
       const notice = parseInactiveLeadNotice(await response.json().catch(() => null));
+
       if (notice) throw new InactiveLeadError(notice);
     }
+
     if (!response.ok) {
       throw new Error(`Failed to fetch restaurant: ${response.statusText}`);
     }
+
     return response.json();
   }
 
@@ -550,6 +565,7 @@ export class RestaurantAPI {
     const headers: HeadersInit = {
       "Content-Type": "application/json",
     };
+
     if (accessToken) {
       headers.Authorization = `Bearer ${accessToken}`;
     }
@@ -562,9 +578,11 @@ export class RestaurantAPI {
         ...(vertical ? { vertical } : {}),
       }),
     });
+
     if (!response.ok) {
       throw new Error(`Failed to hydrate restaurants: ${response.statusText}`);
     }
+
     return response.json();
   }
 
@@ -574,6 +592,7 @@ export class RestaurantAPI {
     accessToken?: string
   ): Promise<Restaurant> {
     const headers: HeadersInit = { 'Content-Type': 'application/json' };
+
     if (accessToken) {
       headers['Authorization'] = `Bearer ${accessToken}`;
     }
@@ -586,10 +605,12 @@ export class RestaurantAPI {
         body: JSON.stringify({ pipeline_stage: stage }),
       }
     );
+
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Failed to update pipeline stage: ${response.statusText} - ${errorText}`);
     }
+
     return response.json();
   }
 
@@ -599,6 +620,7 @@ export class RestaurantAPI {
     accessToken?: string
   ): Promise<{ id: string | number; saved: boolean; saved_at: string | null }> {
     const headers: HeadersInit = { "Content-Type": "application/json" };
+
     if (accessToken) {
       headers["Authorization"] = `Bearer ${accessToken}`;
     }
@@ -611,10 +633,12 @@ export class RestaurantAPI {
         body: JSON.stringify({ saved }),
       }
     );
+
     if (!response.ok) {
       const errorText = await response.text();
       throw new Error(`Failed to update saved status: ${response.statusText} - ${errorText}`);
     }
+
     return response.json();
   }
 
@@ -628,9 +652,11 @@ export class RestaurantAPI {
         restaurantName
       )}&address=${encodeURIComponent(address)}`
     );
+
     if (!response.ok) {
       throw new Error(`Failed to search Google Maps: ${response.statusText}`);
     }
+
     return response.json();
   }
 
@@ -639,6 +665,7 @@ export class RestaurantAPI {
     address: string = ""
   ): Promise<{ urls: Record<string, string> }> {
     const searchParams = new URLSearchParams({ entity_name: entityName });
+
     if (address) {
       searchParams.append("address", address);
     }
@@ -646,17 +673,21 @@ export class RestaurantAPI {
     const response = await fetch(
       `${this.baseUrl}/api/lead-search-urls?${searchParams}`
     );
+
     if (!response.ok) {
       throw new Error(`Failed to get lead URLs: ${response.statusText}`);
     }
+
     return response.json();
   }
 
   async getStatistics(): Promise<Statistics> {
     const response = await fetch(`${this.baseUrl}/api/stats`);
+
     if (!response.ok) {
       throw new Error(`Failed to fetch statistics: ${response.statusText}`);
     }
+
     return response.json();
   }
 
@@ -674,9 +705,11 @@ export class RestaurantAPI {
       },
       body: JSON.stringify({ address }),
     });
+
     if (!response.ok) {
       throw new Error(`Failed to geocode address: ${response.statusText}`);
     }
+
     return response.json();
   }
 
@@ -755,6 +788,7 @@ export async function enrichContact(
   options: { timeoutMs?: number } = {}
 ): Promise<ContactEnrichmentResult> {
   const headers: HeadersInit = { "Content-Type": "application/json" };
+
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
@@ -779,6 +813,7 @@ export async function enrichContact(
     if (err instanceof Error && err.name === "AbortError") {
       throw new ContactEnrichmentTimeoutError();
     }
+
     throw err;
   } finally {
     globalThis.clearTimeout(timeoutId);
@@ -786,14 +821,18 @@ export async function enrichContact(
 
   if (!response.ok) {
     const errorBody = await response.text();
+
     try {
       const parsed = JSON.parse(errorBody);
+
       if (parsed.code === "LOOKUP_LIMIT_REACHED") {
         throw new LookupLimitError(parsed.lookupCount ?? 0, parsed.lookupLimit ?? 10);
       }
+
       if (parsed.code === "CONTACT_ENRICHMENT_REQUIRES_PRO") {
         throw new ContactEnrichmentUpgradeRequiredError();
       }
+
       if (parsed.code === "CONTACT_PROVIDER_UNAVAILABLE") {
         throw new ContactEnrichmentUnavailableError();
       }
@@ -806,6 +845,7 @@ export async function enrichContact(
         throw e;
       }
     }
+
     throw new Error(`Contact enrichment failed: ${response.statusText} - ${errorBody}`);
   }
 

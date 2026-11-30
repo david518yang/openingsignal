@@ -41,6 +41,7 @@ interface ToggleGroupItemProps extends React.ButtonHTMLAttributes<HTMLButtonElem
 const ToggleGroupItem = React.forwardRef<HTMLButtonElement, ToggleGroupItemProps>(
   ({ className, value, onClick, ...props }, ref) => {
     const context = React.useContext(ToggleGroupContext)
+
     const active = Array.isArray(context?.value)
       ? context?.value.includes(value)
       : context?.value === value
@@ -52,14 +53,18 @@ const ToggleGroupItem = React.forwardRef<HTMLButtonElement, ToggleGroupItemProps
         data-state={active ? "on" : "off"}
         onClick={(event) => {
           onClick?.(event)
+
           if (event.defaultPrevented || !context?.onValueChange) return
 
           if (context.type === "multiple") {
             const current = Array.isArray(context.value) ? context.value : []
+
             const next = active
               ? current.filter((item) => item !== value)
               : [...current, value]
+
             context.onValueChange(next)
+
             return
           }
 
@@ -74,6 +79,7 @@ const ToggleGroupItem = React.forwardRef<HTMLButtonElement, ToggleGroupItemProps
     )
   }
 )
+
 ToggleGroupItem.displayName = "ToggleGroupItem"
 
 export { ToggleGroup, ToggleGroupItem }

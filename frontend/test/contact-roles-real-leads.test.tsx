@@ -19,6 +19,7 @@ import { normalizePhoneNumbers } from "../src/lib/restaurant-contacts";
 import type { Restaurant } from "../src/lib/api";
 
 type Lead = { key: string; lead: Record<string, unknown>; labelled: Record<string, unknown>; evidence: Record<string, unknown> };
+
 const LEADS: Lead[] = JSON.parse(readFileSync(
   new URL("../src/components/detail-panel/__tests__/contactRolesRealLeads.fixture.json", import.meta.url), "utf8")).leads;
 
@@ -26,6 +27,7 @@ const LEADS: Lead[] = JSON.parse(readFileSync(
 function served(key: string, variant: "stored" | "labelled"): Restaurant {
   const item = LEADS.find(lead => lead.key === key)!;
   const row: Record<string, unknown> = { ...item.lead, ...(variant === "labelled" ? item.labelled : {}), evidence: item.evidence };
+
   return {
     ...row,
     phone_numbers: normalizePhoneNumbers(row.phone_numbers),
@@ -36,11 +38,13 @@ function served(key: string, variant: "stored" | "labelled"): Restaurant {
 }
 
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+
 function contacts(restaurant: Restaurant) {
   return renderToStaticMarkup(<AppRouterContext.Provider value={router}>
     <DetailPanelContacts restaurant={restaurant} allPeople={collectAllPeople(restaurant)} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
 }
+
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
 test("1428 W Glenoaks: the landlord and the design firm are on file, labelled, sourced, and not enrichable", () => {

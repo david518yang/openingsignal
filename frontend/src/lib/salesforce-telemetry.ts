@@ -16,12 +16,15 @@ export function containsSalesforceTelemetry(value: unknown): boolean {
 
   const walk = (node: unknown, depth: number): boolean => {
     if (typeof node === "string") return OAUTH_PATTERN.test(node);
+
     if (!node || typeof node !== "object" || depth > MAX_DEPTH) return false;
+
     // Events can reference themselves; without this check the walk never ends.
     if (seen.has(node)) return false;
     seen.add(node);
 
     if (Array.isArray(node)) return node.some((item) => walk(item, depth + 1));
+
     return Object.entries(node).some(
       ([key, item]) => !SKIP_KEYS.has(key) && walk(item, depth + 1)
     );

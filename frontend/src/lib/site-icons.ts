@@ -67,7 +67,9 @@ function matchesHost(host: string, suffix: string): boolean {
 /** The bundled mark for a host, or null. The first listed brand wins. */
 export function bundledSiteBrand(host: string): SiteBrand | null {
   const clean = cleanHost(host);
+
   if (!clean) return null;
+
   return SITE_BRANDS.find((brand) => brand.hosts.some((suffix) => matchesHost(clean, suffix))) ?? null;
 }
 
@@ -78,7 +80,9 @@ export function bundledSiteIcon(host: string): string | null {
 /** Google's public favicon service. No paid API. */
 export function googleFaviconUrl(host: string): string | null {
   const clean = cleanHost(host);
+
   if (!clean || !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(clean)) return null;
+
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(clean)}&sz=32`;
 }
 

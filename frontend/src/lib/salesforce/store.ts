@@ -1,6 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { CrmError } from "./core";
+
 export type CrmProviderName = "salesforce" | "hubspot";
+
 export type Connection = {
   id: string;
   team_id: string;
@@ -17,11 +19,13 @@ export type Connection = {
   status: "connected" | "reconnect_required" | "disconnected";
   operation_id?: string | null;
 };
+
 export type CrmSettings = {
   team_id: string;
   active_provider: CrmProviderName | null;
   exists: boolean;
 };
+
 export type OAuthState = {
   state_hash: string;
   team_id: string;
@@ -30,6 +34,7 @@ export type OAuthState = {
   verifier_encrypted: string;
   expires_at: string;
 };
+
 export type ExportRow = {
   id: string;
   team_id: string;
@@ -43,6 +48,7 @@ export type ExportRow = {
   external_instance_url?: string;
   error_code?: string;
 };
+
 export interface Store {
   connection(teamId: string): Promise<Connection | null>;
   lock(teamId: string, operationId: string): Promise<Connection | null>;
@@ -66,19 +72,24 @@ export interface Store {
   reserve(row: ExportRow): Promise<boolean>;
   finish(row: ExportRow, patch: Partial<ExportRow>): Promise<void>;
 }
+
 // Explicit columns, one per field of the types above.
 const CONNECTION_COLUMNS =
   "id, team_id, provider, salesforce_org_id, salesforce_user_id, hubspot_portal_id, hubspot_user_id, instance_url, access_token_encrypted, refresh_token_encrypted, scopes, connected_by_user_id, status, operation_id";
+
 const OAUTH_STATE_COLUMNS =
   "state_hash, team_id, user_id, browser_hash, verifier_encrypted, expires_at";
+
 const EXPORT_COLUMNS =
   "id, team_id, crm_connection_id, opening_signal_lead_id, exported_by_user_id, status, provider, external_object_type, external_record_id, external_instance_url, error_code";
+
 const dbError = () =>
   new CrmError(
     "storage_unavailable",
     "Salesforce integration storage is unavailable. Please try again later.",
     503,
   );
+
 export class SupabaseStore implements Store {
   constructor(private db: SupabaseClient) {}
   async connection(teamId: string) {
@@ -88,7 +99,9 @@ export class SupabaseStore implements Store {
       .eq("team_id", teamId)
       .eq("provider", "salesforce")
       .maybeSingle();
+
     if (error) throw dbError();
+
     return data as Connection | null;
   }
   async lock(teamId: string, operationId: string) {
@@ -96,7 +109,9 @@ export class SupabaseStore implements Store {
       p_team_id: teamId,
       p_operation_id: operationId,
     });
+
     if (error) throw dbError();
+
     return (data?.[0] || null) as Connection | null;
   }
   async release(id: string, operationId: string) {
@@ -105,6 +120,7 @@ export class SupabaseStore implements Store {
       .update({ operation_id: null, operation_expires_at: null })
       .eq("id", id)
       .eq("operation_id", operationId);
+
     if (error) throw dbError();
   }
   async updateConnection(connection: Connection, patch: Partial<Connection>) {
@@ -115,16 +131,19 @@ export class SupabaseStore implements Store {
       .eq("team_id", connection.team_id)
       .eq("operation_id", connection.operation_id)
       .select("id");
+
     if (error || !data?.length) throw dbError();
   }
   async insertConnection(connection: Connection) {
     const { error } = await this.db.from("crm_connections").insert(connection);
+
     if (error?.code === "23505")
       throw new CrmError(
         "busy",
         "Another Salesforce connection is being saved. Please try reconnecting.",
         409,
       );
+
     if (error) throw dbError();
   }
   async putState(state: OAuthState) {
@@ -134,10 +153,12 @@ export class SupabaseStore implements Store {
       .delete()
       .lt("expires_at", new Date(Date.now() - 86400000).toISOString());
     const { error } = await this.db.from("crm_oauth_states").insert(state);
+
     if (error) throw dbError();
   }
   async consumeState(stateHash: string, browserHash: string) {
     const now = new Date().toISOString();
+
     const { data, error } = await this.db
       .from("crm_oauth_states")
       .update({ consumed_at: now })
@@ -147,7 +168,9 @@ export class SupabaseStore implements Store {
       .gt("expires_at", now)
       .select(OAUTH_STATE_COLUMNS)
       .maybeSingle();
+
     if (error) throw dbError();
+
     return data as OAuthState | null;
   }
   async owner(teamId: string, userId: string) {
@@ -157,7 +180,9 @@ export class SupabaseStore implements Store {
       .eq("id", teamId)
       .eq("owner_id", userId)
       .maybeSingle();
+
     if (error) throw dbError();
+
     return Boolean(data);
   }
   async exported(teamId: string, connectionId: string, leadId: string) {
@@ -168,7 +193,9 @@ export class SupabaseStore implements Store {
       .eq("crm_connection_id", connectionId)
       .eq("opening_signal_lead_id", leadId)
       .maybeSingle();
+
     if (error) throw dbError();
+
     return data as ExportRow | null;
   }
   async reserve(row: ExportRow) {
@@ -177,8 +204,10 @@ export class SupabaseStore implements Store {
       row.crm_connection_id,
       row.opening_signal_lead_id,
     );
+
     if (old) {
       if (old.status !== "failed") return false;
+
       const { data, error } = await this.db
         .from("crm_exports")
         .update({
@@ -190,13 +219,19 @@ export class SupabaseStore implements Store {
         .eq("id", old.id)
         .eq("status", "failed")
         .select("id");
+
       if (error) throw dbError();
       row.id = old.id;
+
       return Boolean(data?.length);
     }
+
     const { error } = await this.db.from("crm_exports").insert(row);
+
     if (error?.code === "23505") return false;
+
     if (error) throw dbError();
+
     return true;
   }
   async finish(row: ExportRow, patch: Partial<ExportRow>) {
@@ -207,6 +242,7 @@ export class SupabaseStore implements Store {
       .eq("team_id", row.team_id)
       .eq("status", "pending")
       .select("id");
+
     if (error || !data?.length) throw dbError();
   }
   async providerConnection(teamId: string, provider: CrmProviderName) {
@@ -216,7 +252,9 @@ export class SupabaseStore implements Store {
       .eq("team_id", teamId)
       .eq("provider", provider)
       .maybeSingle();
+
     if (error) throw dbError();
+
     return data as Connection | null;
   }
   async allConnections(teamId: string) {
@@ -224,7 +262,9 @@ export class SupabaseStore implements Store {
       .from("crm_connections")
       .select(CONNECTION_COLUMNS)
       .eq("team_id", teamId);
+
     if (error) throw dbError();
+
     return (data || []) as Connection[];
   }
   async settings(teamId: string) {
@@ -233,8 +273,10 @@ export class SupabaseStore implements Store {
       .select("team_id, active_provider")
       .eq("team_id", teamId)
       .maybeSingle();
+
     if (error || !data)
       return { team_id: teamId, active_provider: null, exists: false };
+
     return {
       team_id: data.team_id as string,
       active_provider: (data.active_provider ?? null) as CrmProviderName | null,
@@ -251,6 +293,7 @@ export class SupabaseStore implements Store {
       },
       { onConflict: "team_id" },
     );
+
     // Pre-migration DBs have no crm_settings; Enable/export still work via fallback.
     if (error && error.code !== "42P01" && error.code !== "PGRST205") throw dbError();
   }
@@ -260,6 +303,7 @@ export class SupabaseStore implements Store {
     userId: string,
   ) {
     const current = await this.settings(teamId);
+
     if (!current.active_provider) await this.setActive(teamId, provider, userId);
   }
   async lockProvider(
@@ -272,7 +316,9 @@ export class SupabaseStore implements Store {
       p_provider: provider,
       p_operation_id: operationId,
     });
+
     if (error) throw dbError();
+
     return (data?.[0] || null) as Connection | null;
   }
 }

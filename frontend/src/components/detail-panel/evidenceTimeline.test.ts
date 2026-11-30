@@ -25,7 +25,9 @@ import {
 import { filingHeadline } from "@/lib/evidence-phrasing";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
 type Fixture = { source: string; envelopes: string[]; payload: Record<string, unknown> };
+
 const FIXTURES: Fixture[] = JSON.parse(
   readFileSync(join(here, "__tests__/prodEvidenceShapes.fixture.json"), "utf8")
 );
@@ -52,6 +54,7 @@ describe("bucketed timeline events", () => {
         Date_Issued: 1751328000000,
       },
     });
+
     assert.equal(
       events.some((event) => event.source === "building_permits"),
       false
@@ -67,6 +70,7 @@ describe("bucketed timeline events", () => {
         business_name: "Cafe",
       },
     });
+
     assert.equal(events.length, 0);
   });
 
@@ -83,6 +87,7 @@ describe("bucketed timeline events", () => {
         issue_date: "2026-07-01",
       },
     });
+
     assert.equal(events.length, 0);
   });
 
@@ -99,6 +104,7 @@ describe("bucketed timeline events", () => {
         source_event_date: "2026-07-01",
       },
     });
+
     assert.equal(events.length, 0);
   });
 
@@ -110,28 +116,38 @@ describe("bucketed timeline events", () => {
       "instagram_community_feed",
       "web_presence",
     ]);
+
     const missed: string[] = [];
+
     for (const fixture of FIXTURES) {
       if (EDITORIAL.has(fixture.source) || isNonDisplaySource(fixture.source)) continue;
+
       if (HANDWRITTEN_TIMELINE_KEYS.has(fixture.source)) continue;
+
       if (fixture.payload.found === false) continue;
       const bucket = bucketForRecord(fixture.source, null);
+
       if (!isOfficialTimelineBucket(bucket)) continue;
       const records = collectBucketRecords(fixture.payload);
+
       const dated = records.some((record) => {
         const events = collectBucketedTimelineEvents({ [fixture.source]: record });
+
         return events.length > 0;
       });
+
       // A shape without a date is allowed to miss — the rail is chronological.
       // Only fail when the payload has a date-like field the aliases should
       // have caught, which collectBucketedTimelineEvents already gates on.
       if (!dated) {
         const events = collectBucketedTimelineEvents({ [fixture.source]: fixture.payload });
+
         if (events.length > 0) continue;
         // Record misses that are undated so the count cannot drift up silently.
         missed.push(fixture.source);
       }
     }
+
     // The sample includes undated stubs and negative probes. Bound the miss
     // list so a regression that drops dated filings is visible.
     assert.ok(
@@ -149,6 +165,7 @@ describe("bucketed timeline events", () => {
         work_description: "Kitchen hood and grease interceptor",
       },
     });
+
     assert.equal(events.length, 1);
     assert.equal(events[0].bucket, "building_permit");
     assert.match(events[0].label, /building permit issued/i);
@@ -169,6 +186,7 @@ describe("bucketed timeline events", () => {
         source_url: "https://epermits.nashville.gov/",
       },
     });
+
     assert.equal(events.length, 1);
     assert.equal(events[0].identifier, "2026039776");
     assert.equal(events[0].kind, "Restaurant (Take Out)");
@@ -189,6 +207,7 @@ describe("bucketed timeline events", () => {
         source_url: "https://aca-prod.accela.com/TABC/Cap/CapDetail.aspx",
       },
     });
+
     assert.equal(events.length, 1);
     assert.equal(events[0].bucket, "alcohol_license");
     assert.equal(events[0].identifier, "LBDLSR-DAV-2618840");
@@ -210,6 +229,7 @@ describe("bucketed timeline events", () => {
         source_url: "https://rlpsmobile.abc.tn.gov/LicenseSearch/LicenseSearchIndex",
       },
     });
+
     assert.equal(events.length, 1);
     assert.equal(events[0].identifier, "LBDRST-DAV-2600239");
     assert.equal(events[0].kind, "Liquor by the Drink");
@@ -231,6 +251,7 @@ describe("bucketed timeline events", () => {
         ],
       },
     });
+
     assert.equal(events.length, 1);
     assert.equal(events[0].bucket, "planning");
     assert.equal(events[0].identifier, "CUP-2026-0024");

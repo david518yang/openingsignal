@@ -19,6 +19,7 @@ function organizationRouteClient() {
           }),
         };
       }
+
       if (table === "restaurants_prod") {
         return {
           select: () => ({
@@ -40,6 +41,7 @@ function organizationRouteClient() {
           }),
         };
       }
+
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -53,10 +55,12 @@ describe("POST /api/pdl/enrich organization guard", () => {
       providerCalls += 1;
       throw new Error("provider must not be called for organizations");
     });
+
     const handler = createEnrichmentPostHandler({
       createServerClient: (() => organizationRouteClient()) as never,
       getMonthlyEnrichmentCount: (async () => {
         quotaReads += 1;
+
         return 0;
       }) as never,
     });
@@ -80,11 +84,13 @@ describe("POST /api/pdl/enrich organization guard", () => {
 // Any query chain on tables the quota path doesn't care about resolves empty.
 function emptyQuery(): unknown {
   const result = { data: null, error: null };
+
   return new Proxy(() => undefined, {
     get(_target, prop) {
       if (prop === "then") {
         return (resolve: (value: unknown) => unknown) => resolve(result);
       }
+
       return () => emptyQuery();
     },
   });
@@ -103,6 +109,7 @@ function quotaRouteClient(profile: Record<string, unknown>) {
           }),
         };
       }
+
       if (table === "restaurants_prod") {
         return {
           select: () => ({
@@ -120,6 +127,7 @@ function quotaRouteClient(profile: Record<string, unknown>) {
           }),
         };
       }
+
       return emptyQuery();
     },
   };
@@ -130,6 +138,7 @@ async function postWithMonthlyCount(profile: Record<string, unknown>, monthlyCou
     createServerClient: (() => quotaRouteClient(profile)) as never,
     getMonthlyEnrichmentCount: (async () => monthlyCount) as never,
   });
+
   return handler(new NextRequest("http://localhost/api/pdl/enrich", {
     method: "POST",
     headers: { authorization: "Bearer test-token", "content-type": "application/json" },

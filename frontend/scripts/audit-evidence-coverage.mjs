@@ -28,6 +28,7 @@ import path from "node:path";
 // reimplementation of it that could drift.
 const workDir = await mkdtemp(path.join(tmpdir(), "evidence-audit-"));
 const bundlePath = path.join(workDir, "evidence-feed.mjs");
+
 await build({
   entryPoints: [path.resolve("src/components/detail-panel/EvidenceFeed.tsx")],
   outfile: bundlePath,
@@ -55,25 +56,32 @@ await build({
   ],
   alias: { "@": path.resolve("src") },
 });
+
 const { buildEvidenceFeed } = await import(bundlePath);
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 const key =
   process.env.SUPABASE_SECRET_KEY;
+
 if (!url || !key) {
   console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
   process.exit(1);
 }
+
 const sb = createClient(url, key);
 
 const perVariantIndex = process.argv.indexOf("--per-variant");
+
 const PER_VARIANT =
   perVariantIndex > -1 ? Number(process.argv[perVariantIndex + 1]) || 2 : 2;
 
 /** Pipeline revisions differ by which top-level keys they write. */
 function variantSignature(payload) {
   if (Array.isArray(payload)) return "[array]";
+
   if (!payload || typeof payload !== "object") return `[${typeof payload}]`;
+
   return Object.keys(payload).sort().join(",") || "[empty]";
 }
 
@@ -83,28 +91,37 @@ function baseSource(source) {
 
 const PAGE = 1000;
 const rows = [];
+
 for (let from = 0; ; from += PAGE) {
   const { data, error } = await sb
     .from("restaurant_evidence_prod")
     .select("restaurant_id, source, raw_data")
     .range(from, from + PAGE - 1);
+
   if (error) throw new Error(error.message);
+
   if (!data?.length) break;
   rows.push(...data);
+
   if (data.length < PAGE) break;
 }
+
 console.log(`Scanned ${rows.length.toLocaleString()} evidence rows\n`);
 
 // source → signature → sample rows
 const variants = new Map();
+
 for (const row of rows) {
   const source = baseSource(row.source);
   const signature = variantSignature(row.raw_data);
+
   if (!variants.has(source)) variants.set(source, new Map());
   const bySignature = variants.get(source);
+
   if (!bySignature.has(signature)) bySignature.set(signature, { count: 0, samples: [] });
   const entry = bySignature.get(signature);
   entry.count += 1;
+
   if (entry.samples.length < PER_VARIANT) entry.samples.push(row);
 }
 
@@ -134,13 +151,16 @@ for (const [source, bySignature] of [...variants].sort()) {
     // Render each sample on its own so one source's card cannot be credited to
     // another, using the real evidence-keyed shape the panel receives.
     let rendered = 0;
+
     for (const sample of entry.samples) {
       const restaurant = {
         id: sample.restaurant_id,
         restaurant_name: "Audit Lead",
         evidence: { [sample.source]: sample.raw_data },
       };
+
       let cards = [];
+
       try {
         cards = buildEvidenceFeed(restaurant) ?? [];
       } catch (error) {
@@ -153,8 +173,10 @@ for (const [source, bySignature] of [...variants].sort()) {
         rendered = -1;
         break;
       }
+
       if (cards.length > 0) rendered += 1;
     }
+
     if (rendered > 0) {
       renderedCount += 1;
     } else if (rendered === 0) {
@@ -162,6 +184,7 @@ for (const [source, bySignature] of [...variants].sort()) {
         elsewhere += entry.count;
         continue;
       }
+
       gaps.push({ source, signature, count: entry.count, reason: "no card" });
     }
   }
@@ -181,6 +204,7 @@ if (gaps.length === 0) {
   const byRows = gaps.sort((a, b) => b.count - a.count);
   const droppedRows = byRows.reduce((sum, gap) => sum + gap.count, 0);
   console.log(`Unrendered evidence — ${droppedRows.toLocaleString()} rows:\n`);
+
   for (const gap of byRows) {
     console.log(
       `  ${String(gap.count).padStart(5)}  ${gap.source}  (${gap.reason})\n` +

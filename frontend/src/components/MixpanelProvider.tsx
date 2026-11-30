@@ -48,14 +48,17 @@ export default function MixpanelProvider() {
     applyGa4Campaign(attribution);
     const params = new URLSearchParams(window.location.search);
     const restaurantId = params.get("id") || params.get("restaurantId");
+
     const landingProps: Record<string, unknown> = {
       ...attribution,
       page_path: window.location.pathname,
       page_url: window.location.href,
     };
+
     if (document.referrer) {
       landingProps.referrer = document.referrer;
     }
+
     if (restaurantId) {
       landingProps.restaurant_id = restaurantId;
     }
@@ -73,6 +76,7 @@ export default function MixpanelProvider() {
     }
 
     const aiAssistant = aiAssistantSource(landingProps);
+
     if (aiAssistant) {
       trackEvent("AI Assistant Landing Opened", { ...landingProps, ai_assistant: aiAssistant });
     }
@@ -88,11 +92,13 @@ export default function MixpanelProvider() {
 
   useEffect(() => {
     const supabase = getSupabaseClient();
+
     if (!supabase) {
       setIsAuthenticated(false);
       setAnalyticsAuthToken(null);
       resetMixpanelIdentity();
       Sentry.setUser(null);
+
       return;
     }
 
@@ -108,24 +114,29 @@ export default function MixpanelProvider() {
         setAnalyticsAuthToken(null);
         resetMixpanelIdentity();
         Sentry.setUser(null);
+
         return;
       }
 
       latestIdentity = session.user.id;
       setAnalyticsAuthToken(session.access_token, session.user.id);
+
       if (isInternalUser(session.user.id)) {
         // Staff (e.g. Matt previewing newsletter links): no profile, events, or replays.
         stopInternalTracking();
         Sentry.getReplay()?.stop();
         Sentry.setUser(null);
         setIsAuthenticated(true);
+
         return;
       }
+
       identifyUser(session.user.id, session.user.email ? { $email: session.user.email } : undefined);
       // Shared with the paid-status hook and the CRM check (one read per page start).
       void readSharedProfile(supabase, session.user.id)
         .then(({ data }) => {
           if (!isMounted || latestIdentity !== session.user.id) return;
+
           if (isInternalUser(session.user.id, data?.tier)) {
             stopInternalTracking();
             Sentry.getReplay()?.stop();
@@ -163,6 +174,7 @@ export default function MixpanelProvider() {
     const queryKeys = Array.from(new Set(queryParams.keys())).sort();
     const leadId = queryParams.get("id") || queryParams.get("restaurantId") || "";
     const pageKey = `${pathname}:${leadId}`;
+
     if (lastTrackedPageRef.current === pageKey) return;
     lastTrackedPageRef.current = pageKey;
 
@@ -175,14 +187,17 @@ export default function MixpanelProvider() {
     if (queryKeys.length > 0) {
       props.page_query_keys = queryKeys;
     }
+
     if (document.referrer) {
       props.referrer = document.referrer;
     }
+
     if (isAuthenticated !== null) {
       props.is_authenticated = isAuthenticated;
     }
 
     const restaurantId = queryParams.get("id") || queryParams.get("restaurantId");
+
     if (restaurantId) {
       props.restaurant_id = restaurantId;
     }

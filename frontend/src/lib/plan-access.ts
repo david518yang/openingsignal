@@ -11,11 +11,13 @@ export const ACTIVE_PLAN_STATUSES = new Set(["active", "trialing", "past_due"]);
 export function normalizePlanValue(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
+
   return normalized.length > 0 ? normalized : null;
 }
 
 export function hasActiveSubscriptionStatus(value: unknown): boolean {
   const normalized = normalizePlanValue(value);
+
   return Boolean(normalized && ACTIVE_PLAN_STATUSES.has(normalized));
 }
 
@@ -24,6 +26,7 @@ export function hasActiveSubscriptionStatus(value: unknown): boolean {
 export function hasPlanExpired(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const cancelAt = Date.parse(value);
+
   return Number.isFinite(cancelAt) && cancelAt <= Date.now();
 }
 
@@ -33,6 +36,7 @@ export function hasDirectCurrentPlanAccess(
   if (!profile) return false;
 
   const tier = normalizePlanValue(profile.tier);
+
   if (tier === "admin") return true;
 
   if (hasPlanExpired(profile.subscription_cancel_at)) return false;
@@ -48,6 +52,7 @@ export function hasCurrentPlanAccess(
   profile: PlanAccessProfile | null | undefined
 ): boolean {
   if (hasDirectCurrentPlanAccess(profile)) return true;
+
   return Boolean(normalizePlanValue(profile?.team_id));
 }
 

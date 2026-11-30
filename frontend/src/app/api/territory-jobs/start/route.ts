@@ -9,11 +9,13 @@ import {
 export async function POST(request: NextRequest) {
   try {
     const auth = await authenticateTerritoryRequest(request);
+
     if (!auth.ok) return auth.response;
 
     const body = (await request.json().catch(() => null)) as
       | Record<string, unknown>
       | null;
+
     if (!body) {
       return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
     }
@@ -59,6 +61,7 @@ export async function POST(request: NextRequest) {
       getStartEndpointCandidates(),
       startPayload
     );
+
     if (!modalResult.ok) return modalResult.response;
 
     if (

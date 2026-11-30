@@ -20,12 +20,14 @@ export const runtime = "nodejs";
 
 const mixpanelServerToken =
   process.env.MIXPANEL_TOKEN || process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
+
 const mixpanelServer = mixpanelServerToken
   ? Mixpanel.init(mixpanelServerToken)
   : null;
 
 // Price ID mapping for multi-tier pricing
 const env = (name: string) => process.env[name]?.trim() || undefined;
+
 const priceIdMap: Record<string, Record<string, string | undefined>> = {
   pro: {
     monthly: env("NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID"),
@@ -46,6 +48,7 @@ export async function POST(req: NextRequest) {
     const stripe = getStripe();
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -79,6 +82,7 @@ export async function POST(req: NextRequest) {
       referralToken: ref,
       teamId,
     });
+
     if (!eligibility.allowed) {
       return NextResponse.json(
         {
@@ -93,6 +97,7 @@ export async function POST(req: NextRequest) {
     // Attribution-only referral: no referred-user discount, keep normal trial.
     // Link is based on the referral token (not the invite email).
     let referralToken: string | undefined;
+
     if (ref && isReferralToken(ref) && tier !== "team") {
       try {
         const serviceClient = createServiceRoleClient();
@@ -111,6 +116,7 @@ export async function POST(req: NextRequest) {
           )
         ) {
           referralToken = ref;
+
           // Best-effort: attribute the signup if it hasn't been claimed yet.
           if (!referral.referred_user_id) {
             await attributeReferralToUser(serviceClient, ref, userId);
@@ -123,15 +129,18 @@ export async function POST(req: NextRequest) {
 
     // Get price ID based on tier and billing cycle
     const priceId = priceIdMap[tier][billingCycle];
+
     if (!priceId) {
       // Fallback to legacy env var for backwards compatibility
       const legacyPriceId = process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
+
       if (!legacyPriceId) {
         return NextResponse.json(
           { error: "Price configuration not found for selected plan" },
           { status: 500 }
         );
       }
+
       // Only allow legacy price ID for pro tier
       if (tier !== "pro") {
         return NextResponse.json(
@@ -153,11 +162,13 @@ export async function POST(req: NextRequest) {
 
     const successPath =
       tier === "team" ? "/checkout/success/team" : "/checkout/success";
+
     const successUrl = `${origin}${successPath}?session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = `${origin}/pricing?checkout_canceled=true`;
 
     // Find or create Stripe customer, persist to Supabase.
     let stripeCustomerId: string | null = null;
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("stripe_customer_id")
@@ -189,10 +200,12 @@ export async function POST(req: NextRequest) {
           supabase_user_id: userId,
         },
       });
+
       stripeCustomerId = customer.id;
 
       // stripe_customer_id is a billing column only the service role can set.
       const serviceClient = createServiceRoleClient();
+
       const { data: updateResult, error: updateError } = await serviceClient
         .from("profiles")
         .update({ stripe_customer_id: stripeCustomerId })
@@ -260,6 +273,7 @@ export async function POST(req: NextRequest) {
       tier,
       trialAllowed: eligibility.trialAllowed !== false,
     });
+
     // New individual Pro/Max checkouts get a 14-day trial. Churned Pro/Max users (canceled subscription) pay
     // today instead of activating another trial. Referred users still use
     // the normal trial; referrer reward is applied later when that trial
@@ -305,6 +319,7 @@ export async function POST(req: NextRequest) {
     Sentry.captureException(error, {
       tags: { route: "stripe/create-checkout-session" },
     });
+
     return NextResponse.json(
       { error: "Failed to create checkout session" },
       { status: 500 }

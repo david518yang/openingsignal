@@ -100,6 +100,7 @@ describe("getPostAuthRedirect", () => {
 describe("checkout sign-in recovery", () => {
   it("preserves only a valid checkout confirmation return", () => {
     assert.equal(getCheckoutSuccessReturnPath("/checkout/success?session_id=cs_test_123&other=x"), "/checkout/success?session_id=cs_test_123");
+
     for (const path of [null, "/restaurantmap", "//evil.example/checkout/success?session_id=cs_test_123", "/checkout/success", "/checkout/success?session_id=bad"]) {
       assert.equal(getCheckoutSuccessReturnPath(path), null);
     }

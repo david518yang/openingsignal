@@ -79,6 +79,7 @@ describe("lead status badges (FM-FE-002)", () => {
       operational_status: "pre_open",
       opening_estimate_json: { lead_status: "active" },
     };
+
     assert.equal(getLeadStatusTone(lead), "pre_open");
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Pre Open");
   });
@@ -88,6 +89,7 @@ describe("lead status badges (FM-FE-002)", () => {
       operational_status: "newly_operational",
       opening_estimate_json: { lead_status: "pre_open_signal" },
     };
+
     assert.equal(getLeadStatusTone(lead), "newly_operational");
     assert.equal(
       getRestaurantOperationalStatusPill(lead).label,
@@ -100,6 +102,7 @@ describe("lead status badges (FM-FE-002)", () => {
       operational_status: "established",
       opening_estimate_json: { lead_status: "active" },
     };
+
     assert.equal(getLeadStatusTone(lead), "established");
     assert.equal(getRestaurantOperationalStatusPill(lead).label, "Established");
   });
@@ -108,6 +111,7 @@ describe("lead status badges (FM-FE-002)", () => {
     const lead = {
       opening_estimate_json: { lead_status: "active" },
     };
+
     assert.equal(getLeadStatusTone(lead), "neutral");
     assert.equal(
       getRestaurantOperationalStatusPill(lead).label,

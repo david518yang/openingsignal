@@ -41,6 +41,7 @@ type ProfileRow = {
 function normalizeEmail(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
+
   return email.includes("@") ? email : null;
 }
 
@@ -49,6 +50,7 @@ export async function emailHasDemoCompletion(
   email: string | null | undefined
 ): Promise<boolean> {
   const normalized = normalizeEmail(email);
+
   if (!normalized) return false;
 
   const { data, error } = await serviceClient
@@ -59,6 +61,7 @@ export async function emailHasDemoCompletion(
 
   if (error) {
     console.error("demo_completions lookup failed:", error);
+
     return false;
   }
 
@@ -77,6 +80,7 @@ export async function demoTokenExists(
 
   if (error) {
     console.error("demo token lookup failed:", error);
+
     return false;
   }
 
@@ -97,6 +101,7 @@ export async function teamInviteExists(
 
   if (error) {
     console.error("team invite lookup failed:", error);
+
     return false;
   }
 
@@ -116,6 +121,7 @@ async function userHasAttributedReferral(
 
   if (error) {
     console.error("attributed referral lookup failed:", error);
+
     return false;
   }
 
@@ -127,6 +133,7 @@ export async function stampDemoCompletedOnProfile(options: {
   userId: string;
 }): Promise<void> {
   const now = new Date().toISOString();
+
   const { error } = await options.serviceClient
     .from("profiles")
     .update({
@@ -152,9 +159,12 @@ export async function stampDemoSignupAttributionIfEmpty(options: {
 
   if (lookupError) {
     console.error("Demo signup attribution lookup failed:", lookupError);
+
     return;
   }
+
   if (!profile) return;
+
   if (profile.utm_source || profile.utm_medium || profile.utm_campaign) return;
 
   const { error } = await options.serviceClient
@@ -180,9 +190,11 @@ export async function applyDemoCompletedToProfile(options: {
     options.serviceClient,
     options.email
   );
+
   if (!demoCompleted) return false;
 
   const now = new Date().toISOString();
+
   const { error } = await options.serviceClient
     .from("profiles")
     .update({
@@ -213,6 +225,7 @@ export async function resolveCheckoutEligibility(options: {
   const serviceClient = createServiceRoleClient();
 
   let profile = options.profile ?? null;
+
   if (!profile) {
     const { data } = await serviceClient
       .from("profiles")
@@ -221,11 +234,13 @@ export async function resolveCheckoutEligibility(options: {
       )
       .eq("user_id", options.userId)
       .maybeSingle();
+
     profile = (data as ProfileRow | null) ?? null;
   }
 
   const email = normalizeEmail(options.userEmail) ?? normalizeEmail(profile?.email);
   const requestedRef = requestedReferralToken(options.referralToken);
+
   const requestedTeam =
     typeof options.teamId === "string" ? options.teamId.trim() : "";
 
@@ -290,15 +305,18 @@ async function stripeCustomerHasPriorSubscription(
   customerId: string | null | undefined
 ): Promise<boolean> {
   if (typeof customerId !== "string" || !customerId.trim()) return false;
+
   try {
     const subscriptions = await getStripe().subscriptions.list({
       customer: customerId.trim(),
       status: "all",
       limit: 1,
     });
+
     return subscriptions.data.length > 0;
   } catch (error) {
     console.error("Prior Stripe subscription lookup failed:", error);
+
     return false;
   }
 }

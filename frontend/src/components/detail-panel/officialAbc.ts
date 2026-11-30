@@ -61,8 +61,10 @@ type Json = Record<string, unknown>;
 
 function asString(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   return trimmed ? trimmed : null;
 }
 
@@ -76,11 +78,14 @@ function parseRelatedPermits(
 ): OfficialAbcRelatedPermit[] {
   if (!Array.isArray(value)) return [];
   const related: OfficialAbcRelatedPermit[] = [];
+
   for (const entry of value) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const row = entry as Json;
     const permitCode = asString(row.permit_code);
+
     if (!permitCode) continue;
+
     if (primaryCode && permitCode === primaryCode) continue;
     related.push({
       permitCode,
@@ -88,12 +93,14 @@ function parseRelatedPermits(
       status: asString(row.status),
     });
   }
+
   return related;
 }
 
 function parseHearings(value: unknown): OfficialAbcHearing[] {
   if (!Array.isArray(value)) return [];
   const hearings: OfficialAbcHearing[] = [];
+
   for (const entry of value) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const row = entry as Json;
@@ -101,24 +108,29 @@ function parseHearings(value: unknown): OfficialAbcHearing[] {
     const result = asString(row.result);
     const description = asString(row.description);
     const time = asString(row.time);
+
     if (!eventDate && !result && !description) continue;
     hearings.push({ eventDate, result, description, time });
   }
+
   return hearings;
 }
 
 function parseEscrowYears(value: unknown): OfficialAbcEscrowYear[] {
   if (!Array.isArray(value)) return [];
   const years: OfficialAbcEscrowYear[] = [];
+
   for (const entry of value) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
     const row = entry as Json;
     const year = asString(row.year);
     const start = asString(row.start);
     const end = asString(row.end);
+
     if (!year && !start && !end) continue;
     years.push({ year, start, end });
   }
+
   return years;
 }
 
@@ -127,6 +139,7 @@ export function officialAbcFields(
   record: Json | null | undefined
 ): OfficialAbcFields {
   const chip = alcoholChipFields(record);
+
   return {
     entity: chip.entity,
     dba: chip.dba,
@@ -158,5 +171,6 @@ export function officialAbcAddressLine(fields: OfficialAbcFields): string | null
   const locality = [fields.city, fields.state].filter(Boolean).join(" ");
   const tail = [locality, fields.zipCode].filter(Boolean).join(" ");
   const line = [street, tail].filter(Boolean).join(", ");
+
   return line || null;
 }

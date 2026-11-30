@@ -12,24 +12,30 @@ function isRecord(value: unknown): value is JsonRecord {
 
 function toNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
+
   if (typeof value === "string") {
     const n = Number(value);
+
     return Number.isFinite(n) ? n : null;
   }
+
   return null;
 }
 
 function toIsoDateBounds(monthValue: string): { start: string; end: string } | null {
   const match = monthValue.match(/^(\d{4})-(\d{2})$/);
+
   if (!match) return null;
 
   const year = Number(match[1]);
   const month = Number(match[2]);
+
   if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) {
     return null;
   }
 
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
   return {
     start: `${match[1]}-${match[2]}-01`,
     end: `${match[1]}-${match[2]}-${String(lastDay).padStart(2, "0")}`,
@@ -40,20 +46,26 @@ function toQuarterBounds(year: number, quarter: number): { start: string; end: s
   if (!Number.isFinite(year) || !Number.isFinite(quarter) || quarter < 1 || quarter > 4) {
     return null;
   }
+
   const month = (quarter - 1) * 3 + 1;
   const start = `${year}-${String(month).padStart(2, "0")}-01`;
   const endMonth = month + 2;
   const lastDay = new Date(Date.UTC(year, endMonth, 0)).getUTCDate();
   const end = `${year}-${String(endMonth).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+
   return { start, end };
 }
 
 function parseJsonSafe(value: unknown): unknown {
   if (value === null || value === undefined) return null;
+
   if (typeof value === "object") return value;
+
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   if (!trimmed) return null;
+
   try {
     return JSON.parse(trimmed);
   } catch {
@@ -63,6 +75,7 @@ function parseJsonSafe(value: unknown): unknown {
 
 function normalizeToken(value: unknown): string {
   if (typeof value !== "string") return "";
+
   return value
     .trim()
     .toLowerCase()
@@ -83,28 +96,38 @@ export function isPreOperationalStatus(value: unknown): boolean {
 
 function hasMeaningfulValue(value: unknown): boolean {
   if (value === null || value === undefined) return false;
+
   if (typeof value === "string") return value.trim().length > 0;
+
   return true;
 }
 
 function coerceBoolean(value: unknown): boolean | null {
   if (typeof value === "boolean") return value;
+
   if (typeof value === "number") return value !== 0;
+
   if (typeof value !== "string") return null;
 
   const v = value.trim().toLowerCase();
+
   if (!v) return null;
+
   if (["true", "1", "yes", "y"].includes(v)) return true;
+
   if (["false", "0", "no", "n"].includes(v)) return false;
+
   return null;
 }
 
 function getPathValue(record: JsonRecord, path: string[]): unknown {
   let current: unknown = record;
+
   for (const segment of path) {
     if (!isRecord(current)) return null;
     current = current[segment];
   }
+
   return current;
 }
 
@@ -150,6 +173,7 @@ const EXACT_DATE_PATHS = [
 
 const PRIMARY_BASIS_PATHS = [["primary_basis"], ["basis"], ["source"], ["signal"]];
 const CONFIDENCE_PATHS = [["confidence"], ["confidence_level"]];
+
 const ALREADY_OPEN_PATHS = [
   ["already_open"],
   ["is_open"],
@@ -193,21 +217,26 @@ function firstValueByPath(candidates: JsonRecord[], paths: string[][]): unknown 
   for (const candidate of candidates) {
     for (const path of paths) {
       const value = getPathValue(candidate, path);
+
       if (hasMeaningfulValue(value)) {
         return value;
       }
     }
   }
+
   return null;
 }
 
 function collectEstimateCandidates(payload: unknown): JsonRecord[] {
   const root = parseJsonSafe(payload);
+
   if (!isRecord(root)) return [];
 
   const out: JsonRecord[] = [root];
+
   for (const key of NESTED_ESTIMATE_KEYS) {
     const nested = parseJsonSafe(root[key]);
+
     if (isRecord(nested)) out.push(nested);
   }
 
@@ -226,9 +255,12 @@ export function normalizeEstimateDate(
         ? `${rawValue}-01-01`
         : `${rawValue}-12-31`;
     }
+
     const ms = rawValue > 1e11 ? rawValue : rawValue * 1000;
     const date = new Date(ms);
+
     if (!Number.isFinite(date.getTime())) return null;
+
     return date.toISOString().slice(0, 10);
   }
 
@@ -240,7 +272,9 @@ export function normalizeEstimateDate(
       rawValue.iso ??
       rawValue.datetime ??
       rawValue[edge];
+
     const embeddedParsed = normalizeEstimateDate(embedded, edge);
+
     if (embeddedParsed) return embeddedParsed;
 
     const year = toNumber(rawValue.year);
@@ -254,14 +288,17 @@ export function normalizeEstimateDate(
           Math.trunc(day)
         ).padStart(2, "0")}`;
       }
+
       const bounds = toIsoDateBounds(
         `${Math.trunc(year)}-${String(Math.trunc(month)).padStart(2, "0")}`
       );
+
       if (bounds) return edge === "start" ? bounds.start : bounds.end;
     }
 
     if (year && quarter) {
       const bounds = toQuarterBounds(Math.trunc(year), Math.trunc(quarter));
+
       if (bounds) return edge === "start" ? bounds.start : bounds.end;
     }
 
@@ -270,9 +307,11 @@ export function normalizeEstimateDate(
 
   if (typeof rawValue !== "string") return null;
   const value = rawValue.trim();
+
   if (!value) return null;
 
   const upper = value.toUpperCase().replace(/[\s-]+/g, "_");
+
   if (
     upper === "TBD" ||
     upper === "UNKNOWN" ||
@@ -284,36 +323,46 @@ export function normalizeEstimateDate(
   }
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+
   if (/^\d{4}\/\d{2}\/\d{2}$/.test(value)) return value.replace(/\//g, "-");
 
   if (/^\d{4}-\d{2}-\d{2}T/.test(value)) return value.slice(0, 10);
 
   const monthBounds = toIsoDateBounds(value.replace(/\//g, "-"));
+
   if (monthBounds) return edge === "start" ? monthBounds.start : monthBounds.end;
 
   let match = value.match(/^Q([1-4])[\s-]*(\d{4})$/i);
+
   if (!match) {
     match = value.match(/^(\d{4})[\s-]*Q([1-4])$/i);
+
     if (match) {
       match = [match[0], match[2], match[1]];
     }
   }
+
   if (match) {
     const quarter = Number(match[1]);
     const year = Number(match[2]);
     const bounds = toQuarterBounds(year, quarter);
+
     if (bounds) return edge === "start" ? bounds.start : bounds.end;
   }
 
   const monthNameMatch = value.match(/^([A-Za-z]+)\s+(\d{4})$/);
+
   if (monthNameMatch) {
     const parsed = new Date(`${monthNameMatch[1]} 1, ${monthNameMatch[2]}`);
+
     if (Number.isFinite(parsed.getTime())) {
       const year = parsed.getUTCFullYear();
       const month = parsed.getUTCMonth() + 1;
+
       const bounds = toIsoDateBounds(
         `${year}-${String(month).padStart(2, "0")}`
       );
+
       if (bounds) return edge === "start" ? bounds.start : bounds.end;
     }
   }
@@ -323,6 +372,7 @@ export function normalizeEstimateDate(
   }
 
   const timestamp = Date.parse(value);
+
   if (Number.isFinite(timestamp)) {
     return new Date(timestamp).toISOString().slice(0, 10);
   }
@@ -373,12 +423,19 @@ const CLOSED_OPERATIONAL_STATUSES = new Set([
 
 function inferMethodFromBasis(primaryBasis: string): string | null {
   if (!primaryBasis) return null;
+
   if (METHOD_MAP[primaryBasis]) return METHOD_MAP[primaryBasis];
+
   if (primaryBasis.includes("operational")) return "direct_source";
+
   if (primaryBasis.includes("license")) return "license_based";
+
   if (primaryBasis.includes("permit")) return "permit_based";
+
   if (primaryBasis.includes("filing")) return "filing_based";
+
   if (primaryBasis.includes("review")) return "review_based";
+
   return null;
 }
 
@@ -391,6 +448,7 @@ function deriveRangeFromPayload(payloads: unknown[]): {
   alreadyOpenRaw: unknown;
 } {
   const allCandidates: JsonRecord[] = [];
+
   for (const payload of payloads) {
     allCandidates.push(...collectEstimateCandidates(payload));
   }
@@ -413,6 +471,7 @@ export function deriveLegacyOpeningEstimate(
 
   const existingStart = normalizeEstimateDate(rowRecord.estimated_opening_start, "start");
   const existingEnd = normalizeEstimateDate(rowRecord.estimated_opening_end, "end");
+
   const existingMethod =
     typeof rowRecord.opening_estimate_method === "string" &&
     rowRecord.opening_estimate_method.trim()
@@ -433,6 +492,7 @@ export function deriveLegacyOpeningEstimate(
     rowRecord.opening_date,
     rowRecord.opening_estimate,
   ];
+
   const extracted = deriveRangeFromPayload(payloads);
 
   const normalizedStart = normalizeEstimateDate(extracted.startRaw, "start");
@@ -450,12 +510,14 @@ export function deriveLegacyOpeningEstimate(
   const isPermanentlyClosed =
     primaryBasis === "permanently-closed" ||
     CLOSED_OPERATIONAL_STATUSES.has(operationalStatus);
+
   const isAlreadyOpen =
     alreadyOpenFlag === true ||
     OPEN_OPERATIONAL_STATUSES.has(operationalStatus) ||
     primaryBasis.includes("operational");
 
   const inferredMethod = inferMethodFromBasis(primaryBasis);
+
   const openingEstimateMethod =
     existingMethod ??
     inferredMethod ??
@@ -505,12 +567,17 @@ export function sanitizeRegistrationDate(
   openingDetectedAt?: unknown
 ): string | null {
   if (typeof value !== "string" || !value) return null;
+
   if (value.startsWith("1970-")) return null;
+
   if (typeof openingDetectedAt === "string" && value === openingDetectedAt) {
     return null;
   }
+
   const time = value.match(/T(\d{2}:\d{2}:\d{2})/);
+
   if (time && time[1] !== "00:00:00") return null;
+
   return value;
 }
 
@@ -526,10 +593,12 @@ export function getRestaurantOpeningDateCandidate(restaurant: unknown): string |
 
   for (const candidate of directCandidates) {
     const normalized = normalizeEstimateDate(candidate, "start");
+
     if (normalized) return normalized;
   }
 
   const derived = deriveLegacyOpeningEstimate(r, r.opening_estimate_json);
+
   return derived.estimated_opening_start ?? derived.estimated_opening_end ?? null;
 }
 
@@ -540,26 +609,34 @@ export function isRestaurantNowOpen(restaurant: unknown): boolean {
     isRecord(r.evidence) && isRecord(r.evidence.google_maps)
       ? r.evidence.google_maps
       : null;
+
   const gmapsStatus = String(googleMaps?.business_status ?? "")
     .trim()
     .toUpperCase();
 
   if (gmapsStatus === "CLOSED_PERMANENTLY") return false;
+
   if (gmapsStatus === "OPERATIONAL") return true;
 
   const operationalStatus = resolveCustomerMapStatusToken(restaurant);
+
   if (CLOSED_OPERATIONAL_STATUSES.has(operationalStatus)) return false;
+
   if (OPEN_OPERATIONAL_STATUSES.has(operationalStatus)) return true;
 
   const derived = deriveLegacyOpeningEstimate(r, r.opening_estimate_json);
+
   if (derived.opening_estimate_method === "permanently_closed") return false;
 
   const openingEstimateCandidates = deriveRangeFromPayload([r.opening_estimate_json]);
   const alreadyOpenFlag = coerceBoolean(openingEstimateCandidates.alreadyOpenRaw);
+
   if (alreadyOpenFlag === true) return true;
 
   const primaryBasis = normalizeToken(openingEstimateCandidates.primaryBasisRaw);
+
   if (primaryBasis.includes("permanently-closed")) return false;
+
   if (primaryBasis.includes("operational")) return true;
 
   return false;
@@ -569,18 +646,23 @@ function parseNormalizedDate(value: string | null): Date | null {
   if (!value) return null;
 
   const isoMatch = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+
   if (isoMatch) {
     const year = Number(isoMatch[1]);
     const month = Number(isoMatch[2]);
     const day = Number(isoMatch[3]);
+
     if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
       return null;
     }
+
     return new Date(year, month - 1, day);
   }
 
   const parsed = new Date(value);
+
   if (!Number.isFinite(parsed.getTime())) return null;
+
   return parsed;
 }
 
@@ -591,6 +673,7 @@ function startOfDay(date: Date): Date {
 function formatOpeningWindowForTooltip(start: string | null, end: string | null): string | null {
   const startDate = parseNormalizedDate(start);
   const endDate = parseNormalizedDate(end);
+
   if (!startDate && !endDate) return null;
 
   const format: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
@@ -599,6 +682,7 @@ function formatOpeningWindowForTooltip(start: string | null, end: string | null)
 
   if (startLabel && endLabel) {
     if (startLabel === endLabel) return startLabel;
+
     return `${startLabel} – ${endLabel}`;
   }
 
@@ -616,9 +700,11 @@ export function getRestaurantOpeningWindow(restaurant: unknown): RestaurantOpeni
 
   const directStart = normalizeEstimateDate(r.estimated_opening_start, "start");
   const directEnd = normalizeEstimateDate(r.estimated_opening_end, "end");
+
   const registrationDate =
     sanitizeRegistrationDate(r.location_start_date, r.opening_detected_at) ??
     sanitizeRegistrationDate(r.start_date, r.opening_detected_at);
+
   const fallbackStart = normalizeEstimateDate(registrationDate, "start");
   const fallbackEnd = normalizeEstimateDate(registrationDate, "end");
 
@@ -638,6 +724,7 @@ export function isRestaurantPermanentlyClosed(restaurant: unknown): boolean {
     isRecord(r.evidence) && isRecord(r.evidence.google_maps)
       ? r.evidence.google_maps
       : null;
+
   const gmapsStatus = String(googleMaps?.business_status ?? "")
     .trim()
     .toUpperCase();
@@ -645,13 +732,16 @@ export function isRestaurantPermanentlyClosed(restaurant: unknown): boolean {
   if (gmapsStatus === "CLOSED_PERMANENTLY") return true;
 
   const operationalStatus = normalizeToken(r.operational_status);
+
   if (CLOSED_OPERATIONAL_STATUSES.has(operationalStatus)) return true;
 
   const derived = deriveLegacyOpeningEstimate(r, r.opening_estimate_json);
+
   if (derived.opening_estimate_method === "permanently_closed") return true;
 
   const openingEstimateCandidates = deriveRangeFromPayload([r.opening_estimate_json]);
   const primaryBasis = normalizeToken(openingEstimateCandidates.primaryBasisRaw);
+
   return primaryBasis.includes("permanently-closed");
 }
 
@@ -661,7 +751,9 @@ export function isRestaurantOpeningWindowPast(
 ): boolean {
   const window = getRestaurantOpeningWindow(restaurant);
   const rangeEnd = parseNormalizedDate(window.end);
+
   if (!rangeEnd) return false;
+
   return startOfDay(rangeEnd) < startOfDay(now);
 }
 
@@ -671,22 +763,27 @@ export function isRestaurantOpeningWithinDays(
   now: Date = new Date()
 ): boolean {
   if (days < 0) return false;
+
   if (isRestaurantNowOpen(restaurant)) return false;
+
   if (isRestaurantPermanentlyClosed(restaurant)) return false;
 
   const window = getRestaurantOpeningWindow(restaurant);
   const windowStart = parseNormalizedDate(window.start);
   const windowEnd = parseNormalizedDate(window.end);
+
   if (!windowStart && !windowEnd) return false;
 
   const rangeStart = startOfDay(windowStart ?? windowEnd!);
   const rangeEnd = startOfDay(windowEnd ?? windowStart!);
   const nowDay = startOfDay(now);
+
   const futureDay = new Date(
     nowDay.getTime() + days * 24 * 60 * 60 * 1000
   );
 
   if (rangeEnd < nowDay) return false;
+
   return rangeStart <= futureDay && rangeEnd >= nowDay;
 }
 
@@ -694,24 +791,29 @@ export function hasRestaurantConfirmedOpeningSignal(restaurant: unknown): boolea
   const r = isRecord(restaurant) ? restaurant : {};
 
   const grandOpeningFlag = coerceBoolean(r.signal_grand_opening);
+
   if (grandOpeningFlag === true) return true;
+
   if (normalizeEstimateDate(r.opening_detected_at, "start")) return true;
 
   if (Array.isArray(r.tags)) {
     const hasOpeningTag = r.tags.some((rawTag) => {
       if (typeof rawTag !== "string") return false;
       const tag = rawTag.trim().toLowerCase();
+
       return (
         tag.includes("grand opening") ||
         tag.includes("soft opening") ||
         tag.includes("now open")
       );
     });
+
     if (hasOpeningTag) return true;
   }
 
   const extracted = deriveRangeFromPayload([r.opening_estimate_json]);
   const primaryBasis = normalizeToken(extracted.primaryBasisRaw);
+
   if (
     primaryBasis.includes("grand-opening") ||
     primaryBasis.includes("already-open") ||
@@ -723,6 +825,7 @@ export function hasRestaurantConfirmedOpeningSignal(restaurant: unknown): boolea
   const method = normalizeToken(
     deriveLegacyOpeningEstimate(r, r.opening_estimate_json).opening_estimate_method
   );
+
   return method === "direct-source";
 }
 
@@ -731,17 +834,21 @@ export function isRestaurantLowDataCoverage(restaurant: unknown): boolean {
 
   const extracted = deriveRangeFromPayload([r.opening_estimate_json]);
   const confidence = normalizeToken(extracted.confidenceRaw ?? r.confidence);
+
   if (confidence === "insufficient-data" || confidence === "low") return true;
 
   const method = normalizeToken(
     deriveLegacyOpeningEstimate(r, r.opening_estimate_json).opening_estimate_method
   );
+
   if (method === "weak-signals") return true;
 
   const sourceCount = toNumber(r.source_count);
+
   if (sourceCount !== null && sourceCount <= 1) return true;
 
   const confidenceScore = toNumber(r.confidence_score);
+
   if (confidenceScore !== null && confidenceScore < 45) return true;
 
   return false;
@@ -771,6 +878,7 @@ function estimateLeadStatus(restaurant: unknown): string {
   const r = isRecord(restaurant) ? restaurant : {};
   const estimate = parseJsonSafe(r.opening_estimate_json);
   const record = isRecord(estimate) ? estimate : {};
+
   return normalizeToken(record.lead_status);
 }
 
@@ -811,6 +919,7 @@ export function resolveCustomerMapStatusToken(restaurant: unknown): string {
   // Legacy triage records say only "operational" even when the canonical
   // lifecycle records recency. Keep that distinction on every map surface.
   const lifecycle = normalizeToken(r.operational_status);
+
   if (
     OPEN_OPERATIONAL_STATUSES.has(leadStatus) &&
     (lifecycle === "newly-operational" || lifecycle === "established")
@@ -963,10 +1072,12 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
 
   if (operationalStatus === "pre-open") {
     const openingWindow = getRestaurantOpeningWindow(restaurant);
+
     const windowLabel = formatOpeningWindowForTooltip(
       openingWindow.start,
       openingWindow.end
     );
+
     return {
       status: "pre_open",
       label: "Pre Open",
@@ -1010,10 +1121,12 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
 
   if (operationalStatus === "opening-soon" || operationalStatus === "imminent") {
     const openingWindow = getRestaurantOpeningWindow(restaurant);
+
     const windowLabel = formatOpeningWindowForTooltip(
       openingWindow.start,
       openingWindow.end
     );
+
     return {
       status: "opening_soon",
       label: operationalStatus === "imminent" ? "Imminent" : "Opening Soon",
@@ -1051,6 +1164,7 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
   }
 
   const openingWindow = getRestaurantOpeningWindow(restaurant);
+
   const windowLabel = formatOpeningWindowForTooltip(
     openingWindow.start,
     openingWindow.end

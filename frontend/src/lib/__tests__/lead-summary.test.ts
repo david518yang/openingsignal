@@ -31,7 +31,9 @@ function summaryFor(restaurant: Restaurant, statusLabel = "Pre-open"): string {
 /** Pad well past the substantiality floor without changing meaning. */
 function pad(text: string): string {
   let out = text;
+
   while (out.length < 260) out = `${out} ${text}`;
+
   return out;
 }
 
@@ -65,6 +67,7 @@ const FORBIDDEN_FRAGMENTS = [
 function assertCustomerSafe(summary: string) {
   assert.ok(summary.trim().length > 0, "summary must never be empty");
   const lower = summary.toLowerCase();
+
   for (const fragment of FORBIDDEN_FRAGMENTS) {
     assert.ok(
       !lower.includes(fragment),
@@ -102,6 +105,7 @@ describe("buildSummary — negative text never reaches the customer", () => {
         ],
       },
     });
+
     const summary = summaryFor(restaurant);
     assertCustomerSafe(summary);
     assert.match(summary, /pending liquor application/);
@@ -113,6 +117,7 @@ describe("buildSummary — opening_estimate_json.reasoning is never customer cop
     const reasoning = pad(
       "The operator filed a tenant improvement permit in March and the buildout is progressing on schedule toward a summer opening."
     );
+
     const summary = summaryFor(withReasoning(reasoning));
     assert.notEqual(summary, reasoning);
     assert.ok(!summary.includes("buildout is progressing"));
@@ -127,6 +132,7 @@ describe("buildSummary — opening_estimate_json.reasoning is never customer cop
         evidence: { business_license: { issue_date: "2026-02-11" } },
       }
     );
+
     const summary = summaryFor(restaurant);
     assert.match(summary, /business license/);
     assertCustomerSafe(summary);
@@ -158,6 +164,7 @@ describe("buildSummary — precedence", () => {
         ],
       },
     });
+
     assert.match(summaryFor(restaurant), /pending liquor application/);
   });
 
@@ -184,6 +191,7 @@ describe("buildSummary — precedence", () => {
 
   test("a short brief is corroborated by, not replaced with, derived copy", () => {
     const brief = "Health plan check cleared for the kitchen build-out.";
+
     const summary = summaryFor(
       withBrief(brief, {
         signal_abc_license: true,
@@ -194,6 +202,7 @@ describe("buildSummary — precedence", () => {
         },
       } as Partial<Restaurant>)
     );
+
     assert.ok(summary.startsWith(brief));
     assert.match(summary, /pending liquor application/);
   });
@@ -216,6 +225,7 @@ describe("buildSummary — the product never names itself", () => {
         evidence: { ca_sos: { entity_number: "C1234567" } },
       } as Partial<Restaurant>)
     );
+
     assert.ok(!/OpeningSignal/i.test(summary), `product name leaked: ${summary}`);
     assert.match(summary, /Permit and SOS mention it/);
   });
@@ -228,6 +238,7 @@ describe("buildSummary — the product never names itself", () => {
       withBrief("Short one."),
       withBrief(pad("A perfectly good write-up about a restaurant.")),
     ];
+
     for (const restaurant of cases) {
       assert.ok(!/OpeningSignal/i.test(summaryFor(restaurant)));
     }
@@ -244,10 +255,12 @@ describe("buildEvidenceBackedSummary — facts only, no scoring", () => {
       signal_sos: true,
       evidence: { ca_sos: { entity_number: "C1234567" } },
     } as Partial<Restaurant>);
+
     const summary = buildEvidenceBackedSummary(
       restaurant,
       getEvidenceSignals(restaurant)
     );
+
     assert.ok(summary);
     assert.doesNotMatch(summary, /signal mix/i);
     assert.doesNotMatch(summary, /unqualified prospect/i);
@@ -280,6 +293,7 @@ describe("buildSummary — health plan check evidence", () => {
     const summary = summaryFor(
       lead({ restaurant_name: "Tous Les Jours", ...planCheck("E-TOUS LES JOURS TENANT IMPROVEMENT") })
     );
+
     assert.match(summary, /county health plan check/);
     assert.match(summary, /SR0883577/);
     assertCustomerSafe(summary);
@@ -291,6 +305,7 @@ describe("buildSummary — health plan check evidence", () => {
     const summary = summaryFor(
       lead({ restaurant_name: "Iniburger", ...planCheck("TANKLESS WATER HEATER") })
     );
+
     assert.doesNotMatch(summary, /plan check/i);
     assertCustomerSafe(summary);
   });
@@ -299,6 +314,7 @@ describe("buildSummary — health plan check evidence", () => {
     const summary = summaryFor(
       lead({ restaurant_name: "Cane Corner", ...planCheck("RTI TENANT IMPROVEMENT NEW RESTAURANT") })
     );
+
     assert.doesNotMatch(summary, /plan check/i);
   });
 });
@@ -319,6 +335,7 @@ describe("establishment type sanitisation", () => {
         }),
         "Pre-open"
       );
+
       assert.doesNotMatch(summary, /unknown|unclear|no evidence|n\/a|unspecified/i);
       assertCustomerSafe(summary);
     });
@@ -333,6 +350,7 @@ describe("establishment type sanitisation", () => {
       }),
       "Pre-open"
     );
+
     assert.match(summary, /gelato shop/i);
   });
 });
@@ -361,6 +379,7 @@ describe("getEvidenceSignals — alcohol applications by every agency's numberin
       const signals = getEvidenceSignals(
         lead({ evidence: { abc_licenses: [license] } } as Partial<Restaurant>)
       );
+
       assert.ok(
         signals.includes("ABC"),
         `expected an ABC signal for the ${label}, got ${JSON.stringify(signals)}`
@@ -394,6 +413,7 @@ describe("getEvidenceSignals — live TX/GA official sources", () => {
         },
       })
     );
+
     assert.ok(signals.includes("Health inspection"));
     assert.ok(signals.includes("Business license"));
     assert.ok(signals.includes("Permit"));
@@ -434,6 +454,7 @@ describe("buildSummary — retail leads", () => {
     const row = retail({
       lead_analysis_json: { retail_category: "home_furniture" } as unknown as LeadAnalysisJson,
     });
+
     assert.match(summaryFor(row), /^Atunus Furniture is a home & furniture store in West Covina\./);
   });
 
@@ -444,21 +465,25 @@ describe("buildSummary — retail leads", () => {
         establishment_type_label: "Furniture showroom",
       } as unknown as LeadAnalysisJson,
     });
+
     assert.match(summaryFor(row), /is a furniture showroom in West Covina/);
   });
 
   test("business_description stands in for an empty retail brief", () => {
     const description =
       "Furniture showroom in a former Sears building at Plaza West Covina. Lease signed May 2026 (CoStar); no opening date yet.";
+
     assert.equal(summaryFor(retail({ business_description: description })), description);
   });
 
   test("lead_analysis_json.brief still wins over business_description", () => {
     const brief = pad("Furniture showroom opening at Plaza West Covina.");
+
     const row = retail({
       business_description: "Old note.",
       lead_analysis_json: { brief } as LeadAnalysisJson,
     });
+
     assert.equal(summaryFor(row), brief);
   });
 

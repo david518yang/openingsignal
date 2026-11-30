@@ -56,14 +56,17 @@ export interface Person extends ContactRoleContext {
 
 export function formatDate(dateStr: string | null | undefined): string {
   if (!dateStr) return "N/A";
+
   try {
     const parsed = new Date(dateStr);
+
     // Epoch/near-epoch means a zero or malformed timestamp upstream, not a
     // real event date — rendering "Jan 1, 1970" misleads (audit 2026-08-08:
     // 5 leads showed epoch dates).
     if (Number.isNaN(parsed.getTime()) || parsed.getUTCFullYear() < 2000) {
       return "N/A";
     }
+
     return parsed.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
@@ -77,6 +80,7 @@ export function formatDate(dateStr: string | null | undefined): string {
 
 export function formatMonthYear(dateStr: string | null | undefined): string | null {
   if (!dateStr) return null;
+
   try {
     return new Date(dateStr).toLocaleDateString("en-US", {
       month: "short",
@@ -93,12 +97,15 @@ export function formatPhoneForDisplay(
 ): string | null {
   if (!phone) return null;
   const digits = phone.replace(/\D/g, "");
+
   if (digits.length === 10) {
     return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
+
   if (digits.length === 11 && digits.startsWith("1")) {
     return `(${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
   }
+
   return phone;
 }
 
@@ -107,33 +114,45 @@ export function formatPhoneForTel(
 ): string | null {
   if (!phone) return null;
   const digits = phone.replace(/\D/g, "");
+
   if (digits.length === 10) return `+1${digits}`;
+
   if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+
   return digits.length > 0 ? digits : phone;
 }
 
 export function getPrimaryEmail(person: Person): string | null {
   if (typeof person.email !== "string") return null;
   const email = person.email.trim();
+
   if (!email) return null;
+
   // Street mailing lines must never render in the Email slot.
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+
   if (/\b(blvd|boulevard|avenue|street|suite|ste\.|road|drive|lane|way)\b/i.test(email)) {
     return null;
   }
+
   return email;
 }
 
 export function getPrimaryPhone(person: Person): string | null {
   if (typeof person.phone === "string") return person.phone.trim() || null;
+
   return null;
 }
 
 function displayPersonRole(role: string): string | null {
   const trimmed = role.replace(/\s+/g, " ").trim();
+
   if (!trimmed) return null;
+
   if (isPipelineSourceSlug(trimmed)) return null;
+
   if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(trimmed)) return null;
+
   return trimmed.replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
@@ -142,24 +161,31 @@ export function normalizePersonRole(person: Person): string[] {
     ...(Array.isArray(person.roles) ? person.roles : []),
     person.role,
   ].filter((role): role is string => typeof role === "string");
+
   const seen = new Set<string>();
   const roles: string[] = [];
+
   for (const role of raw) {
     const display = displayPersonRole(role);
+
     if (!display) continue;
     const key = display.toLowerCase();
+
     if (seen.has(key)) continue;
     seen.add(key);
     roles.push(display);
   }
+
   return roles.length ? roles : ["Contact"];
 }
 
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
+
   if (parts.length === 1) {
     return parts[0].slice(0, 2).toUpperCase();
   }
+
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
@@ -167,12 +193,15 @@ export function getConfidenceClasses(confidence: number): string {
   if (confidence >= 0.75) {
     return "bg-emerald-50 text-emerald-700 border-emerald-200";
   }
+
   if (confidence >= 0.55) {
     return "bg-blue-50 text-blue-700 border-blue-200";
   }
+
   if (confidence >= 0.35) {
     return "bg-amber-50 text-amber-700 border-amber-200";
   }
+
   return "bg-gray-50 text-gray-700 border-gray-200";
 }
 
@@ -181,9 +210,13 @@ export function getConfidenceLabel(
   verificationGrade?: "A" | "B" | "C" | "D" | "F" | null
 ): string {
   if (verificationGrade === "A" || verificationGrade === "B") return "Verified";
+
   if (typeof confidence !== "number") return "—";
+
   if (confidence >= 0.75) return "High";
+
   if (confidence >= 0.55) return "Medium";
+
   return "—";
 }
 
@@ -191,11 +224,16 @@ export function getVerificationClasses(
   grade: "A" | "B" | "C" | "D" | "F" | null | undefined
 ): string | null {
   if (!grade) return null;
+
   if (grade === "A" || grade === "B")
     return "bg-emerald-50 text-emerald-700 border-emerald-200";
+
   if (grade === "C") return "bg-blue-50 text-blue-700 border-blue-200";
+
   if (grade === "D") return "bg-amber-50 text-amber-700 border-amber-200";
+
   if (grade === "F") return "bg-red-50 text-red-700 border-red-200";
+
   return null;
 }
 
@@ -220,9 +258,11 @@ const avatarColors = [
 
 export function getAvatarColor(name: string): string {
   let hash = 0;
+
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
+
   return avatarColors[Math.abs(hash) % avatarColors.length];
 }
 
@@ -231,7 +271,9 @@ export function formatSnakeCaseLabel(
 ): string | null {
   if (!value) return null;
   const normalized = value.replace(/_/g, " ").trim();
+
   if (!normalized) return null;
+
   return normalized.replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
@@ -260,6 +302,7 @@ export const CUB_CASE_TYPE_LABELS: Record<string, string> = {
 
 export function getCaseTypeLabel(caseType: string | undefined): string {
   if (!caseType) return "";
+
   return CUB_CASE_TYPE_LABELS[caseType.toUpperCase()] || caseType;
 }
 
@@ -273,6 +316,7 @@ export function getCaseDeterminationStyle(
       border: "border-gray-200",
     };
   const d = determination.toUpperCase();
+
   if (d === "AUTHORIZED" || d.includes("APPROVED")) {
     return {
       bg: "bg-emerald-50",
@@ -280,6 +324,7 @@ export function getCaseDeterminationStyle(
       border: "border-emerald-200",
     };
   }
+
   if (d === "PENDING") {
     return {
       bg: "bg-amber-50",
@@ -287,6 +332,7 @@ export function getCaseDeterminationStyle(
       border: "border-amber-200",
     };
   }
+
   if (d === "DENIED" || d.includes("DISAPPROVED")) {
     return {
       bg: "bg-red-50",
@@ -294,6 +340,7 @@ export function getCaseDeterminationStyle(
       border: "border-red-200",
     };
   }
+
   return {
     bg: "bg-gray-100",
     text: "text-gray-700",
@@ -307,6 +354,7 @@ export function getOpportunityStrengthClass(
   if ((strength || "").toLowerCase() === "strong") {
     return "bg-emerald-50 text-emerald-700 border-emerald-200";
   }
+
   return "bg-amber-50 text-amber-700 border-amber-200";
 }
 
@@ -314,12 +362,15 @@ export function getOpportunityTimingClass(
   timing: string | null | undefined
 ): string {
   const value = (timing || "").toLowerCase();
+
   if (value === "in_window" || value === "ongoing") {
     return "bg-blue-50 text-blue-700 border-blue-200";
   }
+
   if (value === "approaching") {
     return "bg-violet-50 text-violet-700 border-violet-200";
   }
+
   return "bg-slate-50 text-slate-700 border-slate-200";
 }
 
@@ -328,6 +379,7 @@ export function getSourceIconAndDomain(
 ): { icon: string | null; domain: string } {
   try {
     const hostname = articleHostFromUrl(url) || new URL(url).hostname.replace("www.", "");
+
     return {
       icon: faviconUrlForHost(hostname),
       domain: hostname,
@@ -339,12 +391,15 @@ export function getSourceIconAndDomain(
 
 function toStringOrNull(value: unknown): string | null {
   if (typeof value === "string") return value;
+
   if (value && typeof value === "object") {
     // Handle phone objects {notes, number, source, person_name}
     if ("number" in value && (value as any).number) return String((value as any).number);
+
     // Handle email objects {address, source, person_name, notes}
     if ("address" in value && (value as any).address) return String((value as any).address);
   }
+
   return null;
 }
 
@@ -354,15 +409,18 @@ function toStringOrNull(value: unknown): string | null {
 // the flat fields are absent so DetailPanelContacts renders email/phone.
 export function toPerson(p: any, defaultRole?: string): Person {
   const normalized = normalizePersonContact(p, { defaultRole });
+
   if (normalized) return normalized;
 
   const ci =
     p && typeof p === "object" && p.contact_info && typeof p.contact_info === "object"
       ? p.contact_info
       : null;
+
   const ciPhone = ci
     ? ci.phone ?? (Array.isArray(ci.phones) ? ci.phones[0] : null)
     : null;
+
   return {
     name: typeof p.name === "string" ? p.name : String(p.name || "Unknown"),
     roles: Array.isArray(p.roles) ? p.roles : undefined,
@@ -399,5 +457,6 @@ export function collectAllPeople(restaurant: any): Person[] {
  */
 export function matchesStatusWord(status: string, term: string): boolean {
   const escaped = term.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
   return new RegExp(`\\b${escaped}\\b`).test(status.toLowerCase());
 }

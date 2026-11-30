@@ -96,6 +96,7 @@ export function LeadStageBadge({
   const tone = TONE_CLASSES[badge.tone] || TONE_CLASSES.slate;
   const size = KIND_SIZE[badge.kind] || KIND_SIZE.signal;
   const iconSize = KIND_ICON_SIZE[badge.kind] || KIND_ICON_SIZE.signal;
+
   return (
     <span
       className={cn(
@@ -138,6 +139,7 @@ function normalizeBadgeToken(value: string): string {
 
 function isStaleWindowBadgeToken(token: string): boolean {
   const parts = token.split('_').filter(Boolean);
+
   return parts.includes(WINDOW_BADGE_TOKEN) && parts.some((part) => STALE_TIMING_TOKENS.has(part));
 }
 
@@ -149,9 +151,13 @@ function isUserFacingBadge(badge: LeadBadge): boolean {
   const key = typeof badge.key === "string" ? badge.key : "";
   const labelToken = normalizeBadgeToken(label);
   const keyToken = normalizeBadgeToken(key);
+
   if (HIDDEN_BADGE_LABELS.has(label)) return false;
+
   if (isLifecycleStatusLabel(label)) return false;
+
   if (isStaleWindowBadgeToken(labelToken) || isStaleWindowBadgeToken(keyToken)) return false;
+
   return true;
 }
 
@@ -163,6 +169,7 @@ function isUserFacingBadge(badge: LeadBadge): boolean {
 export function hasVisibleLeadStageBadges(badges?: LeadBadge[] | null): boolean {
   if (!badges || badges.length === 0) return false;
   const visible = badges.filter(isUserFacingBadge);
+
   return visible.some((b) => b.kind === 'coverage' || b.kind === 'signal');
 }
 
@@ -181,6 +188,7 @@ export function LeadStageBadgeRow({
   const visible = badges.filter(isUserFacingBadge);
   const coverage = visible.find((b) => b.kind === 'coverage');
   const signals = visible.filter((b) => b.kind === 'signal').slice(0, maxSignals);
+
   if (!coverage && signals.length === 0) return null;
 
   return (

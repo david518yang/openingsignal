@@ -6,6 +6,7 @@ import { hubspotContactFields } from "./fields";
 test("actual Thai Bird partner/operator keeps her role and original citation in the HubSpot preview", () => {
   const source = "https://www.sacurrent.com/food-drink/flavor/san-antonios-thai-bird-opening-second-eatery-in-castle-hills-market/";
   const role = "Business partner / operator";
+
   const result = contactCompanyPayload({ restaurant_name: "Thai Bird", people: [{
     name: "Kristin Alvarez", role, roles: [role], owner_verified: false,
     location_scope: "same_location", contact_type: "venue_team",
@@ -14,6 +15,7 @@ test("actual Thai Bird partner/operator keeps her role and original citation in 
     source_quote: "Chef David Gilbert launched Thai Bird with his business partner and fiancée, Kristin Alvarez.",
     role_evidence: [{ roles: [role], sources: [{ url: source, label: "SA Current — Thai Bird Castle Hills" }], source_kind: "web", status: "supported" }],
   }], phone_numbers: [{ number: "2105550123", role: "Business phone", source_url: "https://example.com/location" }] });
+
   const person = result.contacts[0];
   assert.equal(person.jobtitle, role);
   assert.match(person.openingsignal_contact_sources, /^Business partner \/ operator · Kristin Alvarez · Source: /);
@@ -42,9 +44,11 @@ test("explicit local owner roles keep ownership precedence", () => {
 test("actual Boardroom ownership stays qualified to the group rather than the local Sports Club", () => {
   const role = "Hospitality partner / Boardroom owner";
   const source = "https://austin.culturemap.com/news/restaurants-bars/austin-sports-club-opening-durant/";
+
   const person = contactCompanyPayload({ restaurant_name: "Sports Club", people: [{
     name: "Kevin Durant", role, roles: [role], owner_verified: true, location_scope: "brand_group", source_url: source,
   }] }).contacts[0];
+
   assert.equal(person.jobtitle, `${role} (Brand/group scope · Current location role unconfirmed)`);
   assert.ok(person.openingsignal_contact_sources.includes(source));
   assert.notEqual(person.jobtitle, "Owner");

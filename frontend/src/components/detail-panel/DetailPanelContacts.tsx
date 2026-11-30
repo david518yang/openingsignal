@@ -75,6 +75,7 @@ function ProviderDot({ status }: { status: ProviderStatus }) {
       </span>
     );
   }
+
   if (status === "not_found") {
     return (
       <span className="flex h-[6px] w-[6px] items-center justify-center rounded-full bg-gray-300 transition-colors duration-300">
@@ -82,11 +83,13 @@ function ProviderDot({ status }: { status: ProviderStatus }) {
       </span>
     );
   }
+
   if (status === "error") {
     return (
       <span className="h-[6px] w-[6px] rounded-full bg-red-400 transition-colors duration-300" />
     );
   }
+
   // pending or checking
   return (
     <span
@@ -126,6 +129,7 @@ function useProviderProgress(isLoading: boolean, result: ContactEnrichmentResult
   const [providers, setProviders] = useState<ProviderIndicator[]>(
     PROVIDER_DEFS.map((d) => ({ ...d, status: "pending" as ProviderStatus }))
   );
+
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -162,10 +166,12 @@ function useProviderProgress(isLoading: boolean, result: ContactEnrichmentResult
         ]);
         // Fade out after 2s
         const timer = setTimeout(() => setVisible(false), 2000);
+
         return () => clearTimeout(timer);
       } else {
         setVisible(false);
       }
+
       return;
     }
 
@@ -227,6 +233,7 @@ function ContactProviderProgress({
 }) {
   const result = enrichmentResults.get(personKey) ?? null;
   const { providers, visible } = useProviderProgress(isLoading, result);
+
   return <ProviderProgressRow providers={providers} visible={visible} />;
 }
 
@@ -238,12 +245,15 @@ function ContactProviderProgress({
  */
 function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]): boolean {
   if (line.companies?.length) return false;
+
   if (!line.names.length) return false;
   const channelKey = (kind: string, value: string) => kind === "phone" ? formatPhoneForTel(value) : value.toLowerCase().trim();
   const sameSource = (a: ContactSource, b: ContactSource) => a.url ? b.url === a.url : !b.url && b.label.trim().toLowerCase() === a.label.trim().toLowerCase();
+
   return visiblePeople.some(person => {
     if (hasProviderEnrichment(person) || !line.names.some(name => normalizeEnrichmentName(name) === normalizeEnrichmentName(person.name))) return false;
     const contacts = attributeContacts({phone_numbers: person.phone_numbers || [], emails: person.emails || []});
+
     return contacts.some(contact => contact.kind === line.kind && channelKey(contact.kind, contact.value) === channelKey(line.kind, line.value)
       && line.sources.every(source => contact.sources.some(candidate => sameSource(source, candidate))));
   });
@@ -251,9 +261,13 @@ function isNamedLineAlreadyVisible(line: BusinessLine, visiblePeople: Person[]):
 
 function SourceFavicon({ url }: { url: string }) {
   let host: string | null = null;
+
   try { host = new URL(url).hostname; } catch { /* unlinked */ }
+
   const icon = host ? faviconUrlForHost(host) : null;
+
   if (!icon) return null;
+
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={icon} alt="" className="mr-1 inline-block h-3 w-3 flex-shrink-0 rounded-[2px] object-contain align-[-2px]" />;
 }
@@ -302,6 +316,7 @@ function ContactLineCaption({ parts, from, className, showSource = true }: {
  */
 function SourceLine({ line, className }: { line: CardSourceLine; className?: string }) {
   if (!line.sources.length) return null;
+
   return (
     <p className={cn("min-w-0 text-[10.5px] text-gray-500", className)}>
       {line.sources.length > 1 ? "Sources: " : "Source: "}
@@ -337,21 +352,27 @@ function HeldPersonCard({ row }: { row: HeldPersonRow }) {
 /** A small phone or envelope mark before a contact value. */
 function ChannelIcon({ kind }: { kind: "phone" | "email" }) {
   const Icon = kind === "phone" ? Phone : Mail;
+
   return <Icon className="h-3 w-3 flex-shrink-0 text-gray-400" aria-hidden="true" />;
 }
 
 function BusinessLineRow({ line, website, ownerNames }: { line: BusinessLine; website?: string | string[] | null; ownerNames: string[] }) {
   const display = businessLineDisplay(line, { website, ownerNames });
   const parts = display.parts;
+
   const sources = cardSourceLine(line.sources.map(source => ({
     label: contactSourceLabel(source), url: source.url,
   })));
+
   // The caption's source word links to the record; only further distinct pages need their own line.
   const fromUrl = customerSourceUrl(display.from?.url);
+
   const from = display.from && !display.from.url && sources.linked
     ? { ...display.from, url: sources.sources[0].url }
     : display.from;
+
   const more = { ...sources, sources: sources.sources.filter(source => source.url && source.url !== (from?.url ?? fromUrl)) };
+
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-2.5 py-2">
       {line.names.length > 0 && (
@@ -386,11 +407,13 @@ interface DetailPanelContactsProps {
 
 function getPersonKey(restaurantId: string | number, person: Person, index: number): string {
   const normalizedName = normalizeEnrichmentName(person.name);
+
   return `${restaurantId}:${normalizedName || `person-${index}`}:${index}`;
 }
 
 function mergeSavedAccess(person: Person, savedAccess?: UserContactEnrichment): Person {
   if (!savedAccess || !hasSavedDirectContact(savedAccess)) return person;
+
   const confidence =
     typeof savedAccess.confidence === "number"
       ? savedAccess.confidence
@@ -419,6 +442,7 @@ function mergeSavedAccess(person: Person, savedAccess?: UserContactEnrichment): 
 /** Adds every phone and email of an unlocked lookup to the person's lists. */
 function withSavedLists(person: Person, saved: { phones?: unknown; emails?: unknown; sources?: unknown }) {
   const lists = savedContactLists(saved);
+
   return {
     phone_numbers: [...(person.phone_numbers || []), ...lists.phone_numbers],
     emails: [...(person.emails || []), ...lists.emails],
@@ -441,6 +465,7 @@ const PROVIDER_SOURCE_MARKERS = new Set([
 function hasProviderEnrichment(person: Person): boolean {
   if (person.retrieved_at) return true;
   const markers = [...(person.sources ?? []), ...(person.contact_sources ?? [])];
+
   return markers.some((source) =>
     PROVIDER_SOURCE_MARKERS.has(String(source).toLowerCase())
   );
@@ -453,9 +478,11 @@ function hasProviderEnrichment(person: Person): boolean {
  */
 function withUnverifiedPossibleMatch(person: Person): { person: Person; isPossibleMatch: boolean } {
   const possible = person.unverified_possible_match;
+
   if (!possible || getPrimaryPhone(person) || getPrimaryEmail(person)) {
     return { person, isPossibleMatch: false };
   }
+
   return {
     person: {
       ...person,
@@ -494,10 +521,13 @@ function hideProviderContact(person: Person): Person {
 
 function isRenderablePhone(value: unknown): boolean {
   if (typeof value === "string") return Boolean(value.trim());
+
   if (value && typeof value === "object") {
     const number = (value as { number?: unknown }).number;
+
     return typeof number === "string" && Boolean(number.trim());
   }
+
   return false;
 }
 
@@ -512,15 +542,19 @@ function restaurantHasBusinessPhone(restaurant: Restaurant): boolean {
   ) {
     return true;
   }
+
   const evidence =
     restaurant.evidence && typeof restaurant.evidence === "object"
       ? (restaurant.evidence as Record<string, unknown>)
       : null;
+
   const gmaps =
     evidence?.google_maps && typeof evidence.google_maps === "object"
       ? (evidence.google_maps as Record<string, unknown>)
       : null;
+
   if (!gmaps || !hasVerifiedGoogleMapsPlace(gmaps)) return false;
+
   return isRenderablePhone(
     gmaps.phone_number ?? gmaps.formatted_phone_number ?? gmaps.phone
   );
@@ -531,6 +565,7 @@ function findSavedAccessForPerson(
   userContactEnrichments: Map<string, UserContactEnrichment>
 ): UserContactEnrichment | undefined {
   const exact = userContactEnrichments.get(normalizeEnrichmentName(person.name));
+
   if (exact) return exact;
 
   for (const row of Array.from(userContactEnrichments.values())) {
@@ -553,22 +588,29 @@ export function DetailPanelContacts({
   const router = useRouter();
   const [showAllPeople, setShowAllPeople] = useState(false);
   useEffect(() => setShowAllPeople(false), [restaurant.id]);
+
   const [searchingContacts, setSearchingContacts] = useState<Set<string>>(
     new Set()
   );
+
   const [searchErrors, setSearchErrors] = useState<Map<string, string>>(
     new Map()
   );
+
   const [contactOverrides, setContactOverrides] = useState<
     Map<string, Partial<Person>>
   >(new Map());
+
   const [enrichmentResults, setEnrichmentResults] = useState<
     Map<string, ContactEnrichmentResult>
   >(new Map());
+
   const hasBusinessPhone = restaurantHasBusinessPhone(restaurant);
   const website = resolveVerifiedLeadWebsites(restaurant);
+
   const orderedPeople = allPeople.map((person, index) => ({person, index})).sort((a, b) =>
     Number(personRoleDisplay(a.person).external) - Number(personRoleDisplay(b.person).external));
+
   const heldPeople = heldPeopleRows(restaurant, allPeople);
   // Officers and agents on the record are listed with the other contacts;
   // only third parties (architect, consultant, landlord) stay collapsed.
@@ -587,6 +629,7 @@ export function DetailPanelContacts({
   // when nothing is reachable yet, so an empty section never reads as a failure.
   // An empty status (a reachable lead with no settled contact type) takes no line.
   const statusLine = status.text ? <p className={cn("mb-2 text-[11px] font-medium", status.tone)}>{status.text}</p> : null;
+
   const header = (
     <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
       <Users className="h-3.5 w-3.5" />
@@ -613,9 +656,13 @@ export function DetailPanelContacts({
 
   const handleContactEnrichment = async (personIndex: number, personKey: string) => {
     const person = allPeople[personIndex];
+
     if (!person || !restaurant || searchingContacts.has(personKey)) return;
+
     if (isOrganizationContact(person)) return;
+
     if (lookupLimitReached) return;
+
     if (contactEnrichmentTier === "free" || !contactEnrichmentTier) {
       toast({
         title: "Upgrade required",
@@ -623,6 +670,7 @@ export function DetailPanelContacts({
         actionLabel: "Upgrade plan",
         onAction: () => router.push("/pricing"),
       });
+
       return;
     }
 
@@ -630,14 +678,17 @@ export function DetailPanelContacts({
     setSearchErrors((prev) => {
       const next = new Map(prev);
       next.delete(personKey);
+
       return next;
     });
 
     try {
       const supabase = getSupabaseClient();
+
       const session = supabase
         ? (await supabase.auth.getSession()).data.session
         : null;
+
       const accessToken = session?.access_token;
 
       const result = await enrichContact(
@@ -652,6 +703,7 @@ export function DetailPanelContacts({
       setEnrichmentResults((prev) => {
         const next = new Map(prev);
         next.set(personKey, result);
+
         return next;
       });
       setContactOverrides((prev) => {
@@ -669,6 +721,7 @@ export function DetailPanelContacts({
           provider_agreement: result.provider_agreement,
           ...withSavedLists(person, result),
         });
+
         return next;
       });
       onLookupComplete?.(result.lookupCount ?? 0);
@@ -680,6 +733,7 @@ export function DetailPanelContacts({
         lookup_count: result.lookupCount ?? 0,
       });
       const foundDirectContact = Boolean(result.has_direct_contact || result.phone || result.email);
+
       if (result.match_status === "unverified_possible_match" && (result.phone || result.email)) {
         toast({
           title: "Possible match only",
@@ -693,6 +747,7 @@ export function DetailPanelContacts({
       }
     } catch (err) {
       console.error("Contact enrichment error:", err);
+
       if (err instanceof ContactEnrichmentUpgradeRequiredError) {
         toast({
           title: "Upgrade required",
@@ -700,8 +755,10 @@ export function DetailPanelContacts({
           actionLabel: "Upgrade plan",
           onAction: () => router.push("/pricing"),
         });
+
         return;
       }
+
       const isLimitReached = err instanceof LookupLimitError;
       const isTimeout = err instanceof ContactEnrichmentTimeoutError;
       const isUnavailable = err instanceof ContactEnrichmentUnavailableError;
@@ -717,8 +774,10 @@ export function DetailPanelContacts({
                 ? "Lookup is unavailable right now. You were not charged."
                 : "Enrichment failed - try again later."
         );
+
         return next;
       });
+
       if (isLimitReached) {
         onLookupComplete?.((err as LookupLimitError).lookupCount);
       }
@@ -726,6 +785,7 @@ export function DetailPanelContacts({
       setSearchingContacts((prev) => {
         const next = new Set(prev);
         next.delete(personKey);
+
         return next;
       });
     }
@@ -745,28 +805,34 @@ export function DetailPanelContacts({
           const hasSessionAccess = Boolean(overrides);
           const accessMergedPerson = mergeSavedAccess(person, savedAccess);
           const hasAccess = hasSavedAccess || hasSessionAccess;
+
           const storedPossible = hasAccess && !overrides
             ? withUnverifiedPossibleMatch(accessMergedPerson)
             : { person: accessMergedPerson, isPossibleMatch: false };
+
           const mergedPerson =
             hasProviderEnrichment(person) && !hasAccess
               ? hideProviderContact(accessMergedPerson)
               : overrides
                 ? { ...accessMergedPerson, ...overrides }
                 : storedPossible.person;
+
           const isPossibleMatch =
             storedPossible.isPossibleMatch ||
             enrichmentResults.get(personKey)?.match_status === "unverified_possible_match";
+
           const contactPresentation = getContactCardPresentation(mergedPerson);
           const { isOrganization } = contactPresentation;
           const role = personRoleDisplay(mergedPerson);
           const from = personFrom(mergedPerson);
           const primaryPhone = getPrimaryPhone(mergedPerson);
           const primaryEmail = getPrimaryEmail(mergedPerson);
+
           const personContacts = attributeContacts({
             phone_numbers: [...(mergedPerson.phone_numbers || []), ...(primaryPhone ? [{number: primaryPhone}] : [])],
             emails: [...(mergedPerson.emails || []), ...(primaryEmail ? [{address: primaryEmail}] : [])],
           });
+
           const personSources = personDisplaySources(
             (mergedPerson.attribution_sources || []).map(source => ({ label: contactSourceLabel(source), url: source.url })),
             personContacts.map(contact => ({
@@ -778,39 +844,49 @@ export function DetailPanelContacts({
               sources: claim.sources.map(source => ({ label: contactSourceLabel(source), url: source.url })),
             })),
           );
+
           // The backend's plain source word ("Health permit") names the cited page
           // when it links; without a link it stands in for label-only provenance.
           const fromUrl = customerSourceUrl(from?.url);
+
           const cited = fromUrl
             ? personSources.some(source => customerSourceUrl(source.url) === fromUrl)
               ? personSources.map(source => customerSourceUrl(source.url) === fromUrl ? { ...source, label: from!.label } : source)
               : [{ label: from!.label, url: fromUrl, fields: ["Name"] }, ...personSources]
             : personSources;
+
           const sourceLine = cardSourceLine(
             from && !fromUrl && !cited.some(source => customerSourceUrl(source.url))
               ? [{ label: from.label, url: null, fields: [] }]
               : cited,
           );
+
           // A bare number on the person record came with that record.
           const personOrigins = [...(mergedPerson.sources || []), ...(mergedPerson.contact_sources || [])];
           const confidence = typeof mergedPerson.confidence === "number" ? mergedPerson.confidence : undefined;
+
           const confidencePercent =
             confidence !== undefined ? Math.round(confidence * 100) : null;
+
           const isLoading = searchingContacts.has(personKey);
           const vGrade = mergedPerson.verification_grade ?? null;
           const confidenceLabel = getConfidenceLabel(confidence, vGrade);
           const isVerified = vGrade === "A" || vGrade === "B";
+
           const lastEnrichedAt = mergedPerson.retrieved_at
             ? formatDate(mergedPerson.retrieved_at)
             : null;
+
           const hasBeenEnriched = Boolean(mergedPerson.retrieved_at);
           const isUserEnriched = hasSavedAccess || hasSessionAccess;
           const hasDirectContact = personContacts.length > 0;
           const isEnriched = isUserEnriched && (hasBeenEnriched || hasDirectContact);
           const noDirectContactFound = isEnriched && !hasDirectContact && !isLoading;
+
           const hasConfidenceValue =
             confidencePercent !== null &&
             (confidencePercent > 0 || hasDirectContact);
+
           const statusText = isLoading
             ? "Finding contact details..."
             : hasDirectContact
@@ -927,15 +1003,18 @@ export function DetailPanelContacts({
                               ownerNames: quality.ownerNames,
                               website,
                             });
+
                             // The card's source line already cites every recorded page. The
                             // caption names a source only when the channel's own record differs
                             // from the person's: a labelled channel with its own provenance, or a
                             // bare origin that is not the person's.
                             const lineSourceUrl = customerSourceUrl(parts.sourceUrl);
+
                             const ownOrigin = lineSourceUrl
                               ? !sourceLine.sources.some(source => source.url === lineSourceUrl)
                               : !contact.sources.length && Boolean(contact.origins?.length)
                                 && parts.source !== plainContactSource([], personOrigins, website);
+
                             return (
                               <div key={`${contact.kind}-${contact.value}`} className="min-w-0">
                                 <a href={contact.kind === "phone" ? `tel:${formatPhoneForTel(contact.value)}` : `mailto:${contact.value}`}

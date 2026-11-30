@@ -20,6 +20,7 @@ function DealStatus({ deal }: { deal: WonDeal }) {
       </span>
     );
   }
+
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f6f1e9] px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-[#e2d9ca]">
       <span aria-hidden className="h-2 w-2 rounded-full border border-slate-400" />
@@ -38,7 +39,9 @@ const DOT: Record<DealEventKind, string> = {
 /** One real won deal, told as dated events. */
 export function DealCaseFile({ id }: { id: string }) {
   const deal = getDeal(id);
+
   if (!deal) return null;
+
   return (
     <figure className="mt-6 rounded-xl border border-[#e2d9ca] bg-[#fffdf8] px-4 py-4 sm:px-5">
       <div className="flex items-start justify-between gap-4">
@@ -114,6 +117,7 @@ function Track({ span, barClass }: { span: Span; barClass: string }) {
 export function BuyingWindow({ highlight = [] }: { highlight?: string[] }) {
   const describe = (spans: Span[]) =>
     spans.map((span) => `${span.label}: ${tickLabel(span.from)} to ${tickLabel(span.to)}`).join("; ");
+
   return (
     <figure className="mt-6 rounded-xl border border-[#e2d9ca] bg-[#fffdf8] px-4 py-5 sm:px-6 lg:-mx-12">
       <div role="img" aria-label={`Public records: ${describe(RECORDS)}. Vendor decisions: ${describe(DECISIONS)}.`}>

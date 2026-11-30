@@ -27,11 +27,13 @@ const GENERIC_ARTICLE_SLUGS = new Set([
 /** Ingest slugs that name how we found the page, not where it lives. */
 export function isGenericArticleSourceLabel(value: unknown): boolean {
   if (typeof value !== "string") return false;
+
   const normalized = value
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+
   return GENERIC_ARTICLE_SLUGS.has(normalized);
 }
 
@@ -52,10 +54,13 @@ function stripWww(host: string): string {
 export function articleHostFromUrl(url: unknown): string {
   if (typeof url !== "string") return "";
   const raw = url.trim();
+
   if (!raw) return "";
+
   try {
     const parsed = new URL(raw.includes("://") ? raw : `https://${raw}`);
     const host = stripWww(parsed.hostname.toLowerCase());
+
     return looksLikeHostname(host) ? host : "";
   } catch {
     return "";
@@ -68,12 +73,15 @@ export function articleHostFromUrl(url: unknown): string {
  */
 export function faviconUrlForHost(host: string): string | null {
   const clean = stripWww(host.trim().toLowerCase());
+
   if (!clean || !looksLikeHostname(clean)) return null;
+
   return siteIconForHost(clean);
 }
 
 export function faviconUrlForArticle(url: unknown): string | null {
   const host = articleHostFromUrl(url);
+
   return host ? faviconUrlForHost(host) : null;
 }
 
@@ -81,10 +89,14 @@ export function faviconUrlForArticle(url: unknown): string | null {
 export function articleHref(url: unknown): string | null {
   if (typeof url !== "string") return null;
   const trimmed = url.trim();
+
   if (!/^https?:\/\//i.test(trimmed)) return null;
+
   try {
     const parsed = new URL(trimmed);
+
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+
     return parsed.href;
   } catch {
     return null;
@@ -93,9 +105,11 @@ export function articleHref(url: unknown): string | null {
 
 function titleCaseOutlet(value: string): string {
   if (looksLikeHostname(stripWww(value))) return stripWww(value.toLowerCase());
+
   // Slugs like `whatnow_nashville` become words. Real outlet names — "WISH-TV",
   // "Eater LA" — are already customer-facing and stay as stored.
   if (!/^[a-z0-9]+(?:[_-][a-z0-9]+)*$/.test(value)) return value;
+
   return value
     .split(/[_\s-]+/)
     .filter(Boolean)
@@ -129,8 +143,10 @@ export function articlePublicationName(
   for (const value of [publication, publisher]) {
     if (typeof value !== "string") continue;
     const trimmed = value.trim().replace(/\s*\([^)]+\)\s*$/, "").trim();
+
     if (trimmed && !isGenericArticleSourceLabel(trimmed)) return trimmed;
   }
+
   return undefined;
 }
 
@@ -143,6 +159,7 @@ export function articlePublicationName(
  */
 export function articleSourceLabel(fields: ArticleSourceFields): string {
   const host = articleHostFromUrl(fields.url);
+
   const named = [
     fields.publication,
     fields.publisher,
@@ -154,11 +171,13 @@ export function articleSourceLabel(fields: ArticleSourceFields): string {
     .find((value) => value && !isGenericArticleSourceLabel(value));
 
   if (named) return titleCaseOutlet(named);
+
   if (host) return host;
 
   const sourceHost = [fields.feedSource, fields.source, fields.outlet]
     .map((value) => (typeof value === "string" ? stripWww(value.trim().toLowerCase()) : ""))
     .find((value) => looksLikeHostname(value));
+
   if (sourceHost) return sourceHost;
 
   return fields.fallback ?? "";
@@ -178,6 +197,7 @@ export function articleSourcePresentation(
   const href = articleHref(fields.url);
   const host = articleHostFromUrl(href ?? fields.url);
   const label = articleSourceLabel({ ...fields, url: href ?? fields.url });
+
   return {
     label,
     href,

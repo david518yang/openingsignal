@@ -49,6 +49,7 @@ export async function PATCH(
 
       if (deleteError) {
         console.error("Failed to delete pipeline entry:", deleteError);
+
         return NextResponse.json(
           { error: deleteError.message },
           { status: 500 }
@@ -67,6 +68,7 @@ export async function PATCH(
 
       if (upsertError) {
         console.error("Failed to upsert pipeline stage:", upsertError);
+
         return NextResponse.json(
           { error: upsertError.message },
           { status: 500 }
@@ -82,6 +84,7 @@ export async function PATCH(
     });
   } catch (e) {
     console.error("Pipeline update error:", e);
+
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }

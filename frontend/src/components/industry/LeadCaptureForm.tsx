@@ -21,6 +21,7 @@ function calendlyUrl(email: string, industry: string): string {
   url.searchParams.set("utm_source", "website");
   url.searchParams.set("utm_medium", "industry_page");
   url.searchParams.set("utm_campaign", industry);
+
   return url.toString();
 }
 
@@ -32,13 +33,16 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
+
     if (!EMAIL_REGEX.test(cleanEmail)) {
       setError("Enter a valid work email.");
+
       return;
     }
 
     setError(null);
     setStatus("sending");
+
     try {
       const response = await fetch("/api/marketing/lead-capture", {
         method: "POST",
@@ -52,6 +56,7 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
           metadata: { industry, form: "industry_sample_leads", placement },
         }),
       });
+
       if (!response.ok) throw new Error(`lead capture ${response.status}`);
       setStatus("sent");
       void trackEvent("Lead Form Submitted", {

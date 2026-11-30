@@ -19,10 +19,13 @@ export function attachEvidenceRecord(payload: unknown, row: EvidenceRecordMetada
   if (Array.isArray(payload)) {
     return payload.map((item) => attachEvidenceRecord(item, { ...row, event_date: null, event_type: null, event_date_certainty: null }));
   }
+
   if (!payload || typeof payload !== "object") return payload;
   const record = payload as Record<string, unknown>;
+
   const bundled = ["licenses", "active_licenses", "permits", "inspections", "facilities", "records", "articles"]
     .some((key) => Array.isArray(record[key]));
+
   return {
     ...record,
     collected_at: record.collected_at ?? row.collected_at,

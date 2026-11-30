@@ -105,29 +105,35 @@ function escapeRegExp(value: string): string {
  */
 export function matchCompanies(query: string, limit = 6): Company[] {
   const q = query.trim().toLowerCase();
+
   if (q.length < 1) return [];
 
   const re = new RegExp(escapeRegExp(q), "i");
 
   const scored: { company: Company; score: number }[] = [];
+
   for (const company of COMPANY_CATALOG) {
     const haystacks = [company.name.toLowerCase(), ...company.keywords];
     let best = Infinity;
+
     for (const h of haystacks) {
       if (!re.test(h)) continue;
       // Prefix hit scores 0, otherwise the index of the match (lower = better).
       const idx = h.indexOf(q);
       best = Math.min(best, idx === 0 ? 0 : idx === -1 ? 50 : idx + 1);
     }
+
     if (best !== Infinity) scored.push({ company, score: best });
   }
 
   scored.sort((a, b) => a.score - b.score);
+
   return scored.slice(0, limit).map((s) => s.company);
 }
 
 /** Find a catalog entry whose name exactly equals the given value. */
 export function findCompanyByName(name: string): Company | undefined {
   const n = name.trim().toLowerCase();
+
   return COMPANY_CATALOG.find((c) => c.name.toLowerCase() === n);
 }

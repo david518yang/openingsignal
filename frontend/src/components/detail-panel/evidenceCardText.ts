@@ -11,9 +11,13 @@
  */
 export function isOpaqueRecordId(value: string | null | undefined): boolean {
   const id = (value ?? "").trim();
+
   if (!id) return false;
+
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return true;
+
   if (/^[0-9a-f]{24,}$/i.test(id) && /[a-f]/i.test(id)) return true;
+
   return (
     id.length >= 16 &&
     /^[A-Za-z0-9_-]+$/.test(id) &&
@@ -32,6 +36,7 @@ const STREET_SUFFIXES: Record<string, string> = {
 /** "13784 Jamboree Road, Irvine, CA" and "13784 Jamboree RD" are one place. */
 export function streetKey(value: string | null | undefined): string {
   const street = (value ?? "").split(",")[0].toLowerCase();
+
   return street
     .replace(/(?:\b(?:suite|ste|unit|apt)\b\.?|#)\s*\S+/g, " ")
     .split(/[^a-z0-9]+/)
@@ -46,6 +51,7 @@ export function isLeadStreetAddress(
   leadAddress: string | null | undefined
 ): boolean {
   const key = streetKey(value);
+
   return Boolean(key && /^\d/.test(key) && key === streetKey(leadAddress));
 }
 
@@ -56,7 +62,9 @@ export function isLeadStreetAddress(
  */
 export function isEmptyResearchSummary(value: string | null | undefined): boolean {
   const text = (value ?? "").replace(/\s+/g, " ").trim();
+
   if (!text) return true;
+
   return (
     /^no (?:clear |relevant |specific )?(?:opening |public )?(?:information|info|details|results?) (?:was |were )?found\b[^.]*\.?$/i.test(text) ||
     /^relevant source pages retrieved for this location\.?$/i.test(text)

@@ -15,19 +15,24 @@ type TeamContactBody = {
 function toPositiveNumber(value: unknown): number | null {
   const numberValue =
     typeof value === "number" ? value : Number.parseInt(String(value), 10);
+
   return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : null;
 }
 
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as TeamContactBody;
+
     const email =
       typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+
     const seats = toPositiveNumber(body.seats);
+
     const billingCycle =
       body.billingCycle === "annual" || body.billingCycle === "monthly"
         ? body.billingCycle
         : "monthly";
+
     const pricePerSeatMonthly = toPositiveNumber(body.pricePerSeatMonthly);
     const monthlyTotal = toPositiveNumber(body.monthlyTotal);
     const annualTotal = toPositiveNumber(body.annualTotal);
@@ -40,8 +45,10 @@ export async function POST(request: Request) {
     }
 
     const resend = getResendClient();
+
     const fromAddress =
       process.env.RESEND_FROM_EMAIL || "OpeningSignal <onboarding@resend.dev>";
+
     const toAddress =
       process.env.PRICING_TEAM_CONTACT_TO_EMAIL || "david@openingsignal.com";
 
@@ -50,6 +57,7 @@ export async function POST(request: Request) {
         "Skipping team pricing contact email because RESEND_API_KEY is not set",
         { email, seats, billingCycle },
       );
+
       return NextResponse.json({ ok: true });
     }
 
@@ -76,6 +84,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Failed to send team pricing contact email", error);
+
     return NextResponse.json(
       { error: "Failed to send team pricing contact request" },
       { status: 500 },

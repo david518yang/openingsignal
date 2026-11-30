@@ -65,10 +65,12 @@ function hoistableFields(
   inner: Record<string, unknown>
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+
   for (const [key, value] of Object.entries(inner)) {
     if (INTERNAL_ENVELOPE_FIELDS.has(key)) continue;
     out[key] = value;
   }
+
   return out;
 }
 
@@ -81,6 +83,7 @@ function hoistableFields(
  */
 export function unwrapEvidenceEnvelopes(payload: unknown): unknown {
   if (Array.isArray(payload)) return payload.map(unwrapEvidenceEnvelopes);
+
   if (!payload || typeof payload !== "object") return payload;
 
   const outer = payload as Record<string, unknown>;
@@ -88,6 +91,7 @@ export function unwrapEvidenceEnvelopes(payload: unknown): unknown {
 
   for (const key of EVIDENCE_ENVELOPE_KEYS) {
     const inner = outer[key];
+
     if (!inner || typeof inner !== "object" || Array.isArray(inner)) continue;
     const base: Record<string, unknown> = flattened ?? { ...outer };
     delete base[key];

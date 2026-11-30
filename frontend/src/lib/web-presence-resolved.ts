@@ -37,15 +37,19 @@ export function resolvedWebsiteUrl(
   webPresence: Record<string, unknown>
 ): string | null {
   const best = stringOrNull(webPresence.best_website_url);
+
   if (best && best.includes(".")) return best;
   const candidates = webPresence.website_candidates;
+
   if (Array.isArray(candidates)) {
     for (const candidate of candidates) {
       if (!candidate || typeof candidate !== "object") continue;
       const url = stringOrNull((candidate as Record<string, unknown>).url);
+
       if (url && url.includes(".")) return url;
     }
   }
+
   return null;
 }
 
@@ -63,8 +67,10 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
  */
 function urlDomain(value: unknown): string | null {
   if (typeof value !== "string") return null;
+
   try {
     const url = new URL(value);
+
     return url.hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return null;
@@ -73,8 +79,10 @@ function urlDomain(value: unknown): string | null {
 
 function normalizedUrl(value: unknown): URL | null {
   if (typeof value !== "string") return null;
+
   try {
     const url = new URL(value);
+
     return url.protocol === "http:" || url.protocol === "https:" ? url : null;
   } catch {
     return null;
@@ -84,16 +92,22 @@ function normalizedUrl(value: unknown): URL | null {
 function selectedUrlMatchesCandidate(candidate: Record<string, unknown>, selected: string): boolean {
   const selectedUrl = normalizedUrl(selected);
   const candidateUrl = normalizedUrl(candidate.url ?? candidate.website ?? candidate.website_url);
+
   if (!selectedUrl || !candidateUrl) return false;
+
   if (urlDomain(selectedUrl.toString()) !== urlDomain(candidateUrl.toString())) return false;
+
   // Only a bare homepage is a canonical site identity. Once a homepage URL
   // carries a location query or hash route, it is as location-specific as a
   // path and must retain its meaningful identity.
   const meaningfulParams = (url: URL) => Array.from(url.searchParams.entries())
     .filter(([key]) => !/^utm_/i.test(key) && !/^(fbclid|gclid)$/i.test(key))
     .sort(([a], [b]) => a.localeCompare(b));
+
   const selectedParams = meaningfulParams(selectedUrl);
+
   if (selectedUrl.pathname === "/" && selectedParams.length === 0 && !selectedUrl.hash) return true;
+
   return selectedUrl.pathname === candidateUrl.pathname &&
     JSON.stringify(selectedParams) === JSON.stringify(meaningfulParams(candidateUrl)) &&
     selectedUrl.hash === candidateUrl.hash;
@@ -103,6 +117,7 @@ function rejectedOrForeign(record: Record<string, unknown>): boolean {
   const verdict = asRecord(record.verdict);
   const adjudication = asRecord(record.adjudication);
   const disposition = String(adjudication?.disposition ?? "").toLowerCase();
+
   return record.found === false || record.accepted === false ||
     record.same_location === false || record.is_same_location === false ||
     verdict?.same_location === false || verdict?.customer_ready === false ||
@@ -112,35 +127,46 @@ function rejectedOrForeign(record: Record<string, unknown>): boolean {
 
 function candidateIsAcceptedLocation(candidate: Record<string, unknown>): boolean {
   const adjudication = asRecord(candidate.adjudication);
+
   return candidate.same_location === true && adjudication?.disposition === "public_evidence";
 }
 
 function presentationKind(candidate: Record<string, unknown>): WebsitePresentationKind {
   const kind = String(candidate.kind ?? candidate.source_type ?? candidate.from_query ?? candidate.verification ?? "").toLowerCase();
+
   if (/press|article|news|media/.test(kind)) return "press";
+
   if (/directory|listing|tourism|visitor|chamber/.test(kind)) return "directory";
+
   if (/operator_site|operator_website|first_party_website|official_website/.test(kind)) return "official";
+
   return "source";
 }
 
 function allWebsiteCandidates(record: Record<string, unknown>): Record<string, unknown>[] {
   return [record.results, record.website_candidates, record.links, record.sources]
     .flatMap((value) => Array.isArray(value) ? value : [])
-    .map(asRecord)
-    .filter((candidate): candidate is Record<string, unknown> => Boolean(candidate));
+    .flatMap((value) => {
+      const candidate = asRecord(value);
+
+      return candidate ? [candidate] : [];
+    });
 }
 
 /** Explicit rejection of the selected URL takes precedence over Maps fallback. */
 export function websitePresentationVetoed(record: Record<string, unknown>): boolean {
   if (rejectedOrForeign(record) || record.revoked_at) return true;
   const selected = resolvedWebsiteUrl(record);
+
   if (!selected) return false;
+
   return allWebsiteCandidates(record).some(
     (candidate) => selectedUrlMatchesCandidate(candidate, selected) && rejectedOrForeign(candidate)
   );
 }
 
 export type WebsitePresentationKind = "official" | "press" | "directory" | "source";
+
 export type WebsitePresentation = {
   url: string;
   kind: WebsitePresentationKind;
@@ -156,31 +182,40 @@ export type WebsitePresentation = {
 export function resolveWebsitePresentation(record: Record<string, unknown>, selectedOverride?: string): WebsitePresentation | null {
   if (websitePresentationVetoed(record)) return null;
   const selected = selectedOverride ?? resolvedWebsiteUrl(record);
+
   if (!selected) return null;
+
   const selectedCandidates = allWebsiteCandidates(record).filter(
     (candidate) => selectedUrlMatchesCandidate(candidate, selected)
   );
+
   const accepted = selectedCandidates.filter(candidateIsAcceptedLocation);
+
   if (!accepted.length) return null;
 
   // A selected URL's own result is authoritative. A same-domain record for a
   // different location cannot make a location-page URL official.
   const explicitOfficial = stringOrNull(asRecord(record.official_website)?.url);
+
   const official = accepted.filter((candidate) => isFirstPartyWebsiteUrl(selected) && (
     presentationKind(candidate) === "official" || Boolean(explicitOfficial
       && selectedUrlMatchesCandidate(candidate, explicitOfficial)
       && selectedUrlMatchesCandidate({ url: explicitOfficial }, selected))
   ));
+
   const kind = official.length ? "official"
     : accepted.some((candidate) => presentationKind(candidate) === "press") ? "press"
     : accepted.some((candidate) => presentationKind(candidate) === "directory") ? "directory"
     : "source";
+
   // Missing contact permission is not permission. Press and directories stay
   // useful visible sources regardless of whether they may supply contacts.
   const maySupplyContacts = official.length > 0 &&
     !official.some((candidate) => asRecord(candidate.adjudication)?.may_supply_contacts === false) &&
     official.some((candidate) => asRecord(candidate.adjudication)?.may_supply_contacts === true);
+
   const label = kind === "official" ? "Official website" : kind === "press" ? "Press article" : kind === "directory" ? "Directory or tourism listing" : "Source page";
+
   return { url: selected, kind, label, maySupplyContacts };
 }
 
@@ -193,17 +228,23 @@ export function resolveWebsitePresentation(record: Record<string, unknown>, sele
  */
 export function resolveVerifiedLeadWebsites(restaurant: { evidence?: unknown }): string[] {
   const evidence = asRecord(restaurant.evidence);
+
   if (!evidence) return [];
   const urls: string[] = [];
   const add = (url: string | null) => { if (url && !urls.includes(url)) urls.push(url); };
+
   for (const maps of savedEvidenceRecords(evidence.google_maps)) add(firstPartyWebsiteFromMapsRecord(maps));
+
   for (const source of ["web_research", "web_presence"] as const) for (const record of savedEvidenceRecords(evidence[source])) {
     const explicit = stringOrNull(asRecord(record.official_website)?.url);
+
     for (const selected of [explicit, resolvedWebsiteUrl(record)].filter((url): url is string => Boolean(url))) {
       const presentation = resolveWebsitePresentation(record, selected);
+
       if (presentation?.kind === "official" && presentation.maySupplyContacts) add(presentation.url);
     }
   }
+
   return urls;
 }
 
@@ -222,13 +263,16 @@ export function resolvedInstagramProfile(
   webPresence: Record<string, unknown>
 ): ResolvedInstagramProfile | null {
   const candidates: Array<{ url?: unknown; handle?: unknown }> = [];
+
   if (stringOrNull(webPresence.best_instagram_url)) {
     candidates.push({
       url: webPresence.best_instagram_url,
       handle: webPresence.best_instagram_handle,
     });
   }
+
   const igCandidates = webPresence.instagram_candidates;
+
   if (Array.isArray(igCandidates)) {
     for (const candidate of igCandidates) {
       if (candidate && typeof candidate === "object") {
@@ -236,20 +280,27 @@ export function resolvedInstagramProfile(
       }
     }
   }
+
   const socialUrls = webPresence.social_urls_found;
+
   if (Array.isArray(socialUrls)) {
     for (const url of socialUrls) {
       if (typeof url === "string") candidates.push({ url });
     }
   }
+
   for (const candidate of candidates) {
     const url = stringOrNull(candidate.url) ?? undefined;
+
     const handle =
       extractSocialHandle("instagram", url) ?? normalizeInstagramHandle(candidate.handle);
+
     if (!handle) continue;
     const profileUrl = profileUrlFromHandle("instagram", handle);
+
     if (profileUrl) return { url: profileUrl, handle: `@${handle}` };
   }
+
   return null;
 }
 
@@ -260,12 +311,14 @@ export function resolveLeadInstagram(restaurant: {
   evidence?: unknown;
 }): ResolvedInstagramProfile | null {
   const handle = normalizeInstagramHandle(restaurant.instagram_handle);
+
   if (handle) {
     const storedUrl =
       typeof restaurant.instagram_url === "string" &&
       extractSocialHandle("instagram", restaurant.instagram_url) === handle
         ? restaurant.instagram_url
         : null;
+
     return {
       url: storedUrl ?? `https://instagram.com/${handle}`,
       handle: `@${handle}`,
@@ -276,9 +329,11 @@ export function resolveLeadInstagram(restaurant: {
     restaurant.evidence && typeof restaurant.evidence === "object"
       ? (restaurant.evidence as Record<string, unknown>)
       : null;
+
   const webPresence =
     evidence?.web_presence && typeof evidence.web_presence === "object"
       ? (evidence.web_presence as Record<string, unknown>)
       : null;
+
   return webPresence ? resolvedInstagramProfile(webPresence) : null;
 }

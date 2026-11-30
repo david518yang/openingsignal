@@ -50,11 +50,15 @@ const WEIGHTS = {
 
 function toBooleanFlag(value: unknown): boolean {
   if (typeof value === "boolean") return value;
+
   if (typeof value === "number") return value === 1;
+
   if (typeof value === "string") {
     const normalized = value.trim().toLowerCase();
+
     return ["true", "1", "yes", "y", "on"].includes(normalized);
   }
+
   return false;
 }
 
@@ -89,6 +93,7 @@ function hasMisleadingListingVerdict(record: Record<string, unknown>): boolean {
     .find(Boolean);
 
   if (!verdict) return false;
+
   return [
     "predecessor",
     "closed_predecessor",
@@ -103,11 +108,15 @@ function hasMisleadingListingVerdict(record: Record<string, unknown>): boolean {
 
 function isOfficialGoogleMapsRecord(record: Record<string, unknown> | null | undefined): boolean {
   if (!record) return false;
+
   if (record.found === false || record.found === "false") return false;
+
   if (typeof record.invalidated_reason === "string" && record.invalidated_reason.trim()) return false;
+
   if (record.found !== true && !record.place_id && !record.cid) return false;
 
   const status = normalizedToken(record.business_status);
+
   if (status === "closed_permanently" || status === "closed_temporarily") {
     return false;
   }
@@ -148,35 +157,44 @@ function isOfficialGoogleMapsRecord(record: Record<string, unknown> | null | und
 
 function isOfficialYelpRecord(record: Record<string, unknown> | null | undefined): boolean {
   if (!record) return false;
+
   if (normalizedToken(record.verdict) !== "match_open") return false;
+
   if (record.addresses_match === false || record.name_matches === false) return false;
   const closedStatus = normalizedToken(record.closed_status);
+
   return !closedStatus || closedStatus === "open";
 }
 
 function normalizeUrl(value: unknown): string | null {
   if (!isString(value)) return null;
   const trimmed = value.trim();
+
   if (!trimmed) return null;
 
   if (/^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed)) return trimmed;
+
   if (trimmed.startsWith("//")) return `https:${trimmed}`;
+
   return `https://${trimmed}`;
 }
 
 function normalizeInstagramHandle(value: unknown): string | null {
   if (!isString(value)) return null;
   const trimmed = value.trim();
+
   if (!trimmed) return null;
 
   // URLs only yield a handle when they point at a profile — post/reel
   // URLs carry a content shortcode in the path, not a username.
   if (/^(https?:)?\/\//i.test(trimmed) || /instagram\.com\//i.test(trimmed)) {
     const handle = extractSocialHandle("instagram", trimmed);
+
     return handle ? `@${handle}` : null;
   }
 
   const handle = normalizeInstagramSocialHandle(trimmed);
+
   return handle ? `@${handle}` : null;
 }
 
@@ -185,17 +203,22 @@ function getSignalValue<T>(
   key: string
 ): T | undefined {
   const record = restaurant as unknown as Record<string, unknown>;
+
   return record[key] as T | undefined;
 }
 
 function getLeadAnalysis(restaurant: Restaurant): Record<string, unknown> | null {
   const lead = getSignalValue<unknown>(restaurant, "lead_analysis_json");
+
   if (!lead) return null;
+
   if (typeof lead === "object") return lead as Record<string, unknown>;
+
   if (!isString(lead)) return null;
 
   try {
     const parsed = JSON.parse(lead);
+
     return typeof parsed === "object" && parsed !== null
       ? (parsed as Record<string, unknown>)
       : null;
@@ -211,13 +234,16 @@ function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
   const signalYelp = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_yelp"));
 
   const leadInstagram = normalizeInstagramHandle(leadAnalysis?.instagram);
+
   const leadFacebook = isString(leadAnalysis?.facebook)
     ? leadAnalysis.facebook.trim() || null
     : null;
+
   const leadYelp = isString(leadAnalysis?.yelp) ? leadAnalysis?.yelp.trim() || null : null;
   const leadWebsite = normalizeUrl(leadAnalysis?.website);
 
   const socialMedia: Record<string, { url?: string; handle?: string }> = {};
+
   if (signalInstagram && !leadInstagram) {
     socialMedia.instagram = { handle: "Instagram" };
   } else if (leadInstagram) {
@@ -238,14 +264,17 @@ function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
 
   const hasLeadHandleOnly =
     !Object.keys(socialMedia).length && (signalInstagram || signalFacebook || signalYelp);
+
   if (hasLeadHandleOnly) {
     // Preserve intent for visible social indicators even without explicit handles.
     if (signalInstagram && !socialMedia.instagram) {
       socialMedia.instagram = { handle: "Instagram" };
     }
+
     if (signalFacebook && !socialMedia.facebook) {
       socialMedia.facebook = { handle: "Facebook" };
     }
+
     if (signalYelp && !socialMedia.yelp) {
       socialMedia.yelp = { handle: "Yelp" };
     }
@@ -268,8 +297,9 @@ function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
   };
 }
 
-function hasWebPresenceShape(value: unknown): boolean {
+function looksLikeWebPresence(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
+
   return Object.prototype.hasOwnProperty.call(value, "social_media") ||
     Object.prototype.hasOwnProperty.call(value, "official_website") ||
     Object.prototype.hasOwnProperty.call(value, "news_articles") ||
@@ -278,12 +308,15 @@ function hasWebPresenceShape(value: unknown): boolean {
 
 function getWebPresence(restaurant: Restaurant) {
   const evidence = restaurant.evidence as any;
+
   if (evidence && typeof evidence === "object") {
     const webPresence = evidence.web_presence;
+
     if (webPresence !== undefined) {
       return webPresence;
     }
-    if (hasWebPresenceShape(evidence)) {
+
+    if (looksLikeWebPresence(evidence)) {
       return evidence;
     }
   }
@@ -296,13 +329,16 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
 
   // Extract closed businesses at address data (handle both singular and plural keys)
   const closedBusinessesRaw = gmaps?.closed_business_at_address || gmaps?.closed_businesses_at_address;
+
   const closedBusinesses =
     closedBusinessesRaw && typeof closedBusinessesRaw === "object"
       ? (closedBusinessesRaw as Record<string, unknown>)
       : null;
+
   const closedBusinessList = Array.isArray(closedBusinesses?.businesses)
     ? closedBusinesses.businesses
     : [];
+
   const hasClosedBusinessData =
     closedBusinesses?.detected === true && closedBusinessList.length > 0;
 
@@ -338,12 +374,14 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
       : typeof gmaps.rating === "string"
         ? Number(gmaps.rating)
         : null;
+
   const reviewCount =
     typeof gmaps.user_rating_count === "number"
       ? gmaps.user_rating_count
       : typeof gmaps.user_rating_count === "string"
         ? Number(gmaps.user_rating_count)
         : null;
+
   const businessStatus = typeof gmaps.business_status === "string" ? gmaps.business_status : null;
   const isOperational = businessStatus?.toUpperCase() === 'OPERATIONAL';
 
@@ -357,6 +395,7 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
       gmaps,
       typeof gmaps.name === "string" ? gmaps.name : restaurant.restaurant_name || ""
     ) ?? undefined;
+
   if (
     !mapsUrl &&
     restaurant.address &&
@@ -422,6 +461,7 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
 
   // Determine status
   let status = 'Has reviews';
+
   if (isOperational) {
     status = 'Operational';
   }
@@ -447,9 +487,11 @@ function evaluateGoogleMaps(restaurant: Restaurant): SignalSource {
 
 function evaluateSos(restaurant: Restaurant): SignalSource {
   const evidenceSos = (restaurant.evidence as any)?.ca_sos;
+
   const signalSosStatus = getRestaurantSignalStatus(
     getSignalValue<unknown>(restaurant, "signal_sos")
   );
+
   const status = evidenceSos?.status ?? formatRestaurantSignalLabel(signalSosStatus);
   const filingDate = evidenceSos?.initial_filing_date;
   const hasData = filingDate || status || signalSosStatus;
@@ -503,6 +545,7 @@ function evaluateSos(restaurant: Restaurant): SignalSource {
 
 function evaluateAbcLicense(restaurant: Restaurant): SignalSource {
   const abc = (restaurant.evidence as any)?.abc_licenses ?? restaurant.alcohol_license_details;
+
   const signalStatus = getRestaurantSignalStatus(
     getSignalValue<unknown>(restaurant, "signal_abc_license")
   );
@@ -552,6 +595,7 @@ function evaluateAbcLicense(restaurant: Restaurant): SignalSource {
 
 function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
   const health = (restaurant.evidence as any)?.health_inspection?.inspections;
+
   const signalStatus = getRestaurantSignalStatus(
     getSignalValue<unknown>(restaurant, "signal_health_inspection")
   );
@@ -584,6 +628,7 @@ function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
   }
 
   const latest = health[0];
+
   const gradeRaw = String(
     latest?.grade ?? latest?.result ?? latest?.status ?? latest?.rating ?? ''
   ).trim().toUpperCase();
@@ -592,6 +637,7 @@ function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
   const grade = gradeRaw ? gradeRaw[0] : '';
 
   let score: number;
+
   if (grade === 'A' || gradeRaw.includes('PASS')) {
     score = 100;
   } else if (grade === 'B') {
@@ -607,9 +653,11 @@ function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
   }
 
   const details: string[] = [];
+
   if (numericScore !== undefined) {
     details.push(`Score: ${numericScore}`);
   }
+
   if (latest?.inspection_date || latest?.date) {
     const date = new Date(latest.inspection_date || latest.date);
     details.push(date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
@@ -629,6 +677,7 @@ function evaluateHealthInspection(restaurant: Restaurant): SignalSource {
 
 function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
   const permits = (restaurant.evidence as any)?.building_permits;
+
   const signalStatus = getRestaurantSignalStatus(
     getSignalValue<unknown>(restaurant, "signal_building_permit")
   );
@@ -665,8 +714,10 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
 
   const hasRecent = permits.some((p: any) => {
     const dateStr = p.permit_issue_date ?? p.issue_date ?? p.date ?? p.issued_at;
+
     if (!dateStr) return false;
     const date = new Date(dateStr);
+
     return date.getTime() > oneYearAgo;
   });
 
@@ -675,8 +726,10 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
 
   const details: string[] = [];
   details.push(`${permits.length} permit(s)`);
+
   if (valuation) {
     const num = Number(String(valuation).replace(/[$,]/g, ''));
+
     if (!isNaN(num)) {
       details.push(`$${num.toLocaleString()}`);
     }
@@ -706,18 +759,22 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
   // than a generic "Found".
   const evidence = restaurant.evidence as Record<string, unknown> | undefined;
   const igCommunityRaw = evidence?.instagram_community_feed;
+
   const igCommunityCandidate: Record<string, unknown> | null = Array.isArray(igCommunityRaw)
     ? (igCommunityRaw[0] as Record<string, unknown> | undefined) ?? null
     : igCommunityRaw && typeof igCommunityRaw === "object"
       ? (igCommunityRaw as Record<string, unknown>)
       : null;
+
   const igCommunity = isString(igCommunityCandidate?.source_handle) &&
     (igCommunityCandidate.source_handle as string).replace(/^@/, "").toLowerCase() === "whatsnewsfv"
       ? null
       : igCommunityCandidate;
+
   const communitySourceHandle = isString(igCommunity?.source_handle)
     ? `@${(igCommunity!.source_handle as string).replace(/^@/, "")}`
     : null;
+
   const communityPostUrl = isString(igCommunity?.post_url)
     ? (igCommunity!.post_url as string)
     : null;
@@ -749,6 +806,7 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
         rawData: [igCommunity],
       };
     }
+
     return {
       id: 'instagram',
       name: 'Instagram',
@@ -763,11 +821,14 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
   // and a post/reel URL carries a content shortcode, not a handle.
   const igUrl = isString(instagram.url) ? instagram.url : undefined;
   const igKind = igUrl ? socialUrlKind('instagram', igUrl) : 'invalid';
+
   const explicitHandle =
     isString(instagram.handle) && instagram.handle.trim() !== 'Instagram'
       ? normalizeInstagramSocialHandle(instagram.handle)
       : undefined;
+
   const igHandle = explicitHandle ?? (igUrl ? extractSocialHandle('instagram', igUrl) : undefined);
+
   const status = igHandle
     ? `@${igHandle}`
     : igKind === 'post' || igKind === 'story'
@@ -791,6 +852,7 @@ function evaluateYelp(restaurant: Restaurant): SignalSource {
   const social = webPresence?.social_media;
   const webYelp = social?.yelp;
   const evidenceYelp = (restaurant.evidence as any)?.yelp_listing as Record<string, unknown> | undefined;
+
   const yelp = isOfficialYelpRecord(evidenceYelp)
     ? {
         url: evidenceYelp?.url,
@@ -819,6 +881,7 @@ function evaluateYelp(restaurant: Restaurant): SignalSource {
     score = Math.min(100, score + 20);
     details.push(`${yelp.rating}/5`);
   }
+
   if (yelp.review_count) {
     score = Math.min(100, score + 20);
     details.push(`${yelp.review_count} reviews`);
@@ -867,6 +930,7 @@ function evaluateWebsite(restaurant: Restaurant): SignalSource {
   }
 
   let displayUrl = website.url;
+
   try {
     const url = new URL(website.url);
     displayUrl = url.hostname.replace(/^www\./, '');
@@ -946,6 +1010,7 @@ function evaluateCubEntitlement(restaurant: Restaurant): SignalSource {
   const details: string[] = [];
 
   const determination = cub.case_determination?.toUpperCase();
+
   if (determination === 'AUTHORIZED' || determination?.includes('APPROVED')) {
     score = 100;
   } else if (determination === 'PENDING' || !determination) {
@@ -955,6 +1020,7 @@ function evaluateCubEntitlement(restaurant: Restaurant): SignalSource {
   if (cub.case_number) {
     details.push(cub.case_number);
   }
+
   if (cub.case_type) {
     details.push(cub.case_type);
   }
@@ -996,6 +1062,7 @@ function evaluatePhone(restaurant: Restaurant): SignalSource {
       const num = typeof person.phone_number === 'string' 
         ? person.phone_number 
         : person.phone_number.number;
+
       if (num && !phones.includes(num)) {
         phones.push(num);
       }
@@ -1055,6 +1122,7 @@ export function calculateSignalStrength(restaurant: Restaurant): SignalBreakdown
   const roundedScore = Math.round(totalScore);
 
   let overall: SignalStrength;
+
   if (roundedScore >= 80) {
     overall = 'ready';
   } else if (roundedScore >= 60) {

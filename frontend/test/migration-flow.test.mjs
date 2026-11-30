@@ -5,6 +5,7 @@ import { rememberMigrationSource, readMigrationSource, clearMigrationSource, sen
 test('source hint survives a new tab and apex/www, expires, and never contains a session', () => {
   const descriptors = Object.fromEntries(['window', 'document', 'localStorage'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   let cookie = '', attributes = '';
+
   try {
     Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { hostname: 'openingsignal.com', protocol: 'https:' } } });
     Object.defineProperty(globalThis, 'document', { configurable: true, value: {
@@ -39,6 +40,7 @@ test('automatic email sends use the new session, dedupe remounts/reloads, and re
   let stored = null;
   const requests = [];
   let fail = false;
+
   try {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
       getItem: () => stored, setItem: (_, value) => { stored = value; }, removeItem: () => { stored = null; },
@@ -46,8 +48,10 @@ test('automatic email sends use the new session, dedupe remounts/reloads, and re
     globalThis.fetch = async (url, init) => {
       requests.push({ url, ...init });
       await new Promise(setImmediate);
+
       return Response.json(fail ? { error: "Couldn't send the link. Try again." } : { sent: true }, { status: fail ? 503 : 200 });
     };
+
     await Promise.all([
       sendMigrationLink('old@example.com', 'new-id', 'new-token'),
       sendMigrationLink('old@example.com', 'new-id', 'new-token'),
@@ -68,6 +72,7 @@ test('automatic email sends use the new session, dedupe remounts/reloads, and re
     assert.equal(requests.length, 4, 'expired receipts allow a fresh email');
   } finally {
     globalThis.fetch = originalFetch;
+
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else delete globalThis.localStorage;
   }
@@ -77,6 +82,7 @@ test('old-account sign-in return survives a Site URL callback and is consumed on
   const { rememberMigrationRecovery, consumeMigrationRecovery } = await import('../src/lib/migration-flow.ts');
   const descriptors = Object.fromEntries(['window', 'document'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   let cookie = '', attributes = '';
+
   try {
     Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { hostname: 'openingsignal.com', protocol: 'https:' } } });
     Object.defineProperty(globalThis, 'document', { configurable: true, value: {

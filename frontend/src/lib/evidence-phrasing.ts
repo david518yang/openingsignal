@@ -29,28 +29,41 @@ export interface EvidenceAge {
 export function evidenceAge(value: string | null | undefined, now = Date.now()): EvidenceAge | null {
   if (!value) return null;
   const then = new Date(value).getTime();
+
   if (!Number.isFinite(then)) return null;
 
   const days = Math.floor((now - then) / DAY);
+
   // A future-dated record (a scheduled hearing, an expiry) reads forward.
   if (days < 0) {
     const ahead = Math.abs(days);
+
     if (ahead < 30) return { short: `in ${ahead}d`, long: `in ${ahead} days`, isFresh: true };
     const months = Math.round(ahead / 30);
+
     return { short: `in ${months}mo`, long: `in ${months} months`, isFresh: true };
   }
+
   if (days === 0) return { short: "today", long: "today", isFresh: true };
+
   if (days === 1) return { short: "1d", long: "yesterday", isFresh: true };
+
   if (days < 21) return { short: `${days}d`, long: `${days} days ago`, isFresh: true };
+
   if (days < 60) {
     const weeks = Math.round(days / 7);
+
     return { short: `${weeks}w`, long: `${weeks} weeks ago`, isFresh: true };
   }
+
   const months = Math.round(days / 30);
+
   if (months < 24) {
     return { short: `${months}mo`, long: `${months} months ago`, isFresh: days <= 90 };
   }
+
   const years = (days / 365).toFixed(days < 365 * 10 ? 1 : 0).replace(/\.0$/, "");
+
   return { short: `${years}y`, long: `${years} years ago`, isFresh: false };
 }
 
@@ -89,6 +102,7 @@ export function alcoholProgramLabel(
     typeof licenseTypeLabel === "string"
       ? licenseTypeLabel.match(/type\s*(\d{1,2})/i)?.[1]
       : null;
+
   const raw =
     fromLabel ??
     (typeof licenseType === "number"
@@ -96,7 +110,9 @@ export function alcoholProgramLabel(
       : typeof licenseType === "string"
         ? licenseType.trim().match(/^\d{1,2}/)?.[0]
         : null);
+
   if (!raw) return null;
+
   return CA_ABC_PROGRAM[raw] ?? CA_ABC_PROGRAM[raw.padStart(2, "0")] ?? null;
 }
 
@@ -133,10 +149,14 @@ export const MILESTONE_VERBS = new Set([
 
 export function filingVerb(status: string | null | undefined): string | null {
   const key = (status ?? "").trim().toLowerCase();
+
   if (!key) return null;
+
   if (FILING_VERBS[key]) return FILING_VERBS[key];
   const single = key.split(/\s+/);
+
   if (single.length === 1 && FILING_VERBS[single[0]]) return FILING_VERBS[single[0]];
+
   return null;
 }
 
@@ -154,6 +174,7 @@ export function filingHeadline(
 ): FilingHeadline {
   const verb = filingVerb(status);
   const noun = title.charAt(0).toUpperCase() + title.slice(1).toLowerCase();
+
   return {
     text: verb ? `${noun} ${verb}` : noun,
     verb,
@@ -170,8 +191,12 @@ export function compactMoney(value: unknown): string | null {
       : typeof value === "string"
         ? Number(value.replace(/[$,\s]/g, ""))
         : NaN;
+
   if (!Number.isFinite(n) || n <= 0) return null;
+
   if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1).replace(/\.0$/, "")}M`;
+
   if (n >= 1_000) return `$${Math.round(n / 1_000)}K`;
+
   return `$${Math.round(n)}`;
 }

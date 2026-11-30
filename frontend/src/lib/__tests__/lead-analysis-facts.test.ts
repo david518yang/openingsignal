@@ -72,6 +72,7 @@ describe("getLeadAnalysisFacts", () => {
         { primary_basis: "permit-based" }
       )
     );
+
     assert.equal(valueFor(facts, "Format"), "Full service restaurant");
     assert.equal(valueFor(facts, "Scale"), "Small chain");
     assert.equal(valueFor(facts, "Investment"), "Significant");
@@ -95,6 +96,7 @@ describe("getLeadAnalysisFacts", () => {
         alcohol_program: "none",
       })
     );
+
     assert.deepEqual(facts, []);
   });
 
@@ -109,6 +111,7 @@ describe("getLeadAnalysisFacts", () => {
         ],
       })
     );
+
     assert.deepEqual(
       facts.map((fact) => fact.value),
       ["Existing operator expanding"]
@@ -125,6 +128,7 @@ describe("getLeadAnalysisFacts", () => {
         ],
       })
     );
+
     const entitlement = facts.find((fact) => fact.label === "CUB case");
     assert.equal(entitlement?.value, "Approved");
     assert.equal(entitlement?.detail, "Alcohol use permitted.");
@@ -140,6 +144,7 @@ describe("concept and scale axes", () => {
     const facts = getLeadAnalysisFacts(
       lead({ notable_flags: ["brand_expansion", "VALID:brand_expansion", "valid:brand_expansion"] })
     );
+
     const signals = facts.filter((fact) => fact.label === "Signal");
     assert.equal(signals.length, 1);
     assert.equal(signals[0].value, "Existing operator expanding");
@@ -149,6 +154,7 @@ describe("concept and scale axes", () => {
     const facts = getLeadAnalysisFacts(
       lead({ concept: { cuisine: ["mexican", "seafood"], concepts: [], basis: "maps_category", confidence: "high" } })
     );
+
     assert.equal(valueFor(facts, "Cuisine"), "Mexican, Seafood");
     assert.match(facts.find((f) => f.label === "Cuisine")?.detail ?? "", /Google Maps/);
     assert.equal(valueFor(getLeadAnalysisFacts(lead({ concept: { cuisine: [], concepts: ["coffee"], basis: "name", confidence: "medium" } })), "Cuisine"), null);
@@ -168,6 +174,7 @@ describe("concept and scale axes", () => {
         },
       })
     );
+
     // The entity ordinal supports another location, not its ownership model.
     assert.equal(valueFor(facts, "Scale"), "Second location");
     assert.equal(facts.filter((f) => f.label === "Scale").length, 1);
@@ -178,6 +185,7 @@ describe("concept and scale axes", () => {
       scale_scope_label: "Independent",
       operator_profile: { operator_scale: "unknown", ownership_model: "franchisee", expansion_kind: "franchise_expansion", confidence: "high", basis: "source_evidence", evidence: ["https://example.com/opening: franchise owner Jane"] },
     }));
+
     assert.equal(valueFor(facts, "Scale"), "Franchisee");
   });
 
@@ -188,6 +196,7 @@ describe("concept and scale axes", () => {
         operator_profile: { operator_scale: "first_location", ownership_model: "independent", expansion_kind: "new_brand", basis: "llm", confidence: "low" },
       })
     );
+
     assert.equal(valueFor(facts, "Scale"), "Independent operator");
   });
 });

@@ -22,6 +22,7 @@ const STATUS_RANK: Record<string, number> = {
 export function normalizeReferralStatus(value: unknown): ReferralStatus | null {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
+
   switch (normalized) {
     case "pending":
       return "sent";
@@ -42,6 +43,7 @@ export function normalizeReferralStatus(value: unknown): ReferralStatus | null {
 
 export function referralStatusRank(status: unknown): number {
   if (typeof status !== "string") return -1;
+
   return STATUS_RANK[status.trim().toLowerCase()] ?? -1;
 }
 
@@ -55,6 +57,7 @@ export function canAdvanceReferralStatus(
 /** Statuses that can still be claimed by a signup/checkout with the token. */
 export function isClaimableReferralStatus(status: unknown): boolean {
   const normalized = normalizeReferralStatus(status);
+
   return (
     normalized === "sent" ||
     normalized === "opened" ||
@@ -71,16 +74,20 @@ export function referrerDisplayName(input: {
   email?: string | null;
 }): string {
   const fullName = input.fullName?.trim();
+
   if (fullName) {
     const first = fullName.split(/\s+/)[0];
+
     return first || fullName;
   }
 
   const email = input.email?.trim().toLowerCase() ?? "";
   const local = email.split("@")[0] || "";
+
   if (!local) return "A colleague";
 
   const cleaned = local.replace(/[._-]+/g, " ").trim();
+
   if (!cleaned) return "A colleague";
 
   return cleaned

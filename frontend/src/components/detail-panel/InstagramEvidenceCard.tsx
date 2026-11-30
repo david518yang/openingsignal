@@ -16,6 +16,7 @@ const formatDate = (value: string | null) =>
         timeZone: "UTC",
       }).format(new Date(value))
     : null;
+
 function Thumbnail({
   images,
   postUrl,
@@ -25,10 +26,12 @@ function Thumbnail({
 }) {
   const [failed, setFailed] = useState<string[]>([]);
   const image = images.find((i) => !failed.includes(i.url));
+
   if (!image)
     return (
       <span className="text-[11px] text-slate-400">Image unavailable</span>
     );
+
   // Evidence images can come from a saved object or an expiring provider URL.
   // Fall through candidates without leaving an empty/broken image frame.
   // eslint-disable-next-line @next/next/no-img-element
@@ -49,6 +52,7 @@ function Thumbnail({
     </a>
   );
 }
+
 export function InstagramEvidenceCard({
   evidence,
   mention = false,
@@ -68,18 +72,22 @@ export function InstagramEvidenceCard({
   const summary = analyses[0]?.text;
   const featuredText = featured?.summary || featured?.caption;
   const body = summary || featuredText || profile.bio;
+
   const additionalText = Array.from(new Set([
     ...analyses.map((item) => item.text), ...evidence.details,
     featured?.summary, featured?.caption, profile.bio,
   ].filter((text): text is string => Boolean(text) && text !== body)));
+
   const imagePost = featured?.images.length
     ? featured
     : null;
+
   // The handle links the account; the icon opens the featured post.
   const profileUrl = handle ? evidence.profileUrl : null;
   // Another account posted about the lead. Say so, so it is not read as the
   // restaurant's own account.
   const mentionedBy = (mention || evidence.relationship === "community") && handle;
+
   return (
     <article
       className="min-w-0 overflow-hidden rounded-xl border border-pink-100 bg-white text-slate-800"

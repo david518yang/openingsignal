@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("Referral validate error:", error);
+
     return NextResponse.json({ valid: false, reason: "Server error" });
   }
 }

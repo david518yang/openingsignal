@@ -9,6 +9,8 @@ type CrmProfile = { tier?: unknown; team_id?: unknown } | null | undefined;
  */
 export function isCrmCandidate(profile: CrmProfile): boolean {
   const tier = normalizePlanValue(profile?.tier);
+
   if (tier === "admin" || tier === "team") return true;
+
   return typeof profile?.team_id === "string" && profile.team_id.trim() !== "";
 }

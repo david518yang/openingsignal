@@ -20,6 +20,7 @@ test("alternate extractions remain available and unlinked records stay distinct"
     { note: "Undated filing" },
     { note: "Another undated filing" },
   ];
+
   const groups = groupEvidenceSources(cards);
   assert.equal(groups.length, 4);
   assert.deepEqual(groups[0], cards.slice(0, 2));
@@ -41,6 +42,7 @@ test("identical extractions collapse while different details survive", () => {
     { sourceUrl: "https://www.instagram.com/p/AbC/?igsh=abc", contentKey: "same caption" },
     { sourceUrl: "https://instagram.com/p/AbC", contentKey: "new operator detail" },
   ]);
+
   assert.equal(groups.length, 1);
   assert.equal(groups[0].length, 2);
 });

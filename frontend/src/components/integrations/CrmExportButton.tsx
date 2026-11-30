@@ -81,6 +81,7 @@ export function CrmExportView({
   const label = active ? CRM_LABEL[active] : "CRM";
 
   if (!eligible) return null;
+
   if (!status && loading)
     return (
       <div
@@ -100,22 +101,27 @@ export function CrmExportView({
         </Button>
       </div>
     );
+
   if (!status?.featureEnabled || !status.teamAvailable) return null;
 
   const exported = status?.export?.status === "exported";
+
   const uncertain =
     blocked ||
     status?.export?.status === "pending" ||
     status?.export?.status === "uncertain";
+
   const recordUrl = safeCrmRecordUrl(
     status?.export?.provider ?? active ?? undefined,
     status?.export?.recordUrl,
   );
+
   const connectionHint = !loading && !active
     ? "Enable a CRM in Settings before exporting leads."
     : !loading && (!activeRow?.connected || activeRow.requiresReconnect)
       ? `${activeRow?.requiresReconnect ? "Reconnect" : "Connect"} ${label} before exporting leads.`
       : "";
+
   const exportButton = (
     <Button
       variant="outline"
@@ -259,11 +265,14 @@ export default function CrmExportButton({
   const check = useCallback(async () => {
     const current = ++generation.current;
     setLoading(true);
+
     try {
       const result = await fetchCrmStatus(leadId);
+
       if (generation.current === current) {
         setStatus(result);
         setBlocked(false);
+
         if (
           result.export?.status === "pending" ||
           result.export?.status === "uncertain"
@@ -271,6 +280,7 @@ export default function CrmExportButton({
           const name = result.export.provider
             ? CRM_LABEL[result.export.provider]
             : "CRM";
+
           toast.error({
             title: "Export needs verification",
             description: `Check ${name} before trying again. The export may already exist.`,
@@ -295,6 +305,7 @@ export default function CrmExportButton({
     if (!eligible) return;
     const requests = generation;
     void check();
+
     return () => {
       requests.current++;
     };
@@ -303,6 +314,7 @@ export default function CrmExportButton({
   async function exportLead() {
     const active = status?.activeCrm;
     const row = active ? status?.providers[active] : null;
+
     if (
       locked.current ||
       loading ||
@@ -317,16 +329,20 @@ export default function CrmExportButton({
     locked.current = true;
     setExporting(true);
     const current = generation.current;
+
     try {
       const result: CrmExport = await exportCrmLead(leadId, {
         activeCrm: active,
         portalId: status?.providers.hubspot.connection?.portalId,
       });
+
       openCrmRecord(result, result.provider ?? active);
+
       if (generation.current === current) {
         setStatus((previous) =>
           previous ? { ...previous, export: result } : previous,
         );
+
         if (result.status !== "exported")
           toast.error({
             title: "Export needs verification",
@@ -350,12 +366,14 @@ export default function CrmExportButton({
         actionLabel: "Check export status",
         onAction: () => void check(),
       });
+
       if (
         ["busy", "unavailable", "export_uncertain", "export_pending"].includes(
           err.code,
         )
       )
         setBlocked(true);
+
       if (err.code === "reconnect_required")
         setStatus((previous) =>
           previous && previous.activeCrm
@@ -373,6 +391,7 @@ export default function CrmExportButton({
         );
     } finally {
       locked.current = false;
+
       if (generation.current === current) setExporting(false);
     }
   }

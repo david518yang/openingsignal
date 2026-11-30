@@ -69,6 +69,7 @@ describe("platformForUrl", () => {
     ["https://www.doordash.com/store/x", "DoorDash"],
     ["https://www.bizapedia.com/ca/x-inc.html", "Bizapedia"],
   ];
+
   for (const [url, label] of named) {
     test(`names ${label}`, () => {
       assert.equal(platformForUrl(url)?.label, label);
@@ -111,6 +112,7 @@ describe("bucketForRecord", () => {
       ["media_feed:whatnow_la", "https://whatnow.com/los-angeles/x"],
       ["web_presence", "https://www.mikanbakery.com/"],
     ];
+
     for (const [source, url] of unchanged) {
       assert.equal(bucketForRecord(source, url), bucketForSource(source), source);
     }

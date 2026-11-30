@@ -7,6 +7,7 @@ test("markdown links become anchors", () => {
   const parts = parseInlineLinks(
     "See the [Yelp listing](https://www.yelp.com/biz/x) for hours."
   );
+
   assert.deepEqual(parts, [
     "See the ",
     { anchor: "Yelp listing", href: "https://www.yelp.com/biz/x" },
@@ -20,6 +21,7 @@ test("a bare URL becomes a link without changing its visible text", () => {
   const parts = parseInlineLinks(
     "Hand-verified open 2026-05-04: https://www.instagram.com/makennakoffee_np/"
   );
+
   assert.deepEqual(parts, [
     "Hand-verified open 2026-05-04: ",
     {
@@ -33,6 +35,7 @@ test("cited and uncited URLs keep document order", () => {
   const parts = parseInlineLinks(
     "Covered by [WTTW](https://www.wttw.com/a) and posting at https://instagram.com/burl."
   );
+
   assert.deepEqual(parts, [
     "Covered by ",
     { anchor: "WTTW", href: "https://www.wttw.com/a" },
