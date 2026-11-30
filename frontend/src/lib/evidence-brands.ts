@@ -261,9 +261,13 @@ const PORTAL_FIELDS = ["source_portal", "catalog_key", "portal", "source_tag", "
 function portalTokens(record: Record<string, unknown> | null | undefined): string[] {
   if (!record) return [];
 
-  return PORTAL_FIELDS.map((field) => record[field])
-    .filter((value): value is string => typeof value === "string" && value.trim() !== "")
-    .map((value) => value.trim().toLowerCase().replace(/^(cpra|apra)_/, ""));
+  return PORTAL_FIELDS.flatMap((field) => {
+    const value = record[field];
+
+    return typeof value === "string" && value.trim() !== ""
+      ? [value.trim().toLowerCase().replace(/^(cpra|apra)_/, "")]
+      : [];
+  });
 }
 
 function portalBrand(tokens: string[]): EvidenceBrand | null {

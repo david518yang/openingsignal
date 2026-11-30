@@ -33,9 +33,9 @@ export function flattenObjectArrayField(
     );
 
     const parentMeta = Object.fromEntries(
-      metaKeys
-        .filter((key) => record[key] !== undefined && record[key] !== null)
-        .map((key) => [key, record[key]])
+      metaKeys.flatMap((key) =>
+        record[key] !== undefined && record[key] !== null ? [[key, record[key]]] : []
+      )
     );
 
     if (Array.isArray(value)) {

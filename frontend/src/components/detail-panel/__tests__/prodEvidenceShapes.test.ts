@@ -122,14 +122,15 @@ describe("production evidence shapes render", () => {
     // Not an assertion of zero. Some are negative probes or pipeline telemetry
     // that SHOULD draw no card, and some are owned by a hand-written branch
     // that already drew. Recorded so the number cannot drift up unnoticed.
-    const blank = FIXTURES.filter(
-      (f) =>
-        !f.envelopes.length &&
-        !EDITORIAL.has(f.source) &&
-        !isNonDisplaySource(f.source) &&
-        f.payload.found !== false &&
-        resolvedFields(f.source, f.payload).length === 0
-    ).map((f) => f.source);
+    const blank = FIXTURES.flatMap((f) =>
+      !f.envelopes.length &&
+      !EDITORIAL.has(f.source) &&
+      !isNonDisplaySource(f.source) &&
+      f.payload.found !== false &&
+      resolvedFields(f.source, f.payload).length === 0
+        ? [f.source]
+        : [],
+    );
 
     assert.ok(
       blank.length <= 9,

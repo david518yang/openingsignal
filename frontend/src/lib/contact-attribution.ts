@@ -104,9 +104,7 @@ function sourceOf(
     value.article_url,
     value.url,
     ...array(value.source_urls),
-  ]
-    .map(contactSourceUrl)
-    .filter((v): v is string => !!v);
+  ].flatMap((url) => contactSourceUrl(url) || []);
 
   urls.push(...urlsInText(value.notes), ...urlsInText(value.source));
 

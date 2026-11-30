@@ -194,7 +194,7 @@ export function compareCoverage(
     };
   });
 
-  const driftStates = result.filter((entry) => entry.drift).map((entry) => entry.state);
+  const driftStates = result.flatMap((entry) => (entry.drift ? [entry.state] : []));
 
   return { states: result, drift: driftStates.length > 0, driftStates };
 }

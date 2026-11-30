@@ -470,23 +470,24 @@ export default function CrmIntegrations() {
     }
   }
 
-  const confirmed = PROVIDERS.filter((provider) => {
-    if (callbackResults[provider] !== "connected") return false;
+  const confirmed = PROVIDERS.flatMap((provider) => {
+    if (callbackResults[provider] !== "connected") return [];
     const row = status?.providers[provider];
 
-    return Boolean(row?.connected && !row.requiresReconnect);
-  }).map((provider) => CRM_LABEL[provider]);
+    return row?.connected && !row.requiresReconnect ? [CRM_LABEL[provider]] : [];
+  });
 
-  const pending = PROVIDERS.filter((provider) => {
-    if (callbackResults[provider] !== "connected") return false;
+  const pending = PROVIDERS.flatMap((provider) => {
+    if (callbackResults[provider] !== "connected") return [];
 
-    return !confirmed.includes(CRM_LABEL[provider]);
-  }).map((provider) => CRM_LABEL[provider]);
+    return confirmed.includes(CRM_LABEL[provider]) ? [] : [CRM_LABEL[provider]];
+  });
 
-  const failed = PROVIDERS.filter(
-    (provider) =>
-      callbackResults[provider] && callbackResults[provider] !== "connected",
-  ).map((provider) => CRM_LABEL[provider]);
+  const failed = PROVIDERS.flatMap((provider) =>
+    callbackResults[provider] && callbackResults[provider] !== "connected"
+      ? [CRM_LABEL[provider]]
+      : [],
+  );
 
   const callbackNotice = failed.length
     ? `${failed.join(" and ")} connection did not complete. Please try connecting again.`

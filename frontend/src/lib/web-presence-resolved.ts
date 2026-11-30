@@ -146,8 +146,11 @@ function presentationKind(candidate: Record<string, unknown>): WebsitePresentati
 function allWebsiteCandidates(record: Record<string, unknown>): Record<string, unknown>[] {
   return [record.results, record.website_candidates, record.links, record.sources]
     .flatMap((value) => Array.isArray(value) ? value : [])
-    .map(asRecord)
-    .filter((candidate): candidate is Record<string, unknown> => Boolean(candidate));
+    .flatMap((value) => {
+      const candidate = asRecord(value);
+
+      return candidate ? [candidate] : [];
+    });
 }
 
 /** Explicit rejection of the selected URL takes precedence over Maps fallback. */

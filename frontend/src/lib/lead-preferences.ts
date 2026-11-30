@@ -168,8 +168,8 @@ export function normalizeOperatorTypes(value: unknown): OperatorType[] {
 export function normalizeServiceStyles(value: unknown): string[] {
   const found = new Set(strings(value).map((entry) => entry.trim().toLowerCase().replace(/[\s-]+/g, "_")));
 
-  return SERVICE_STYLE_CHOICES.map((choice) => choice.id).filter(
-    (id) => SERVICE_STYLE_IDS.has(id) && found.has(id),
+  return SERVICE_STYLE_CHOICES.flatMap((choice) =>
+    SERVICE_STYLE_IDS.has(choice.id) && found.has(choice.id) ? [choice.id] : [],
   );
 }
 
@@ -188,8 +188,8 @@ export function operatorTypesForChoices(choiceIds: readonly string[]): OperatorT
 export function choicesForOperatorTypes(value: unknown): string[] {
   const stored = new Set<string>(normalizeOperatorTypes(value));
 
-  return OPERATOR_TYPE_CHOICES.filter((choice) => choice.types.some((type) => stored.has(type))).map(
-    (choice) => choice.id,
+  return OPERATOR_TYPE_CHOICES.flatMap((choice) =>
+    choice.types.some((type) => stored.has(type)) ? [choice.id] : [],
   );
 }
 

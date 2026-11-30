@@ -61,8 +61,9 @@ function readStoredAttribution(): AttributionProps {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
 
     return Object.fromEntries([...ATTRIBUTION_KEYS, "landing_page", "landing_url"]
-      .filter((key) => typeof parsed[key] === "string")
-      .map((key) => [key, key === "landing_url" ? safeAnalyticsUrl(parsed[key]) : parsed[key].slice(0, 500)]));
+      .flatMap((key) => typeof parsed[key] === "string"
+        ? [[key, key === "landing_url" ? safeAnalyticsUrl(parsed[key]) : parsed[key].slice(0, 500)]]
+        : []));
   } catch {
     return {};
   }

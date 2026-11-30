@@ -155,7 +155,7 @@ function plainRole(role: string): string {
 }
 
 /** Filing role lists ("MANAGER, MEMBER") become separate, de-duplicated roles. */
-const splitRoles = (roles: string[]) => unique(roles.flatMap(role => role.split(/\s*,\s*/)).map(plainRole).filter(Boolean));
+const splitRoles = (roles: string[]) => unique(roles.flatMap(role => role.split(/\s*,\s*/).flatMap(part => plainRole(part) || [])));
 const BUSINESS_ROLE = /^(business|business contact|business phone|business email|restaurant|general business)$/i;
 
 // Listed business channels: Google Maps or the restaurant's own website.
@@ -430,7 +430,7 @@ export function hubspotContactFields(lead: Record<string, unknown>) {
           line(title.jobtitle, person.name, personProof(person)),
           ...(contactRoleQualification([...(person.roles || []), person.role || ""], person).qualified ? [
             `Recorded role: ${contactRolePresentation([...(person.roles || []), person.role || ""], person).label}`,
-            ...[person.notes, person.source_quote].filter(Boolean).map(note => `Role context: ${clean(note!)}`),
+            ...[person.notes, person.source_quote].flatMap(note => note ? [`Role context: ${clean(note)}`] : []),
           ] : []),
           ...(email ? [line(`${channelRole(email)} email`, email.value, sourceText(email.sources))] : []),
           ...(phone ? [line(`${channelRole(phone)} phone`, phone.value, sourceText(phone.sources))] : []),

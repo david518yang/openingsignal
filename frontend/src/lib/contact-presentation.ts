@@ -47,8 +47,16 @@ export function contactRoleQualification(roles: string[], context: ContactRoleCo
 export function contactRolePresentation(rawRoles: string[], context: ContactRoleContext = {}) {
   const qualification = contactRoleQualification(rawRoles, context);
 
-  const roles = Array.from(new Set(rawRoles.filter(role => !isPipelineSourceSlug(role)).flatMap(role => (qualification.qualified || uncertainRole.test(role.replace(/_/g, " "))) ? [role] : role.split(/[;,/|]/)).map(role => role.replace(/_/g, " ").replace(/\s+/g, " ").trim())
-    .filter(role => role && !unspecified.test(role))));
+  const roles = Array.from(new Set(rawRoles.flatMap((role) => {
+    if (isPipelineSourceSlug(role)) return [];
+    const parts = (qualification.qualified || uncertainRole.test(role.replace(/_/g, " "))) ? [role] : role.split(/[;,/|]/);
+
+    return parts.flatMap((part) => {
+      const label = part.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+
+      return label && !unspecified.test(label) ? [label] : [];
+    });
+  })));
 
   const displayRoles = roles.filter((role, index) =>
     roles.findIndex(candidate => candidate.toLowerCase() === role.toLowerCase()) === index

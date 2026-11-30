@@ -1249,21 +1249,20 @@ export function RestaurantMapView({
 
       <div className="absolute bottom-4 left-4 z-40 rounded-lg border border-slate-200 bg-white/95 px-2.5 py-2 shadow-sm backdrop-blur-sm">
         <div className="flex flex-col gap-1.5">
-          {MAP_STATUS_LEGEND_ITEMS.filter(
+          {MAP_STATUS_LEGEND_ITEMS.flatMap((statusTone) =>
             // "Detected" only appears when a visible pin uses it.
-            (statusTone) => statusTone !== "detected" || hasDetectedPins
-          ).map((statusTone) => (
-            <div key={statusTone} className="flex items-center gap-2">
-              <span
-                className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
-                style={{ backgroundColor: LEAD_STATUS_MAP_COLORS[statusTone] }}
-                aria-hidden
-              />
-              <span className="text-[11px] font-medium leading-none text-slate-700">
-                {LEAD_STATUS_LABELS[statusTone]}
-              </span>
-            </div>
-          ))}
+            statusTone === "detected" && !hasDetectedPins ? [] : [(
+              <div key={statusTone} className="flex items-center gap-2">
+                <span
+                  className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                  style={{ backgroundColor: LEAD_STATUS_MAP_COLORS[statusTone] }}
+                  aria-hidden
+                />
+                <span className="text-[11px] font-medium leading-none text-slate-700">
+                  {LEAD_STATUS_LABELS[statusTone]}
+                </span>
+              </div>
+            )])}
           {restaurants.some((r) => isRetailDisplay(r)) && (
             <div className="flex items-center gap-2">
               <span

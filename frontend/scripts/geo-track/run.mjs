@@ -104,7 +104,7 @@ function analyze(result) {
     mentioned: order,
     our_rank: order.indexOf("OpeningSignal") + 1 || null,
     cited_us: sourceUrls.filter((url) => url.includes(OUR_DOMAIN)),
-    cited_domains: [...new Set(sourceUrls.map(hostOf).filter(Boolean))],
+    cited_domains: [...new Set(sourceUrls.flatMap((url) => hostOf(url) || []))],
     cost_micro: result?._treg?.charged_micro ?? 0,
   };
 }

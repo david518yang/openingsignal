@@ -354,8 +354,7 @@ function nameIssue(rawName: string): ContactNormalizationIssue | null {
 
 function readRawName(raw: Record<string, unknown>): string {
   const firstLast = [raw.first_name, raw.last_name]
-    .map(compactString)
-    .filter(Boolean)
+    .flatMap((value) => compactString(value) || [])
     .join(" ");
 
   return (

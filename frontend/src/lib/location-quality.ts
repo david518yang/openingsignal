@@ -40,7 +40,11 @@ export function extractStreetAddress(
 
   if (!address) return "";
 
-  const parts = [city, state, zip].map(toText).filter(Boolean).map(escapeRegExp);
+  const parts = [city, state, zip].flatMap((value) => {
+    const part = toText(value);
+
+    return part ? [escapeRegExp(part)] : [];
+  });
 
   if (parts.length === 0) return address;
 
@@ -90,7 +94,7 @@ export function formatDisplayAddress(
   const zipText = toText(zip);
   const includeZip = options?.includeZip ?? !zipText.includes(",");
   const parts = [street, cityText, stateText, ...(includeZip ? [zipText] : [])];
-  const formatted = parts.map((part) => part.trim()).filter(Boolean).join(", ");
+  const formatted = parts.flatMap((part) => part.trim() || []).join(", ");
 
   return formatted || null;
 }

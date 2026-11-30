@@ -11,7 +11,7 @@ const norm = (value: string) => value.replace(/[_-]+/g, " ").replace(/\s+/g, " "
 
 /** A stored `contact_type` (written by the backend) mapped to one customer type. */
 function typeFromStored(values: string[]): ContactType | null {
-  for (const value of values.map(norm).filter(Boolean)) {
+  for (const value of values.flatMap((entry) => norm(entry) || [])) {
     if (/\b(brand|hq|headquarters|corporate)\b/.test(value)) return "Brand/HQ line";
 
     if (/^(business|business contact|business phone|business email|restaurant|main line)$/.test(value)) return "Business";

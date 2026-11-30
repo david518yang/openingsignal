@@ -85,9 +85,9 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const rows = incoming
-    .map((event) => engagementRow(event, userId, Date.now(), randomUUID))
-    .filter((row) => row !== null);
+  const rows = incoming.flatMap(
+    (event) => engagementRow(event, userId, Date.now(), randomUUID) ?? [],
+  );
 
   if (!rows.length) return NextResponse.json({ stored: 0 });
 

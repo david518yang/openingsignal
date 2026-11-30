@@ -205,8 +205,7 @@ function readCandidateAddress(raw: unknown): PeopleSearchAddress | null {
     rec.streetName,
     rec.streetSuffix ?? rec.streetType,
   ]
-    .map(str)
-    .filter(Boolean)
+    .flatMap((value) => str(value) || [])
     .join(" ");
 
   const street =
@@ -251,7 +250,7 @@ function readCandidateNames(person: JsonRecord): string[] {
 
     const full =
       str(rec.fullName) ||
-      [rec.firstName, rec.middleName, rec.lastName].map(str).filter(Boolean).join(" ");
+      [rec.firstName, rec.middleName, rec.lastName].flatMap((value) => str(value) || []).join(" ");
 
     if (full) names.push(full);
   }
@@ -303,9 +302,7 @@ export function parseSearchbugPeople(data: unknown): PeopleSearchCandidate[] {
     const addresses = [
       ...wrappedList(person, "addresses", "address"),
       ...wrappedList(person, "addressRecords", "addressRecord"),
-    ]
-      .map((row) => readCandidateAddress(asRecord(row)?.address ?? row))
-      .filter((row): row is PeopleSearchAddress => Boolean(row));
+    ].flatMap((row) => readCandidateAddress(asRecord(row)?.address ?? row) ?? []);
 
     const deceased =
       str(person.deceased).toLowerCase() === "yes" ||
@@ -454,11 +451,13 @@ export function assessPeopleSearchMatch(
   candidates: PeopleSearchCandidate[],
   ctx: LeadIdentityContext,
 ): PeopleSearchMatchAssessment {
-  const usable = candidates
-    .map((candidate, index) => scoreCandidate(candidate, index, ctx))
+  const usable = candidates.flatMap((candidate, index) => {
+    const score = scoreCandidate(candidate, index, ctx);
+
     // A candidate whose name is present and different is never the person,
     // and a deceased person is never a lead's current owner.
-    .filter((score) => score.nameMatch !== false && !candidates[score.index].deceased);
+    return score.nameMatch !== false && !candidates[score.index].deceased ? [score] : [];
+  });
 
   const candidateCount = candidates.length;
 

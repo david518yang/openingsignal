@@ -25,7 +25,7 @@ function prodLikeDb(lead: Record<string, unknown>) {
 
   function run(table: string, ops: Op[]): Result {
     const eqs = Object.fromEntries(
-      ops.filter((op) => op.method === "eq").map((op) => [String(op.args[0]), op.args[1]])
+      ops.flatMap((op) => (op.method === "eq" ? [[String(op.args[0]), op.args[1]]] : []))
     );
 
     const write = ops.find((op) => ["upsert", "update", "insert"].includes(op.method));

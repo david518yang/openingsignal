@@ -63,7 +63,7 @@ function nameOf(p: Row) {
 
 function rolesOf(p: Row) {
   return Array.from(
-    new Set([...contactArray(p.roles), p.role].map(str).filter(Boolean)),
+    new Set([...contactArray(p.roles), p.role].flatMap((role) => str(role) || [])),
   );
 }
 
@@ -228,9 +228,7 @@ function nameSourcesFromEvidence(
       r.source_record_url,
       r.url,
       ...contactArray(r.source_urls),
-    ]
-      .map(contactSourceUrl)
-      .filter((url): url is string => Boolean(url));
+    ].flatMap((url) => contactSourceUrl(url) || []);
 
     const current = direct.length
       ? direct.map((url) => ({
@@ -482,9 +480,7 @@ function repairPeopleAttributionPass(
       raw.detail_url,
       raw.article_url,
       raw.url,
-    ]
-      .map(contactSourceUrl)
-      .filter(Boolean);
+    ].flatMap((url) => contactSourceUrl(url) || []);
 
     const fallback: AttributionSource[] = [
       {

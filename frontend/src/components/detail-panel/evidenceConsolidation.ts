@@ -69,7 +69,7 @@ export type ShownInstagram = { accounts: Set<string>; posts: Set<string> };
 
 /** Every Instagram card names its account, with or without posts, and shows its posts. */
 export function shownInstagram(cards: InstagramEvidence[]): ShownInstagram {
-  const accounts = new Set(cards.map((card) => instagramHandle(card.handle)).filter((key): key is string => Boolean(key)));
+  const accounts = new Set(cards.flatMap((card) => instagramHandle(card.handle) || []));
   const posts = new Set(cards.flatMap((card) => card.posts.map((post) => instagramPostKey(post.url))).filter((key): key is string => Boolean(key)));
 
   return { accounts, posts };

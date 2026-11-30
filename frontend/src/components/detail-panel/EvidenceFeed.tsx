@@ -338,7 +338,7 @@ function getStoredInstagramPhotos(
 
   if (instagramPhotos.length === 0) return [];
 
-  const postKeys = postUrls.map(instagramPostUrl).filter((key): key is string => Boolean(key));
+  const postKeys = postUrls.flatMap((url) => instagramPostUrl(url) || []);
 
   if (postKeys.length > 0) {
     const matched = instagramPhotos.filter((photo) => {
@@ -818,15 +818,15 @@ function addressFromRecord(
 function missingFieldLabels(
   entries: Array<[label: string, value: unknown]>
 ): string[] {
-  return entries
-    .filter(([, value]) => {
-      if (typeof value === "number") return !Number.isFinite(value);
+  return entries.flatMap(([label, value]) => (isMissingFieldValue(value) ? [label] : []));
+}
 
-      if (typeof value === "string") return value.trim().length === 0;
+function isMissingFieldValue(value: unknown): boolean {
+  if (typeof value === "number") return !Number.isFinite(value);
 
-      return !value;
-    })
-    .map(([label]) => label);
+  if (typeof value === "string") return value.trim().length === 0;
+
+  return !value;
 }
 
 function isRegulatoryEvidenceRenderable(item: NormalizedRegulatoryEvidence): boolean {
@@ -1553,9 +1553,11 @@ function normalizeHearingEvidence(raw: Record<string, unknown>): {
 
   const primary = normalizeHearingDocument(primaryRaw, "primary");
 
-  const related = relatedRaw
-    .map((document) => normalizeHearingDocument(document, "related_context"))
-    .filter((document) => document.caseNumber || document.requestedAction);
+  const related = relatedRaw.flatMap((raw) => {
+    const document = normalizeHearingDocument(raw, "related_context");
+
+    return document.caseNumber || document.requestedAction ? [document] : [];
+  });
 
   const seen = new Set<string>();
 
@@ -7041,17 +7043,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
 
               const placed = new Set<string>();
 
-              const rows = groups
-                .map((g) => {
-                  const vendors = techs.filter(
-                    (t) => !placed.has(t.provider) && (t.service_categories ?? []).some((c) => g.cats.includes(c))
-                  );
+              const rows = groups.flatMap((g) => {
+                const vendors = techs.filter(
+                  (t) => !placed.has(t.provider) && (t.service_categories ?? []).some((c) => g.cats.includes(c))
+                );
 
-                  vendors.forEach((t) => placed.add(t.provider));
+                vendors.forEach((t) => placed.add(t.provider));
 
-                  return { group: g, vendors };
-                })
-                .filter((r) => r.vendors.length > 0);
+                return vendors.length > 0 ? [{ group: g, vendors }] : [];
+              });
 
               if (rows.length === 0) return null;
 

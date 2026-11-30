@@ -1193,7 +1193,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     ? governmentRecord.items
     : [];
 
-  const shownHrefs = new Set(events.map((event) => event.href).filter(Boolean));
+  const shownHrefs = new Set(events.flatMap((event) => event.href || []));
   governmentItems
     .filter(
       (item) =>
@@ -1792,7 +1792,8 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // and record details even when they share a portal URL.
   const seen = new Set<string>();
 
-  return visible.map((event) => withBrand(event, restaurant.state)).filter((event) => {
+  return visible.flatMap((unbranded) => {
+    const event = withBrand(unbranded, restaurant.state);
     const articleUrl = evidenceUrlKey(event.href);
 
     // A publication event can arrive through press and RSS with different
@@ -1803,10 +1804,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
 
     const key = JSON.stringify([article ? "article" : event.label, event.date, event.detail, event.note, event.status, articleUrl]);
 
-    if (seen.has(key)) return false;
+    if (seen.has(key)) return [];
     seen.add(key);
 
-    return true;
+    return [event];
   });
 }
 

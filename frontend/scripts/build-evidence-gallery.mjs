@@ -202,32 +202,30 @@ for (let i = 0; i < leadIds.length; i += 100) {
   for (const lead of data) leads.set(lead.id, lead);
 }
 
-const examples = picked
-  .map((row) => {
-    const lead = leads.get(row.restaurant_id);
+const examples = picked.flatMap((row) => {
+  const lead = leads.get(row.restaurant_id);
 
-    if (!lead) return null;
+  if (!lead) return [];
 
-    return {
-      key: baseSource(row.source),
-      label: humanize(baseSource(row.source)),
-      group: BUCKET_GROUP[row.bucket] ?? "operations",
-      bucket: row.bucket,
-      dbSource: row.source,
-      rowId: row.id,
-      restaurantId: row.restaurant_id,
-      restaurantName: lead.restaurant_name,
-      collectedAt: row.collected_at,
-      score: row.score,
-      restaurant: {
-        ...lead,
-        alcohol_license_details: [],
-        photos: [],
-        evidence: { [row.source]: row.raw_data },
-      },
-    };
-  })
-  .filter(Boolean);
+  return [{
+    key: baseSource(row.source),
+    label: humanize(baseSource(row.source)),
+    group: BUCKET_GROUP[row.bucket] ?? "operations",
+    bucket: row.bucket,
+    dbSource: row.source,
+    rowId: row.id,
+    restaurantId: row.restaurant_id,
+    restaurantName: lead.restaurant_name,
+    collectedAt: row.collected_at,
+    score: row.score,
+    restaurant: {
+      ...lead,
+      alcohol_license_details: [],
+      photos: [],
+      evidence: { [row.source]: row.raw_data },
+    },
+  }];
+});
 
 writeFileSync(
   OUT,

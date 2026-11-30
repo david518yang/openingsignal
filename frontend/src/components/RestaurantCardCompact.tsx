@@ -219,9 +219,11 @@ function SignalIconsCompact({
   };
 
   // Sort signals by chronological order, only include present signals
-  const orderedSignals = signalOrder
-    .map(id => signals.find(s => s.id === id))
-    .filter((signal): signal is SignalSource => signal?.present === true);
+  const orderedSignals = signalOrder.flatMap((id) => {
+    const signal = signals.find(s => s.id === id);
+
+    return signal?.present === true ? [signal] : [];
+  });
 
   return (
     <div className="flex items-center gap-1.5">

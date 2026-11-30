@@ -133,9 +133,11 @@ export function mergeNewestLeadRows<T extends MergeableLead>(
   const foodIds = new Set(food.map((row) => String(row.id)));
   const taggedFood = food.map((row) => tagLeadSource(row as T & Record<string, unknown>, "food")) as T[];
 
-  const taggedRetail = retail
-    .filter((row) => !foodIds.has(String(row.id)))
-    .map((row) => tagLeadSource(row as T & Record<string, unknown>, "retail")) as T[];
+  const taggedRetail = retail.flatMap((row) =>
+    foodIds.has(String(row.id))
+      ? []
+      : [tagLeadSource(row as T & Record<string, unknown>, "retail")],
+  ) as T[];
 
   return sortNewestFirst([...taggedFood, ...taggedRetail]);
 }

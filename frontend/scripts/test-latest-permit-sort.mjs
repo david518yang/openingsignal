@@ -88,7 +88,7 @@ try {
     const headings = () => page.locator('h3[title]:visible').allTextContents();
 
     const waitOrder = async expected => {
-      await page.waitForFunction(expected => JSON.stringify([...document.querySelectorAll('h3[title]')].filter(e => e.getBoundingClientRect().width > 0).map(e => e.textContent.trim())) === JSON.stringify(expected), expected);
+      await page.waitForFunction(expected => JSON.stringify([...document.querySelectorAll('h3[title]')].flatMap(e => e.getBoundingClientRect().width > 0 ? [e.textContent.trim()] : [])) === JSON.stringify(expected), expected);
       assert.deepEqual((await headings()).map(s=>s.trim()), expected);
     };
 

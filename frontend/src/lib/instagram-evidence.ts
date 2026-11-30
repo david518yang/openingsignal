@@ -123,8 +123,7 @@ function isOtherLocation(value: unknown, city: string | null): boolean {
   const p = record(value);
 
   const body = [p.caption, p.summary, p.title]
-    .map(text)
-    .filter(Boolean)
+    .flatMap((value) => text(value) || [])
     .join(" ");
 
   // Retain the existing grand-opening chain guard when adapting legacy shapes.
@@ -421,9 +420,7 @@ export function normalizeInstagramEvidence(
     const details = [
       ...list(summary.notable_details),
       ...compatibleCards.flatMap((c) => list(c.notable_details)),
-    ]
-      .map(text)
-      .filter((s): s is string => Boolean(s));
+    ].flatMap((value) => text(value) || []);
 
     const postList = Array.from(posts.values());
 
