@@ -1,5 +1,5 @@
 {
- "_source": "david518yang/openingsignal_backend@a267bdd96 (PR #1831 branch coverage-states-20261111):config/zones.yaml (zone -> ZIP3). Refresh: python -c \"import yaml,json;print(json.dumps({k:v['zip3'] for k,v in yaml.safe_load(open('config/zones.yaml'))['zones'].items()},indent=1))\"",
+ "_source": "david518yang/openingsignal_backend@97d27920c (origin/master 2026-11-30):config/zones.yaml (zone -> ZIP3). Refresh: python -c \"import yaml,json;print(json.dumps({k:v['zip3'] for k,v in yaml.safe_load(open('config/zones.yaml'))['zones'].items()},indent=1))\"",
  "zones": {
   "la_county": [
    "900",
@@ -161,6 +161,25 @@
    "320",
    "322"
   ],
+  "southwest_florida": [
+   "339",
+   "341"
+  ],
+  "sarasota_manatee": [
+   "342"
+  ],
+  "volusia_daytona": [
+   "321"
+  ],
+  "tallahassee": [
+   "323"
+  ],
+  "gainesville": [
+   "326"
+  ],
+  "pensacola": [
+   "325"
+  ],
   "nashville": [
    "370",
    "371",
@@ -225,6 +244,7 @@
    "089"
   ],
   "boston": [
+   "017",
    "018",
    "019",
    "020",
@@ -388,6 +408,9 @@
   "fort_collins_greeley": [
    "805",
    "806"
+  ],
+  "northeast_colorado": [
+   "807"
   ],
   "south_dakota": [
    "570",
@@ -613,6 +636,22 @@
    "829",
    "830",
    "831"
+  ],
+  "worcester_central_ma": [
+   "014",
+   "015",
+   "016"
+  ],
+  "south_coast_ma": [
+   "027"
+  ],
+  "pioneer_valley": [
+   "010",
+   "011"
+  ],
+  "cape_cod_islands": [
+   "025",
+   "026"
   ]
  }
 }

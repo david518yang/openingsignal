@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-11-11T15:46:48.863Z",
+  "generatedAt": "2026-11-30T23:36:28.609Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -12531,32 +12531,6 @@
         "31109"
       ]
     },
-    "de-delaware": {
-      "label": "Delaware",
-      "state": "DE",
-      "level": "coverage",
-      "parentId": null,
-      "bbox": [
-        -75.789023,
-        38.451132,
-        -74.984165,
-        39.839516
-      ],
-      "mapboxBounds": [
-        [
-          -75.789023,
-          38.451132
-        ],
-        [
-          -74.984165,
-          39.839516
-        ]
-      ],
-      "geoids": [
-        "10003",
-        "10005"
-      ]
-    },
     "ok-oklahoma-city-and-tulsa--oklahoma-city": {
       "label": "Oklahoma City",
       "state": "OK",
@@ -12797,162 +12771,2200 @@
         "68059"
       ]
     },
-    "de-delaware--wilmington": {
-      "label": "Wilmington",
-      "state": "DE",
-      "level": "territory",
-      "parentId": "de-delaware",
+    "ri-providence": {
+      "label": "Providence",
+      "state": "RI",
+      "level": "coverage",
+      "parentId": null,
       "bbox": [
-        -75.588502,
-        39.686519,
-        -75.467696,
-        39.773007
+        -71.799195,
+        41.307355,
+        -71.088571,
+        42.018799
       ],
       "mapboxBounds": [
         [
-          -75.588502,
-          39.686519
+          -71.799195,
+          41.307355
         ],
         [
-          -75.467696,
-          39.773007
+          -71.088571,
+          42.018799
         ]
       ],
       "geoids": [
-        "1077580"
+        "44007",
+        "44003",
+        "44005"
       ]
     },
-    "de-delaware--newark": {
-      "label": "Newark",
-      "state": "DE",
-      "level": "territory",
-      "parentId": "de-delaware",
+    "ct-hartford-and-new-haven": {
+      "label": "Hartford & New Haven",
+      "state": "CT",
+      "level": "coverage",
+      "parentId": null,
       "bbox": [
-        -75.789013,
-        39.643264,
-        -75.723165,
-        39.719521
+        -73.122453,
+        41.087108,
+        -72.156321,
+        42.037528
       ],
       "mapboxBounds": [
         [
-          -75.789013,
-          39.643264
+          -73.122453,
+          41.087108
         ],
         [
-          -75.723165,
-          39.719521
+          -72.156321,
+          42.037528
         ]
       ],
       "geoids": [
-        "1050670"
+        "09110",
+        "09170"
       ]
     },
-    "de-delaware--rehoboth-beach": {
-      "label": "Rehoboth Beach",
-      "state": "DE",
-      "level": "territory",
-      "parentId": "de-delaware",
+    "me-portland-me": {
+      "label": "Portland, ME",
+      "state": "ME",
+      "level": "coverage",
+      "parentId": null,
       "bbox": [
-        -75.111787,
-        38.688843,
-        -75.068812,
-        38.759408
+        -70.866623,
+        43.466878,
+        -69.857032,
+        44.171036
       ],
       "mapboxBounds": [
         [
-          -75.111787,
-          38.688843
+          -70.866623,
+          43.466878
         ],
         [
-          -75.068812,
-          38.759408
+          -69.857032,
+          44.171036
         ]
       ],
       "geoids": [
-        "1060290"
+        "23005"
       ]
     },
-    "de-delaware--lewes": {
-      "label": "Lewes",
-      "state": "DE",
-      "level": "territory",
-      "parentId": "de-delaware",
+    "al-birmingham-and-huntsville": {
+      "label": "Birmingham & Huntsville",
+      "state": "AL",
+      "level": "coverage",
+      "parentId": null,
       "bbox": [
-        -75.193157,
-        38.757346,
-        -75.103036,
-        38.807326
+        -87.341698,
+        33.245995,
+        -86.255771,
+        34.992339
       ],
       "mapboxBounds": [
         [
-          -75.193157,
-          38.757346
+          -87.341698,
+          33.245995
         ],
         [
-          -75.103036,
-          38.807326
+          -86.255771,
+          34.992339
         ]
       ],
       "geoids": [
-        "1041830"
+        "01073",
+        "01089"
       ]
     },
-    "de-delaware--surrounding-zips": {
+    "ma-worcester": {
+      "label": "Worcester",
+      "state": "MA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -72.315879,
+        42.008053,
+        -71.478027,
+        42.721615
+      ],
+      "mapboxBounds": [
+        [
+          -72.315879,
+          42.008053
+        ],
+        [
+          -71.478027,
+          42.721615
+        ]
+      ],
+      "geoids": [
+        "25027"
+      ]
+    },
+    "fl-fort-myers-and-cape-coral": {
+      "label": "Fort Myers & Cape Coral",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -82.565858,
+        26.316242,
+        -81.56218,
+        27.03525
+      ],
+      "mapboxBounds": [
+        [
+          -82.565858,
+          26.316242
+        ],
+        [
+          -81.56218,
+          27.03525
+        ]
+      ],
+      "geoids": [
+        "12071",
+        "12015"
+      ]
+    },
+    "fl-daytona-beach": {
+      "label": "Daytona Beach",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -81.680903,
+        28.612662,
+        -80.663461,
+        29.671087
+      ],
+      "mapboxBounds": [
+        [
+          -81.680903,
+          28.612662
+        ],
+        [
+          -80.663461,
+          29.671087
+        ]
+      ],
+      "geoids": [
+        "12127",
+        "12035"
+      ]
+    },
+    "fl-gainesville": {
+      "label": "Gainesville",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -83.346176,
+        28.986573,
+        -82.049052,
+        29.945254
+      ],
+      "mapboxBounds": [
+        [
+          -83.346176,
+          28.986573
+        ],
+        [
+          -82.049052,
+          29.945254
+        ]
+      ],
+      "geoids": [
+        "12001",
+        "12075",
+        "12041"
+      ]
+    },
+    "fl-tallahassee": {
+      "label": "Tallahassee",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -84.932519,
+        29.74293,
+        -83.977165,
+        30.711542
+      ],
+      "mapboxBounds": [
+        [
+          -84.932519,
+          29.74293
+        ],
+        [
+          -83.977165,
+          30.711542
+        ]
+      ],
+      "geoids": [
+        "12073",
+        "12039",
+        "12129"
+      ]
+    },
+    "fl-pensacola": {
+      "label": "Pensacola",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -87.634896,
+        30.1036,
+        -85.844421,
+        30.999547
+      ],
+      "mapboxBounds": [
+        [
+          -87.634896,
+          30.1036
+        ],
+        [
+          -85.844421,
+          30.999547
+        ]
+      ],
+      "geoids": [
+        "12033",
+        "12113",
+        "12091",
+        "12131"
+      ]
+    },
+    "pa-pittsburgh": {
+      "label": "Pittsburgh",
+      "state": "PA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -80.360902,
+        40.194285,
+        -79.688975,
+        40.674935
+      ],
+      "mapboxBounds": [
+        [
+          -80.360902,
+          40.194285
+        ],
+        [
+          -79.688975,
+          40.674935
+        ]
+      ],
+      "geoids": [
+        "42003"
+      ]
+    },
+    "ca-stockton-and-modesto": {
+      "label": "Stockton & Modesto",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -121.585078,
+        37.134774,
+        -120.387329,
+        38.300252
+      ],
+      "mapboxBounds": [
+        [
+          -121.585078,
+          37.134774
+        ],
+        [
+          -120.387329,
+          38.300252
+        ]
+      ],
+      "geoids": [
+        "06077",
+        "06099"
+      ]
+    },
+    "in-northwest-indiana": {
+      "label": "Northwest Indiana",
+      "state": "IN",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -87.526757,
+        41.162186,
+        -86.929353,
+        41.761368
+      ],
+      "mapboxBounds": [
+        [
+          -87.526757,
+          41.162186
+        ],
+        [
+          -86.929353,
+          41.761368
+        ]
+      ],
+      "geoids": [
+        "18089",
+        "18127"
+      ]
+    },
+    "ri-providence--providence": {
+      "label": "Providence",
+      "state": "RI",
+      "level": "territory",
+      "parentId": "ri-providence",
+      "bbox": [
+        -71.472477,
+        41.772381,
+        -71.369694,
+        41.861831
+      ],
+      "mapboxBounds": [
+        [
+          -71.472477,
+          41.772381
+        ],
+        [
+          -71.369694,
+          41.861831
+        ]
+      ],
+      "geoids": [
+        "4459000"
+      ]
+    },
+    "ri-providence--cranston": {
+      "label": "Cranston",
+      "state": "RI",
+      "level": "territory",
+      "parentId": "ri-providence",
+      "bbox": [
+        -71.55929,
+        41.730066,
+        -71.376998,
+        41.807203
+      ],
+      "mapboxBounds": [
+        [
+          -71.55929,
+          41.730066
+        ],
+        [
+          -71.376998,
+          41.807203
+        ]
+      ],
+      "geoids": [
+        "4419180"
+      ]
+    },
+    "ri-providence--warwick": {
+      "label": "Warwick",
+      "state": "RI",
+      "level": "territory",
+      "parentId": "ri-providence",
+      "bbox": [
+        -71.518913,
+        41.629397,
+        -71.325667,
+        41.768333
+      ],
+      "mapboxBounds": [
+        [
+          -71.518913,
+          41.629397
+        ],
+        [
+          -71.325667,
+          41.768333
+        ]
+      ],
+      "geoids": [
+        "4474300"
+      ]
+    },
+    "ri-providence--pawtucket": {
+      "label": "Pawtucket",
+      "state": "RI",
+      "level": "territory",
+      "parentId": "ri-providence",
+      "bbox": [
+        -71.4219,
+        41.856601,
+        -71.33404,
+        41.898593
+      ],
+      "mapboxBounds": [
+        [
+          -71.4219,
+          41.856601
+        ],
+        [
+          -71.33404,
+          41.898593
+        ]
+      ],
+      "geoids": [
+        "4454640"
+      ]
+    },
+    "ri-providence--newport": {
+      "label": "Newport",
+      "state": "RI",
+      "level": "territory",
+      "parentId": "ri-providence",
+      "bbox": [
+        -71.363448,
+        41.448967,
+        -71.285892,
+        41.523208
+      ],
+      "mapboxBounds": [
+        [
+          -71.363448,
+          41.448967
+        ],
+        [
+          -71.285892,
+          41.523208
+        ]
+      ],
+      "geoids": [
+        "4449960"
+      ]
+    },
+    "ri-providence--surrounding-zips": {
       "label": "Surrounding ZIPs",
-      "state": "DE",
+      "state": "RI",
       "level": "territory",
-      "parentId": "de-delaware",
+      "parentId": "ri-providence",
       "bbox": [
-        -75.7794,
-        38.4512,
-        -75.0466,
-        39.8379
+        -71.7992,
+        41.4452,
+        -71.1199,
+        42.0178
       ],
       "mapboxBounds": [
         [
-          -75.7794,
-          38.4512
+          -71.7992,
+          41.4452
         ],
         [
-          -75.0466,
-          39.8379
+          -71.1199,
+          42.0178
         ]
       ],
       "geoids": [
-        "19731",
-        "19736",
-        "19701",
-        "19735",
-        "19732",
-        "19940",
-        "19810",
-        "19709",
-        "19710",
-        "19963",
-        "19730",
-        "19945",
-        "19970",
-        "19939",
-        "19944",
-        "19706",
-        "19947",
-        "19930",
-        "19951",
-        "19931",
-        "19707",
-        "19960",
-        "19967",
-        "19734",
-        "19950",
-        "19933",
-        "19956",
-        "19941",
-        "19703",
-        "19973",
-        "19975",
-        "19808",
-        "19966",
-        "19733"
+        "02815",
+        "02838",
+        "02876",
+        "02826",
+        "02896",
+        "02817",
+        "02837",
+        "02827",
+        "02872",
+        "02825",
+        "02828",
+        "02859",
+        "02895",
+        "02802",
+        "02824",
+        "02830",
+        "02917",
+        "02829",
+        "02839",
+        "02835",
+        "02814",
+        "02858",
+        "02871",
+        "02878"
+      ]
+    },
+    "ct-hartford-and-new-haven--hartford": {
+      "label": "Hartford",
+      "state": "CT",
+      "level": "territory",
+      "parentId": "ct-hartford-and-new-haven",
+      "bbox": [
+        -72.718195,
+        41.72363,
+        -72.642536,
+        41.807568
+      ],
+      "mapboxBounds": [
+        [
+          -72.718195,
+          41.72363
+        ],
+        [
+          -72.642536,
+          41.807568
+        ]
+      ],
+      "geoids": [
+        "0937000"
+      ]
+    },
+    "ct-hartford-and-new-haven--new-haven": {
+      "label": "New Haven",
+      "state": "CT",
+      "level": "territory",
+      "parentId": "ct-hartford-and-new-haven",
+      "bbox": [
+        -72.998048,
+        41.246442,
+        -72.860309,
+        41.35039
+      ],
+      "mapboxBounds": [
+        [
+          -72.998048,
+          41.246442
+        ],
+        [
+          -72.860309,
+          41.35039
+        ]
+      ],
+      "geoids": [
+        "0952000"
+      ]
+    },
+    "ct-hartford-and-new-haven--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "CT",
+      "level": "territory",
+      "parentId": "ct-hartford-and-new-haven",
+      "bbox": [
+        -73.1225,
+        41.1686,
+        -72.0995,
+        42.0375
+      ],
+      "mapboxBounds": [
+        [
+          -73.1225,
+          41.1686
+        ],
+        [
+          -72.0995,
+          42.0375
+        ]
+      ],
+      "geoids": [
+        "06489",
+        "06016",
+        "06232",
+        "06067",
+        "06072",
+        "06248",
+        "06107",
+        "06471",
+        "06089",
+        "06023",
+        "06443",
+        "06518",
+        "06093",
+        "06085",
+        "06450",
+        "06088",
+        "06082",
+        "06035",
+        "06092",
+        "06062",
+        "06479",
+        "06033",
+        "06096",
+        "06084",
+        "06081",
+        "06026",
+        "06019",
+        "06231",
+        "06237",
+        "06461",
+        "06524",
+        "06071",
+        "06078",
+        "06042",
+        "06080",
+        "06040",
+        "06060",
+        "06076",
+        "06037",
+        "06447",
+        "06020",
+        "06022",
+        "06250",
+        "06268",
+        "06492",
+        "06460",
+        "06405",
+        "06029",
+        "06001",
+        "06032",
+        "06238",
+        "06066",
+        "06059",
+        "06444",
+        "06437",
+        "06051",
+        "06043",
+        "06073",
+        "06052",
+        "06467",
+        "06090",
+        "06269",
+        "06472",
+        "06053",
+        "06070",
+        "06451",
+        "06279"
+      ]
+    },
+    "me-portland-me--portland": {
+      "label": "Portland",
+      "state": "ME",
+      "level": "territory",
+      "parentId": "me-portland-me",
+      "bbox": [
+        -70.347399,
+        43.544348,
+        -69.975851,
+        43.727686
+      ],
+      "mapboxBounds": [
+        [
+          -70.347399,
+          43.544348
+        ],
+        [
+          -69.975851,
+          43.727686
+        ]
+      ],
+      "geoids": [
+        "2360545"
+      ]
+    },
+    "me-portland-me--south-portland": {
+      "label": "South Portland",
+      "state": "ME",
+      "level": "territory",
+      "parentId": "me-portland-me",
+      "bbox": [
+        -70.370545,
+        43.597494,
+        -70.213618,
+        43.658375
+      ],
+      "mapboxBounds": [
+        [
+          -70.370545,
+          43.597494
+        ],
+        [
+          -70.213618,
+          43.658375
+        ]
+      ],
+      "geoids": [
+        "2371990"
+      ]
+    },
+    "me-portland-me--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "ME",
+      "level": "territory",
+      "parentId": "me-portland-me",
+      "bbox": [
+        -70.8988,
+        43.6142,
+        -69.857,
+        44.1809
+      ],
+      "mapboxBounds": [
+        [
+          -70.8988,
+          43.6142
+        ],
+        [
+          -69.857,
+          44.1809
+        ]
+      ],
+      "geoids": [
+        "04011",
+        "04062",
+        "04039",
+        "04003",
+        "04260",
+        "04055",
+        "04029",
+        "04009",
+        "04040",
+        "04084",
+        "04079",
+        "04097",
+        "04110",
+        "04057",
+        "04066",
+        "04085",
+        "04021",
+        "04069",
+        "04091",
+        "04015",
+        "04071",
+        "04024",
+        "04032",
+        "04038",
+        "04096"
+      ]
+    },
+    "al-birmingham-and-huntsville--birmingham": {
+      "label": "Birmingham",
+      "state": "AL",
+      "level": "territory",
+      "parentId": "al-birmingham-and-huntsville",
+      "bbox": [
+        -87.122638,
+        33.384208,
+        -86.578305,
+        33.678587
+      ],
+      "mapboxBounds": [
+        [
+          -87.122638,
+          33.384208
+        ],
+        [
+          -86.578305,
+          33.678587
+        ]
+      ],
+      "geoids": [
+        "0107000"
+      ]
+    },
+    "al-birmingham-and-huntsville--hoover": {
+      "label": "Hoover",
+      "state": "AL",
+      "level": "territory",
+      "parentId": "al-birmingham-and-huntsville",
+      "bbox": [
+        -86.926151,
+        33.267285,
+        -86.608839,
+        33.468729
+      ],
+      "mapboxBounds": [
+        [
+          -86.926151,
+          33.267285
+        ],
+        [
+          -86.608839,
+          33.468729
+        ]
+      ],
+      "geoids": [
+        "0135896"
+      ]
+    },
+    "al-birmingham-and-huntsville--huntsville": {
+      "label": "Huntsville",
+      "state": "AL",
+      "level": "territory",
+      "parentId": "al-birmingham-and-huntsville",
+      "bbox": [
+        -86.956772,
+        34.503543,
+        -86.396382,
+        34.86516
+      ],
+      "mapboxBounds": [
+        [
+          -86.956772,
+          34.503543
+        ],
+        [
+          -86.396382,
+          34.86516
+        ]
+      ],
+      "geoids": [
+        "0137000"
+      ]
+    },
+    "al-birmingham-and-huntsville--madison": {
+      "label": "Madison",
+      "state": "AL",
+      "level": "territory",
+      "parentId": "al-birmingham-and-huntsville",
+      "bbox": [
+        -86.851011,
+        34.662612,
+        -86.70605,
+        34.761623
+      ],
+      "mapboxBounds": [
+        [
+          -86.851011,
+          34.662612
+        ],
+        [
+          -86.70605,
+          34.761623
+        ]
+      ],
+      "geoids": [
+        "0145784"
+      ]
+    },
+    "al-birmingham-and-huntsville--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "AL",
+      "level": "territory",
+      "parentId": "al-birmingham-and-huntsville",
+      "bbox": [
+        -87.3409,
+        33.3275,
+        -86.2558,
+        34.9921
+      ],
+      "mapboxBounds": [
+        [
+          -87.3409,
+          33.3275
+        ],
+        [
+          -86.2558,
+          34.9921
+        ]
+      ],
+      "geoids": [
+        "35060",
+        "35119",
+        "35062",
+        "35761",
+        "35006",
+        "35760",
+        "35091",
+        "35116",
+        "35073",
+        "35071",
+        "35229",
+        "35036",
+        "35750",
+        "35180"
+      ]
+    },
+    "ma-worcester--worcester": {
+      "label": "Worcester",
+      "state": "MA",
+      "level": "territory",
+      "parentId": "ma-worcester",
+      "bbox": [
+        -71.884043,
+        42.210053,
+        -71.731237,
+        42.341187
+      ],
+      "mapboxBounds": [
+        [
+          -71.884043,
+          42.210053
+        ],
+        [
+          -71.731237,
+          42.341187
+        ]
+      ],
+      "geoids": [
+        "2582000"
+      ]
+    },
+    "ma-worcester--fitchburg": {
+      "label": "Fitchburg",
+      "state": "MA",
+      "level": "territory",
+      "parentId": "ma-worcester",
+      "bbox": [
+        -71.862953,
+        42.543783,
+        -71.747769,
+        42.637985
+      ],
+      "mapboxBounds": [
+        [
+          -71.862953,
+          42.543783
+        ],
+        [
+          -71.747769,
+          42.637985
+        ]
+      ],
+      "geoids": [
+        "2523875"
+      ]
+    },
+    "ma-worcester--leominster": {
+      "label": "Leominster",
+      "state": "MA",
+      "level": "territory",
+      "parentId": "ma-worcester",
+      "bbox": [
+        -71.842326,
+        42.475128,
+        -71.702236,
+        42.57386
+      ],
+      "mapboxBounds": [
+        [
+          -71.842326,
+          42.475128
+        ],
+        [
+          -71.702236,
+          42.57386
+        ]
+      ],
+      "geoids": [
+        "2535075"
+      ]
+    },
+    "ma-worcester--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "MA",
+      "level": "territory",
+      "parentId": "ma-worcester",
+      "bbox": [
+        -72.2178,
+        42.0081,
+        -71.4983,
+        42.7172
+      ],
+      "mapboxBounds": [
+        [
+          -72.2178,
+          42.0081
+        ],
+        [
+          -71.4983,
+          42.7172
+        ]
+      ],
+      "geoids": [
+        "01562",
+        "01505",
+        "01531",
+        "01588",
+        "01532",
+        "01569",
+        "01525",
+        "01560",
+        "01436",
+        "01537",
+        "01529",
+        "01522",
+        "01585",
+        "01440",
+        "01510",
+        "01515",
+        "01516",
+        "01540",
+        "01568",
+        "01519",
+        "01561",
+        "01566",
+        "01518",
+        "01571",
+        "01507",
+        "01542",
+        "01581",
+        "01434",
+        "01570",
+        "01590",
+        "01534",
+        "01475",
+        "01506",
+        "01468",
+        "01452",
+        "01451",
+        "01438",
+        "01543",
+        "01503",
+        "01535",
+        "01504",
+        "01550"
+      ]
+    },
+    "fl-fort-myers-and-cape-coral--fort-myers": {
+      "label": "Fort Myers",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-fort-myers-and-cape-coral",
+      "bbox": [
+        -81.91263,
+        26.547762,
+        -81.751143,
+        26.689141
+      ],
+      "mapboxBounds": [
+        [
+          -81.91263,
+          26.547762
+        ],
+        [
+          -81.751143,
+          26.689141
+        ]
+      ],
+      "geoids": [
+        "1224125"
+      ]
+    },
+    "fl-fort-myers-and-cape-coral--cape-coral": {
+      "label": "Cape Coral",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-fort-myers-and-cape-coral",
+      "bbox": [
+        -82.091569,
+        26.52521,
+        -81.900314,
+        26.770041
+      ],
+      "mapboxBounds": [
+        [
+          -82.091569,
+          26.52521
+        ],
+        [
+          -81.900314,
+          26.770041
+        ]
+      ],
+      "geoids": [
+        "1210275"
+      ]
+    },
+    "fl-fort-myers-and-cape-coral--bonita-springs": {
+      "label": "Bonita Springs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-fort-myers-and-cape-coral",
+      "bbox": [
+        -81.887699,
+        26.316242,
+        -81.6579,
+        26.407787
+      ],
+      "mapboxBounds": [
+        [
+          -81.887699,
+          26.316242
+        ],
+        [
+          -81.6579,
+          26.407787
+        ]
+      ],
+      "geoids": [
+        "1207525"
+      ]
+    },
+    "fl-fort-myers-and-cape-coral--punta-gorda": {
+      "label": "Punta Gorda",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-fort-myers-and-cape-coral",
+      "bbox": [
+        -82.117879,
+        26.836653,
+        -82.006019,
+        26.957016
+      ],
+      "mapboxBounds": [
+        [
+          -82.117879,
+          26.836653
+        ],
+        [
+          -82.006019,
+          26.957016
+        ]
+      ],
+      "geoids": [
+        "1259200"
+      ]
+    },
+    "fl-fort-myers-and-cape-coral--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-fort-myers-and-cape-coral",
+      "bbox": [
+        -82.3426,
+        26.398,
+        -81.5622,
+        27.0353
+      ],
+      "mapboxBounds": [
+        [
+          -82.3426,
+          26.398
+        ],
+        [
+          -81.5622,
+          27.0353
+        ]
+      ],
+      "geoids": [
+        "33956",
+        "33954",
+        "33972",
+        "33983",
+        "33953",
+        "33976",
+        "33981",
+        "33920",
+        "33928",
+        "33957",
+        "33948",
+        "33921",
+        "33965",
+        "33947",
+        "33946",
+        "33924",
+        "33967",
+        "33908",
+        "33922",
+        "33952",
+        "33974",
+        "33982"
+      ]
+    },
+    "fl-daytona-beach--daytona-beach": {
+      "label": "Daytona Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-daytona-beach",
+      "bbox": [
+        -81.211545,
+        29.102315,
+        -80.983051,
+        29.268665
+      ],
+      "mapboxBounds": [
+        [
+          -81.211545,
+          29.102315
+        ],
+        [
+          -80.983051,
+          29.268665
+        ]
+      ],
+      "geoids": [
+        "1216525"
+      ]
+    },
+    "fl-daytona-beach--ormond-beach": {
+      "label": "Ormond Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-daytona-beach",
+      "bbox": [
+        -81.195797,
+        29.244609,
+        -81.027174,
+        29.370355
+      ],
+      "mapboxBounds": [
+        [
+          -81.195797,
+          29.244609
+        ],
+        [
+          -81.027174,
+          29.370355
+        ]
+      ],
+      "geoids": [
+        "1253150"
+      ]
+    },
+    "fl-daytona-beach--port-orange": {
+      "label": "Port Orange",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-daytona-beach",
+      "bbox": [
+        -81.072483,
+        29.04474,
+        -80.959797,
+        29.157811
+      ],
+      "mapboxBounds": [
+        [
+          -81.072483,
+          29.04474
+        ],
+        [
+          -80.959797,
+          29.157811
+        ]
+      ],
+      "geoids": [
+        "1258575"
+      ]
+    },
+    "fl-daytona-beach--new-smyrna-beach": {
+      "label": "New Smyrna Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-daytona-beach",
+      "bbox": [
+        -81.042787,
+        28.97535,
+        -80.867441,
+        29.084158
+      ],
+      "mapboxBounds": [
+        [
+          -81.042787,
+          28.97535
+        ],
+        [
+          -80.867441,
+          29.084158
+        ]
+      ],
+      "geoids": [
+        "1248625"
+      ]
+    },
+    "fl-daytona-beach--palm-coast": {
+      "label": "Palm Coast",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-daytona-beach",
+      "bbox": [
+        -81.371642,
+        29.411644,
+        -81.142291,
+        29.651909
+      ],
+      "mapboxBounds": [
+        [
+          -81.371642,
+          29.411644
+        ],
+        [
+          -81.142291,
+          29.651909
+        ]
+      ],
+      "geoids": [
+        "1254200"
+      ]
+    },
+    "fl-daytona-beach--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-daytona-beach",
+      "bbox": [
+        -81.5736,
+        28.8753,
+        -80.8543,
+        29.4006
+      ],
+      "mapboxBounds": [
+        [
+          -81.5736,
+          28.8753
+        ],
+        [
+          -80.8543,
+          29.4006
+        ]
+      ],
+      "geoids": [
+        "32141",
+        "32130",
+        "32190",
+        "32180"
+      ]
+    },
+    "fl-gainesville--gainesville": {
+      "label": "Gainesville",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-gainesville",
+      "bbox": [
+        -82.430793,
+        29.586713,
+        -82.222389,
+        29.778345
+      ],
+      "mapboxBounds": [
+        [
+          -82.430793,
+          29.586713
+        ],
+        [
+          -82.222389,
+          29.778345
+        ]
+      ],
+      "geoids": [
+        "1225175"
+      ]
+    },
+    "fl-gainesville--alachua": {
+      "label": "Alachua",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-gainesville",
+      "bbox": [
+        -82.558175,
+        29.716173,
+        -82.381091,
+        29.840021
+      ],
+      "mapboxBounds": [
+        [
+          -82.558175,
+          29.716173
+        ],
+        [
+          -82.381091,
+          29.840021
+        ]
+      ],
+      "geoids": [
+        "1200375"
+      ]
+    },
+    "fl-gainesville--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-gainesville",
+      "bbox": [
+        -83.1027,
+        29.0888,
+        -81.9349,
+        29.869
+      ],
+      "mapboxBounds": [
+        [
+          -83.1027,
+          29.0888
+        ],
+        [
+          -81.9349,
+          29.869
+        ]
+      ],
+      "geoids": [
+        "32618",
+        "32693",
+        "32667",
+        "32669",
+        "32626",
+        "32640",
+        "32621",
+        "32631",
+        "32683",
+        "32668",
+        "32694",
+        "32658",
+        "32696",
+        "32619",
+        "32625",
+        "32639"
+      ]
+    },
+    "fl-tallahassee--tallahassee": {
+      "label": "Tallahassee",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-tallahassee",
+      "bbox": [
+        -84.378008,
+        30.346777,
+        -84.129826,
+        30.587335
+      ],
+      "mapboxBounds": [
+        [
+          -84.378008,
+          30.346777
+        ],
+        [
+          -84.129826,
+          30.587335
+        ]
+      ],
+      "geoids": [
+        "1270600"
+      ]
+    },
+    "fl-tallahassee--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-tallahassee",
+      "bbox": [
+        -84.9325,
+        29.9004,
+        -84.0755,
+        30.7115
+      ],
+      "mapboxBounds": [
+        [
+          -84.9325,
+          29.9004
+        ],
+        [
+          -84.0755,
+          30.7115
+        ]
+      ],
+      "geoids": [
+        "32352",
+        "32343",
+        "32351",
+        "32324",
+        "32330",
+        "32358",
+        "32332",
+        "32333",
+        "32327",
+        "32355"
+      ]
+    },
+    "fl-pensacola--pensacola": {
+      "label": "Pensacola",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pensacola",
+      "bbox": [
+        -87.25934,
+        30.363153,
+        -87.127065,
+        30.510595
+      ],
+      "mapboxBounds": [
+        [
+          -87.25934,
+          30.363153
+        ],
+        [
+          -87.127065,
+          30.510595
+        ]
+      ],
+      "geoids": [
+        "1255925"
+      ]
+    },
+    "fl-pensacola--gulf-breeze": {
+      "label": "Gulf Breeze",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pensacola",
+      "bbox": [
+        -87.233284,
+        30.33593,
+        -87.113927,
+        30.418997
+      ],
+      "mapboxBounds": [
+        [
+          -87.233284,
+          30.33593
+        ],
+        [
+          -87.113927,
+          30.418997
+        ]
+      ],
+      "geoids": [
+        "1228000"
+      ]
+    },
+    "fl-pensacola--milton": {
+      "label": "Milton",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pensacola",
+      "bbox": [
+        -87.077279,
+        30.602172,
+        -87.021089,
+        30.654403
+      ],
+      "mapboxBounds": [
+        [
+          -87.077279,
+          30.602172
+        ],
+        [
+          -87.021089,
+          30.654403
+        ]
+      ],
+      "geoids": [
+        "1245750"
+      ]
+    },
+    "fl-pensacola--fort-walton-beach": {
+      "label": "Fort Walton Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pensacola",
+      "bbox": [
+        -86.673136,
+        30.401275,
+        -86.587022,
+        30.471668
+      ],
+      "mapboxBounds": [
+        [
+          -86.673136,
+          30.401275
+        ],
+        [
+          -86.587022,
+          30.471668
+        ]
+      ],
+      "geoids": [
+        "1224475"
+      ]
+    },
+    "fl-pensacola--destin": {
+      "label": "Destin",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pensacola",
+      "bbox": [
+        -86.515794,
+        30.378793,
+        -86.397205,
+        30.417712
+      ],
+      "mapboxBounds": [
+        [
+          -86.515794,
+          30.378793
+        ],
+        [
+          -86.397205,
+          30.417712
+        ]
+      ],
+      "geoids": [
+        "1217325"
+      ]
+    },
+    "fl-pensacola--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-pensacola",
+      "bbox": [
+        -87.6349,
+        30.3228,
+        -86.2872,
+        30.9995
+      ],
+      "mapboxBounds": [
+        [
+          -87.6349,
+          30.3228
+        ],
+        [
+          -86.2872,
+          30.9995
+        ]
+      ],
+      "geoids": [
+        "32536",
+        "32580",
+        "32530",
+        "32511",
+        "32565",
+        "32542",
+        "32544",
+        "32571",
+        "32531",
+        "32512",
+        "32509",
+        "32535",
+        "32577",
+        "32506",
+        "32579",
+        "32566",
+        "32568",
+        "32526",
+        "32533",
+        "32508",
+        "32534",
+        "32564",
+        "32567",
+        "32539",
+        "32578"
+      ]
+    },
+    "pa-pittsburgh--pittsburgh": {
+      "label": "Pittsburgh",
+      "state": "PA",
+      "level": "territory",
+      "parentId": "pa-pittsburgh",
+      "bbox": [
+        -80.095328,
+        40.361514,
+        -79.865843,
+        40.501037
+      ],
+      "mapboxBounds": [
+        [
+          -80.095328,
+          40.361514
+        ],
+        [
+          -79.865843,
+          40.501037
+        ]
+      ],
+      "geoids": [
+        "4261000"
+      ]
+    },
+    "pa-pittsburgh--bethel-park": {
+      "label": "Bethel Park",
+      "state": "PA",
+      "level": "territory",
+      "parentId": "pa-pittsburgh",
+      "bbox": [
+        -80.074013,
+        40.28754,
+        -79.998059,
+        40.359284
+      ],
+      "mapboxBounds": [
+        [
+          -80.074013,
+          40.28754
+        ],
+        [
+          -79.998059,
+          40.359284
+        ]
+      ],
+      "geoids": [
+        "4206064"
+      ]
+    },
+    "pa-pittsburgh--monroeville": {
+      "label": "Monroeville",
+      "state": "PA",
+      "level": "territory",
+      "parentId": "pa-pittsburgh",
+      "bbox": [
+        -79.821804,
+        40.385311,
+        -79.703973,
+        40.462069
+      ],
+      "mapboxBounds": [
+        [
+          -79.821804,
+          40.385311
+        ],
+        [
+          -79.703973,
+          40.462069
+        ]
+      ],
+      "geoids": [
+        "4250528"
+      ]
+    },
+    "pa-pittsburgh--mckeesport": {
+      "label": "McKeesport",
+      "state": "PA",
+      "level": "territory",
+      "parentId": "pa-pittsburgh",
+      "bbox": [
+        -79.885612,
+        40.318095,
+        -79.815834,
+        40.364988
+      ],
+      "mapboxBounds": [
+        [
+          -79.885612,
+          40.318095
+        ],
+        [
+          -79.815834,
+          40.364988
+        ]
+      ],
+      "geoids": [
+        "4246256"
+      ]
+    },
+    "pa-pittsburgh--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "PA",
+      "level": "territory",
+      "parentId": "pa-pittsburgh",
+      "bbox": [
+        -80.3608,
+        40.199,
+        -79.6892,
+        40.6875
+      ],
+      "mapboxBounds": [
+        [
+          -80.3608,
+          40.199
+        ],
+        [
+          -79.6892,
+          40.6875
+        ]
+      ],
+      "geoids": [
+        "15024",
+        "15076",
+        "15143",
+        "15035",
+        "15028",
+        "15015",
+        "15030",
+        "15064",
+        "15020",
+        "15243",
+        "15044",
+        "15051",
+        "15126",
+        "15108",
+        "15075",
+        "15123",
+        "15084",
+        "15275",
+        "15104",
+        "15037",
+        "15112",
+        "15018",
+        "15046",
+        "15056",
+        "15142",
+        "15139",
+        "15065",
+        "15088",
+        "15014",
+        "15116",
+        "15071",
+        "15006",
+        "15086",
+        "15031",
+        "15101",
+        "15090",
+        "15082",
+        "15047",
+        "15225",
+        "15007",
+        "15144",
+        "15017",
+        "15049",
+        "15025"
+      ]
+    },
+    "ca-stockton-and-modesto--stockton": {
+      "label": "Stockton",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-stockton-and-modesto",
+      "bbox": [
+        -121.419736,
+        37.867482,
+        -121.183889,
+        38.058759
+      ],
+      "mapboxBounds": [
+        [
+          -121.419736,
+          37.867482
+        ],
+        [
+          -121.183889,
+          38.058759
+        ]
+      ],
+      "geoids": [
+        "0675000"
+      ]
+    },
+    "ca-stockton-and-modesto--modesto": {
+      "label": "Modesto",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-stockton-and-modesto",
+      "bbox": [
+        -121.113039,
+        37.478841,
+        -120.901239,
+        37.711821
+      ],
+      "mapboxBounds": [
+        [
+          -121.113039,
+          37.478841
+        ],
+        [
+          -120.901239,
+          37.711821
+        ]
+      ],
+      "geoids": [
+        "0648354"
+      ]
+    },
+    "ca-stockton-and-modesto--tracy": {
+      "label": "Tracy",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-stockton-and-modesto",
+      "bbox": [
+        -121.549257,
+        37.661913,
+        -121.380079,
+        37.779649
+      ],
+      "mapboxBounds": [
+        [
+          -121.549257,
+          37.661913
+        ],
+        [
+          -121.380079,
+          37.779649
+        ]
+      ],
+      "geoids": [
+        "0680238"
+      ]
+    },
+    "ca-stockton-and-modesto--manteca": {
+      "label": "Manteca",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-stockton-and-modesto",
+      "bbox": [
+        -121.292984,
+        37.752598,
+        -121.160668,
+        37.855606
+      ],
+      "mapboxBounds": [
+        [
+          -121.292984,
+          37.752598
+        ],
+        [
+          -121.160668,
+          37.855606
+        ]
+      ],
+      "geoids": [
+        "0645484"
+      ]
+    },
+    "ca-stockton-and-modesto--lodi": {
+      "label": "Lodi",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-stockton-and-modesto",
+      "bbox": [
+        -121.40527,
+        38.082454,
+        -121.241311,
+        38.154941
+      ],
+      "mapboxBounds": [
+        [
+          -121.40527,
+          38.082454
+        ],
+        [
+          -121.241311,
+          38.154941
+        ]
+      ],
+      "geoids": [
+        "0642202"
+      ]
+    },
+    "ca-stockton-and-modesto--turlock": {
+      "label": "Turlock",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-stockton-and-modesto",
+      "bbox": [
+        -120.903637,
+        37.466333,
+        -120.812078,
+        37.537154
+      ],
+      "mapboxBounds": [
+        [
+          -120.903637,
+          37.466333
+        ],
+        [
+          -120.812078,
+          37.537154
+        ]
+      ],
+      "geoids": [
+        "0680812"
+      ]
+    },
+    "ca-stockton-and-modesto--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-stockton-and-modesto",
+      "bbox": [
+        -121.3337,
+        37.2598,
+        -120.4414,
+        38.2744
+      ],
+      "mapboxBounds": [
+        [
+          -121.3337,
+          37.2598
+        ],
+        [
+          -120.4414,
+          38.2744
+        ]
+      ],
+      "geoids": [
+        "95367",
+        "95230",
+        "95236",
+        "95326",
+        "95323",
+        "95387",
+        "95385",
+        "95227",
+        "95320",
+        "95360",
+        "95237",
+        "95253",
+        "95361",
+        "95328",
+        "95386"
+      ]
+    },
+    "in-northwest-indiana--hammond": {
+      "label": "Hammond",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-northwest-indiana",
+      "bbox": [
+        -87.525302,
+        41.566177,
+        -87.432538,
+        41.710104
+      ],
+      "mapboxBounds": [
+        [
+          -87.525302,
+          41.566177
+        ],
+        [
+          -87.432538,
+          41.710104
+        ]
+      ],
+      "geoids": [
+        "1831000"
+      ]
+    },
+    "in-northwest-indiana--gary": {
+      "label": "Gary",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-northwest-indiana",
+      "bbox": [
+        -87.43313,
+        41.52205,
+        -87.222221,
+        41.649979
+      ],
+      "mapboxBounds": [
+        [
+          -87.43313,
+          41.52205
+        ],
+        [
+          -87.222221,
+          41.649979
+        ]
+      ],
+      "geoids": [
+        "1827000"
+      ]
+    },
+    "in-northwest-indiana--crown-point": {
+      "label": "Crown Point",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-northwest-indiana",
+      "bbox": [
+        -87.39732,
+        41.362049,
+        -87.296765,
+        41.453957
+      ],
+      "mapboxBounds": [
+        [
+          -87.39732,
+          41.362049
+        ],
+        [
+          -87.296765,
+          41.453957
+        ]
+      ],
+      "geoids": [
+        "1816138"
+      ]
+    },
+    "in-northwest-indiana--merrillville": {
+      "label": "Merrillville",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-northwest-indiana",
+      "bbox": [
+        -87.393868,
+        41.434595,
+        -87.219625,
+        41.522621
+      ],
+      "mapboxBounds": [
+        [
+          -87.393868,
+          41.434595
+        ],
+        [
+          -87.219625,
+          41.522621
+        ]
+      ],
+      "geoids": [
+        "1848528"
+      ]
+    },
+    "in-northwest-indiana--valparaiso": {
+      "label": "Valparaiso",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-northwest-indiana",
+      "bbox": [
+        -87.12202,
+        41.425174,
+        -86.978547,
+        41.51404
+      ],
+      "mapboxBounds": [
+        [
+          -87.12202,
+          41.425174
+        ],
+        [
+          -86.978547,
+          41.51404
+        ]
+      ],
+      "geoids": [
+        "1878326"
+      ]
+    },
+    "in-northwest-indiana--portage": {
+      "label": "Portage",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-northwest-indiana",
+      "bbox": [
+        -87.222932,
+        41.528792,
+        -87.124582,
+        41.649155
+      ],
+      "mapboxBounds": [
+        [
+          -87.222932,
+          41.528792
+        ],
+        [
+          -87.124582,
+          41.649155
+        ]
+      ],
+      "geoids": [
+        "1861092"
+      ]
+    },
+    "in-northwest-indiana--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "IN",
+      "level": "territory",
+      "parentId": "in-northwest-indiana",
+      "bbox": [
+        -87.5268,
+        41.1622,
+        -86.9301,
+        41.7189
+      ],
+      "mapboxBounds": [
+        [
+          -87.5268,
+          41.1622
+        ],
+        [
+          -86.9301,
+          41.7189
+        ]
+      ],
+      "geoids": [
+        "46376",
+        "46377",
+        "46356",
+        "46302",
+        "46347",
+        "46373",
+        "46301",
+        "46393",
+        "46303",
+        "46341",
+        "46311"
       ]
     }
   }
