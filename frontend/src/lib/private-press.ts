@@ -135,6 +135,16 @@ export function dropPrivatePressPayload(payload: unknown): unknown | null {
   let next: Record<string, unknown> = record;
   let changed = false;
 
+  // Copy the record once, on the first change, then write into the copy.
+  const setField = (key: string, value: unknown[] | undefined) => {
+    if (!changed) {
+      next = { ...record };
+      changed = true;
+    }
+
+    next[key] = value;
+  };
+
   for (const key of NESTED_LIST_KEYS) {
     const list = next[key];
 
@@ -145,8 +155,7 @@ export function dropPrivatePressPayload(payload: unknown): unknown | null {
       .filter((item) => item != null);
 
     if (kept.length !== list.length) {
-      next = { ...next, [key]: kept };
-      changed = true;
+      setField(key, kept);
     }
   }
 
@@ -157,15 +166,13 @@ export function dropPrivatePressPayload(payload: unknown): unknown | null {
     const kept = list.filter((item) => !isPrivatePressUrl(item));
 
     if (kept.length !== list.length) {
-      next = { ...next, [key]: kept };
-      changed = true;
+      setField(key, kept);
     }
   }
 
   for (const key of PRIVATE_URL_FIELD_KEYS) {
     if (isPrivatePressUrl(next[key])) {
-      next = { ...next, [key]: undefined };
-      changed = true;
+      setField(key, undefined);
     }
   }
 
