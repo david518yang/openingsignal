@@ -21,7 +21,7 @@ export const LANDING_FAQS: SiteFaq[] = [
   {
     question: "Can I try it before committing?",
     answer:
-      "Absolutely. Pro includes a free first month. After a demo, Max includes a 14-day trial so you can see the quality of leads in your territory before committing.",
+      "Absolutely. Pro and Max include a 14-day free trial so you can see the quality of leads in your territory before committing.",
   },
 ];
 

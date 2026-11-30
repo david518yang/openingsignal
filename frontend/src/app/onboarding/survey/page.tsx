@@ -30,7 +30,7 @@ import {
   hasCompletedTrialProfile,
   hasPaidAccess,
   isAccountMigrationProfile,
-  isDemoMaxTrial,
+  skipsNewsletterGate,
   ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
@@ -462,7 +462,7 @@ function SurveyContent() {
 
       setHasActiveAccess(paidAccess);
       setIsDirectCheckout(profile?.unlimited_zipcodes === true);
-      setIsDemoTrial(isDemoMaxTrial(profile));
+      setIsDemoTrial(skipsNewsletterGate(profile));
 
       if (!paidAccess && getPostAuthRedirect(profile) === "/pricing") {
         router.replace("/pricing");

@@ -98,7 +98,7 @@ export const COMPETITORS: Competitor[] = [
       { topic: "Contacts", us: US_CONTACTS, them: "Owner or registered agent from filings, with phone and email when a data match exists. Each unlock costs credits." },
       { topic: "Pricing", us: US_PRICE, them: "Credits. Unlocking a restaurant costs 25 credits. Each lead a Monitor delivers costs 25 credits. Plans from $150/month for 10,000 credits; subscription credits reset monthly." },
       { topic: "Cost per lead", us: "None. Open every lead in your ZIPs as often as you like.", them: "About $0.25 to $0.50 per unlocked lead, depending on plan." },
-      { topic: "Free start", us: "Pro includes a free first month.", them: "50 free credits, enough for 2 unlocks." },
+      { topic: "Free start", us: "Pro includes a 14-day free trial.", them: "50 free credits, enough for 2 unlocks." },
       { topic: "Delivery", us: US_DELIVERY, them: "Search, CSV, email Monitors and webhooks." },
     ],
     reasons: [
@@ -184,7 +184,7 @@ export const COMPETITORS: Competitor[] = [
       AI_REASON,
       ACCURACY_REASON,
       { title: "Daily, not weekly", detail: `New leads appear the day we find them, not in next week's list. ${PROOF.newLast30Days} were added in the last 30 days.` },
-      { title: "Transparent, predictable pricing", detail: "Published plans at a flat monthly price, self-serve, with a free first month on Pro. You know the cost before you talk to anyone." },
+      { title: "Transparent, predictable pricing", detail: "Published plans at a flat monthly price, self-serve, with a 14-day free trial. You know the cost before you talk to anyone." },
     ],
     faqs: [
       {
@@ -253,7 +253,7 @@ export const COMPETITORS: Competitor[] = [
       { topic: "AI analysis", us: US_ANALYSIS, them: "A short summary of the business." },
       { topic: "Contacts", us: US_CONTACTS, them: "Contact name, phone, email and address for subscribers." },
       { topic: "Pricing", us: US_PRICE, them: "$50/month per standard zone, $25 for low-volume states, $300/month for all 50 states." },
-      { topic: "Free start", us: "Pro includes a free first month.", them: "No free trial listed. All purchases are non-refundable." },
+      { topic: "Free start", us: "Pro includes a 14-day free trial.", them: "No free trial listed. All purchases are non-refundable." },
       { topic: "Delivery", us: US_DELIVERY, them: "A weekly batch in a member account. Export and CRM options are not listed." },
     ],
     reasons: [

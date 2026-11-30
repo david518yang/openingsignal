@@ -22,8 +22,15 @@ describe("getPostAuthRedirect", () => {
     assert.equal(getPostAuthRedirect(demoMaxTrial), "/restaurantmap");
   });
 
-  it("keeps Pro trials, paid Max, and non-demo Max trials behind the newsletter gate", () => {
-    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro" }), "/welcome");
+  it("opens the map for Pro at once: Pro has no newsletter", () => {
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro" }), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro", utm_source: null }), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro", subscription_status: "active" }), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro", industry: null }), "/onboarding/survey");
+    assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro", subscription_status: "canceled" }), "/pricing");
+  });
+
+  it("keeps paid Max and non-demo Max trials behind the newsletter gate", () => {
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, subscription_status: "active" }), "/welcome");
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, utm_source: "referral" }), "/welcome");
   });

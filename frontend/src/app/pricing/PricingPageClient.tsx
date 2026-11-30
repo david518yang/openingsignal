@@ -41,7 +41,6 @@ function PricingContent() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [canCheckout, setCanCheckout] = useState(false);
   const [offerTrial, setOfferTrial] = useState(true);
-  const [demoSignup, setDemoSignup] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const openSettings = () => {
@@ -140,16 +139,13 @@ function PricingContent() {
           const data = await eligibility.json().catch(() => ({}));
           setCanCheckout(data?.allowed === true);
           setOfferTrial(data?.trialAllowed !== false);
-          setDemoSignup(data?.demoSignup === true);
         } catch {
           setCanCheckout(false);
           setOfferTrial(true);
-          setDemoSignup(false);
         }
       } else {
         setCanCheckout(false);
         setOfferTrial(true);
-        setDemoSignup(false);
       }
     };
     checkSession();
@@ -279,12 +275,10 @@ function PricingContent() {
   const proTrialDays = individualCheckoutTrialPeriodDays({
     tier: "pro",
     trialAllowed: showTrialCheckout,
-    demoSignup,
   });
   const maxTrialDays = individualCheckoutTrialPeriodDays({
     tier: "max",
     trialAllowed: showTrialCheckout,
-    demoSignup,
   });
   const showIndividualCheckout =
     isLoggedIn === true && !isPaid && canCheckout;

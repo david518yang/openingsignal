@@ -51,10 +51,25 @@ export function hasMapAccess(
 ): boolean {
   if (!profile) return false;
   if (normalizePlanValue(profile.tier) === "admin") return true;
-  return Boolean(profile.map_access_granted_at) || isDemoMaxTrial(profile);
+  return Boolean(profile.map_access_granted_at) || skipsNewsletterGate(profile);
 }
 
-/** Only Matt's Max trials skip the wait for a first newsletter. */
+/**
+ * Pro has no newsletter, so Pro opens the map at once. Matt's demo Max
+ * trials do too. Other Max plans wait for their first newsletter.
+ */
+export function skipsNewsletterGate(
+  profile: OnboardingProfileSnapshot | null | undefined
+): boolean {
+  if (isDemoMaxTrial(profile)) return true;
+  return Boolean(
+    profile &&
+      normalizePlanValue(profile.tier) === "pro" &&
+      hasDirectCurrentPlanAccess(profile)
+  );
+}
+
+/** Matt's post-demo Max trial. */
 export function isDemoMaxTrial(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {

@@ -77,7 +77,6 @@ const tiers: Record<PricingTier, TierConfig> = {
       "Daily lead updates",
       "Permit, license, web, and social signals",
       "RestaurantMap access",
-      "Weekly newsletters",
     ],
   },
   max: {
@@ -94,6 +93,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     ],
     included: [
       "Everything in Pro",
+      "Weekly newsletters",
       "More market coverage",
       "More contact enrichment",
       "Custom AI lead workflows",
@@ -209,9 +209,7 @@ export default function PricingCard({
             </p>
             {onCheckout && offerTrial && trialDays ? (
               <p className="mt-0.5 text-xs font-medium text-[#2f8f58]">
-                {trialDays >= 30
-                  ? "First month free"
-                  : `${trialDays}-day trial`}
+                {`${trialDays}-day free trial`}
               </p>
             ) : null}
           </>

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   CHECKOUT_REQUIRES_DEMO_MESSAGE,
-  DEMO_MAX_CHECKOUT_TRIAL_DAYS,
   INDIVIDUAL_CHECKOUT_TRIAL_DAYS,
   decideCheckoutAccess,
   individualCheckoutTrialPeriodDays,
@@ -230,23 +229,14 @@ describe("create-checkout-session eligibility", () => {
     );
     assert.equal(
       individualCheckoutTrialPeriodDays({
-        tier: "max",
-        trialAllowed: true,
-        demoSignup: true,
-      }),
-      DEMO_MAX_CHECKOUT_TRIAL_DAYS
-    );
-    assert.equal(
-      individualCheckoutTrialPeriodDays({
         tier: "pro",
         trialAllowed: true,
-        demoSignup: true,
       }),
-      INDIVIDUAL_CHECKOUT_TRIAL_DAYS
+      14
     );
   });
 
-  it("treats Matt demo UTM and demo_completed profiles as the short Max trial cohort", () => {
+  it("treats Matt demo UTM and demo_completed profiles as the demo signup cohort", () => {
     assert.equal(
       profileIsDemoSignupCheckout({ utm_source: "demo" }),
       true
