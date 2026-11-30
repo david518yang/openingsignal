@@ -17,20 +17,24 @@ function authErrorText(error: unknown): { message: string; code: string } {
   if (!error || typeof error !== "object") {
     return { message: "", code: "" };
   }
+
   const message =
     "message" in error && typeof error.message === "string"
       ? error.message.toLowerCase()
       : "";
+
   const code =
     "code" in error && typeof error.code === "string"
       ? error.code.toLowerCase()
       : "";
+
   return { message, code };
 }
 
 export function isAuthUserAlreadyExistsError(error: unknown): boolean {
   if (!error) return false;
   const { message, code } = authErrorText(error);
+
   if (
     code === "user_already_exists" ||
     code === "email_exists" ||
@@ -38,6 +42,7 @@ export function isAuthUserAlreadyExistsError(error: unknown): boolean {
   ) {
     return true;
   }
+
   return (
     message.includes("already registered") ||
     message.includes("already been registered") ||
@@ -55,6 +60,7 @@ export function isDuplicateSignUpWithoutSession(
 ): boolean {
   if (!data?.user || data.session) return false;
   const identities = data.user.identities;
+
   return Array.isArray(identities) && identities.length === 0;
 }
 
@@ -69,6 +75,7 @@ export function resolveEmailSignupContinuation(options: {
     if (allowExistingPasswordSignIn && isAuthUserAlreadyExistsError(error)) {
       return { action: "sign-in-existing" };
     }
+
     return { action: "fail", error };
   }
 

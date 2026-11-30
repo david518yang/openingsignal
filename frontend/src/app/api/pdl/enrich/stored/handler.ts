@@ -27,6 +27,7 @@ function storedKeysFor(personName: string): string[] {
     normalizeNameForMatch(personName),
     normalizeNameForMatch(parsePersonNameForSearch(personName).display),
   ];
+
   return Array.from(new Set(keys.filter(Boolean)));
 }
 
@@ -35,6 +36,7 @@ function storedContactFields(patch: JsonRecord): Partial<UserContactEnrichment> 
   const str = (value: unknown) => (typeof value === "string" && value.trim() ? value : null);
   const phone = str(patch.phone);
   const email = str(patch.email);
+
   if (phone || email) {
     return {
       phone,
@@ -56,9 +58,12 @@ function storedContactFields(patch: JsonRecord): Partial<UserContactEnrichment> 
       emails: readSavedEmails(patch.emails),
     };
   }
+
   // Only an unverified people-search hit: the panel labels it as such.
   const possible = readUnverifiedPossibleMatch(patch.unverified_possible_match);
+
   if (!possible) return {};
+
   return {
     retrieved_at: possible.retrieved_at || str(patch.retrieved_at),
     match_status: "unverified_possible_match",
@@ -80,23 +85,29 @@ export function createStoredEnrichmentGetHandler(
   dependencies: StoredEnrichmentRouteDependencies = {}
 ) {
   const routeCreateServerClient = dependencies.createServerClient || createServerClient;
+
   const routeCreateServiceRoleClient =
     dependencies.createServiceRoleClient || (() => createServiceRoleClient());
 
   return async function GET(request: NextRequest) {
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
+
     if (!token) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
     const supabase = routeCreateServerClient(token);
+
     const {
       data: { user },
     } = await supabase.auth.getUser(token);
+
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const restaurantId = request.nextUrl.searchParams.get("restaurantId");
+
     if (!restaurantId) {
       return NextResponse.json({ error: "restaurantId is required" }, { status: 400 });
     }
@@ -107,8 +118,10 @@ export function createStoredEnrichmentGetHandler(
       .select("person_name, created_at")
       .eq("user_id", user.id)
       .eq("restaurant_id", restaurantId);
+
     if (unlockError) {
       console.error("[ContactEnrichment] Unlock read failed:", unlockError.message);
+
       return NextResponse.json({ error: "Failed to load contact access" }, { status: 500 });
     }
 
@@ -119,11 +132,13 @@ export function createStoredEnrichmentGetHandler(
           .filter(Boolean)
       )
     );
+
     // A row means this user already unlocked that person.
     const enrichments: UserContactEnrichment[] = names.map((person_name) => ({
       person_name,
       has_direct_contact: true,
     }));
+
     if (enrichments.length === 0) {
       return NextResponse.json({ enrichments });
     }
@@ -134,16 +149,20 @@ export function createStoredEnrichmentGetHandler(
         .select("person_key, person_patch")
         .eq("restaurant_id", restaurantId)
         .in("person_key", Array.from(new Set(names.flatMap(storedKeysFor))));
+
       if (error) throw new Error(error.message);
 
       const patches = new Map<string, JsonRecord>();
+
       for (const row of (data || []) as Array<{ person_key?: unknown; person_patch?: unknown }>) {
         if (row.person_patch && typeof row.person_patch === "object") {
           patches.set(String(row.person_key), row.person_patch as JsonRecord);
         }
       }
+
       for (const enrichment of enrichments) {
         const key = storedKeysFor(enrichment.person_name).find((k) => patches.has(k));
+
         if (key) Object.assign(enrichment, storedContactFields(patches.get(key)!));
       }
     } catch (error) {

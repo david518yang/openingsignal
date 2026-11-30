@@ -57,6 +57,7 @@ export function LoginForm({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+
     if (params.get("error") === "oauth_signup_blocked") {
       setError(OAUTH_SIGNUP_BLOCKED_MESSAGE);
     }
@@ -69,6 +70,7 @@ export function LoginForm({
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         throw new Error(
           "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
@@ -92,6 +94,7 @@ export function LoginForm({
         if (checkoutActivation && checkoutSessionId) {
           await linkCheckoutAndRedirect(session, checkoutSessionId, router);
           router.refresh();
+
           return;
         }
 
@@ -125,8 +128,10 @@ export function LoginForm({
   const handleGoogleLogin = async () => {
     setLoading(true);
     setError(null);
+
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         throw new Error(
           "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
@@ -135,6 +140,7 @@ export function LoginForm({
 
       if (migrationSource) rememberMigrationRecovery();
       const appUrl = getPublicAppUrl();
+
       const redirectTo = appUrl
         ? buildAuthCallbackHref(appUrl, {
             checkout:
@@ -147,6 +153,7 @@ export function LoginForm({
             ),
           })
         : undefined;
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -154,6 +161,7 @@ export function LoginForm({
           queryParams: GOOGLE_OAUTH_QUERY_PARAMS,
         },
       });
+
       if (error) throw error;
     } catch (err: unknown) {
       setError(

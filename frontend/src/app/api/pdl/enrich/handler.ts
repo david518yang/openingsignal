@@ -39,6 +39,7 @@ import {
 import type { SavedContactPhone } from "@/lib/contact-enrichment-access";
 
 type JsonRecord = Record<string, unknown>;
+
 type ProviderName = "pdl" | "searchbug" | "trestle";
 
 interface SearchbugPhone {
@@ -92,6 +93,7 @@ interface PriorContactAccess {
 function readName(value: unknown): string {
   if (!value || typeof value !== "object") return "";
   const name = (value as JsonRecord).name;
+
   return typeof name === "string" ? name.trim() : "";
 }
 
@@ -106,21 +108,26 @@ export function normalizeNameForMatch(value: string): string {
 function namesLikelyMatch(candidateName: string, inputName: string): boolean {
   const a = normalizeNameForMatch(candidateName);
   const b = normalizeNameForMatch(inputName);
+
   if (!a || !b) return false;
+
   if (a === b) return true;
 
   const minOverlapLength = 6;
+
   if (a.length >= minOverlapLength && b.length >= minOverlapLength) {
     if (a.includes(b) || b.includes(a)) return true;
   }
 
   const aTokens = a.split(" ").filter(Boolean);
   const bTokens = b.split(" ").filter(Boolean);
+
   if (aTokens.length >= 2 && bTokens.length >= 2) {
     const aFirst = aTokens[0];
     const aLast = aTokens[aTokens.length - 1];
     const bFirst = bTokens[0];
     const bLast = bTokens[bTokens.length - 1];
+
     if (
       aLast === bLast &&
       (aFirst === bFirst || aFirst[0] === bFirst[0] || bFirst[0] === aFirst[0])
@@ -136,14 +143,18 @@ function extractRestaurantPhone(restaurant: JsonRecord): string | null {
   const phoneNumbers = Array.isArray(restaurant.phone_numbers)
     ? restaurant.phone_numbers
     : [];
+
   for (const entry of phoneNumbers) {
     if (typeof entry === "string" && entry.trim()) return entry.trim();
+
     const numberValue =
       entry && typeof entry === "object" ? (entry as JsonRecord).number : null;
+
     if (typeof numberValue === "string" && numberValue.trim()) {
       return numberValue.trim();
     }
   }
+
   return null;
 }
 
@@ -151,6 +162,7 @@ function isMissingTableError(error: unknown, tableName: string): boolean {
   if (!error || typeof error !== "object") return false;
   const code = String((error as { code?: unknown }).code || "");
   const message = String((error as { message?: unknown }).message || "");
+
   return code === "42P01" || message.includes(`relation \"${tableName}\" does not exist`);
 }
 
@@ -158,6 +170,7 @@ function isMissingColumnError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const code = String((error as { code?: unknown }).code || "");
   const message = String((error as { message?: unknown }).message || "");
+
   return (
     code === "42703" ||
     code === "PGRST204" ||
@@ -227,18 +240,22 @@ async function getPriorContactAccess(
     .maybeSingle();
 
   const { data, error } = await query;
+
   if (!error) {
     const row = (data || null) as Record<string, unknown> | null;
+
     if (!row) {
       const nearby = await supabase
         .from("user_contact_enrichments")
         .select("person_name, has_direct_contact, phone, email")
         .eq("user_id", userId)
         .eq("restaurant_id", String(restaurantId));
+
       const match = ((nearby.data || []) as Array<Record<string, unknown>>).find(
         (candidate) =>
           namesLikelyMatch(String(candidate.person_name || ""), String(personName))
       );
+
       if (match) {
         return {
           exists: true,
@@ -250,6 +267,7 @@ async function getPriorContactAccess(
         };
       }
     }
+
     return {
       exists: Boolean(row),
       hasDirectContact: Boolean(
@@ -287,7 +305,9 @@ async function upsertUserContactAccess(
   const { error } = await supabase
     .from("user_contact_enrichments")
     .upsert(row, { onConflict: "user_id,restaurant_id,person_name" });
+
   if (!error) return;
+
   if (!isMissingColumnError(error)) {
     throw new Error(`Failed to record enrichment access: ${error.message}`);
   }
@@ -297,6 +317,7 @@ async function upsertUserContactAccess(
     restaurant_id: row.restaurant_id,
     person_name: row.person_name,
   };
+
   // The key-only row has nothing to update. DO NOTHING also needs no UPDATE
   // policy, which prod lacks: DO UPDATE threw an RLS error on every repeat.
   const { error: fallbackError } = await supabase
@@ -305,6 +326,7 @@ async function upsertUserContactAccess(
       onConflict: "user_id,restaurant_id,person_name",
       ignoreDuplicates: true,
     });
+
   if (fallbackError) {
     throw new Error(`Failed to record enrichment access: ${fallbackError.message}`);
   }
@@ -313,6 +335,7 @@ async function upsertUserContactAccess(
 function normalizeTier(value: unknown): EnrichmentAccessTier {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
+
   if (
     normalized === "basic" ||
     normalized === "pro" ||
@@ -324,6 +347,7 @@ function normalizeTier(value: unknown): EnrichmentAccessTier {
   ) {
     return normalized;
   }
+
   return null;
 }
 
@@ -332,8 +356,10 @@ function normalizeTier(value: unknown): EnrichmentAccessTier {
 // "trial" tiers keep access while their subscription is live.
 function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
   if (!profile) return false;
+
   if (hasCurrentPlanAccess(profile)) return true;
   const tier = normalizeTier(profile.tier);
+
   return (
     (tier === "basic" || tier === "trial") &&
     hasActiveSubscriptionStatus(profile.subscription_status) &&
@@ -385,29 +411,40 @@ async function loadLead(
       .eq("id", leadId)
       .eq("display_eligible", true)
       .maybeSingle();
+
     if (food) return { lead: food as LeadRow, kind: "food" };
+
     if (kind === "food") return null;
   }
+
   const client = serviceClientOrNull(createServiceClient);
+
   if (!client) return null;
+
   const { data: retail } = await client
     .from("retail_leads_prod")
     .select(LEAD_SELECT)
     .eq("id", leadId)
     .eq("display_eligible", true)
     .maybeSingle();
+
   return retail ? { lead: retail as LeadRow, kind: "retail" } : null;
 }
 
 function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
   if (!profile) return 5;
   const tier = normalizeTier(profile.tier);
+
   if (tier === "admin" || hasUnlimitedEnrichmentTier(profile.enrichment_tier)) {
     return ADMIN_LOOKUP_LIMIT;
   }
+
   if (profile.team_id || tier === "team") return 15;
+
   if (tier === "max") return 30;
+
   if (tier === "pro" || tier === "basic" || tier === "trial") return 10;
+
   return 5;
 }
 
@@ -417,9 +454,13 @@ function normalizeDigits(raw: string): string {
 
 function normalizePhoneE164(raw: string): string {
   const digits = normalizeDigits(raw);
+
   if (!digits) return "";
+
   if (digits.length === 10) return `+1${digits}`;
+
   if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+
   return `+${digits}`;
 }
 
@@ -480,12 +521,16 @@ export function searchbugDate(value: unknown): string | null {
   if (value && typeof value === "object") {
     const rec = value as JsonRecord;
     const year = String(rec.year ?? "").trim();
+
     if (!/^\d{4}$/.test(year)) return null;
     const month = String(rec.month ?? "01").trim().padStart(2, "0");
     const day = String(rec.day ?? "01").trim().padStart(2, "0");
+
     return `${year}-${month}-${day}`;
   }
+
   const match = typeof value === "string" ? value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/) : null;
+
   return match ? `${match[3]}-${match[1].padStart(2, "0")}-${match[2].padStart(2, "0")}` : null;
 }
 
@@ -497,6 +542,7 @@ const STALE_PHONE_YEARS = 3;
 
 function phoneIsStale(phone: SearchbugPhone, now = Date.now()): boolean {
   const seen = phone.last_seen ? Date.parse(phone.last_seen) : NaN;
+
   return Number.isFinite(seen) && now - seen > STALE_PHONE_YEARS * 365.25 * 24 * 3600 * 1000;
 }
 
@@ -511,14 +557,18 @@ function phoneIsStale(phone: SearchbugPhone, now = Date.now()): boolean {
  */
 export function rankSearchbugPhones(phones: SearchbugPhone[]): SearchbugPhone[] {
   const now = Date.now();
+
   return phones
     .map((phone, index) => ({ phone, index, stale: phoneIsStale(phone, now) }))
     .sort((a, b) => {
       const subject = Number(b.phone.is_subject_phone) - Number(a.phone.is_subject_phone);
+
       if (subject) return subject;
       const fresh = Number(a.stale) - Number(b.stale);
+
       if (fresh) return fresh;
       const mobile = Number(isMobileType(b.phone.type)) - Number(isMobileType(a.phone.type));
+
       return mobile || a.index - b.index;
     })
     .map(({ phone }) => phone);
@@ -529,17 +579,21 @@ function searchbugContactsFor(person: unknown): {
   emails: string[];
 } {
   const firstResult = person && typeof person === "object" ? (person as JsonRecord) : null;
+
   const rawPhones = firstResult
     ? ((firstResult.phones as JsonRecord | undefined)?.phone as unknown)
     : null;
+
   const phoneRows = Array.isArray(rawPhones) ? rawPhones : rawPhones ? [rawPhones] : [];
 
   const phones: SearchbugPhone[] = [];
   const phoneSeen = new Set<string>();
+
   for (const row of phoneRows) {
     if (!row || typeof row !== "object") continue;
     const item = row as JsonRecord;
     const normalized = normalizePhoneE164(String(item.phoneNumber || ""));
+
     if (!normalized || phoneSeen.has(normalized)) continue;
     phoneSeen.add(normalized);
     phones.push({
@@ -558,22 +612,29 @@ function searchbugContactsFor(person: unknown): {
   const emailRecords = firstResult
     ? ((firstResult.emailRecords as JsonRecord | undefined)?.emailRecord as unknown)
     : null;
+
   const emailRows = Array.isArray(emailRecords) ? emailRecords : emailRecords ? [emailRecords] : [];
 
   const emails: string[] = [];
   const emailSeen = new Set<string>();
+
   for (const rec of emailRows) {
     if (!rec || typeof rec !== "object") continue;
     const item = rec as JsonRecord;
+
     const emailObj =
       item.email && typeof item.email === "object" ? (item.email as JsonRecord) : null;
+
     const address = typeof emailObj?.emailAddress === "string" ? emailObj.emailAddress.trim() : "";
+
     if (!address) continue;
     const key = address.toLowerCase();
+
     if (emailSeen.has(key)) continue;
     emailSeen.add(key);
     emails.push(address);
   }
+
   return { phones: rankSearchbugPhones(phones), emails };
 }
 
@@ -590,6 +651,7 @@ async function callSearchBug(params: {
   // initial narrows the search. Hit rates with and without MNAME were the
   // same (82%) on 178 prod calls before Nov 2026.
   const mname = /^\S+$/.test(params.mname.trim()) ? params.mname.trim() : "";
+
   const requestPayload: Record<string, unknown> = {
     FNAME: params.fname,
     LNAME: params.lname,
@@ -600,6 +662,7 @@ async function callSearchBug(params: {
 
   const apiKey = process.env.SEARCHBUG_API_KEY;
   const coCode = process.env.SEARCHBUG_CO_CODE;
+
   if (!apiKey || !coCode) {
     return {
       phones: [],
@@ -629,8 +692,11 @@ async function callSearchBug(params: {
   searchParams.set("FORMAT", "JSON");
   searchParams.set("FNAME", params.fname);
   searchParams.set("LNAME", params.lname);
+
   if (mname) searchParams.set("MNAME", mname);
+
   if (params.city) searchParams.set("CITY", params.city);
+
   if (params.state) searchParams.set("STATE", params.state);
 
   try {
@@ -641,9 +707,11 @@ async function callSearchBug(params: {
     });
 
     const elapsed = Date.now() - startMs;
+
     if (!response.ok) {
       const text = await response.text();
       console.error("[ContactEnrichment] SearchBug HTTP", response.status, text.slice(0, 200));
+
       return {
         phones: [],
         emails: [],
@@ -669,8 +737,10 @@ async function callSearchBug(params: {
     // as "no rows" hid a suspended account as 33 straight "not found" misses
     // (Nov 2 - Nov 17 2026).
     const providerError = readSearchbugError(data);
+
     if (providerError) {
       console.error("[ContactEnrichment] SearchBug error:", providerError);
+
       return {
         phones: [],
         emails: [],
@@ -690,14 +760,18 @@ async function callSearchBug(params: {
         },
       };
     }
+
     const rowCount = Number.parseInt(String(data?.rows || "0"), 10) || 0;
+
     const peopleNode =
       data && typeof data.people === "object" && data.people
         ? ((data.people as JsonRecord).person as unknown)
         : null;
+
     const people = (
       Array.isArray(peopleNode) ? peopleNode : peopleNode ? [peopleNode] : []
     ).filter((row): row is JsonRecord => Boolean(row) && typeof row === "object");
+
     // Contacts of the first person are the legacy default; the handler
     // re-selects after the identity check (see assessPeopleSearchMatch).
     const { phones, emails } = searchbugContactsFor(people[0]);
@@ -723,6 +797,7 @@ async function callSearchBug(params: {
   } catch (error) {
     const elapsed = Date.now() - startMs;
     console.error("[ContactEnrichment] SearchBug request failed:", error);
+
     return {
       phones: [],
       emails: [],
@@ -748,9 +823,11 @@ function rawPersonName(value: JsonRecord): string {
   const firstLast = [value.first_name, value.last_name]
     .filter((part): part is string => typeof part === "string" && Boolean(part.trim()))
     .join(" ");
+
   for (const candidate of [value.name, value.person_name, value.full_name, firstLast, value.contact_name]) {
     if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
   }
+
   return "";
 }
 
@@ -770,7 +847,9 @@ function normalizeHeldNameForExactMatch(value: string): string {
 /** A held record is only blocked on its exact Unicode-aware normalized name. */
 function isExactHeldPersonName(people: unknown, requestedName: string): boolean {
   const requested = normalizeHeldNameForExactMatch(requestedName);
+
   if (!requested) return false;
+
   return safeJsonArray(people).some((person) =>
     person.is_outreach_contact === false &&
     normalizeHeldNameForExactMatch(rawPersonName(person)) === requested
@@ -785,27 +864,35 @@ export function isPdlContactEnrichmentEnabled(
 
 function contactDigits(value: unknown): string[] {
   const out: string[] = [];
+
   for (const row of Array.isArray(value) ? value : [value]) {
     const raw =
       row && typeof row === "object"
         ? (row as JsonRecord).number ?? (row as JsonRecord).digits ?? (row as JsonRecord).phone
         : row;
+
     const digits = normalizeDigits(String(raw ?? ""));
+
     if (digits.length >= 10) out.push(digits.slice(-10));
   }
+
   return out;
 }
 
 function contactEmails(value: unknown): string[] {
   const out: string[] = [];
+
   for (const row of Array.isArray(value) ? value : [value]) {
     const raw =
       row && typeof row === "object"
         ? (row as JsonRecord).address ?? (row as JsonRecord).email ?? (row as JsonRecord).email_address
         : row;
+
     const email = String(raw ?? "").trim().toLowerCase();
+
     if (email.includes("@")) out.push(email);
   }
+
   return out;
 }
 
@@ -829,16 +916,20 @@ export function buildLeadIdentityContext(params: {
   const stored = safeJsonArray(restaurant.people).filter((row) =>
     namesLikelyMatch(rawPersonName(row), personName)
   );
+
   for (const row of [person, ...stored]) {
     for (const key of ["address", "mailing_address", "business_address", "residence_address"]) {
       const value = row[key];
+
       if (typeof value === "string" && value.trim()) personAddresses.add(value.trim());
     }
+
     add(knownPhones, contactDigits(row.phone));
     add(knownPhones, contactDigits(row.phone_numbers));
     add(knownEmails, contactEmails(row.email));
     add(knownEmails, contactEmails(row.emails));
   }
+
   add(knownPhones, contactDigits(restaurant.phone_numbers));
   add(knownEmails, contactEmails(restaurant.emails));
 
@@ -876,6 +967,7 @@ function serviceClientOrNull(factory: () => SupabaseClient): SupabaseClient | nu
     return factory();
   } catch (error) {
     console.error("[ContactEnrichment] Service client unavailable:", error);
+
     return null;
   }
 }
@@ -887,17 +979,22 @@ async function readStoredLookup(
   personKey: string
 ): Promise<JsonRecord | null> {
   if (!client || !personKey) return null;
+
   const { data, error } = await client
     .from(LOOKUP_RESULTS_TABLE)
     .select("person_patch")
     .eq("restaurant_id", String(restaurantId))
     .eq("person_key", personKey)
     .maybeSingle();
+
   if (error) {
     console.error("[ContactEnrichment] Stored lookup read failed:", error.message);
+
     return null;
   }
+
   const patch = (data as JsonRecord | null)?.person_patch;
+
   return patch && typeof patch === "object" ? (patch as JsonRecord) : null;
 }
 
@@ -915,6 +1012,7 @@ function findPersonInSources(
     const idx = src.list.findIndex(
       (p) => normalizeNameForMatch(readName(p)) === normalizedTarget
     );
+
     if (idx !== -1) {
       return { source: src, index: idx, mode: "exact_name" };
     }
@@ -922,6 +1020,7 @@ function findPersonInSources(
 
   for (const src of sources) {
     const idx = src.list.findIndex((p) => namesLikelyMatch(readName(p), personName));
+
     if (idx !== -1) {
       return { source: src, index: idx, mode: "fuzzy_name" };
     }
@@ -942,9 +1041,11 @@ async function getMonthlyEnrichmentCount(
   const { data, error } = await supabase.rpc("get_monthly_enrichment_count", {
     p_user_id: userId,
   });
+
   if (error) {
     throw new Error(`Failed to read enrichment count: ${error.message}`);
   }
+
   return Number(data ?? 0);
 }
 
@@ -961,6 +1062,7 @@ async function syncEnrichmentCountCache(
     .from("profiles")
     .update({ monthly_enrichment_count: count })
     .eq("user_id", userId);
+
   if (error) {
     console.warn("Failed to sync enrichment count cache:", error.message);
   }
@@ -968,15 +1070,20 @@ async function syncEnrichmentCountCache(
 
 function estimatedCost(provider: ProviderName, billable: boolean): number {
   if (!billable) return 0;
+
   const searchbugCost = Number(
     process.env.SEARCHBUG_ESTIMATED_CALL_COST_USD ||
       process.env.SEARCHBUG_ESTIMATED_HIT_COST_USD ||
       "0.79"
   );
+
   const pdlCost = Number(process.env.PDL_ESTIMATED_MATCH_COST_USD || "0.28");
   const trestleCost = Number(process.env.TRESTLE_ESTIMATED_REAL_CONTACT_COST_USD || "0.03");
+
   if (provider === "searchbug") return Number.isFinite(searchbugCost) ? searchbugCost : 0;
+
   if (provider === "trestle") return Number.isFinite(trestleCost) ? trestleCost : 0;
+
   return Number.isFinite(pdlCost) ? pdlCost : 0;
 }
 
@@ -987,26 +1094,35 @@ async function insertRowsBestEffort(
 ): Promise<boolean> {
   if (rows.length === 0) return true;
   const { error } = await supabase.from(table).insert(rows);
+
   if (!error) return true;
+
   if (isMissingTableError(error, table)) {
     console.warn(
       `[Lookup] Usage table '${table}' is missing. Run SQL migration to enable enrichment usage logging.`
     );
+
     return false;
   }
+
   if (isMissingColumnError(error)) {
     console.warn(
       `[Lookup] Usage table '${table}' has an older schema. Run the latest Supabase migrations.`
     );
+
     return false;
   }
+
   console.error(`Failed to insert ${table} logs:`, error);
+
   return false;
 }
 
 function escalationLevelForProvider(provider: string): number {
   if (provider === "searchbug") return 2;
+
   if (provider === "trestle") return 3;
+
   return 1;
 }
 
@@ -1049,6 +1165,7 @@ function toContactEnrichmentApiCallRows(rows: Array<Record<string, unknown>>) {
       !Array.isArray(row.response_summary)
         ? (row.response_summary as JsonRecord)
         : {};
+
     const { lookup_id, is_billable, estimated_cost_usd, ...rest } = row;
 
     return {
@@ -1067,6 +1184,7 @@ function toAgentLedgerApiCallRows(rows: Array<Record<string, unknown>>) {
   return rows.map((row) => {
     const provider = String(row.provider || "unknown");
     const cost = Number(row.estimated_cost_usd ?? 0);
+
     return {
       agent_run_id: null,
       agent_name: "contact_enrichment",
@@ -1093,6 +1211,7 @@ function toAgentLedgerApiCallRows(rows: Array<Record<string, unknown>>) {
 function toFeatureApiCallRows(rows: Array<Record<string, unknown>>) {
   return rows.map((row) => {
     const provider = String(row.provider || "unknown");
+
     return {
       lookup_id: row.lookup_id,
       user_id: row.user_id,
@@ -1125,19 +1244,23 @@ async function insertUsageLogs(
     "contact_enrichment_api_calls",
     toContactEnrichmentApiCallRows(rows)
   );
+
   // api_calls is the shared cost ledger the backend agents write with the
   // service role. In prod it has RLS on, no policies, and no grants for
   // anon/authenticated, so a user-JWT insert fails with 42501 and enrichment
   // spend never reached the ledger. Write it with the service role instead.
   if (!ledgerClient) {
     console.warn("[Lookup] Service client unavailable; skipping api_calls ledger rows.");
+
     return;
   }
+
   const wroteAgentLedgerRows = await insertRowsBestEffort(
     ledgerClient,
     "api_calls",
     toAgentLedgerApiCallRows(rows)
   );
+
   if (!wroteAgentLedgerRows) {
     await insertRowsBestEffort(ledgerClient, "api_calls", toFeatureApiCallRows(rows));
   }
@@ -1154,22 +1277,27 @@ export function createEnrichmentPostHandler(
   dependencies: EnrichmentRouteDependencies = {}
 ) {
   const routeCreateServerClient = dependencies.createServerClient || createServerClient;
+
   const routeCreateServiceRoleClient =
     dependencies.createServiceRoleClient || (() => createServiceRoleClient());
+
   const routeGetMonthlyEnrichmentCount =
     dependencies.getMonthlyEnrichmentCount || getMonthlyEnrichmentCount;
 
   return async function POST(request: NextRequest) {
     try {
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
+
     if (!token) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const supabase = routeCreateServerClient(token);
+
     const {
       data: { user },
     } = await supabase.auth.getUser(token);
+
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -1193,6 +1321,7 @@ export function createEnrichmentPostHandler(
     const body = await request.json();
     const { restaurantId, personName } = body;
     const requestedLeadKind = readLeadKind(body.leadKind);
+
     if (!restaurantId || !personName) {
       return NextResponse.json(
         { error: "restaurantId and personName are required" },
@@ -1208,6 +1337,7 @@ export function createEnrichmentPostHandler(
       String(restaurantId),
       requestedLeadKind
     );
+
     const restaurant = loaded?.lead ?? null;
     const leadKind = loaded?.kind ?? null;
 
@@ -1229,16 +1359,19 @@ export function createEnrichmentPostHandler(
       people: restaurant.people,
       evidence: (restaurant as JsonRecord).evidence,
     }).map((contact) => ({ ...contact })) as JsonRecord[];
+
     const sources: { key: string; list: JsonRecord[] }[] = [
       { key: "people", list: canonicalPeople },
     ];
 
     const searchName = parsePersonNameForSearch(String(personName)).display;
+
     const found =
       findPersonInSources(sources, String(personName)) ||
       (searchName && searchName !== String(personName).trim()
         ? findPersonInSources(sources, searchName)
         : null);
+
     const sourceColumn = "people";
     const people = canonicalPeople;
     const personIndex = found?.index ?? -1;
@@ -1254,6 +1387,7 @@ export function createEnrichmentPostHandler(
     // shown with their provenance but are not people-provider lookup targets.
     // This is before every quota read and provider request.
     const eligibility = getContactEnrichmentEligibility(person);
+
     if (!eligibility.allowed) {
       return NextResponse.json(
         { error: contactEnrichmentRefusal(eligibility), code: eligibility.code },
@@ -1265,6 +1399,7 @@ export function createEnrichmentPostHandler(
     // lookup on this person never calls the provider again.
     const personKey = normalizeNameForMatch(readName(person) || String(personName));
     const serviceClient = serviceClientOrNull(routeCreateServiceRoleClient);
+
     // Source of truth for quota: count direct contact unlocks from
     // user_contact_enrichments. Provider matches without a phone/email are
     // logged for cost analytics, but do not consume the user's visible quota.
@@ -1273,6 +1408,7 @@ export function createEnrichmentPostHandler(
       routeGetMonthlyEnrichmentCount(supabase, user.id),
       getPriorContactAccess(supabase, user.id, restaurantId, String(personName)),
     ]);
+
     if (storedLookup) Object.assign(person, storedLookup);
 
     const personContactInfo =
@@ -1295,7 +1431,9 @@ export function createEnrichmentPostHandler(
       const cachedSources = Array.isArray(person.sources)
         ? person.sources.map((source) => String(source || "")).filter(Boolean)
         : [];
+
       const cachedRetrievedAt = String(person.retrieved_at || person.pdl_lookup_at);
+
       const cachedVerificationGrade =
         person.verification_grade === "A" ||
         person.verification_grade === "B" ||
@@ -1304,6 +1442,7 @@ export function createEnrichmentPostHandler(
         person.verification_grade === "F"
           ? (person.verification_grade as TrestleContactGrade)
           : null;
+
       const cachedProviderAgreement =
         person.provider_agreement === "unanimous" ||
         person.provider_agreement === "partial" ||
@@ -1319,6 +1458,7 @@ export function createEnrichmentPostHandler(
       // Only bill on first reveal of a contact with data, not on re-clicks.
       let nextLookupCount = currentCount;
       const shouldBillCachedReveal = !priorAccess.hasDirectContact;
+
       if (shouldBillCachedReveal) {
         if (currentCount >= lookupLimit) {
           return NextResponse.json(
@@ -1406,9 +1546,11 @@ export function createEnrichmentPostHandler(
     // A previous lookup found only an unverified possible match. Reveal that
     // (labelled) instead of paying for the same people search again.
     const cachedPossibleMatch = readUnverifiedPossibleMatch(person.unverified_possible_match);
+
     if (person.retrieved_at && !cachedHasDirectContact && cachedPossibleMatch) {
       let nextLookupCount = currentCount;
       const shouldBill = !priorAccess.hasDirectContact;
+
       if (shouldBill && currentCount >= lookupLimit) {
         return NextResponse.json(
           {
@@ -1420,6 +1562,7 @@ export function createEnrichmentPostHandler(
           { status: 429 }
         );
       }
+
       await upsertUserContactAccess(
         supabase,
         buildUserContactAccessRow({
@@ -1439,10 +1582,12 @@ export function createEnrichmentPostHandler(
           ...(shouldBill ? { unlockedAt: new Date().toISOString() } : {}),
         })
       );
+
       if (shouldBill) {
         nextLookupCount = currentCount + 1;
         await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
       }
+
       return NextResponse.json({
         cached: true,
         matched: true,
@@ -1472,6 +1617,7 @@ export function createEnrichmentPostHandler(
       storedLookup && typeof storedLookup.retrieved_at === "string"
         ? Date.parse(storedLookup.retrieved_at)
         : NaN;
+
     if (
       !cachedHasDirectContact &&
       !cachedPossibleMatch &&
@@ -1479,6 +1625,7 @@ export function createEnrichmentPostHandler(
       Date.now() - storedRetrievedAt < NOT_FOUND_RECHECK_MS
     ) {
       const match = readContactMatchProvenance(person.contact_match);
+
       return NextResponse.json({
         cached: true,
         matched: false,
@@ -1537,7 +1684,9 @@ export function createEnrichmentPostHandler(
     const shouldCallPDL =
       isPdlContactEnrichmentEnabled() &&
       Boolean(process.env.PEOPLEDATALABS_API_KEY?.trim());
+
     const shouldCallSearchbug = Boolean(process.env.SEARCHBUG_API_KEY && process.env.SEARCHBUG_CO_CODE);
+
     if (!shouldCallPDL && !shouldCallSearchbug) {
       return NextResponse.json(
         { error: "No enrichment providers are configured" },
@@ -1555,9 +1704,11 @@ export function createEnrichmentPostHandler(
     };
 
     const pdlStart = Date.now();
+
     let pdlError: string | null = !shouldCallPDL
       ? "People Data Labs API is not configured"
       : null;
+
     let pdlResult: PDLEnrichmentResult | null = null;
 
     if (shouldCallPDL) {
@@ -1573,6 +1724,7 @@ export function createEnrichmentPostHandler(
 
     // PDL Identify fallback — when Enrichment returns no match, try Identify
     let pdlUsedIdentify = false;
+
     if (
       shouldCallPDL &&
       !pdlError &&
@@ -1581,6 +1733,7 @@ export function createEnrichmentPostHandler(
     ) {
       try {
         const identifyResult = await callPeopleDataLabsIdentify(enrichmentParams);
+
         if (identifyResult && identifyResult.summary.status === "matched") {
           pdlResult = identifyResult;
           pdlUsedIdentify = true;
@@ -1601,16 +1754,21 @@ export function createEnrichmentPostHandler(
 
     const pdlLatency = Date.now() - pdlStart;
     const pdlMatched = effectivePdlResult.summary.status === "matched";
+
     const pdlReturnedDirectContact = Boolean(
       pdlMatched &&
         (effectivePdlResult.phones.length > 0 || effectivePdlResult.emails.length > 0)
     );
+
     const shouldEscalateToSearchbug =
       shouldCallSearchbug && (!shouldCallPDL || !pdlReturnedDirectContact);
+
     const searchbugStart = Date.now();
+
     const searchbugResult = shouldEscalateToSearchbug
       ? await callSearchBug({ fname, lname, mname, city, state })
       : null;
+
     const searchbugLatency = shouldEscalateToSearchbug
       ? Date.now() - searchbugStart
       : 0;
@@ -1654,10 +1812,12 @@ export function createEnrichmentPostHandler(
     // ── Identity check: a people-search hit is only the owner's contact when
     // it corroborates the lead (address / filing / city-state). ──
     let searchbugAssessment: PeopleSearchMatchAssessment | null = null;
+
     let searchbugSelected: { phones: SearchbugPhone[]; emails: string[] } = {
       phones: [],
       emails: [],
     };
+
     if (searchbugResult && searchbugResult.people.length > 0) {
       searchbugAssessment = assessPeopleSearchMatch(
         searchbugResult.candidates,
@@ -1668,29 +1828,36 @@ export function createEnrichmentPostHandler(
           personOnLead: Boolean(found),
         })
       );
+
       if (searchbugAssessment.candidateIndex !== null) {
         searchbugSelected = searchbugContactsFor(
           searchbugResult.people[searchbugAssessment.candidateIndex]
         );
       }
     }
+
     const searchbugVerified = searchbugAssessment?.status === "verified";
+
     const acceptedSearchbug = searchbugVerified
       ? searchbugSelected
       : { phones: [] as SearchbugPhone[], emails: [] as string[] };
+
     const possibleSearchbug =
       searchbugAssessment && !searchbugVerified &&
       (searchbugSelected.phones.length > 0 || searchbugSelected.emails.length > 0)
         ? searchbugSelected
         : null;
+
     const searchbugReturnedDirectContact = Boolean(
       acceptedSearchbug.phones.length > 0 || acceptedSearchbug.emails.length > 0
     );
 
     // ── Merge phones from all providers ──
     const mergedPhoneMap = new Map<string, SearchbugPhone>();
+
     for (const p of effectivePdlResult.phones) {
       const key = normalizeDigits(String(p.number || ""));
+
       if (!key || mergedPhoneMap.has(key)) continue;
       mergedPhoneMap.set(key, {
         number: String(p.number || ""),
@@ -1700,17 +1867,23 @@ export function createEnrichmentPostHandler(
         is_subject_phone: Boolean(p.is_subject_phone),
       });
     }
+
     for (const p of acceptedSearchbug.phones) {
       const key = normalizeDigits(p.number);
+
       if (!key || mergedPhoneMap.has(key)) continue;
       mergedPhoneMap.set(key, p);
     }
+
     const mergedEmailSeen = new Set<string>();
     const mergedEmails: string[] = [];
+
     for (const email of [...effectivePdlResult.emails, ...acceptedSearchbug.emails]) {
       const cleaned = String(email || "").trim();
+
       if (!cleaned) continue;
       const k = cleaned.toLowerCase();
+
       if (mergedEmailSeen.has(k)) continue;
       mergedEmailSeen.add(k);
       mergedEmails.push(cleaned);
@@ -1720,13 +1893,16 @@ export function createEnrichmentPostHandler(
     const pdlPhoneKeys = new Set(
       effectivePdlResult.scored_phones.map((p) => normalizeDigits(String(p.number || "")))
     );
+
     const searchbugPhoneKeys = new Set(
       acceptedSearchbug.phones.map((p) => normalizeDigits(p.number))
     );
 
     const scoredMap = new Map<string, { number: string; confidence: number; type: string; sources: string[]; isSubjectPhone: boolean }>();
+
     for (const phone of effectivePdlResult.scored_phones) {
       const key = normalizeDigits(String(phone.number || ""));
+
       if (!key) continue;
       scoredMap.set(key, {
         number: String(phone.number || ""),
@@ -1740,31 +1916,39 @@ export function createEnrichmentPostHandler(
     // Enhanced SearchBug scoring (replaces flat 0.52)
     for (const phone of acceptedSearchbug.phones) {
       const key = normalizeDigits(phone.number);
+
       if (!key) continue;
 
       // Cross-provider corroboration check
       if (scoredMap.has(key)) {
         const existing = scoredMap.get(key);
+
         if (existing && !existing.sources.includes("searchbug")) {
           existing.sources = [...existing.sources, "searchbug"];
           // Enhanced corroboration bonus: +0.15 when both providers agree
           existing.confidence = Math.min(1, Number((existing.confidence + 0.15).toFixed(2)));
           scoredMap.set(key, existing);
         }
+
         continue;
       }
 
       // Calculate SearchBug-specific confidence (not flat 0.52)
       let sbConfidence = 0.35; // base
+
       if (isMobileType(phone.type || "")) sbConfidence += 0.15;
+
       if (phone.is_subject_phone) sbConfidence += 0.10;
       // Fewer total results = more confident in each
       const totalSbPhones = acceptedSearchbug.phones.length || 1;
+
       if (totalSbPhones === 1) sbConfidence += 0.10;
       else if (totalSbPhones <= 3) sbConfidence += 0.05;
+
       // A number last seen with the person 3+ years ago is likely
       // reassigned or dead (Trestle graded those F).
       if (phoneIsStale(phone)) sbConfidence -= 0.15;
+
       // SearchBug's first phone for the person is its best (graded A on every
       // paid hit checked); keep it first when the scores tie.
       if (phone === acceptedSearchbug.phones[0]) sbConfidence += 0.05;
@@ -1782,6 +1966,7 @@ export function createEnrichmentPostHandler(
     const allPhoneKeys = new Set(Array.from(pdlPhoneKeys).concat(Array.from(searchbugPhoneKeys)).filter(Boolean));
     const sharedKeys = Array.from(pdlPhoneKeys).filter((k) => k && searchbugPhoneKeys.has(k));
     let providerAgreement: "unanimous" | "partial" | "conflicting" | "single_source" = "single_source";
+
     if (pdlPhoneKeys.size > 0 && searchbugPhoneKeys.size > 0) {
       if (sharedKeys.length > 0 && sharedKeys.length === allPhoneKeys.size) {
         providerAgreement = "unanimous";
@@ -1800,27 +1985,35 @@ export function createEnrichmentPostHandler(
 
     if (shouldCallTrestle && scoredPhones.length > 0) {
       const topCandidates = scoredPhones.slice(0, 3);
+
       const validationPromises = topCandidates.map(async (phone) => {
         const result = await validatePhoneWithTrestle(phone.number);
+
         return { key: normalizeDigits(phone.number), result };
       });
+
       trestleValidationResults = await Promise.all(validationPromises);
 
       // Filter out invalid/disconnected phones
       const invalidKeys = new Set<string>();
+
       for (const { key, result } of trestleValidationResults) {
         if (!result.is_valid || (result.activity_score >= 0 && result.activity_score < 20)) {
           invalidKeys.add(key);
         }
+
         // Update carrier/type info from Trestle if better
         const entry = mergedPhoneMap.get(key);
+
         if (entry && result.carrier && !entry.carrier) {
           entry.carrier = result.carrier;
         }
+
         if (entry && result.line_type && result.line_type !== "unknown") {
           entry.type = result.line_type;
         }
       }
+
       if (invalidKeys.size > 0 && invalidKeys.size < scoredPhones.length) {
         // Only filter if we'd still have candidates left
         scoredPhones = scoredPhones.filter(
@@ -1841,11 +2034,13 @@ export function createEnrichmentPostHandler(
       // Verify top candidate(s) — try up to 2 if first fails
       for (let vi = 0; vi < Math.min(2, scoredPhones.length); vi++) {
         const candidate = scoredPhones[vi];
+
         const verifyResult = await verifyWithTrestleRealContact({
           phone: candidate.number,
           firstName: fname,
           lastName: lname,
         });
+
         verificationLatency += verifyResult.latency_ms;
         verificationCalls += 1;
 
@@ -1854,6 +2049,7 @@ export function createEnrichmentPostHandler(
           verificationError = verifyResult.error;
           break; // Don't retry on API errors
         }
+
         verificationBilledCalls += 1;
 
         verificationNameMatch = verifyResult.phone_name_match;
@@ -1876,6 +2072,7 @@ export function createEnrichmentPostHandler(
           // We promoted the second candidate — re-sort
           scoredPhones.sort((a, b) => b.confidence - a.confidence);
         }
+
         break;
       }
     }
@@ -1908,6 +2105,7 @@ export function createEnrichmentPostHandler(
     };
 
     const lookupId = randomUUID();
+
     const baseLog = {
       lookup_id: lookupId,
       user_id: user.id,
@@ -1935,6 +2133,7 @@ export function createEnrichmentPostHandler(
 
     const pdlCost = estimatedCost("pdl", pdlAttempt.matched);
     const usageRows: Array<Record<string, unknown>> = [];
+
     if (shouldCallPDL) usageRows.push(
       {
         ...baseLog,
@@ -2002,16 +2201,20 @@ export function createEnrichmentPostHandler(
     const trestleValidationErrors = trestleValidationResults
       .map(({ result }) => result.error)
       .filter((error): error is string => Boolean(error));
+
     const trestleWasUsed =
       shouldCallTrestle && (trestleValidationResults.length > 0 || verificationCalls > 0);
+
     if (trestleWasUsed) {
       if (!verificationError && trestleValidationErrors.length > 0) {
         verificationError = trestleValidationErrors[0];
       }
+
       // Only answered calls bill: $0.015 per validation, $0.03 per Real Contact.
       const trestleCost =
         (trestleValidationResults.length - trestleValidationErrors.length) * 0.015 +
         verificationBilledCalls * 0.03;
+
       usageRows.push({
         ...baseLog,
         provider: "trestle",
@@ -2052,8 +2255,10 @@ export function createEnrichmentPostHandler(
       const summary = row.response_summary && typeof row.response_summary === "object"
         ? (row.response_summary as JsonRecord)
         : {};
+
       row.response_summary = { ...summary, lead_kind: leadKind };
     }
+
     await insertUsageLogs(supabase, usageRows, serviceClient);
 
     // A failed provider call is not "no contact found". Say so, so the user
@@ -2064,6 +2269,7 @@ export function createEnrichmentPostHandler(
           searchbugResult.attempt.provider_status
         )
     );
+
     if (searchbugFailed && !pdlReturnedDirectContact) {
       return NextResponse.json(
         {
@@ -2079,15 +2285,22 @@ export function createEnrichmentPostHandler(
     const lookedUpAt = new Date().toISOString();
     const isVerified = verificationGrade === "A" || verificationGrade === "B";
     const responseBestPhoneKey = normalizeDigits(bestPhone);
+
     const responseBestPhoneEntry = responseBestPhoneKey
       ? mergedPhoneMap.get(responseBestPhoneKey)
       : null;
+
     const responseSources: string[] = [];
+
     if (pdlReturnedDirectContact) responseSources.push("pdl");
+
     if (searchbugReturnedDirectContact) responseSources.push("searchbug");
+
     if (isVerified) responseSources.push("trestle_verified");
+
     const responseConfidence =
       bestScored?.confidence ?? summaryWithLocalDiagnostics?.confidence ?? 0;
+
     const foundDirectContact = hasDirectContact(bestPhone, bestEmail);
 
     // Provenance of a people-search answer: which provider, whether it
@@ -2102,6 +2315,7 @@ export function createEnrichmentPostHandler(
           checked_at: lookedUpAt,
         }
       : null;
+
     const possibleMatch: UnverifiedPossibleMatch | null =
       possibleSearchbug && searchbugAssessment && !foundDirectContact
         ? {
@@ -2131,6 +2345,7 @@ export function createEnrichmentPostHandler(
       })),
       emails: searchbugSelected.emails,
     };
+
     // Only a verified hit's lists are the owner's contacts.
     const deliveredLists = foundDirectContact && searchbugVerified
       ? searchbugContacts
@@ -2172,6 +2387,7 @@ export function createEnrichmentPostHandler(
     const deliveredPhone = foundDirectContact ? bestPhone || null : possibleMatch?.phone ?? null;
     const deliveredEmail = foundDirectContact ? bestEmail || null : possibleMatch?.email ?? null;
     const didMatch = hasDirectContact(deliveredPhone, deliveredEmail);
+
     const matchStatus = foundDirectContact
       ? searchbugReturnedDirectContact
         ? "verified"
@@ -2179,13 +2395,17 @@ export function createEnrichmentPostHandler(
       : possibleMatch
         ? "unverified_possible_match"
         : null;
+
     const deliveredPhoneType = foundDirectContact ? bestPhoneType || null : possibleMatch?.phone_type ?? null;
+
     const deliveredCarrier = foundDirectContact
       ? responseBestPhoneEntry?.carrier || null
       : possibleMatch?.carrier ?? null;
+
     const deliveredCarrierType = foundDirectContact
       ? responseBestPhoneEntry?.carrier_type || null
       : possibleMatch?.carrier_type ?? null;
+
     const deliveredSources = foundDirectContact
       ? responseSources
       : possibleMatch
@@ -2222,14 +2442,17 @@ export function createEnrichmentPostHandler(
             { onConflict: "restaurant_id,person_key" }
           )
         : { error: { message: "service client unavailable" } };
+
       if (storeError) {
         console.error("[ContactEnrichment] Failed to store lookup result:", storeError.message);
       }
     }
 
     let nextLookupCount = currentCount;
+
     if (didMatch) {
       const shouldCountDirectUnlock = !priorAccess.hasDirectContact;
+
       if (shouldCountDirectUnlock) {
         if (currentCount >= lookupLimit) {
           return NextResponse.json(
@@ -2242,8 +2465,10 @@ export function createEnrichmentPostHandler(
             { status: 429 }
           );
         }
+
         nextLookupCount = currentCount + 1;
       }
+
       await upsertUserContactAccess(
         supabase,
         buildUserContactAccessRow({
@@ -2264,6 +2489,7 @@ export function createEnrichmentPostHandler(
           unlockedAt: shouldCountDirectUnlock ? lookedUpAt : undefined,
         })
       );
+
       if (shouldCountDirectUnlock) {
         await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
       }
@@ -2296,6 +2522,7 @@ export function createEnrichmentPostHandler(
     });
     } catch (e) {
     console.error("Lookup error:", e);
+
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
       { status: 500 }

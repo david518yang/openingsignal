@@ -6,9 +6,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const effects = [];
 const redirects = [];
 let session = { access_token: 'new-account-session' };
+
 mock.module('react', { defaultExport: React, namedExports: { ...React, useEffect: fn => effects.push(fn) } });
+
 mock.module('next/navigation', { namedExports: { useRouter: () => ({ replace: path => redirects.push(path) }) } });
+
 mock.module('@/lib/supabase-client', { namedExports: { getSupabaseClient: () => ({ auth: { getSession: async () => ({ data: { session } }) } }) } });
+
 const { MigrationTransferForm } = await import('../src/components/migration-transfer-form.tsx');
 
 test('opening verification submits once, uses the new session, and opens the map only after success', async () => {
@@ -17,12 +21,15 @@ test('opening verification submits once, uses the new session, and opens the map
   const requests = [], removed = [];
   let status = 200;
   const token = 'a'.repeat(64);
+
   try {
     Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: { removeItem: key => removed.push(key) } });
     globalThis.fetch = async (url, init) => {
       requests.push({ url, ...init });
+
       return Response.json(status === 200 ? { success: true } : { error: 'Wrong account or expired link' }, { status });
     };
+
     renderToStaticMarkup(React.createElement(MigrationTransferForm, { verificationToken: token }));
     effects[0]();
     effects[0](); // Strict Mode must not send a second confirmation.
@@ -52,6 +59,7 @@ test('opening verification submits once, uses the new session, and opens the map
     assert.equal(redirects.length, 1);
   } finally {
     globalThis.fetch = originalFetch;
+
     if (storageDescriptor) Object.defineProperty(globalThis, 'sessionStorage', storageDescriptor);
     else delete globalThis.sessionStorage;
   }
@@ -61,13 +69,16 @@ test('new login automatically sends to the remembered old email without a form s
   const originalFetch = globalThis.fetch;
   const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   const requests = [];
+
   try {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null, setItem() {} } });
     session = { access_token: 'new-account-session', user: { id: 'new-id', email: 'new@example.com' } };
     globalThis.fetch = async (url, init) => {
       requests.push({ url, ...init });
+
       return Response.json({ sent: true });
     };
+
     effects.length = 0;
     renderToStaticMarkup(React.createElement(MigrationTransferForm, { sourceEmail: 'old@example.com', destinationEmail: 'new@example.com' }));
     effects[0](); effects[0]();
@@ -84,6 +95,7 @@ test('new login automatically sends to the remembered old email without a form s
     assert.equal(requests.length, 1, 'a session changed in another tab must not send to an undisplayed destination');
   } finally {
     globalThis.fetch = originalFetch;
+
     if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor);
     else delete globalThis.localStorage;
   }

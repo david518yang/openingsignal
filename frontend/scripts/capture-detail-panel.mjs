@@ -16,8 +16,10 @@ import puppeteer from "puppeteer";
 
 const baseUrl = process.env.DETAIL_PANEL_BASE_URL ?? "http://127.0.0.1:3100";
 const phase = process.env.DETAIL_PANEL_PHASE ?? "before";
+
 // "retail" captures the retail_leads_prod fixture set.
 const previewSet = process.env.DETAIL_PANEL_SET ?? "food";
+
 const outDir = path.resolve(
   process.cwd(),
   process.env.DETAIL_PANEL_OUTPUT ?? `../docs/detail-panel/${phase}`
@@ -30,13 +32,16 @@ const browser = await puppeteer.launch({
   args: ["--no-sandbox", "--disable-setuid-sandbox"],
   protocolTimeout: 120_000,
 });
+
 const page = await browser.newPage();
+
 await page.setViewport({ width: 1600, height: 1200, deviceScaleFactor: 2 });
 
 const response = await page.goto(`${baseUrl}/detail-panel-preview?set=${previewSet}`, {
   waitUntil: "networkidle0",
   timeout: 90_000,
 });
+
 if (!response?.ok()) {
   throw new Error(`preview route returned ${response?.status()}`);
 }
@@ -58,9 +63,11 @@ await page.evaluate(async () => {
     )
   )]);
 });
+
 await new Promise((resolve) => setTimeout(resolve, 1500));
 
 const panels = await page.$$("main > div > section");
+
 const names = await page.$$eval("main > div > section > header h2", (nodes) =>
   nodes.map((node) =>
     (node.textContent ?? "panel")
@@ -72,6 +79,7 @@ const names = await page.$$eval("main > div > section > header h2", (nodes) =>
 );
 
 let index = 0;
+
 for (const panel of panels) {
   const name = names[index] ?? `panel-${index + 1}`;
   const file = path.join(outDir, `${String(index + 1).padStart(2, "0")}-${name}.png`);
@@ -82,4 +90,5 @@ for (const panel of panels) {
 }
 
 await browser.close();
+
 console.log(`\nWrote ${index} ${phase} screenshots to ${outDir}`);

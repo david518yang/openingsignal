@@ -9,6 +9,7 @@ import { createEnrichmentPostHandler } from "./handler";
 // Real labelled people (backend contact_roles dry run on prod rows, 2026-10-04, pseudonymized).
 const REAL_LEADS: { key: string; labelled: { people: Record<string, unknown>[] } }[] = JSON.parse(readFileSync(
   new URL("../../../../components/detail-panel/__tests__/contactRolesRealLeads.fixture.json", import.meta.url), "utf8")).leads;
+
 const realPeople = (key: string) => REAL_LEADS.find(lead => lead.key === key)!.labelled.people;
 
 function routeClient(people: readonly unknown[]) {
@@ -16,6 +17,7 @@ function routeClient(people: readonly unknown[]) {
     auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
     from(table: string) {
       if (table === "profiles") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { tier: "pro", subscription_status: "active" } }) }) }) };
+
       if (table === "restaurants_prod") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { people }, error: null }) }) }) }) };
       throw new Error(`Unexpected table: ${table}`);
     },
@@ -40,9 +42,12 @@ function handlerFor(people: readonly unknown[], onQuota: () => Promise<number>) 
 describe("POST /api/pdl/enrich held contact guard", () => {
   it("blocks a stale exact held-name request before quota or provider work", async () => {
     let quotaReads = 0;
+
     const response = await handlerFor(
       [{ name: "Tsehay Muhe", is_outreach_contact: false }],
-      async () => { quotaReads += 1; return 0; }
+      async () => { quotaReads += 1;
+
+ return 0; }
     )(request("  tsehay-muhe "));
 
     assert.equal(response.status, 400);
@@ -55,9 +60,12 @@ describe("POST /api/pdl/enrich held contact guard", () => {
 
   it("blocks a held non-Latin name without losing its characters", async () => {
     let quotaReads = 0;
+
     const response = await handlerFor(
       [{ name: "李 小龍", is_outreach_contact: false }],
-      async () => { quotaReads += 1; return 0; }
+      async () => { quotaReads += 1;
+
+ return 0; }
     )(request("李-小龍"));
 
     assert.equal(response.status, 400);
@@ -72,7 +80,10 @@ describe("POST /api/pdl/enrich held contact guard", () => {
     const { is_outreach_contact: _held, ...unheld } = applicant;
     void _held;
     let quotaReads = 0;
-    const response = await handlerFor([unheld], async () => { quotaReads += 1; return 0; })(request(String(applicant.name)));
+
+    const response = await handlerFor([unheld], async () => { quotaReads += 1;
+
+ return 0; })(request(String(applicant.name)));
 
     assert.equal(response.status, 400);
     const body = await response.json();
@@ -84,10 +95,12 @@ describe("POST /api/pdl/enrich held contact guard", () => {
   it("leaves a labelled owner eligible", async () => {
     const owner = realPeople("ironwood_la").find(person => person.role_class === "owner")!;
     let quotaReads = 0;
+
     const response = await handlerFor([owner], async () => {
       quotaReads += 1;
       throw new Error("quota reached test sentinel");
     })(request(String(owner.name)));
+
     assert.equal(response.status, 500);
     assert.equal(quotaReads, 1);
   });
@@ -99,6 +112,7 @@ describe("POST /api/pdl/enrich held contact guard", () => {
   ] as const) {
     it(`leaves ${label} eligible`, async () => {
       let quotaReads = 0;
+
       const response = await handlerFor(people, async () => {
         quotaReads += 1;
         throw new Error("quota reached test sentinel");

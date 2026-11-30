@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
   try {
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -60,6 +61,7 @@ export async function POST(req: NextRequest) {
 
     if (updateError) {
       console.error("Error regenerating invite code:", updateError);
+
       return NextResponse.json(
         { error: "Failed to regenerate invite code" },
         { status: 500 }
@@ -79,6 +81,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Regenerate invite code error:", error);
+
     return NextResponse.json(
       { error: "Failed to regenerate invite code" },
       { status: 500 }

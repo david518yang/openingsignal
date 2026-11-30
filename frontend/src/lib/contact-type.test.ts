@@ -37,6 +37,7 @@ test("stored source slugs map to one plain-word source", () => {
     ["seattle_preopen_sources_v1", "Public web"],
     ["manual_audit", "Public web"],
   ];
+
   for (const [slug, expected] of cases) assert.equal(plainContactSource([], [slug]), expected, slug);
 });
 
@@ -82,6 +83,7 @@ test("recorded roles map to a contact type, and unknown stays unknown", () => {
 test("sources identify provenance without inventing a recipient role", () => {
   const title = (input: Partial<Parameters<typeof contactLineParts>[0]>) =>
     contactLineParts({ kind: "phone", roles: [], sources: [], ...input }).title;
+
   assert.equal(title({ value: "(714) 555-0100", origins: ["google_maps"] }), "Business phone");
   assert.equal(title({ value: "7145550100", origins: ["web_research:official_website"] }), "Business phone");
   assert.equal(title({ value: "1-800-555-0100", origins: ["google_maps"] }), "Business phone");
@@ -165,14 +167,17 @@ test("a filing that names an owner without a record link never says the owner is
     latest_official_filing_date: "2025-11-04",
     people: [{ name: "RUTH JANG", role: "Owner (sole proprietor)", source: "business_license:la_city_naics" }],
   });
+
   assert.equal(chorok.ownerIdentified, false);
   assert.equal(leadContactStatus(chorok).text, "Owner listed: Ruth Jang · Source: Business filing");
   assert.doesNotMatch(leadContactStatus(chorok).text, /not found/);
+
   // UPDOG CAFE (4711ee83): license owner and FBN registered owner.
   const updog = contactQuality({ evidence: { business_license: {} }, people: [
     { name: "JOSEPH SNIPES", role: "license owner", source: "business_license" },
     { name: "AUSTEN YOUNG", role: "FBN registered owner", source: "fbn" },
   ] });
+
   assert.match(leadContactStatus(updog).text, /^Owner listed: Joseph Snipes · Source: Business filing/);
   // A web-only owner claim with no link still does not count.
   const web = contactQuality({ latest_official_filing_date: "2025-11-04", people: [{ name: "Pat Lee", role: "owner", source: "agentic_contact_search_v1" }] });

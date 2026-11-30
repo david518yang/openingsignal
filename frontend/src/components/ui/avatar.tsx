@@ -17,6 +17,7 @@ const Avatar = React.forwardRef<
     {...props}
   />
 ))
+
 Avatar.displayName = "Avatar"
 
 const AvatarImage = React.forwardRef<
@@ -31,6 +32,7 @@ const AvatarImage = React.forwardRef<
     {...props}
   />
 ))
+
 AvatarImage.displayName = "AvatarImage"
 
 const AvatarFallback = React.forwardRef<
@@ -46,6 +48,7 @@ const AvatarFallback = React.forwardRef<
     {...props}
   />
 ))
+
 AvatarFallback.displayName = "AvatarFallback"
 
 export { Avatar, AvatarImage, AvatarFallback }

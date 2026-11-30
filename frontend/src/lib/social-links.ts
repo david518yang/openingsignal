@@ -20,6 +20,7 @@ export type SocialUrlKind = "profile" | "post" | "story" | "system" | "invalid";
 
 /** First-path-segment values that are platform features, not usernames. */
 const INSTAGRAM_POST_SEGMENTS = new Set(["p", "reel", "reels", "tv"]);
+
 const INSTAGRAM_SYSTEM_SEGMENTS = new Set([
   "explore",
   "popular",
@@ -41,6 +42,7 @@ const FACEBOOK_POST_SEGMENTS = new Set([
   "reel",
   "share",
 ]);
+
 const FACEBOOK_SYSTEM_SEGMENTS = new Set([
   "profile.php",
   "pages",
@@ -85,7 +87,9 @@ const PLATFORM_LABELS: Record<SocialPlatform, string> = {
 function parseUrl(url: string | null | undefined): URL | null {
   if (!url || typeof url !== "string") return null;
   const trimmed = url.trim();
+
   if (!trimmed) return null;
+
   try {
     return new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
   } catch {
@@ -95,6 +99,7 @@ function parseUrl(url: string | null | undefined): URL | null {
 
 function hostMatches(parsed: URL, platform: SocialPlatform): boolean {
   const host = parsed.hostname.replace(/^www\./i, "").toLowerCase();
+
   return PLATFORM_HOSTS[platform].some(
     (allowed) => host === allowed || host.endsWith(`.${allowed}`)
   );
@@ -107,7 +112,9 @@ function hostMatches(parsed: URL, platform: SocialPlatform): boolean {
 export function normalizeHandle(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const bare = value.trim().replace(/^@+/, "");
+
   if (!bare || !HANDLE_RE.test(bare)) return undefined;
+
   return bare;
 }
 
@@ -118,6 +125,7 @@ export function normalizeInstagramHandle(value: unknown): string | undefined {
   const bare = typeof value === "string" ? value.trim().replace(/^@+/, "") : "";
   const underscored = /^_[A-Za-z0-9._]{0,29}$/.test(bare) && /[A-Za-z0-9]/.test(bare) && bare.toLowerCase() !== "_u";
   const handle = normalizeHandle(value) ?? (underscored ? bare : undefined);
+
   return handle && !/^\d{12,}$/.test(handle)
     && !INSTAGRAM_SYSTEM_SEGMENTS.has(handle.toLowerCase())
     && !INSTAGRAM_POST_SEGMENTS.has(handle.toLowerCase()) ? handle : undefined;
@@ -126,6 +134,7 @@ export function normalizeInstagramHandle(value: unknown): string | undefined {
 /** Path segments that name the target. Instagram's `/_u/name` app link names `name`. */
 function targetSegments(platform: SocialPlatform, parsed: URL): string[] {
   const segments = parsed.pathname.split("/").filter(Boolean);
+
   return platform === "instagram" && segments[0]?.toLowerCase() === "_u" ? segments.slice(1) : segments;
 }
 
@@ -138,29 +147,41 @@ export function socialUrlKind(
   url: string | null | undefined
 ): SocialUrlKind {
   const parsed = parseUrl(url);
+
   if (!parsed || !hostMatches(parsed, platform)) return "invalid";
   const segments = targetSegments(platform, parsed);
   const first = segments[0]?.toLowerCase();
+
   if (!first) return "system";
 
   switch (platform) {
     case "instagram":
       if (INSTAGRAM_POST_SEGMENTS.has(first)) return "post";
+
       if (first === "stories") return "story";
+
       if (INSTAGRAM_SYSTEM_SEGMENTS.has(first)) return "system";
+
       return "profile";
     case "facebook":
       if (FACEBOOK_POST_SEGMENTS.has(first)) return "post";
+
       if (segments.some((s) => s.toLowerCase() === "posts")) return "post";
+
       if (FACEBOOK_SYSTEM_SEGMENTS.has(first)) return "system";
+
       return "profile";
     case "tiktok":
       if (segments.some((s) => s.toLowerCase() === "video")) return "post";
+
       if (first.startsWith("@")) return "profile";
+
       return "system";
     case "twitter":
       if (segments.some((s) => s.toLowerCase() === "status")) return "post";
+
       if (TWITTER_SYSTEM_SEGMENTS.has(first)) return "system";
+
       return "profile";
     case "yelp":
       return first === "biz" ? "profile" : "system";
@@ -178,10 +199,14 @@ export function extractSocialHandle(
 ): string | undefined {
   if (socialUrlKind(platform, url) !== "profile") return undefined;
   const parsed = parseUrl(url);
+
   if (!parsed) return undefined;
   const first = targetSegments(platform, parsed)[0];
+
   if (!first) return undefined;
+
   if (platform === "yelp") return undefined;
+
   try {
     return platform === "instagram"
       ? normalizeInstagramHandle(decodeURIComponent(first))
@@ -204,19 +229,23 @@ export function socialDisplayLabel(
   explicitHandle?: unknown
 ): string {
   const platformLabel = PLATFORM_LABELS[platform];
+
   const handle =
     (platform === "instagram" ? normalizeInstagramHandle(explicitHandle) : normalizeHandle(explicitHandle)) ??
     extractSocialHandle(platform, url);
+
   const kind = socialUrlKind(platform, url);
 
   if (kind === "post" || kind === "story") {
     return handle ? `Post by @${handle}` : `${platformLabel} post`;
   }
+
   if (handle) {
     return platform === "instagram" || platform === "tiktok" || platform === "twitter"
       ? `@${handle}`
       : handle;
   }
+
   return platformLabel;
 }
 
@@ -229,7 +258,9 @@ export function socialPlatformForUrl(
   url: string | null | undefined
 ): SocialPlatform | undefined {
   const parsed = parseUrl(url);
+
   if (!parsed) return undefined;
+
   return (Object.keys(PLATFORM_HOSTS) as SocialPlatform[]).find((platform) =>
     hostMatches(parsed, platform)
   );
@@ -241,7 +272,9 @@ export function profileUrlFromHandle(
   handle: string
 ): string | undefined {
   const bare = platform === "instagram" ? normalizeInstagramHandle(handle) : normalizeHandle(handle);
+
   if (!bare) return undefined;
+
   switch (platform) {
     case "instagram":
       return `https://www.instagram.com/${encodeURIComponent(bare)}/`;

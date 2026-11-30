@@ -80,12 +80,15 @@ describe("Indiana ATC alcohol chip (FM-OS-016)", () => {
       hearing_period: "2026-04-01",
       source_portal: "indiana_atc_local_board",
     };
+
     const href = sourceRecordUrl("abc_licenses", stuffed);
     assert.equal(href, null);
     assert.equal(abcLicenseUrl(stuffed), null);
     assert.equal(sourceLabel("abc_licenses", { license_number: "RR2943552" }), "Indiana ATC");
+
     const fake =
       "https://www.abc.ca.gov/licensing/license-lookup/single-license/?RPTTYPE=12&LICENSE=RR2943552";
+
     assert.equal(isFakeCaAbcLookupUrl(fake), true);
     assert.equal(withHubOmit(fake, stuffed), null);
   });
@@ -107,6 +110,7 @@ describe("Indiana ATC alcohol chip (FM-OS-016)", () => {
       ...FLOWER_CHILD,
       source_dataset: "https://www.in.gov/dA/2b9bdb5675/2026.4-LB.pdf?language_id=1",
     };
+
     assert.equal(
       sourceRecordUrl("abc_licenses", row),
       "https://www.in.gov/dA/2b9bdb5675/2026.4-LB.pdf?language_id=1"
@@ -157,8 +161,10 @@ describe("Indiana ATC alcohol chip (FM-OS-016)", () => {
 
   it("omits generic MyLicense Search.aspx and expiring Details GUIDs", () => {
     const search = "https://mylicense.in.gov/everification/Search.aspx?facility=Y";
+
     const details =
       "https://mylicense.in.gov/everification/Details.aspx?result=2130e38f-adc2-406a-a1ac-f42e3d3e546f";
+
     assert.equal(isIndianaMyLicenseSearchUrl(search), true);
     assert.equal(indianaMyLicenseSearchHref(search), search);
     assert.equal(isIndianaMyLicenseDetailsUrl(details), true);

@@ -25,18 +25,23 @@ async function screenshotPage(page, name) {
   const filePath = path.join(OUTPUT_DIR, `${name}.png`);
   await page.screenshot({ path: filePath, fullPage: false });
   console.log(`Saved ${filePath}`);
+
   return filePath;
 }
 
 async function clickContinue(page) {
   const buttons = await page.$$("button");
+
   for (const button of buttons) {
     const text = await page.evaluate((el) => el.textContent, button);
+
     if (text?.includes("Continue") && !text.includes("checkout")) {
       await button.click();
+
       return true;
     }
   }
+
   return false;
 }
 
@@ -55,14 +60,17 @@ async function run() {
     await page.setRequestInterception(true);
     page.on("request", (request) => {
       const url = request.url();
+
       if (url.includes("/api/stripe/verify-checkout-session")) {
         request.respond({
           status: 200,
           contentType: "application/json",
           body: JSON.stringify(mockVerifyResponse),
         });
+
         return;
       }
+
       request.continue();
     });
 

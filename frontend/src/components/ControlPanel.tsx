@@ -46,12 +46,16 @@ import {
 /** Chips size to the ZIP, so the popover fits ~7 per row and a phone ~5. */
 const SELECTED_ZIP_GRID_CLASS =
   "grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1";
+
 const SELECTED_ZIP_CHIP_CLASS =
   "flex items-center justify-center gap-0.5 rounded bg-blue-100 py-0.5 pl-1 pr-0.5 text-[11px] leading-5 tabular-nums text-blue-700";
+
 const SELECTED_ZIP_REMOVE_CLASS =
   "flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded text-blue-600 transition-colors hover:bg-blue-200 hover:text-blue-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 /** Collapse only when there are more than this many ZIPs and they overflow two rows. */
 const SELECTED_ZIP_COLLAPSE_THRESHOLD = 10;
+
 /** Two chip rows (24px each) plus one 4px gap. */
 const SELECTED_ZIP_TWO_ROWS_PX = 52;
 
@@ -97,21 +101,32 @@ function resolveTierForZipLimit(
   tier: ControlPanelProps["userTier"],
 ): ZipLimitTier | null {
   const normalized = typeof tier === "string" ? tier.trim().toLowerCase() : "";
+
   if (normalized === "pro") return "pro";
+
   if (normalized === "max") return "max";
+
   if (normalized === "basic") return "basic";
+
   if (normalized === "trial") return "trial";
+
   if (normalized === "team") return "team";
+
   if (normalized === "admin") return "admin";
+
   // tier not yet loaded — don't default to basic and penalise paid users
   return null;
 }
 
 function tierDisplayName(tier: ZipLimitTier | null): string {
   if (tier === "max") return "OpeningSignal Max";
+
   if (tier === "pro") return "OpeningSignal Pro";
+
   if (tier === "trial") return "your OpeningSignal trial";
+
   if (tier === "team") return "OpeningSignal Team";
+
   return "your OpeningSignal plan";
 }
 
@@ -151,12 +166,16 @@ function SelectedZipCodeGrid({
   // Column count depends on width, so measure instead of counting chips.
   useLayoutEffect(() => {
     const grid = gridRef.current;
+
     if (!grid) return;
+
     const measure = () =>
       setOverflowsTwoRows(grid.scrollHeight > SELECTED_ZIP_TWO_ROWS_PX + 1);
+
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(grid);
+
     return () => observer.disconnect();
   }, [zipCode.length]);
 
@@ -218,6 +237,7 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const isMax = tier === "max";
   const currentLimit = tier ? ZIP_LIMITS[tier] : ZIP_LIMITS.pro;
+
   const maxUnlockLabel = Number.isFinite(ZIP_LIMITS.max)
     ? `${ZIP_LIMITS.max - currentLimit} more ZIP codes`
     : "unlimited ZIP codes";
@@ -225,14 +245,19 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
   const handleUpgradeToMax = async () => {
     setCheckoutError(null);
     setIsRedirecting(true);
+
     try {
       const supabase = getSupabaseClient();
+
       const session = supabase
         ? (await supabase.auth.getSession()).data.session
         : null;
+
       const accessToken = session?.access_token;
+
       if (!accessToken) {
         window.location.href = "/pricing";
+
         return;
       }
 
@@ -244,7 +269,9 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
         },
         body: JSON.stringify({ tier: "max", billingCycle: "monthly" }),
       });
+
       const data = await response.json().catch(() => ({}));
+
       if (!response.ok || typeof data?.url !== "string") {
         throw new Error(
           typeof data?.error === "string"
@@ -252,6 +279,7 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
             : "Failed to start checkout",
         );
       }
+
       window.location.href = data.url;
     } catch (err) {
       console.error("Max checkout error:", err);
@@ -328,7 +356,9 @@ function ZipCodeSection({
 
   const lifetimeSet = useMemo(() => {
     const set = new Set(totalZips);
+
     for (const zip of zipCode) set.add(zip);
+
     return set;
   }, [totalZips, zipCode]);
 
@@ -336,29 +366,35 @@ function ZipCodeSection({
     effectiveTier && ZIP_LIMIT_BASIS[effectiveTier] === "current"
       ? new Set(zipCode)
       : lifetimeSet;
+
   const totalUniqueCount = countedSet.size;
   const hasFiniteLimit = Number.isFinite(zipLimit);
   const isAtLimit = hasFiniteLimit && totalUniqueCount >= zipLimit;
 
   const handleAddZipCodes = () => {
     const pasted = zipCodePaste.match(/(?<!\d)\d{5}(?!\d)/g) || [];
+
     if (pasted.length === 0) return;
 
     // ZIPs already in the lifetime set never count again; only brand-new
     // ZIPs consume the remaining allowance.
     const selected = new Set(zipCode);
+
     const remaining = hasFiniteLimit
       ? Math.max(0, zipLimit - totalUniqueCount)
       : Infinity;
+
     let newUniqueUsed = 0;
     let droppedAtLimit = false;
 
     for (const zip of pasted) {
       if (selected.has(zip)) continue;
+
       if (countedSet.has(zip)) {
         selected.add(zip);
         continue;
       }
+
       if (newUniqueUsed < remaining) {
         selected.add(zip);
         newUniqueUsed++;
@@ -433,6 +469,7 @@ type ToggleButtonSpec = {
 /** Equal-width toggle buttons, two per row, centered. */
 function ToggleButtonRow({ buttons, label }: { buttons: ToggleButtonSpec[]; label: string }) {
   if (buttons.length === 0) return null;
+
   return (
     <div className="grid grid-cols-2 gap-2" role="group" aria-label={label}>
       {buttons.map(({ key, label: text, icon: Icon, active, onClick, title }) => (
@@ -510,26 +547,34 @@ export function ControlPanel({
 
   useEffect(() => {
     if (!isOpen || !isSheet) return;
+
     const onEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         onToggle();
       }
     };
+
     window.addEventListener("keydown", onEscape);
+
     return () => window.removeEventListener("keydown", onEscape);
   }, [isOpen, isSheet, onToggle]);
 
   const effectiveTier = resolveTierForZipLimit(userTier);
+
   const zipLimit = resolveZipLimit({
     tier: userTier,
     email: userEmail,
     unlimitedZipcodes,
   });
+
   const uniqueZipCount = useMemo(() => {
     const set = new Set(totalZips);
+
     for (const zip of zipCode) set.add(zip);
+
     return set.size;
   }, [totalZips, zipCode]);
+
   const zipCountLabel = !Number.isFinite(zipLimit)
     ? `${zipCode.length} selected · ${uniqueZipCount} unique`
     : effectiveTier && ZIP_LIMIT_BASIS[effectiveTier] === "current"
@@ -538,6 +583,7 @@ export function ControlPanel({
 
   // Restaurant pills while restaurants are on; the retail breakdown while retail is on.
   const restaurantRowsOn = !showRetailLeads || showRestaurantLeads;
+
   const categoryRows = (layout: "menu" | "picker") => (
     <>
       {restaurantRowsOn && (
@@ -613,6 +659,7 @@ export function ControlPanel({
         },
       ]
     : [];
+
   const optionButtons: ToggleButtonSpec[] = [
     {
       key: "residential",
@@ -635,6 +682,7 @@ export function ControlPanel({
         ]
       : []),
   ];
+
   const toggleButtons = (
     <>
       <ToggleButtonRow label="Lead types" buttons={leadTypeButtons} />

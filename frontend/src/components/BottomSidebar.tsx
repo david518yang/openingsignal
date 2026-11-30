@@ -47,12 +47,15 @@ export default function BottomSidebar() {
 
     if (isPublicPageNow) {
       setIsLoaded(true);
+
       return;
     }
 
     const supabase = getSupabaseClient();
+
     if (!supabase) {
       setIsLoaded(true);
+
       return;
     }
 
@@ -61,6 +64,7 @@ export default function BottomSidebar() {
         const {
           data: { session },
         } = await supabase.auth.getSession();
+
         setUser(session?.user || null);
       } catch (error) {
         console.error("Error checking auth:", error);
@@ -85,6 +89,7 @@ export default function BottomSidebar() {
 
   const handleSignOut = async () => {
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
     localStorage.removeItem("os_ref");
     await supabase.auth.signOut();

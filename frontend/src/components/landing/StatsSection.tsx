@@ -28,6 +28,7 @@ function AnimatedCounter({
     if (prefersReducedMotion) {
       setCount(target);
       setHasAnimated(true);
+
       return;
     }
 

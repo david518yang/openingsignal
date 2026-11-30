@@ -30,6 +30,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 function asText(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.replace(/\s+/g, " ").trim();
+
   return trimmed || null;
 }
 
@@ -48,14 +49,17 @@ export function isRestaurantNameTitle(
   if (!leadName) return false;
   const title = compactName(value);
   const lead = compactName(leadName);
+
   return Boolean(title) && Boolean(lead) && title === lead;
 }
 
 function firstText(record: Record<string, unknown>, keys: string[]): string | null {
   for (const key of keys) {
     const value = asText(record[key]);
+
     if (value) return value;
   }
+
   return null;
 }
 
@@ -64,8 +68,10 @@ const URL_KEYS = ["url", "article_url", "source_url", "link", "href", "permalink
 export function pressArticleUrl(item: Record<string, unknown>): string | null {
   for (const key of URL_KEYS) {
     const href = articleHref(item[key]);
+
     if (href) return href;
   }
+
   return null;
 }
 
@@ -75,11 +81,16 @@ export function pressArticleUrl(item: Record<string, unknown>): string | null {
  */
 export function isGovOpenDataPressUrl(url: unknown): boolean {
   const host = articleHostFromUrl(url);
+
   if (!host) return false;
+
   if (host === "socrata.com" || host.endsWith(".socrata.com")) return true;
+
   if (host.startsWith("data.")) return true;
+
   if (host.includes("opendata.")) return true;
   const href = typeof url === "string" ? url : "";
+
   return /\/resource\/[a-z0-9]{4}-[a-z0-9]{4}(?:\.json)?(?:$|[?#])/i.test(href);
 }
 
@@ -87,11 +98,15 @@ export function isGovOpenDataPressItem(item: Record<string, unknown>): boolean {
   if (isGovOpenDataPressUrl(pressArticleUrl(item) ?? item.url ?? item.article_url)) {
     return true;
   }
+
   for (const key of ["type", "source_type", "sourceType", "kind", "record_type", "dataset"]) {
     const value = asText(item[key]);
+
     if (!value) continue;
+
     if (/(socrata|open.?data|liquor.?json|gov.?data)/i.test(value)) return true;
   }
+
   return false;
 }
 
@@ -108,8 +123,10 @@ export function pressArticleTitle(
 ): string | null {
   for (const key of TITLE_KEYS) {
     const value = asText(item[key]);
+
     if (value && !isRestaurantNameTitle(value, leadName)) return value;
   }
+
   return null;
 }
 
@@ -125,18 +142,24 @@ const SUMMARY_KEYS = [
 
 export function pressArticleSummary(item: Record<string, unknown>): string | null {
   const direct = firstText(item, SUMMARY_KEYS);
+
   if (direct) return direct;
   const extraction = item.extraction;
+
   if (isPlainRecord(extraction)) {
     const excerpt = asText(extraction.key_excerpt);
+
     if (excerpt) return excerpt;
   }
+
   return null;
 }
 
 export function pressArticleFavicon(item: Record<string, unknown>): string | null {
   const stored = asText(item.favicon) ?? asText(item.favicon_url);
+
   if (stored && /^https?:\/\//i.test(stored)) return stored;
+
   return faviconUrlForArticle(pressArticleUrl(item));
 }
 
@@ -167,13 +190,16 @@ function looksLikePressItem(item: Record<string, unknown>): boolean {
 /** Flatten every press_coverage shape into one list of article records. */
 export function collectPressArticles(pressCoverage: unknown): Record<string, unknown>[] {
   if (!pressCoverage) return [];
+
   if (Array.isArray(pressCoverage)) {
     return pressCoverage.flatMap((item) => collectPressArticles(item));
   }
+
   if (!isPlainRecord(pressCoverage)) return [];
 
   if (Array.isArray(pressCoverage.articles) && pressCoverage.articles.some(isPlainRecord)) {
     const parent = parentArticleFallbacks(pressCoverage);
+
     return pressCoverage.articles
       .filter(isPlainRecord)
       .map((article) => ({ ...parent, ...article }));
@@ -184,9 +210,11 @@ export function collectPressArticles(pressCoverage: unknown): Record<string, unk
 
 export function truncatePressTakeaway(value: string, max = 160): string {
   const compact = value.replace(/\s+/g, " ").trim();
+
   if (compact.length <= max) return compact;
   const sliced = compact.slice(0, max);
   const lastSpace = sliced.lastIndexOf(" ");
+
   return `${sliced.slice(0, lastSpace > 40 ? lastSpace : max).trim()}…`;
 }
 
@@ -229,6 +257,7 @@ export function presentPressArticles(
 
   for (const item of collected) {
     const url = pressArticleUrl(item);
+
     const source = articleSourcePresentation({
       url,
       publication: item.publication,
@@ -237,15 +266,19 @@ export function presentPressArticles(
       feedSource: item.feed_source,
       fallback: "Press",
     });
+
     const title =
       pressArticleTitle(item, leadName) ??
       (url ? source.label || source.host : null) ??
       "Press article";
+
     const key = (url || compactName(title)).toLowerCase();
+
     if (!key || seen.has(key)) continue;
     seen.add(key);
 
     const rawSummary = pressArticleSummary(item);
+
     const summary =
       rawSummary && compactName(rawSummary) !== compactName(title)
         ? truncatePressTakeaway(rawSummary)

@@ -12,7 +12,9 @@ import { isInternalDevice } from "./internal-users";
  */
 export function addReplay(): void {
   const client = getClient();
+
   if (!client || isInternalDevice()) return; // no replays of staff sessions
+
   if (client.getIntegrationByName?.("Replay")) return; // already attached
   client.addIntegration(
     replayIntegration({ maskAllText: true, blockAllMedia: true })

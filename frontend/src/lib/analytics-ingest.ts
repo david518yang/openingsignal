@@ -6,6 +6,7 @@ import {
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 const clean = (value: unknown, max = 300) =>
   typeof value === "string" && value.trim() ? value.trim().slice(0, max) : null;
 
@@ -18,12 +19,15 @@ export function engagementRow(
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const event = input as Record<string, unknown>;
   const name = clean(event.event_name, 80);
+
   if (!name || !shouldPersistEvent(name)) return null;
+
   if (
     event.event_id != null &&
     (typeof event.event_id !== "string" || !UUID.test(event.event_id))
   )
     return null;
+
   const properties = sanitizeEventProperties(
     event.properties &&
       typeof event.properties === "object" &&
@@ -31,16 +35,19 @@ export function engagementRow(
       ? (event.properties as Record<string, unknown>)
       : {},
   );
+
   delete properties.user_id;
   delete properties.distinct_id;
   delete properties.$user_id;
   const parsedTime = Date.parse(String(event.event_time));
+
   const eventTime =
     Number.isFinite(parsedTime) &&
     parsedTime <= now + 60_000 &&
     parsedTime >= now - 86_400_000
       ? parsedTime
       : now;
+
   return {
     id: clean(event.event_id, 36) || createId(),
     event_name: name,

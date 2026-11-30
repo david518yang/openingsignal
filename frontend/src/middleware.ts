@@ -33,6 +33,7 @@ export function middleware(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = "/migrate";
     url.search = "";
+
     return NextResponse.redirect(url);
   }
 
@@ -46,7 +47,9 @@ export function middleware(req: NextRequest) {
     const url = req.nextUrl.clone();
     url.pathname = AUTH_CALLBACK_PATH;
     const unlock = normalizeOAuthSignupUnlock(req.cookies.get(OAUTH_SIGNUP_UNLOCK_COOKIE)?.value);
+
     if (unlock && !url.searchParams.has("unlock")) url.searchParams.set("unlock", unlock);
+
     return NextResponse.redirect(url);
   }
 
@@ -63,12 +66,14 @@ export function middleware(req: NextRequest) {
         ? { domain: "openingsignal.com" }
         : {}),
     });
+
     return response;
   }
 
   // Check if the route is public
   const isPublicRoute = publicRoutes.some(route => {
     if (route === "/") return pathname === "/";
+
     return pathname === route || pathname.startsWith(route + "/");
   });
 

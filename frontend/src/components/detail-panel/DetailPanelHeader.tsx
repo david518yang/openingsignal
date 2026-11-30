@@ -57,15 +57,21 @@ function getZoningMeta(restaurant: Restaurant): {
   // land_use v2 (unified verdict from building footprint + assessor +
   // parcel zoning + general plan) wins over the legacy GPLU-only shape.
   const landUse = restaurant.address_details?.land_use;
+
   if (landUse?.verdict && landUse.verdict.site_kind !== "unknown") {
     const v = landUse.verdict;
     const sig = landUse.signals ?? {};
     const parts: string[] = [];
+
     if (sig.structure?.occ_cls) parts.push(`Building: ${sig.structure.prim_occ || sig.structure.occ_cls}`);
+
     if (sig.assessor?.use_description) parts.push(`Assessor: ${sig.assessor.use_description}`);
+
     if (sig.parcel_zoning?.zone_code) parts.push(`Zoned ${sig.parcel_zoning.zone_code}${sig.parcel_zoning.zone_description ? ` (${sig.parcel_zoning.zone_description})` : ""}`);
+
     if (sig.general_plan?.ucd_description) parts.push(`Plan: ${sig.general_plan.ucd_description}`);
     const title = parts.join(" · ") || undefined;
+
     if (v.residential_conflict) {
       return {
         label: "Residential address — venue TBD",
@@ -73,14 +79,18 @@ function getZoningMeta(restaurant: Restaurant): {
         tone: "border-amber-200 bg-amber-50 text-amber-700",
       };
     }
+
     const kindLabel: Record<string, string> = {
       commercial: "Commercial site",
       mixed: "Mixed-use site",
       industrial: "Industrial site",
       other: "Non-commercial site",
     };
+
     const label = kindLabel[v.site_kind];
+
     if (!label) return null;
+
     return {
       label,
       title,
@@ -94,6 +104,7 @@ function getZoningMeta(restaurant: Restaurant): {
   }
 
   const zoning = restaurant.address_details?.zoning;
+
   if (!zoning || zoning.error) return null;
 
   const rawClass = (zoning.classification || "").toLowerCase();
@@ -115,6 +126,7 @@ function getZoningMeta(restaurant: Restaurant): {
   };
 
   const label = isResidential ? labelMap.residential : labelMap[baseClass];
+
   if (!label) return null;
 
   return {
@@ -144,27 +156,33 @@ export function DetailPanelHeader({
   const [copiedAddress, setCopiedAddress] = useState(false);
 
   const displayName = getDisplayName(restaurant);
+
   const isPermanentlyClosed =
     restaurant.estimated_opening_start === "PERMANENTLY_CLOSED" ||
     restaurant.opening_estimate_method === "permanently_closed";
 
   const evidence = restaurant.evidence as any;
   const gmaps = evidence?.google_maps;
+
   const mapsUrl = getGoogleMapsUrl(
     gmaps,
     gmaps?.name || restaurant.restaurant_name || ""
   );
+
   const hasMappableAddress = hasStreetAddress(
     restaurant.address,
     restaurant.city,
     restaurant.state,
     restaurant.zip_code
   );
+
   const addressSearchUrl = hasMappableAddress && restaurant.address
     ? `https://maps.google.com/?q=${encodeURIComponent(restaurant.address)}`
     : null;
+
   const mapsLink = mapsUrl ?? addressSearchUrl;
   const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
+
   const streetAddress = hasMappableAddress
     ? extractStreetAddress(
         restaurant.address,
@@ -173,21 +191,26 @@ export function DetailPanelHeader({
         restaurant.zip_code
       )
     : null;
+
   const cityLine = [restaurant.city, restaurant.state].filter(Boolean).join(", ");
   const locationLine = [cityLine, restaurant.zip_code].filter(Boolean).join(" ");
   const zoningMeta = getZoningMeta(restaurant);
 
   const timing = timingPresentation(restaurant);
+
   const openingEstimateDisplay = (() => {
     if (isPermanentlyClosed) return null;
     const start = formatMonthYear(timing.start);
     const end = formatMonthYear(timing.end);
+
     if (start && end && start !== end) return `${start} - ${end}`;
+
     return start || end || null;
   })();
 
   const openingPill = getRestaurantOperationalStatusPill(restaurant);
   const showOpeningPill = !isPermanentlyClosed && openingPill.status !== "other";
+
   const OpeningPillIcon =
     openingPill.status === "operational" ||
     openingPill.status === "confirmed_open" ||
@@ -198,13 +221,16 @@ export function DetailPanelHeader({
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
     setIsUpdating(true);
+
     try {
       const supabase = getSupabaseClient();
+
       const {
         data: { session },
       } = (await supabase?.auth.getSession()) ?? {
         data: { session: null },
       };
+
       const api = new RestaurantAPI();
       await api.updatePipelineStage(
         restaurant.id,
@@ -221,6 +247,7 @@ export function DetailPanelHeader({
 
   const handleCopyAddress = async () => {
     if (!restaurant.address) return;
+
     try {
       await navigator.clipboard.writeText(restaurant.address);
       setCopiedAddress(true);
@@ -232,6 +259,7 @@ export function DetailPanelHeader({
 
   const saveButtonLabel = isSaved ? "Saved" : "Save";
   const RetailIcon = (isRetailDisplay(restaurant) ? retailCategoryOf(restaurant)?.icon : null) ?? Store;
+
   // One retail chip: the Toast subcategory (else the coarse category) and the operator scale.
   const retailChipText = isRetailDisplay(restaurant)
     ? [retailSubcategoryLabel(retailSubcategory(restaurant)), operatorLabel(restaurant)]

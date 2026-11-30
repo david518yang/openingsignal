@@ -31,6 +31,7 @@ import { isReferralToken } from "@/lib/referrals";
 function PricingContent() {
   const { isPaid, userTier, billingCycle, subscriptionStatus } =
     usePaidStatus();
+
   const [loading, setLoading] = useState(false);
   const [checkoutTier, setCheckoutTier] = useState<"pro" | "max" | null>(null);
   const [error, setError] = useState("");
@@ -43,6 +44,7 @@ function PricingContent() {
   const [offerTrial, setOfferTrial] = useState(true);
   const pathname = usePathname();
   const router = useRouter();
+
   const openSettings = () => {
     // Read live query at click-time instead of useSearchParams so /pricing can SSR.
     const nextParams = new URLSearchParams(window.location.search);
@@ -52,6 +54,7 @@ function PricingContent() {
       scroll: false,
     });
   };
+
   const isAnnualInitialRender = useRef(true);
 
   // Pricing Page Viewed — fires after auth resolves
@@ -69,8 +72,10 @@ function PricingContent() {
   useEffect(() => {
     if (isAnnualInitialRender.current) {
       isAnnualInitialRender.current = false;
+
       return;
     }
+
     trackEvent("Billing Cycle Toggled", {
       billing_cycle: isAnnual ? "annual" : "monthly",
     });
@@ -80,12 +85,15 @@ function PricingContent() {
   // onboarding survey creates Stripe sessions whose cancel URL points here.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+
     if (params.get("checkout_canceled") === "true") {
       trackEvent("Checkout Canceled");
       params.delete("checkout_canceled");
+
       const newUrl = params.toString()
         ? `${window.location.pathname}?${params}`
         : window.location.pathname;
+
       window.history.replaceState({}, "", newUrl);
     }
   }, []);
@@ -94,8 +102,10 @@ function PricingContent() {
     const resolveAvatarUrl = (user: Session["user"] | null): string | null => {
       if (!user) return null;
       const meta = (user.user_metadata || {}) as Record<string, unknown>;
+
       const identityData = (user.identities?.[0]?.identity_data ||
         {}) as Record<string, unknown>;
+
       const candidates = [
         meta.picture,
         meta.avatar_url,
@@ -104,6 +114,7 @@ function PricingContent() {
         identityData.picture,
         identityData.avatarUrl,
       ];
+
       return (
         candidates.find(
           (u): u is string => typeof u === "string" && u.length > 0,
@@ -113,22 +124,31 @@ function PricingContent() {
 
     const checkSession = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setIsLoggedIn(false);
+
         return;
       }
+
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       setSession(session);
       setIsLoggedIn(!!session);
+
       if (session?.user) {
         setUserEmail(session.user.email || null);
         setUserAvatarUrl(resolveAvatarUrl(session.user));
+
         const ref =
           typeof window !== "undefined" ? localStorage.getItem("os_ref") : null;
+
         const params = new URLSearchParams();
+
         if (isReferralToken(ref)) params.set("ref", ref);
+
         try {
           const eligibility = await fetch(
             `/api/stripe/checkout-eligibility${params.toString() ? `?${params}` : ""}`,
@@ -136,6 +156,7 @@ function PricingContent() {
               headers: { Authorization: `Bearer ${session.access_token}` },
             }
           );
+
           const data = await eligibility.json().catch(() => ({}));
           setCanCheckout(data?.allowed === true);
           setOfferTrial(data?.trialAllowed !== false);
@@ -148,6 +169,7 @@ function PricingContent() {
         setOfferTrial(true);
       }
     };
+
     checkSession();
   }, []);
 
@@ -157,18 +179,22 @@ function PricingContent() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error. Please try again later.");
         setLoading(false);
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in to manage your subscription.");
         setLoading(false);
+
         return;
       }
 
@@ -185,10 +211,12 @@ function PricingContent() {
         const errorData = await response.json();
         setError(errorData.error || "Failed to open billing portal");
         setLoading(false);
+
         return;
       }
 
       const { url } = await response.json();
+
       if (url) {
         window.location.href = url;
       }
@@ -205,20 +233,24 @@ function PricingContent() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error. Please try again later.");
         setLoading(false);
         setCheckoutTier(null);
+
         return;
       }
 
       const {
         data: { session },
       } = await supabase.auth.getSession();
+
       if (!session) {
         setError("Please sign in to continue to checkout.");
         setLoading(false);
         setCheckoutTier(null);
+
         return;
       }
 
@@ -241,6 +273,7 @@ function PricingContent() {
       });
 
       const data = await response.json().catch(() => ({}));
+
       if (!response.ok) {
         setError(
           typeof data.error === "string"
@@ -249,11 +282,13 @@ function PricingContent() {
         );
         setLoading(false);
         setCheckoutTier(null);
+
         return;
       }
 
       if (data.url) {
         window.location.href = data.url;
+
         return;
       }
 
@@ -271,17 +306,22 @@ function PricingContent() {
     tier: userTier,
     subscription_status: subscriptionStatus,
   });
+
   const showTrialCheckout = offerTrial && !churnedBlocksTrial;
+
   const proTrialDays = individualCheckoutTrialPeriodDays({
     tier: "pro",
     trialAllowed: showTrialCheckout,
   });
+
   const maxTrialDays = individualCheckoutTrialPeriodDays({
     tier: "max",
     trialAllowed: showTrialCheckout,
   });
+
   const showIndividualCheckout =
     isLoggedIn === true && !isPaid && canCheckout;
+
   const showDemoInsteadOfCheckout =
     isLoggedIn === true && !isPaid && !canCheckout;
 
@@ -432,6 +472,7 @@ function PricingContent() {
                   try {
                     localStorage.removeItem("os_ref");
                     const supabase = getSupabaseClient();
+
                     if (supabase) {
                       await supabase.auth.signOut({ scope: "local" });
                     }

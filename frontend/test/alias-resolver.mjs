@@ -17,8 +17,10 @@ export async function resolve(specifier, context, nextResolve) {
   }
 
   const base = path.join(SRC_DIR, specifier.slice(2));
+
   for (const suffix of CANDIDATE_SUFFIXES) {
     const candidate = `${base}${suffix}`;
+
     if (existsSync(candidate)) {
       return nextResolve(pathToFileURL(candidate).href, context);
     }

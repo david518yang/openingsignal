@@ -12,21 +12,26 @@ export function businessLicenseTimelineEvent(record: RecordData | null | undefin
   const terminal = /\b(denied|revoked|withdrawn|cancelled|canceled|expired|closed)\b/i.test(statusText);
   const explicitlyFiled = /\bapplication[ _-]+filed\b/i.test(statusText);
   const pending = !active && !terminal && (explicitlyFiled || isPendingApplicationRecord({ ...record, status: statusText }));
+
   const date = record.source_event_date || record.issue_date || record.application_date ||
     record.la_city_data?.location_start_date || record.location_start_date ||
     (Array.isArray(record.licenses) && (record.licenses[0]?.source_event_date || record.licenses[0]?.issue_date));
+
   if (!date && !active && !pending) return null;
+
   const applicationIdentifier = pending ? evidenceRecordIdentifier({
     application_number: record.application_number,
     application_id: record.application_id,
     file_number: record.file_number,
   }) : null;
+
   const identifier = applicationIdentifier || evidenceRecordIdentifier(record) || record.account_num;
   const type = record.license_type || record.business_type || record.naics_description;
   // Retail rolls (cannabis, salon, sales tax) name the licence and agency
   // instead of the generic "Business License" + portal description.
   const retailKind = retailLicenseKind(record);
   const tradingNote = retailLicenseTradingNote(record);
+
   const detailParts = retailKind
     ? [
         identifier ? `#${identifier}` : null,
@@ -35,6 +40,7 @@ export function businessLicenseTimelineEvent(record: RecordData | null | undefin
         tradingNote ?? (statusText ? `Status: ${statusText}` : null),
       ]
     : [identifier ? `#${identifier}` : null, type, statusText ? `Status: ${statusText}` : null];
+
   return {
     id: "business_license",
     label: pending
@@ -49,7 +55,9 @@ export function businessLicenseTimelineEvent(record: RecordData | null | undefin
 
 function formatNoteDate(isoDate: string): string {
   const parsed = new Date(`${isoDate}T00:00:00Z`);
+
   if (Number.isNaN(parsed.getTime())) return isoDate;
+
   return parsed.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",

@@ -9,11 +9,13 @@ import {
 export async function POST(request: NextRequest) {
   try {
     const auth = await authenticateTerritoryRequest(request);
+
     if (!auth.ok) return auth.response;
 
     const payload = (await request.json().catch(() => null)) as
       | Record<string, unknown>
       | null;
+
     if (!payload) {
       return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
     }
@@ -21,11 +23,13 @@ export async function POST(request: NextRequest) {
     const zipcodes = normalizeZipcodes(
       payload.zipcodes ?? payload.zip_codes ?? payload.zipCodes
     );
+
     if (zipcodes.length === 0) {
       return NextResponse.json({ error: "zipcodes is required" }, { status: 400 });
     }
 
     const userId = payload.user_id ?? payload.userId ?? auth.userId;
+
     if (userId !== auth.userId) {
       return NextResponse.json(
         { error: "user_id does not match authenticated user" },
@@ -40,6 +44,7 @@ export async function POST(request: NextRequest) {
         user_id: auth.userId,
       }
     );
+
     if (!modalResult.ok) return modalResult.response;
 
     if (

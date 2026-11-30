@@ -51,6 +51,7 @@ function hasMisleadingListingVerdict(record: Record<string, unknown>): boolean {
     .find(Boolean);
 
   if (!verdict) return false;
+
   return [
     "predecessor",
     "closed_predecessor",
@@ -65,10 +66,13 @@ function hasMisleadingListingVerdict(record: Record<string, unknown>): boolean {
 
 export function isOfficialGoogleMapsRecord(record: Record<string, unknown>): boolean {
   if (record.found === false || record.found === "false") return false;
+
   if (typeof record.invalidated_reason === "string" && record.invalidated_reason.trim()) return false;
+
   if (record.found !== true && !record.place_id && !record.cid) return false;
 
   const status = normalizeToken(record.business_status);
+
   if (status === "closed_permanently" || status === "closed_temporarily") {
     return false;
   }
@@ -109,8 +113,10 @@ export function isOfficialGoogleMapsRecord(record: Record<string, unknown>): boo
 
 export function isOfficialYelpRecord(record: Record<string, unknown>): boolean {
   if (normalizeToken(record.verdict) !== "match_open") return false;
+
   if (record.addresses_match === false || record.name_matches === false) return false;
   const closedStatus = normalizeToken(record.closed_status);
+
   return !closedStatus || closedStatus === "open";
 }
 
@@ -131,7 +137,9 @@ export function getStoredName(restaurant: Restaurant): string {
  */
 function hasSosFiling(value: unknown): boolean {
   const record = asRecord(value);
+
   if (Object.keys(record).length === 0) return false;
+
   return Boolean(
     record.entity_name ||
       record.entity_number ||
@@ -144,6 +152,7 @@ function hasSosFiling(value: unknown): boolean {
 export function getEvidenceSignals(restaurant: Restaurant): string[] {
   const evidence = asRecord(restaurant.evidence);
   const signals: string[] = [];
+
   const add = (label: string, present: boolean) => {
     if (present && !signals.includes(label)) signals.push(label);
   };
@@ -219,15 +228,20 @@ function recordArray(value: unknown, nestedKey?: string): Record<string, unknown
         Boolean(item) && typeof item === "object" && !Array.isArray(item)
     );
   }
+
   const record = asRecord(value);
+
   if (!Object.keys(record).length) return [];
   const nested = nestedKey ? record[nestedKey] : null;
+
   if (Array.isArray(nested)) return recordArray(nested);
+
   return [record];
 }
 
 function getAbcLicenses(restaurant: Restaurant): Record<string, unknown>[] {
   const evidence = asRecord(restaurant.evidence);
+
   return recordArray(evidence.abc_licenses, "licenses")
     .concat(recordArray(restaurant.alcohol_license_details))
     // Same identifier family the cards use — `file_number` was already read
@@ -240,6 +254,7 @@ function getPendingAbcLicense(restaurant: Restaurant): Record<string, unknown> |
   return (
     getAbcLicenses(restaurant).find((license) => {
       const status = normalizeToken(license.status ?? license.license_status);
+
       return (
         status.includes("pending") ||
         normalizeToken(license.type_status) === "pend" ||
@@ -251,11 +266,14 @@ function getPendingAbcLicense(restaurant: Restaurant): Record<string, unknown> |
 
 function formatBriefDate(value: unknown): string | null {
   const raw = toCleanString(value);
+
   if (!raw) return null;
   const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
   const normalized = abc ? `${abc[2]} ${Number(abc[1])}, ${abc[3]}` : raw;
   const parsed = new Date(normalized);
+
   if (!Number.isFinite(parsed.getTime())) return raw;
+
   return parsed.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
@@ -265,8 +283,11 @@ function formatBriefDate(value: unknown): string | null {
 
 function joinAnd(items: string[]): string {
   if (items.length === 0) return "";
+
   if (items.length === 1) return items[0];
+
   if (items.length === 2) return `${items[0]} and ${items[1]}`;
+
   return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
@@ -275,6 +296,7 @@ function mentionSentence(sources: string[], subject: string, also = false): stri
   if (sources.length === 0) return "";
   const verb = sources.length === 1 ? "mentions" : "mention";
   const alsoWord = also ? " also" : "";
+
   return ` ${joinAnd(sources)}${alsoWord} ${verb} ${subject}.`;
 }
 
@@ -288,11 +310,15 @@ function mentionSentence(sources: string[], subject: string, also = false): stri
  */
 export function cleanEstablishmentType(value: unknown): string | null {
   const label = toCleanString(value);
+
   if (!label) return null;
+
   if (/\b(unknown|unclear|unidentified|undetermined|n\/?a|tbd|none|not\s+\w+)\b/i.test(label)) {
     return null;
   }
+
   if (/no\s+evidence|no\s+data|cannot|unspecified|placeholder/i.test(label)) return null;
+
   return label;
 }
 
@@ -322,10 +348,13 @@ const RETAIL_CATEGORY_LABELS: Record<string, string> = {
 function summaryType(restaurant: Restaurant): string {
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const label = cleanEstablishmentType(leadAnalysis.establishment_type_label);
+
   if (label) return label;
+
   if (isRetailLead(restaurant)) {
     return RETAIL_CATEGORY_LABELS[normalizeToken(leadAnalysis.retail_category)] ?? "retail store";
   }
+
   return (
     (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
       ? cleanEstablishmentType(restaurant.restaurant_type)
@@ -348,10 +377,12 @@ function getMatchingHealthPlanCheck(
 ): { recordId: string | null; date: string | null } | null {
   const evidence = asRecord(restaurant.evidence);
   const entry = asRecord(evidence.health_plan_check);
+
   if (entry.found !== true) return null;
 
   const record = asRecord(entry.record);
   const recordName = toCleanString(record.business_name) ?? "";
+
   if (!recordName) return null;
 
   const tokens = (value: string): Set<string> => {
@@ -360,6 +391,7 @@ function getMatchingHealthPlanCheck(
       "cafe", "kitchen", "inc", "llc", "co", "san", "jose", "santa", "clara",
       "sunnyvale", "remodel", "buildout", "build",
     ]);
+
     return new Set(
       value
         .toLowerCase()
@@ -371,12 +403,14 @@ function getMatchingHealthPlanCheck(
 
   const recordTokens = tokens(recordName);
   const leadTokens = tokens(leadName);
+
   if (recordTokens.size === 0 || leadTokens.size === 0) return null;
 
   let overlap = false;
   leadTokens.forEach((token) => {
     if (recordTokens.has(token)) overlap = true;
   });
+
   if (!overlap) return null;
 
   return {
@@ -400,27 +434,34 @@ export function buildEvidenceBackedSummary(
     const licenseType = toCleanString(
       abcLicense.license_type_description ?? abcLicense.license_type
     );
+
     const statusDate = formatBriefDate(
       abcLicense.applied_date ??
         abcLicense.application_date ??
         abcLicense.application_status_date ??
         abcLicense.status_date
     );
+
     const dateClause = statusDate ? ` dated ${statusDate}` : "";
     const typeClause = licenseType ? ` for a ${licenseType}` : "";
+
     const extraSignals = evidenceSignals
       .filter((signal) => signal !== "ABC")
       .slice(0, 2);
+
     return `${name}${city} has a pending liquor application${typeClause}${dateClause}.${mentionSentence(extraSignals, "it", true)}`;
   }
 
   const planCheck = getMatchingHealthPlanCheck(restaurant, name);
+
   if (planCheck) {
     const dateClause = planCheck.date ? ` dated ${planCheck.date}` : "";
     const idClause = planCheck.recordId ? ` (record ${planCheck.recordId})` : "";
+
     const extraSignals = evidenceSignals
       .filter((signal) => !/health/i.test(signal))
       .slice(0, 2);
+
     return `${name} is a ${type.toLowerCase()}${city} with a county health plan check${idClause}${dateClause}.${mentionSentence(extraSignals, "it", true)}`;
   }
 
@@ -432,10 +473,13 @@ export function buildEvidenceBackedSummary(
         businessLicense.source_query_to_date ??
         businessLicense.query_to_date
     );
+
     const dateClause = bizDate ? ` as of ${bizDate}` : "";
+
     const extraSignals = evidenceSignals
       .filter((signal) => signal !== "Business license")
       .slice(0, 2);
+
     return `${name} is a ${type.toLowerCase()}${city} with a business license${dateClause}.${mentionSentence(extraSignals, "it", true)}`;
   }
 
@@ -445,6 +489,7 @@ export function buildEvidenceBackedSummary(
     // get the same "signal mix / unqualified prospect" closer.
     const signals = evidenceSignals.slice(0, 3);
     const address = toCleanString(restaurant.address);
+
     return `${name} is a ${type.toLowerCase()}${city}.${mentionSentence(signals, address ?? "it")}`;
   }
 
@@ -488,6 +533,7 @@ const SUBSTANTIVE_BRIEF_CHARS = 140;
 
 function isSubstantiveBrief(brief: string): boolean {
   if (brief.length >= SUBSTANTIVE_BRIEF_CHARS) return true;
+
   return (brief.match(/[.!?](?:\s|$)/g) ?? []).length >= 2;
 }
 
@@ -514,6 +560,7 @@ export function buildSummary(
   statusLabel: string
 ): string {
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
+
   // Retail hand cards kept their brief in business_description; on food rows
   // that column is the SOS purpose statement, so it is retail-only.
   const brief =

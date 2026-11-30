@@ -13,12 +13,15 @@ export function SalesforceIntegrationView({ status, loading, busy, error, notice
 }) {
   if (!status?.featureEnabled) {
     if (!error) return null;
+
     return <div role="alert" className="space-y-2 py-6 text-sm text-red-700">
       <p>{error}</p>
       <Button variant="outline" size="sm" onClick={onReload} disabled={loading}>Retry integrations</Button>
     </div>;
   }
+
   const connected = status.connected && !status.requiresReconnect;
+
   return <section id="integrations" aria-labelledby="integrations-heading" className="space-y-4 py-6 text-sm">
     <h2 id="integrations-heading" className="font-semibold text-slate-900">Integrations</h2>
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -59,11 +62,14 @@ export default function SalesforceIntegration() {
   const locked = useRef(false);
   const requestGeneration = useRef(0);
   const [callbackResult, setCallbackResult] = useState<string | null>(null);
+
   async function reload() {
     const generation = ++requestGeneration.current;
     setLoading(true); setError("");
+
     try {
       const result = await salesforceRequest<SalesforceStatus>("status");
+
       if (generation === requestGeneration.current) setStatus(result);
     } catch (e) {
       if (generation === requestGeneration.current) setError(e instanceof Error ? e.message : "Unable to check Salesforce.");
@@ -71,21 +77,27 @@ export default function SalesforceIntegration() {
       if (generation === requestGeneration.current) setLoading(false);
     }
   }
+
   useEffect(() => {
     const requests = requestGeneration;
     const url = new URL(window.location.href);
     const result = url.searchParams.get("salesforce");
+
     if (result) {
       setCallbackResult(result);
       url.searchParams.delete("salesforce");
       window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
+
     void reload();
+
     return () => { requests.current++; };
   }, []);
+
   async function perform(action: "connect" | "disconnect") {
     if (locked.current) return;
     locked.current = true; setBusy(action); setError(""); setNotice(""); setCallbackResult(null);
+
     try {
       if (action === "connect") {
         const { authorizationUrl } = await salesforceRequest<{ authorizationUrl: string }>("connect");
@@ -98,12 +110,16 @@ export default function SalesforceIntegration() {
     } catch (e) { setError(e instanceof Error ? e.message : "Salesforce is unavailable."); }
     finally { locked.current = false; setBusy(null); }
   }
+
   const confirmed = status?.connected && !status.requiresReconnect;
+
   const callbackNotice = callbackResult === "connected"
     ? (!loading && !error && confirmed ? "Salesforce connection saved." : "")
     : callbackResult ? "Salesforce connection did not complete. Please try connecting again." : "";
+
   const verificationError = callbackResult === "connected" && !loading && status?.featureEnabled && !confirmed
     ? "Salesforce returned successfully, but the connection could not be verified. Check the connection status before trying again."
     : "";
+
   return <SalesforceIntegrationView status={status} loading={loading} busy={busy} error={error || verificationError} notice={notice || callbackNotice} onConnect={() => void perform("connect")} onDisconnect={() => void perform("disconnect")} onReload={() => void reload()} />;
 }

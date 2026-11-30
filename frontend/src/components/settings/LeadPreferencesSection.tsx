@@ -35,6 +35,7 @@ function ChoiceChips({
       <div className="flex flex-wrap gap-2">
         {options.map((option) => {
           const on = selected.includes(option.id);
+
           return (
             <button
               key={option.id}
@@ -80,6 +81,7 @@ export default function LeadPreferencesSection({ userId }: { userId: string }) {
 
   useEffect(() => {
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
     let cancelled = false;
     void (async () => {
@@ -88,16 +90,21 @@ export default function LeadPreferencesSection({ userId }: { userId: string }) {
         .select("operator_types_wanted, service_styles_wanted, lead_timing")
         .eq("user_id", userId)
         .maybeSingle();
+
       if (cancelled) return;
+
       if (error) {
         setAvailable(isMissingColumnError(error) ? false : null);
+
         return;
       }
+
       setOpenings(choicesForOperatorTypes(data?.operator_types_wanted));
       setFormats(normalizeServiceStyles(data?.service_styles_wanted));
       setTimings(normalizeLeadTiming(data?.lead_timing));
       setAvailable(true);
     })();
+
     return () => {
       cancelled = true;
     };
@@ -107,9 +114,11 @@ export default function LeadPreferencesSection({ userId }: { userId: string }) {
 
   const save = async () => {
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
     setSaving(true);
     setStatus(null);
+
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -118,6 +127,7 @@ export default function LeadPreferencesSection({ userId }: { userId: string }) {
         lead_timing: normalizeLeadTiming(timings),
       })
       .eq("user_id", userId);
+
     setSaving(false);
     setStatus(
       error

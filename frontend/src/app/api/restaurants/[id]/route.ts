@@ -15,10 +15,13 @@ export async function GET(
 ) {
   try {
     const id = params.id;
+
     const vertical =
       new URL(request.url).searchParams.get("vertical")?.trim().toLowerCase() ||
       null;
+
     const access = await requireRestaurantMapAccess(request);
+
     if (!access.ok) return access.response;
 
     const isRetail = vertical === "retail";
@@ -27,6 +30,7 @@ export async function GET(
     const retailSupabase = vertical === "retail" || vertical === "all"
       ? createServiceRoleClient()
       : undefined;
+
     const hydrate = (leadId: string) =>
       hydrateRestaurantById({
         supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
@@ -34,6 +38,7 @@ export async function GET(
         isRetail,
         retailSupabase,
       });
+
     let restaurant = await hydrate(id);
 
     // A newsletter link may point at a lead that duplicate cleanup merged
@@ -42,6 +47,7 @@ export async function GET(
     if (!restaurant && !isRetail) {
       const serviceRole = createServiceRoleClient();
       const survivorId = await resolveMergedLeadId(serviceRole, id);
+
       if (survivorId) restaurant = await hydrate(survivorId);
 
       // A sent lead that was retired (lead_ops retire) or hidden still has its
@@ -49,6 +55,7 @@ export async function GET(
       // plain reason. Ids with no prod row stay 404 and reveal nothing.
       if (!restaurant) {
         const inactive = await findInactiveLead(serviceRole, id);
+
         if (inactive) return NextResponse.json(inactive, { status: 410 });
       }
     }

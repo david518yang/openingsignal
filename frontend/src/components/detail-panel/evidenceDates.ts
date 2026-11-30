@@ -9,6 +9,7 @@
 const toTrimmedString = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   return trimmed.length > 0 ? trimmed : null;
 };
 
@@ -30,21 +31,28 @@ const ABC_MONTH_ABBR: Record<string, string> = {
 
 export function normalizeEvidenceDate(value: unknown): string | null {
   const raw = toTrimmedString(value);
+
   if (!raw) return null;
   const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+
   if (abc) {
     const month = ABC_MONTH_ABBR[abc[2].toUpperCase()];
+
     if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
   }
+
   const parsed = new Date(raw);
+
   return Number.isFinite(parsed.getTime()) ? raw : null;
 }
 
 export function firstDateValue(...values: unknown[]): string | null {
   for (const value of values) {
     const normalized = normalizeEvidenceDate(value);
+
     if (normalized) return normalized;
   }
+
   return null;
 }
 
@@ -87,6 +95,7 @@ export interface AbcLicenseDates {
 export function isMonthGrainDate(value: string | null | undefined): boolean {
   if (!value) return false;
   const raw = value.trim();
+
   return /^\d{4}-\d{2}$/.test(raw) || /^\d{4}-\d{2}-01$/.test(raw);
 }
 
@@ -98,6 +107,7 @@ export function abcLicenseDates(
   // dates retain their established interpretation until their sources migrate.
   const eventType = String(lic.source_event_date_type ?? lic.source_event_type ?? lic.event_type ?? "").toLowerCase();
   const isHearing = eventType.includes("hearing");
+
   const applicationDate = firstDateValue(
     lic.applied_date,
     lic.application_date,
@@ -108,11 +118,13 @@ export function abcLicenseDates(
     lic.received_date,
     isHearing ? null : lic.source_event_date
   );
+
   const applicationStatusDate = firstDateValue(
     lic.application_status_date,
     lic.status_date,
     lic.decision_date
   );
+
   const issueDate = firstDateValue(
     lic.issue_date,
     lic.issued_date,
@@ -120,11 +132,13 @@ export function abcLicenseDates(
     // Indiana MyLicense stores the US-slash form on `issued`.
     lic.issued
   );
+
   const expirationDate = firstDateValue(
     lic.expiration_date,
     lic.expiry_date,
     lic.expiration
   );
+
   const renewedDate = firstDateValue(lic.renewed);
   const hearingPeriod = firstDateValue(lic.hearing_period);
   const hearingDate = firstDateValue(lic.hearing_date, isHearing ? lic.source_event_date : null);
@@ -147,9 +161,11 @@ export function abcLicenseDates(
   // Still surfaced as provenance ("we saw this row in the export of ..."), just
   // never as the licence's own date.
   const reportDate = firstDateValue(lic.report_date, lic.abc_export_report_date);
+
   const bestDate = isPending
     ? applicationDate || applicationStatusDate || issueDate || hearingDate || hearingPeriod
     : issueDate || applicationDate || applicationStatusDate || hearingDate || hearingPeriod;
+
   const dateLabel: AbcDateLabel | null =
     issueDate && !isPending
       ? "issued"
@@ -162,6 +178,7 @@ export function abcLicenseDates(
           : hearingDate || hearingPeriod
             ? "hearing"
             : null;
+
   const labeledDate =
     dateLabel === "issued"
       ? issueDate
@@ -172,8 +189,10 @@ export function abcLicenseDates(
           : dateLabel === "hearing"
             ? hearingDate || hearingPeriod
             : null;
+
   const dateGrain: "day" | "month" =
     dateLabel === "hearing" && !hearingDate && isMonthGrainDate(hearingPeriod) ? "month" : "day";
+
   return {
     applicationDate,
     applicationStatusDate,

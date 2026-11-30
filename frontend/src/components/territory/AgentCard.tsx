@@ -83,6 +83,7 @@ function parseLogs(logs: LogEntry[]): RestaurantState[] {
 
     // -- New restaurant group --
     const researchMatch = msg.match(/^Researching[:\s]+(.+)/i);
+
     if (researchMatch) {
       current = {
         name: researchMatch[1].trim(),
@@ -97,15 +98,18 @@ function parseLogs(logs: LogEntry[]): RestaurantState[] {
 
     // -- Research complete --
     const completeMatch = msg.match(/research complete\s*\(([^)]+)\)/i);
+
     if (completeMatch) {
       current.completionTime = completeMatch[1].trim();
       current.status = "done";
+
       // Mark all remaining loading/pending as done
       for (const src of current.sources) {
         if (src.status === "loading" || src.status === "pending") {
           src.status = "done";
         }
       }
+
       continue;
     }
 
@@ -113,17 +117,20 @@ function parseLogs(logs: LogEntry[]): RestaurantState[] {
     if (log.status === "error" || /Database write failed/i.test(msg)) {
       current.status = "error";
       current.errorMessage = msg;
+
       // Mark any loading source as error
       for (const src of current.sources) {
         if (src.status === "loading") {
           src.status = "error";
         }
       }
+
       continue;
     }
 
     // -- Source trigger match --
     let matched = false;
+
     for (const check of SOURCE_CHECKS) {
       if (check.pattern.test(msg)) {
         // Mark any previously-loading source as done (sequential processing)
@@ -132,25 +139,32 @@ function parseLogs(logs: LogEntry[]): RestaurantState[] {
             src.status = "done";
           }
         }
+
         // Set this source to loading
         const src = current.sources.find((s) => s.key === check.key);
+
         if (src) {
           src.status = "loading";
         }
+
         matched = true;
         break;
       }
     }
+
     if (matched) continue;
 
     // -- Result / note extraction --
     for (const np of NOTE_PATTERNS) {
       const m = msg.match(np.pattern);
+
       if (m) {
         const src = current.sources.find((s) => s.key === np.sourceKey);
+
         if (src) {
           src.note = np.extract(m);
         }
+
         break;
       }
     }
@@ -246,6 +260,7 @@ function ActiveRestaurantCard({ restaurant }: { restaurant: RestaurantState }) {
 
 function CompletedRestaurantLine({ restaurant }: { restaurant: RestaurantState }) {
   const isError = restaurant.status === "error";
+
   return (
     <div className="flex items-center gap-1 text-[10px] leading-tight px-1">
       {isError ? (
@@ -277,6 +292,7 @@ export function AgentCard({ agentId, logs, isActive, index }: AgentCardProps) {
   const lastRestaurant = restaurants.length > 0 ? restaurants[restaurants.length - 1] : null;
   // If the last restaurant is still researching, it's the active one; otherwise it's completed
   const activeRestaurant = lastRestaurant?.status === "researching" ? lastRestaurant : null;
+
   const allCompleted = activeRestaurant
     ? completed
     : [...completed, ...(lastRestaurant ? [lastRestaurant] : [])];

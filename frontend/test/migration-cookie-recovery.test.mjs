@@ -8,6 +8,7 @@ test('a new callback tab keeps migration access and routing using the shared coo
   const saved = new Map(['window', 'document', 'sessionStorage', 'localStorage'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const storage = new Map();
   const sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) };
+
   try {
     Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { pathname: '/auth/callback', search: '?code=example', protocol: 'https:', hostname: 'www.openingsignal.com' } } });
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { cookie: 'os_oauth_unlock=migration' } });

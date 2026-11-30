@@ -25,6 +25,7 @@ export function initMixpanel() {
 
   if (!MIXPANEL_TOKEN) {
     console.warn("Mixpanel token not found — skipping init");
+
     return;
   }
 
@@ -56,10 +57,13 @@ function readStoredAttribution(): AttributionProps {
   try {
     const stored = localStorage.getItem(ATTRIBUTION_STORAGE_KEY);
     const parsed = stored ? JSON.parse(stored) : null;
+
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+
     return Object.fromEntries([...ATTRIBUTION_KEYS, "landing_page", "landing_url"]
-      .filter((key) => typeof parsed[key] === "string")
-      .map((key) => [key, key === "landing_url" ? safeAnalyticsUrl(parsed[key]) : parsed[key].slice(0, 500)]));
+      .flatMap((key) => typeof parsed[key] === "string"
+        ? [[key, key === "landing_url" ? safeAnalyticsUrl(parsed[key]) : parsed[key].slice(0, 500)]]
+        : []));
   } catch {
     return {};
   }
@@ -71,10 +75,13 @@ function writeStoredAttribution(props: AttributionProps) {
 
 export function getAttributionProperties(): AttributionProps {
   const stored = readStoredAttribution();
+
   if (stored.ref) return stored;
 
   let legacyRef: string | null = null;
+
   try { legacyRef = typeof window !== "undefined" ? localStorage.getItem("os_ref") : null; } catch { /* optional */ }
+
   return legacyRef ? { ...stored, ref: legacyRef } : stored;
 }
 
@@ -92,15 +99,19 @@ export function captureSource(): AttributionProps {
 
   for (const key of ATTRIBUTION_KEYS) {
     const value = params.get(key);
+
     if (value) captured[key] = value;
   }
 
   if (captured.ref) {
     try { localStorage.setItem("os_ref", captured.ref); } catch { /* optional */ }
+
     params.delete("ref");
+
     const newUrl = params.toString()
       ? `${window.location.pathname}?${params}`
       : window.location.pathname;
+
     window.history.replaceState(window.history.state, "", newUrl + window.location.hash);
   }
 
@@ -119,6 +130,7 @@ export function captureSource(): AttributionProps {
 
   if (Object.keys(nextAttribution).length > 0 && isInitialized) {
     mixpanel.register(Object.fromEntries(Object.entries(sanitizeEventProperties(nextAttribution)).map(([key, value]) => [`first_touch_${key}`, value])));
+
     for (const key of ATTRIBUTION_KEYS) mixpanel.unregister(key);
   }
 
@@ -129,22 +141,29 @@ export function captureSource(): AttributionProps {
 export function trackEvent(name: string, props?: Record<string, unknown>): Promise<void> {
   if (!trackingEnabled()) return Promise.resolve();
   initMixpanel();
+
   if (isInitialized && mixpanel.has_opted_out_tracking()) return Promise.resolve();
   const firstTouch = Object.fromEntries(Object.entries(getAttributionProperties()).map(([key, value]) => [`first_touch_${key}`, value]));
   const context = analyticsContext({ ...firstTouch, ...visitAttribution, ...props });
+
   const send = (eventName: string, properties: Record<string, unknown>): Promise<void> => {
     fanOutAnalytics(eventName, properties);
+
     if (!isInitialized) return Promise.resolve();
+
     return new Promise((resolve) => {
       const timeout = setTimeout(resolve, 1500);
       const done = () => { clearTimeout(timeout); resolve(); };
+
       try { mixpanel.track(eventName, { ...properties, $insert_id: properties.event_id }, { send_immediately: true }, done); }
       catch { done(); }
     });
   };
+
   if (context.isNewSession) {
     void send("Session Started", { ...context.properties, event_id: randomId() });
   }
+
   // Session starts are emitted by the session tracker, including after an idle gap.
   return name === "Session Started" ? Promise.resolve() : send(name, context.properties);
 }
@@ -157,14 +176,17 @@ export function identifyUser(
   traits?: Record<string, unknown>
 ) {
   initMixpanel();
+
   if (!isInitialized) return;
   const previous = mixpanel.get_property("user_id");
+
   if (previous && previous !== userId) mixpanel.reset();
   mixpanel.identify(userId);
   mixpanel.register({ user_id: userId,
     ...(traits?.tier ? { user_tier: traits.tier, is_admin: traits.tier === "admin" } : {}),
     ...(traits?.subscription_status ? { subscription_status: traits.subscription_status } : {}),
   });
+
   if (traits) {
     mixpanel.people.set(traits);
   }
@@ -184,13 +206,16 @@ export function setOnceUserProps(props: Record<string, unknown>) {
  */
 export function resetMixpanelIdentity() {
   if (!isInitialized) return;
+
   if (mixpanel.get_property("user_id") || mixpanel.get_property("$user_id")) mixpanel.reset();
 }
 
 /** Staff signed in: mark this browser (trackingEnabled() is false from now on) and stop any recording. */
 export function stopInternalTracking() {
   markInternalDevice();
+
   if (!isInitialized) return;
+
   try { mixpanel.stop_session_recording(); } catch { /* recorder not running */ }
 }
 

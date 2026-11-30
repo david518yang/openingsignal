@@ -28,12 +28,15 @@ export async function postOAuthGuard(
     },
     body: JSON.stringify({ unlock }),
   });
+
   const data = (await response.json().catch(() => ({}))) as {
     blocked?: unknown;
     error?: unknown;
   };
+
   const blocked =
     data?.blocked === true || (response.status === 403 && !response.ok);
+
   return {
     blocked,
     error:
@@ -56,6 +59,7 @@ export async function guardOAuthSession(
 ): Promise<OAuthGuardClientResult> {
   const unlock =
     normalizeOAuthSignupUnlock(unlockOverride) ?? readOAuthSignupUnlock();
+
   const local = shouldRejectMintedOAuthUser({
     provider: session.user.app_metadata?.provider,
     unlock,
@@ -68,16 +72,20 @@ export async function guardOAuthSession(
 
   try {
     const remote = await postOAuthGuard(session.access_token, unlock);
+
     if (remote.blocked) {
       return remote;
     }
+
     if (local.reject) {
       // Server kept the user (paid/trialing). Honor that.
       return { blocked: false };
     }
+
     return { blocked: false };
   } catch (error) {
     console.error("OAuth guard failed:", error);
+
     if (local.reject) {
       return {
         blocked: true,
@@ -85,6 +93,7 @@ export async function guardOAuthSession(
         error: local.error ?? OAUTH_SIGNUP_BLOCKED_MESSAGE,
       };
     }
+
     return { blocked: false, failed: true };
   }
 }

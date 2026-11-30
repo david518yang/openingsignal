@@ -24,6 +24,7 @@ const faviconSvg = "/icon.svg";
 const faviconPng = "/favicon-192.png";
 const appleTouchIcon = "/apple-touch-icon.png";
 const googleAnalyticsId = GA4_MEASUREMENT_ID;
+
 const googleAnalyticsScript = `
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}

@@ -22,6 +22,7 @@ async function loadReferralInvite() {
   const mod = await import(
     pathToFileURL(path.join(root, "src/emails/referral-invite.tsx")).href
   );
+
   return mod.default;
 }
 
@@ -45,6 +46,7 @@ function referralsUiHtml() {
   const list = rows
     .map(([email, label, color, meta]) => {
       const c = colorMap[color];
+
       return `
         <li style="display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #e2e8f0;">
           <div style="min-width:0;">
@@ -120,6 +122,7 @@ async function captureLiveSignupScreenshots(browser) {
   const page = await browser.newPage({
     viewport: { width: 900, height: 1100 },
   });
+
   await page.goto("https://www.openingsignal.com/sign-up", {
     waitUntil: "networkidle",
     timeout: 60000,
@@ -128,16 +131,20 @@ async function captureLiveSignupScreenshots(browser) {
 
   await page.evaluate(() => {
     const mainInner = document.querySelector("main > div");
+
     if (!mainInner) return;
     const banner = document.createElement("div");
     banner.style.cssText =
       "margin-bottom:16px;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;border-radius:10px;padding:12px 16px;text-align:center;font-size:14px;";
     banner.textContent = "Referred by matt@openingsignal.com";
     mainInner.insertBefore(banner, mainInner.firstChild);
+
     for (const el of Array.from(document.querySelectorAll("a"))) {
       const href = el.getAttribute("href") || "";
+
       if (!href.includes("sign-in")) continue;
       const wrap = el.closest("div");
+
       if (wrap && /Already have an account/i.test(wrap.textContent || "")) {
         wrap.style.display = "none";
       }
@@ -160,6 +167,7 @@ function flowDiagramHtml() {
     ["4. Free trial", "Normal onboarding + free trial (same as non-referred users)"],
     ["5. Active + reward", "When trial converts, referrer gets 50% off next month"],
   ];
+
   const cards = steps
     .map(
       ([title, body]) => `
@@ -190,6 +198,7 @@ async function screenshotHtml(browser, html, outPath, opts = {}) {
   const page = await browser.newPage({
     viewport: opts.viewport || { width: 1200, height: 900 },
   });
+
   await page.setContent(html, { waitUntil: "networkidle" });
   await page.screenshot({
     path: outPath,
@@ -206,6 +215,7 @@ async function main() {
   await import("tsx/esm");
 
   const ReferralInvite = await loadReferralInvite();
+
   const emailHtml = await render(
     React.createElement(ReferralInvite, {
       referrerEmail: "matt@openingsignal.com",

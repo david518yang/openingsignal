@@ -52,6 +52,7 @@ function sourceMeta(source: string): { label: string; Icon: React.ComponentType<
   // Press images get a host-suffixed source ("press_coverage:eater.com").
   // Match on the prefix so the label/icon resolve correctly.
   const head = source.split(":", 1)[0];
+
   return (
     SOURCE_LABELS[source] ??
     SOURCE_LABELS[head] ??
@@ -62,12 +63,16 @@ function sourceMeta(source: string): { label: string; Icon: React.ComponentType<
 function normalizeHttpUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   if (!trimmed) return null;
+
   try {
     const parsed = new URL(trimmed);
+
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return null;
     }
+
     return trimmed;
   } catch {
     return null;
@@ -83,10 +88,13 @@ function isInstagramPhotoSource(source: unknown): boolean {
 
 function isInstagramPostUrl(value: unknown): boolean {
   const url = normalizeHttpUrl(value);
+
   if (!url) return false;
+
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+
     return (
       host === "instagram.com" &&
       /^\/(?:p|reel|tv)\//i.test(parsed.pathname)
@@ -98,10 +106,13 @@ function isInstagramPostUrl(value: unknown): boolean {
 
 function safeSourceUrl(photo: LeadPhoto | null | undefined): string | null {
   const url = normalizeHttpUrl(photo?.source_url);
+
   if (!url || isNoLinkUrl(url)) return null;
+
   if (isInstagramPhotoSource(photo?.source)) {
     return isInstagramPostUrl(url) ? url : null;
   }
+
   return url;
 }
 
@@ -115,12 +126,14 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
   if (usable.length === 0) return null;
 
   const safe = usable.filter((p) => !errored[p.id]);
+
   if (safe.length === 0) return null;
 
   const idx = Math.min(activeIdx, safe.length - 1);
   const active = safe[idx];
   const { label: sourceLabel, Icon: SourceIcon } = sourceMeta(active.source);
   const photoTypeLabel = active.photo_type ? PHOTO_TYPE_LABELS[active.photo_type] : null;
+
   const hideWhatsOpeningSource =
     isWhatsOpeningSourceValue(active.source) || isWhatsOpeningUrl(active.source_url);
 
@@ -143,9 +156,11 @@ export function LeadPhotoHero({ photos }: { photos: LeadPhoto[] | null | undefin
   };
 
   const modalActive = safe[Math.min(modalIdx, safe.length - 1)];
+
   const hideModalWhatsOpeningSource =
     isWhatsOpeningSourceValue(modalActive?.source) ||
     isWhatsOpeningUrl(modalActive?.source_url);
+
   const modalSourceUrl = hideModalWhatsOpeningSource
     ? null
     : safeSourceUrl(modalActive);

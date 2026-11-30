@@ -120,24 +120,30 @@ export function SourceNode({
   const [titleLineOne, ...titleRest] = node.title.split(" ");
   const titleLineTwo = titleRest.join(" ");
   const image = imageMap[node.icon];
+
   const stackIcons = node.iconStack
     ?.map((icon) => ({ icon, image: imageMap[icon] }))
     .filter(({ image }) => Boolean(image));
+
   const hasIconStack = Boolean(stackIcons?.length);
   const frameSize = hasIconStack ? STACK_FRAME_SIZE : image?.frameSize ?? 28;
   const showBadge = image?.showBadge ?? true;
   const stackCount = stackIcons?.length ?? 0;
   const stackOverlap = stackCount === 2 ? STACK_PAIR_OVERLAP : STACK_OVERLAP;
+
   const stackGroupWidth =
     STACK_FRAME_SIZE + stackOverlap * Math.max(stackCount - 1, 0);
+
   const iconSlotWidth = hasIconStack ? stackGroupWidth : frameSize;
   const contentCenterX = node.x + node.width / 2;
   const bodyCenterY = node.y + node.height / 2 - 7;
   const iconFrameX = node.x + CARD_PADDING_X;
   const iconFrameY = bodyCenterY - frameSize / 2;
   const stackStartX = iconFrameX + (iconSlotWidth - stackGroupWidth) / 2;
+
   const availableTextWidth =
     node.width - CARD_PADDING_X * 2 - iconSlotWidth - ICON_TEXT_GAP;
+
   const textBlockWidth = availableTextWidth;
   const textStartX = iconFrameX + iconSlotWidth + ICON_TEXT_GAP;
   const textCenterX = textStartX + textBlockWidth / 2;
@@ -178,6 +184,7 @@ export function SourceNode({
             {stackIcons.map(({ icon, image: stackImage }, stackIndex) => {
               const centerX =
                 stackStartX + STACK_FRAME_SIZE / 2 + stackIndex * stackOverlap;
+
               const centerY = iconFrameY + STACK_FRAME_SIZE / 2;
 
               return stackImage ? (

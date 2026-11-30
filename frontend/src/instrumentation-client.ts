@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import { getSentryClientInitOptions } from "./lib/sentry-config";
 
 const options = getSentryClientInitOptions();
+
 if (options.dsn) {
   // Initialize error + performance monitoring immediately, but WITHOUT the
   // Session Replay recorder — its large DOM-recording bundle is code-split into
@@ -13,11 +14,13 @@ if (options.dsn) {
       import("./lib/sentry-lazy-replay")
         .then((m) => m.addReplay())
         .catch(() => {});
+
     const ric = (
       window as Window & {
         requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void;
       }
     ).requestIdleCallback;
+
     if (ric) {
       ric(attachReplay, { timeout: 4000 });
     } else {

@@ -73,8 +73,10 @@ export function isFirstSalesDateKey(key: string): boolean {
 
 function asString(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   return trimmed ? trimmed : null;
 }
 
@@ -193,20 +195,26 @@ const ACTOR_KEYS = [
 
 function officialIdentifier(record: Json | null | undefined): string | null {
   if (!record) return null;
+
   for (const key of IDENTIFIER_KEYS) {
     const value = firstChipField(record, [key]);
+
     if (value && !isRottingGuid(value)) return value;
   }
+
   return null;
 }
 
 function officialIssued(record: Json | null | undefined): string | null {
   if (!record) return null;
+
   for (const key of ISSUED_KEYS) {
     if (isProvenanceDateKey(key) || isFirstSalesDateKey(key)) continue;
     const value = firstChipField(record, [key]);
+
     if (value) return value;
   }
+
   return null;
 }
 
@@ -216,6 +224,7 @@ function officialIssued(record: Json | null | undefined): string | null {
  */
 export function officialFacts(record: Json | null | undefined): OfficialFacts {
   const chip = alcoholChipFields(record);
+
   return {
     entity: chip.entity ?? firstChipField(record, ENTITY_KEYS),
     dba: chip.dba ?? firstChipField(record, DBA_KEYS),
@@ -242,12 +251,15 @@ export function officialCardDate(
   fallback?: string | null
 ): string | null {
   if (!record) return fallback ?? null;
+
   const fromAlias = lookupAliasRaw(
     lowercaseFieldIndex(record),
     officialDateAliases(bucket)
   );
+
   if (fromAlias !== null && fromAlias !== undefined && fromAlias !== "") {
     return asString(fromAlias) ?? String(fromAlias);
   }
+
   return fallback ?? null;
 }

@@ -13,25 +13,32 @@ type Call = { table: string; method: string; args: unknown[] };
 function recordingClient(lead: Record<string, unknown>, calls: Call[]) {
   function chain(table: string): unknown {
     const result = { data: null, error: null };
+
     return new Proxy(() => undefined, {
       get(_target, prop) {
         if (prop === "then") {
           return (resolve: (value: unknown) => unknown) => resolve(result);
         }
+
         return (...args: unknown[]) => {
           calls.push({ table, method: String(prop), args });
+
           if (table === "profiles" && prop === "maybeSingle") {
             return Promise.resolve({ data: { tier: "pro", subscription_status: "active" }, error: null });
           }
+
           if (table === "restaurants_prod" && (prop === "single" || prop === "maybeSingle")) {
             return Promise.resolve({ data: lead, error: null });
           }
+
           if (prop === "maybeSingle" || prop === "single") return Promise.resolve(result);
+
           return chain(table);
         };
       },
     });
   }
+
   return {
     auth: { getUser: async () => ({ data: { user: { id: "user-1" } } }) },
     from: (table: string) => chain(table),
@@ -84,24 +91,29 @@ async function enrich(searchbugPerson: Record<string, unknown>, t: { mock: { met
   const providerUrls: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: unknown) => {
     providerUrls.push(String(url));
+
     return new Response(searchbugBody(searchbugPerson), { status: 200 });
   });
   const client = recordingClient(lead, calls);
+
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => client) as never,
     createServiceRoleClient: (() => client) as never,
     getMonthlyEnrichmentCount: (async () => 0) as never,
   });
+
   const response = await handler(new NextRequest("http://localhost/api/pdl/enrich", {
     method: "POST",
     headers: { authorization: "Bearer test-token", "content-type": "application/json" },
     body: JSON.stringify({ restaurantId: "lead-1", personName: "Sadie Newman" }),
   }));
+
   // restaurants_prod is read-only to users; the paid result goes to the
   // service-role results table instead.
   assert.ok(!calls.some((c) => c.table === "restaurants_prod" && c.method === "update"));
   const store = calls.find((c) => c.table === "contact_enrichment_results" && c.method === "upsert");
   const stored = (store?.args[0] ?? {}) as Record<string, unknown>;
+
   return { response, body: await response.json(), stored, providerUrls };
 }
 

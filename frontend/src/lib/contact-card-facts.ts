@@ -40,38 +40,51 @@ function collapseField(field: string): string {
  */
 export function cardSourceLine(sources: Array<DisplaySource & { fields?: string[] }>): CardSourceLine {
   const merged = new Map<string, CardSource>();
+
   for (const source of sources) {
     const url = customerSourceUrl(source.url);
     const label = source.label.trim();
+
     if (!url && !label) continue;
+
     // A named service or record type ("Google Maps", "Business filing") is one
     // source however many of its pages are cited; a host-style label is not.
     const key = url && (!label || label.includes("."))
       ? `url:${url}`
       : `label:${label.toLowerCase()}`;
+
     const fields = (source.fields ?? []).map(collapseField);
     const current = merged.get(key);
+
     if (current) {
       if (!current.url && url) current.url = url;
+
       for (const field of fields) if (!current.fields.includes(field)) current.fields.push(field);
       continue;
     }
+
     merged.set(key, { label: label || hostOf(url!), url, fields: Array.from(new Set(fields)) });
   }
+
   const all = Array.from(merged.values());
   const linked = all.filter(source => source.url);
   const linkedFields = new Set(linked.flatMap(source => source.fields));
+
   // Label-only provenance survives only for a fact no link supports (a filing
   // phone on a card whose name and role an article proves).
   const shown = linked.length
     ? all.filter(source => source.url || (source.fields.length > 0 && !source.fields.every(field => linkedFields.has(field))))
     : all;
+
   // Links first, then any label-only fact; each source's fields in reading order.
   shown.sort((a, b) => Number(Boolean(b.url)) - Number(Boolean(a.url)));
+
   for (const source of shown) {
     source.fields.sort((a, b) => FIELD_ORDER.indexOf(a) - FIELD_ORDER.indexOf(b));
   }
+
   const fieldSets = new Set(shown.map(source => source.fields.join("|")));
+
   return { sources: shown, showFields: shown.length > 1 && fieldSets.size > 1, linked: linked.length > 0 };
 }
 
@@ -97,20 +110,28 @@ export function roleNotes(claims: PersonRoleEvidence[] = [], cardHasLink: boolea
   const covered = new Set(supported.flatMap(claim => roleWords(claim.roles).map(word => word.toLowerCase())));
   const review = new Map<string, RoleNote>();
   const unlinked: string[] = [];
+
   for (const claim of claims) {
     const words = roleWords(claim.roles);
+
     if (REVIEW_STATUS.test(claim.status)) {
       const label = words.join(" · ") || "Role not recorded";
       review.set(label.toLowerCase(), { label, kind: "review" });
       continue;
     }
+
     if (claim.sources.some(source => source.url) || !cardHasLink) continue;
+
     for (const word of words) {
       const key = word.toLowerCase();
+
       if (!covered.has(key) && !unlinked.some(known => known.toLowerCase() === key)) unlinked.push(word);
     }
   }
+
   const notes = Array.from(review.values());
+
   if (unlinked.length) notes.push({ label: unlinked.join(" · "), kind: "unlinked" });
+
   return notes;
 }

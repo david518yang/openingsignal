@@ -87,14 +87,20 @@ function humanize(value: string): string {
  */
 export function cleanFactValue(value: unknown, maxWords = 14): string | null {
   const text = toCleanString(value);
+
   if (!text) return null;
+
   if (UNKNOWN_TOKENS.has(factToken(text))) return null;
+
   if (ABSENCE_RE.test(text)) return null;
+
   // "Unspecified retail storefront", "Unknown scale", "Operator scale not verified".
   if (/\b(unknown|unspecified|unconfirmed|unclassified|unidentified|not verified)\b/i.test(text)) return null;
+
   // Free-text escapees ("Owner Joey Acromwell (first venture unknown)") are
   // fine up to a point; past it the field is prose that belongs in the brief.
   if (text.split(/\s+/).length > maxWords) return null;
+
   return /[a-z]/.test(text) && !/[A-Z]/.test(text) ? humanize(text) : text;
 }
 
@@ -144,11 +150,14 @@ const FLAG_LABELS: Record<string, { label: string; detail: string }> = {
 export function getNotableFlagFacts(restaurant: Restaurant): LeadAnalysisFact[] {
   const flags = asArray(asRecord(restaurant.lead_analysis_json).notable_flags);
   const seen = new Set<string>();
+
   return flags.flatMap((flag): LeadAnalysisFact[] => {
     if (typeof flag !== "string") return [];
     const entry = FLAG_LABELS[flag.trim().toLowerCase()];
+
     if (!entry || seen.has(entry.label)) return [];
     seen.add(entry.label);
+
     return [{ label: "Signal", value: entry.label, detail: entry.detail }];
   });
 }
@@ -161,7 +170,9 @@ export function getNotableFlagFacts(restaurant: Restaurant): LeadAnalysisFact[] 
 function getAlcoholFact(analysis: Record<string, unknown>): LeadAnalysisFact | null {
   const program = cleanFactValue(analysis.alcohol_program);
   const detail = toCleanString(analysis.alcohol_detail);
+
   if (!program) return null;
+
   return {
     label: "Alcohol",
     value: program,
@@ -175,7 +186,9 @@ function getAlcoholFact(analysis: Record<string, unknown>): LeadAnalysisFact | n
  */
 function getTimingBasisFact(restaurant: Restaurant): LeadAnalysisFact | null {
   const timing = timingPresentation(restaurant);
+
   if (timing.conflictingFuture) return null;
+
   return timing.basis ? { label: "Timing based on", value: timing.basis } : null;
 }
 
@@ -191,8 +204,10 @@ export function getEntitlementFacts(restaurant: Restaurant): LeadAnalysisFact[] 
       const record = asRecord(entry);
       const caseType = toCleanString(record.case_type);
       const status = cleanFactValue(record.status);
+
       if (!caseType || !status) return [];
       const interpretation = toCleanString(record.interpretation);
+
       return [
         {
           label: `${caseType} case`,
@@ -226,14 +241,18 @@ const OWNERSHIP_LABELS: Record<string, string> = {
 export function getOperatorScaleFact(analysis: Record<string, unknown>): LeadAnalysisFact | null {
   const profile = asRecord(analysis.operator_profile);
   const supported = getSupportedOperatorProfile(profile);
+
   if (!supported) return null;
   const scale = supported.operator_scale;
   const scaleLabel = OPERATOR_SCALE_LABELS[scale];
   const ownership = OWNERSHIP_LABELS[supported.ownership_model];
+
   if (!scaleLabel && !ownership) return null;
+
   const evidence = asArray(profile.evidence)
     .map((item) => toCleanString(item))
     .filter((item): item is string => Boolean(item));
+
   return {
     label: "Scale",
     value: scaleLabel
@@ -246,12 +265,15 @@ export function getOperatorScaleFact(analysis: Record<string, unknown>): LeadAna
 /** Cuisine ids from the concept axis, humanized ("Mexican, Seafood"). */
 export function getCuisineFact(analysis: Record<string, unknown>): LeadAnalysisFact | null {
   const concept = asRecord(analysis.concept);
+
   const cuisines = asArray(concept.cuisine)
     .map((item) => toCleanString(item))
     .filter((item): item is string => Boolean(item))
     .slice(0, 3);
+
   if (!cuisines.length) return null;
   const basis = toCleanString(concept.basis);
+
   const BASIS_DETAIL: Record<string, string> = {
     maps_category: "From the Google Maps listing category.",
     yelp_category: "From the Yelp listing category.",
@@ -260,6 +282,7 @@ export function getCuisineFact(analysis: Record<string, unknown>): LeadAnalysisF
     legacy_tags: "Carried from an earlier classification.",
     llm: "Named by a cited source in the evidence.",
   };
+
   return {
     label: "Cuisine",
     value: cuisines.map(humanize).join(", "),
@@ -288,9 +311,11 @@ export function getLeadAnalysisFacts(restaurant: Restaurant): LeadAnalysisFact[]
 
   const facts: LeadAnalysisFact[] = [];
   const seen = new Set<string>();
+
   const push = (fact: LeadAnalysisFact | null) => {
     if (!fact) return;
     const key = `${fact.label}:${fact.value}`.toLowerCase();
+
     if (seen.has(key)) return;
     seen.add(key);
     facts.push(fact);
@@ -298,12 +323,15 @@ export function getLeadAnalysisFacts(restaurant: Restaurant): LeadAnalysisFact[]
 
   for (const [label, raw] of simple) {
     const value = cleanFactValue(raw);
+
     if (value) push({ label, value });
+
     if (label === "Format") {
       push(getCuisineFact(analysis));
       push(operatorScale);
     }
   }
+
   push(getAlcoholFact(analysis));
   push(getTimingBasisFact(restaurant));
   getEntitlementFacts(restaurant).forEach(push);

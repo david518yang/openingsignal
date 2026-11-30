@@ -10,13 +10,16 @@ export const fetchCache = "force-no-store";
 
 export async function POST(request: NextRequest) {
   const started = performance.now();
+
   try {
     const body = await request.json().catch(() => ({}));
     const ids = Array.isArray(body.ids) ? body.ids : [];
+
     const vertical =
       typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
 
     const access = await requireRestaurantMapAccess(request);
+
     if (!access.ok) return access.response;
     const accessMs = performance.now() - started;
 
@@ -26,6 +29,7 @@ export async function POST(request: NextRequest) {
     const retailSupabase = vertical === "retail" || vertical === "all"
       ? createServiceRoleClient()
       : undefined;
+
     const restaurants = await hydrateRestaurantsByIds({
       supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
       ids,
@@ -38,11 +42,13 @@ export async function POST(request: NextRequest) {
       total: restaurants.length,
       limit: MAX_RESTAURANT_HYDRATE_IDS,
     });
+
     // Visible in the browser's network panel: where the request's time went.
     response.headers.set(
       "Server-Timing",
       `access;dur=${accessMs.toFixed(0)}, evidence;dur=${(performance.now() - started - accessMs).toFixed(0)}`
     );
+
     return response;
   } catch (e) {
     return NextResponse.json(

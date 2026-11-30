@@ -25,10 +25,13 @@ function CheckoutActivateContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
+
   const [status, setStatus] = React.useState<
     "loading" | "ready" | "linking" | "error"
   >("loading");
+
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+
   const [checkout, setCheckout] = React.useState<VerifyCheckoutResponse | null>(
     null
   );
@@ -38,6 +41,7 @@ function CheckoutActivateContent() {
       if (!sessionId) {
         setStatus("error");
         setErrorMessage("Missing checkout session. Return to checkout and try again.");
+
         return;
       }
 
@@ -47,6 +51,7 @@ function CheckoutActivateContent() {
         const verifyRes = await fetch(
           `/api/stripe/verify-checkout-session?session_id=${encodeURIComponent(sessionId)}`
         );
+
         const verifyData = (await verifyRes.json()) as VerifyCheckoutResponse;
 
         if (!verifyRes.ok) {
@@ -58,14 +63,17 @@ function CheckoutActivateContent() {
           setErrorMessage(
             "Your payment is still processing. Refresh this page in a moment."
           );
+
           return;
         }
 
         setCheckout(verifyData);
 
         const supabase = getSupabaseClient();
+
         if (!supabase) {
           setStatus("ready");
+
           return;
         }
 
@@ -75,6 +83,7 @@ function CheckoutActivateContent() {
 
         if (!session) {
           setStatus("ready");
+
           return;
         }
 
@@ -87,6 +96,7 @@ function CheckoutActivateContent() {
           setErrorMessage(
             "This subscription is already linked to another account. Sign in with the checkout email or contact support."
           );
+
           return;
         }
 

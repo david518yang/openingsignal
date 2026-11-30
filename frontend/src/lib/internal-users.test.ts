@@ -8,6 +8,7 @@ const DAVID = "8c887c1d-924c-4cf1-a1a8-a76eca4ccc56";
 const CUSTOMER = "00000000-0000-4000-8000-000000000001";
 
 const globals = globalThis as { window?: unknown; localStorage?: unknown };
+
 afterEach(() => {
   delete globals.window;
   delete globals.localStorage;
@@ -44,6 +45,7 @@ test("the device check is false on the server", () => {
 
 test("server events from staff are not sent; customer events are", async () => {
   const sent: string[] = [];
+
   const client = {
     track: (name: string, props: Record<string, unknown>, done: () => void) => {
       sent.push(`${name}:${props.distinct_id}`);

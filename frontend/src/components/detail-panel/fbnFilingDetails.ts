@@ -3,23 +3,29 @@ type Filing = Record<string, unknown>;
 function field(record: Filing, ...keys: string[]): string | null {
   for (const key of keys) {
     const value = record[key];
+
     if ((typeof value === "string" || typeof value === "number") && String(value).trim()) {
       return String(value).trim();
     }
   }
+
   return null;
 }
 
 /** Read the single lead's filing fields, including Colorado's trade-name shape. */
 export function fbnFilingDetails(raw: Filing) {
   const nested = raw.la_county_fbn;
+
   const filing = nested && typeof nested === "object" && !Array.isArray(nested)
     ? nested as Filing : raw;
+
   const colorado = field(filing, "source_portal") === "co_sos_trade_name" ||
     field(filing, "catalog_key") === "co_sos_trade_names";
+
   if (colorado) {
     const street = field(filing, "address");
     const place = [field(filing, "city"), "CO", field(filing, "zip")].filter(Boolean).join(" ");
+
     return {
       title: "Colorado Trade Name Filing",
       businessName: field(filing, "trade_name", "doing_business_as_name", "doing_business_as"),
@@ -35,6 +41,7 @@ export function fbnFilingDetails(raw: Filing) {
       address: street ? [street, place].filter(Boolean).join(", ") : null,
     };
   }
+
   return {
     title: "FBN Filing",
     businessName: field(filing, "business_name"),

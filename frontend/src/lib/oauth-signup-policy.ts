@@ -40,7 +40,9 @@ export function normalizeAuthProvider(value: unknown): string {
 
 export function isOAuthSignupProvider(provider: unknown): boolean {
   const normalized = normalizeAuthProvider(provider);
+
   if (ALLOWED_SIGNUP_PROVIDERS.has(normalized)) return false;
+
   return OAUTH_PROVIDERS.has(normalized) || Boolean(normalized);
 }
 
@@ -49,7 +51,9 @@ export function normalizeOAuthSignupUnlock(
 ): OAuthSignupUnlock | null {
   const normalized =
     typeof value === "string" ? value.trim().toLowerCase() : "";
+
   if (normalized === "demo" || normalized === "migration") return normalized;
+
   return null;
 }
 
@@ -63,9 +67,11 @@ export function decideOAuthUserCreation(
   if (!isOAuthSignupProvider(provider)) {
     return { allowed: true };
   }
+
   if (normalizeOAuthSignupUnlock(options?.unlock)) {
     return { allowed: true };
   }
+
   return { allowed: false, error: OAUTH_SIGNUP_BLOCKED_MESSAGE };
 }
 
@@ -74,10 +80,13 @@ export function buildAuthCallbackHref(
   extras?: Record<string, string | null | undefined>
 ): string {
   const params = new URLSearchParams();
+
   for (const [key, value] of Object.entries(extras ?? {})) {
     if (value) params.set(key, value);
   }
+
   const query = params.toString();
+
   return `${appUrl}/auth/callback${query ? `?${query}` : ""}`;
 }
 
@@ -94,12 +103,15 @@ export const NEW_OAUTH_USER_WINDOW_MS = 15 * 60 * 1000;
 
 export function normalizePathname(pathname: string): string {
   const trimmed = pathname.trim();
+
   if (!trimmed || trimmed === "/") return "/";
+
   return trimmed.replace(/\/+$/, "") || "/";
 }
 
 export function isAuthCallbackPath(pathname: string): boolean {
   const path = normalizePathname(pathname);
+
   return path === AUTH_CALLBACK_PATH;
 }
 
@@ -118,18 +130,21 @@ export function shouldBounceOAuthReturnToCallback(
   if (isAuthCallbackPath(pathname)) return false;
   // Salesforce codes belong to the server CRM callback, never Supabase sign-in.
   const path = normalizePathname(pathname);
+
   if (
     path === "/integrations/salesforce/callback" ||
     path === "/api/integrations/salesforce/callback" ||
     path === "/integrations/hubspot/callback" ||
     path === "/api/integrations/hubspot/callback"
   ) return false;
+
   const params =
     typeof searchParams === "string"
       ? new URLSearchParams(
           searchParams.startsWith("?") ? searchParams.slice(1) : searchParams
         )
       : searchParams;
+
   return Boolean(params.get("code") || params.get("access_token"));
 }
 
@@ -140,6 +155,7 @@ export function isRecentlyCreatedAuthUser(
 ): boolean {
   if (!createdAt) return false;
   const created = Date.parse(createdAt);
+
   return Number.isFinite(created) && now - created < windowMs;
 }
 
@@ -158,14 +174,18 @@ export function shouldRejectMintedOAuthUser(input: {
   const decision = decideOAuthUserCreation(input.provider, {
     unlock: input.unlock,
   });
+
   if (decision.allowed) {
     return { reject: false };
   }
+
   if (!isRecentlyCreatedAuthUser(input.createdAt, input.now)) {
     return { reject: false };
   }
+
   if (input.hasNonOAuthIdentity || input.hasPaidAccess) {
     return { reject: false };
   }
+
   return { reject: true, error: decision.error };
 }

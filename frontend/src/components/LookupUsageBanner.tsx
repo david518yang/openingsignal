@@ -30,6 +30,7 @@ export function LookupUsageToast({
 
     if (lastMessageRef.current === message) {
       onDismiss();
+
       return;
     }
 

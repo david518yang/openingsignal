@@ -16,6 +16,7 @@ test("search-only column metadata does not verify the restaurant's account", () 
       },
     },
   };
+
   assert.equal(instagramVerification(lead).isVerified(lead.instagram_handle), false);
 });
 
@@ -27,6 +28,7 @@ test("a populated handle without an explicit verification contract stays unverif
       instagram_handle_verified_at: "2026-10-23T12:00:00Z",
       instagram_handle_confidence: 1,
     };
+
     assert.equal(instagramVerification(lead).isVerified("testcafe"), false, String(source));
   }
 });

@@ -27,74 +27,114 @@ const originalInfo = console.info;
 const logs = [];
 let checks = 0;
 const pass = (name) => { checks++; console.log(`PASS ${name}`); };
+
 const tables = {
  teams: [{ id: TEAM, owner_id: ADMIN }],
  profiles: [{ user_id: NORMAL, tier: 'admin', team_id: TEAM }],
  restaurants_prod: [{ id: LEAD, display_eligible: true, restaurant_name: 'Canonical Restaurant', business_entity_name: 'Canonical LLC', emails: [{address:'hello@example.com'}], operational_status: 'pre_open', people: [{name: 'Maria Garcia', role: 'owner'}], lead_analysis_json: {concept: {cuisine: ['mexican']}}, address: '1 Test St', city: 'Example', state: 'CA', zip_code: '90001', phone_numbers: [{ number: '5551234567' }] }],
  restaurant_evidence_prod: [], crm_connections: [], crm_exports: [], crm_oauth_states: [], crm_settings: [],
 };
+
 class Query {
  constructor(table, userId, service) { this.table = table; this.userId = userId; this.service = service; this.filters = []; this.mode = 'select'; this.single = false; }
  select() { return this; }
- eq(key, value) { this.filters.push(row => row[key] === value); return this; }
- is(key, value) { this.filters.push(row => (row[key] ?? null) === value); return this; }
- gt(key, value) { this.filters.push(row => row[key] > value); return this; }
- lt(key, value) { this.filters.push(row => row[key] < value); return this; }
+ eq(key, value) { this.filters.push(row => row[key] === value);
+
+ return this; }
+ is(key, value) { this.filters.push(row => (row[key] ?? null) === value);
+
+ return this; }
+ gt(key, value) { this.filters.push(row => row[key] > value);
+
+ return this; }
+ lt(key, value) { this.filters.push(row => row[key] < value);
+
+ return this; }
  order() { return this; }
  limit() { return this; }
- maybeSingle() { this.single = true; return this; }
- insert(value) { this.mode = 'insert'; this.value = value; return this; }
- update(value) { this.mode = 'update'; this.value = value; return this; }
- upsert(value) { this.mode = 'upsert'; this.value = value; return this; }
- delete() { this.mode = 'delete'; return this; }
+ maybeSingle() { this.single = true;
+
+ return this; }
+ insert(value) { this.mode = 'insert'; this.value = value;
+
+ return this; }
+ update(value) { this.mode = 'update'; this.value = value;
+
+ return this; }
+ upsert(value) { this.mode = 'upsert'; this.value = value;
+
+ return this; }
+ delete() { this.mode = 'delete';
+
+ return this; }
  then(resolve, reject) { return Promise.resolve().then(() => this.run()).then(resolve, reject); }
  run() {
   assert.ok(tables[this.table], `unexpected table ${this.table}`);
+
   if (this.table.startsWith('crm_') || this.table === 'teams') assert.equal(this.service, true, 'private store must use service role');
+
   if (this.table === 'restaurants_prod' || this.table === 'restaurant_evidence_prod') assert.equal(this.userId, ADMIN, 'canonical lead must use authenticated user client');
   let rows = tables[this.table].filter(row => this.filters.every(f => f(row)));
+
   if (this.mode === 'insert') {
    if (this.table === 'crm_connections' && tables[this.table].some(row => row.team_id === this.value.team_id && (row.provider || 'salesforce') === (this.value.provider || 'salesforce'))) return { data: null, error: { code: '23505' } };
+
    if (this.table === 'crm_exports' && tables[this.table].some(row => row.team_id === this.value.team_id && row.crm_connection_id === this.value.crm_connection_id && row.opening_signal_lead_id === this.value.opening_signal_lead_id)) return { data: null, error: { code: '23505' } };
    const saved = structuredClone(this.value);
+
    if (this.table === 'crm_connections') saved.provider = saved.provider || 'salesforce';
    tables[this.table].push(saved); rows = [saved];
   }
+
   if (this.mode === 'upsert') {
    const saved = structuredClone(this.value);
    const existing = tables[this.table].find(row => row.team_id === saved.team_id);
+
    if (existing) Object.assign(existing, saved);
    else tables[this.table].push(saved);
    rows = [existing || saved];
   }
+
   if (this.mode === 'update') rows.forEach(row => Object.assign(row, this.value));
+
   if (this.mode === 'delete') tables[this.table] = tables[this.table].filter(row => !rows.includes(row));
+
   return { data: structuredClone(this.single ? rows[0] ?? null : rows), error: null };
  }
 }
+
 function client(token, service = false) {
  const userId = token === 'admin-jwt' ? ADMIN : token === 'normal-jwt' ? NORMAL : null;
+
  return {
   auth: { getUser: async () => ({ data: { user: userId ? { id: userId, user_metadata: { tier: 'admin', team_id: TEAM } } : null }, error: null }) },
   from: table => new Query(table, userId, service),
   rpc: async (name, args) => {
    assert.equal(service, true);
+
    if (name === 'crm_lock_provider_connection') {
     const row = tables.crm_connections.find(row => row.team_id === args.p_team_id && (row.provider || 'salesforce') === args.p_provider && !row.operation_id);
+
     if (row) row.operation_id = args.p_operation_id;
+
     return { data: row ? [structuredClone(row)] : [], error: null };
    }
+
    assert.equal(name, 'crm_lock_connection');
    const row = tables.crm_connections.find(row => row.team_id === args.p_team_id && (row.provider || 'salesforce') === 'salesforce' && !row.operation_id);
+
    if (row) row.operation_id = args.p_operation_id;
+
    return { data: row ? [structuredClone(row)] : [], error: null };
   },
  };
 }
+
 (async () => {
  Object.assign(process.env, { NEXT_PUBLIC_APP_URL: 'http://localhost:3000', SALESFORCE_REDIRECT_URI: 'http://localhost:3000/api/integrations/salesforce/callback', SALESFORCE_CLIENT_ID: 'fixture-client', SALESFORCE_CLIENT_SECRET: SECRET, SALESFORCE_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), SALESFORCE_LOGIN_BASE_URL: 'https://login.salesforce.com', SALESFORCE_API_VERSION: '67.0', SALESFORCE_ADMIN_USER_IDS: ADMIN, SALESFORCE_PILOT_TEAM_ID: TEAM });
  delete process.env.SALESFORCE_COOKIE_DOMAIN;
  global.__salesforceRouteTest = { user: token => client(token), service: () => client(null, true) };
+
  const fixturePlugin = { name: 'fixture-boundaries', setup(builder) {
   builder.onResolve({ filter: /^server-only$/ }, () => ({ path: 'empty', namespace: 'fixture' }));
   builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: '', loader: 'js' }));
@@ -102,6 +142,7 @@ function client(token, service = false) {
   builder.onLoad({ filter: /supabase-server\.ts$/ }, () => ({ contents: 'export const createServerClient = token => globalThis.__salesforceRouteTest.user(token); export const createServiceRoleClient = () => globalThis.__salesforceRouteTest.service();', loader: 'js' }));
   builder.onLoad({ filter: /server-plan-access\.ts$/ }, () => ({ contents: 'export const requireRestaurantMapAccess = () => { throw new Error("Pilot unexpectedly entered billing gate"); };', loader: 'js' }));
  } };
+
  const buildOptions = { bundle: true, platform: 'node', format: 'cjs', tsconfig: path.join(base, 'tsconfig.json'), plugins: [fixturePlugin] };
  await build({ entryPoints: [path.join(base, 'src/lib/salesforce/server.ts')], outfile: path.join(temporary, 'salesforce-routes.cjs'), ...buildOptions });
  await build({ entryPoints: [path.join(base, 'src/lib/crm/server.ts')], outfile: path.join(temporary, 'crm-routes.cjs'), ...buildOptions });
@@ -113,39 +154,53 @@ function client(token, service = false) {
   const url = String(input);
   assert.ok(init.signal, 'Salesforce requests need timeouts');
   assert.equal(init.redirect, 'error');
+
   if (url === 'https://login.salesforce.com/services/oauth2/token') {
    tokenPosts++; const params = new URLSearchParams(init.body);
    assert.equal(params.get('grant_type'), 'authorization_code'); assert.equal(params.get('code'), 'fixture-code');
    assert.equal(params.get('client_secret'), SECRET); assert.equal(params.get('redirect_uri'), process.env.SALESFORCE_REDIRECT_URI);
    const challenge = require('node:crypto').createHash('sha256').update(params.get('code_verifier')).digest('base64url'); assert.equal(challenge, expectedChallenge);
+
    return Response.json({ access_token: ACCESS, refresh_token: REFRESH, instance_url: 'https://fixture.my.salesforce.com', id: 'https://login.salesforce.com/id/00D000000000001AAA/005000000000001AAA', scope: 'api refresh_token' });
   }
+
   if (url === 'https://fixture.my.salesforce.com/services/data/v67.0/sobjects/Lead/') {
    leadPosts++; assert.equal(init.headers.Authorization, `Bearer ${ACCESS}`);
    const payload = JSON.parse(init.body); assert.equal(payload.Company, 'Canonical LLC'); assert.equal(payload.Email, 'hello@example.com'); assert.equal(payload.LastName, 'Canonical Restaurant'); assert.equal(payload.Phone, '5551234567'); assert.equal(payload.operational_status__c, 'pre open'); assert.equal(payload.Owner_Name__c, 'Maria Garcia'); assert.equal(payload.Cuisine__c, 'Mexican'); assert.equal(payload.LeadSource, 'OpeningSignal'); assert.equal(payload.Street, '1 Test St'); assert.equal(payload.City, 'Example'); assert.equal(payload.PostalCode, '90001'); assert.equal(payload.StateCode, 'CA'); assert.equal(payload.CountryCode, 'US'); assert.doesNotMatch(payload.Description, /5551234567|hello@example.com|Cuisine|Not available/);
+
    return Response.json({ id: RECORD, success: true }, { status: 201 });
   }
+
   throw new Error(`Unexpected outbound request blocked: ${url}`);
  };
+
  console.info = (...args) => logs.push(args);
+
  async function call(action, token, body, query = '', cookie) {
   const request = new NextRequest(`http://localhost:3000/api/integrations/salesforce/${action}${query}`, { method: body ? 'POST' : 'GET', headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(cookie ? { Cookie: cookie } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const response = await handleSalesforce(action, request);
   const raw = await response.text();
+
   for (const secret of [ACCESS, REFRESH, SECRET, 'admin-jwt', 'normal-jwt']) assert.ok(!raw.includes(secret) && !JSON.stringify([...response.headers]).includes(secret), 'secret leaked into HTTP response');
+
   return { response, body: raw ? JSON.parse(raw) : null };
  }
+
  async function callCrmExport(token, body) {
   const request = new NextRequest('http://localhost:3000/api/integrations/crm/export', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const response = await handleCrm('export', request);
   const raw = await response.text();
+
   for (const secret of [ACCESS, REFRESH, SECRET, 'admin-jwt', 'normal-jwt']) assert.ok(!raw.includes(secret) && !JSON.stringify([...response.headers]).includes(secret), 'secret leaked into CRM response');
+
   return { response, body: raw ? JSON.parse(raw) : null };
  }
+
  for (const action of ['status', 'connect', 'export', 'disconnect']) assert.equal((await call(action)).response.status, 401);
  pass('all authenticated endpoints reject missing authentication');
  assert.equal((await call('connect', 'invalid-jwt')).response.status, 401); pass('invalid bearer rejected');
  const hidden = await call('status', 'normal-jwt'); assert.equal(hidden.response.status, 200); assert.equal(hidden.body.featureEnabled, false); assert.equal(hidden.body.connected, false); assert.equal(hidden.body.export, null);
+
  for (const action of ['connect', 'export', 'disconnect']) assert.equal((await call(action, 'normal-jwt', { leadId: LEAD, teamId: TEAM, tier: 'admin' })).response.status, 403);
  assert.equal(tables.crm_oauth_states.length, 0); pass('normal authenticated admin-tier/team spoof remains hidden and actions forbidden');
  assert.equal((await call('status', 'admin-jwt')).body.featureEnabled, true); pass('allowlisted owner admitted without billing gate');
@@ -167,6 +222,7 @@ function client(token, service = false) {
  const repeated = await call('export', 'admin-jwt', { leadId: LEAD }); assert.equal(repeated.body.recordId, RECORD); assert.equal(repeated.body.alreadyExported, true); assert.equal(leadPosts, 1); assert.equal(tables.crm_exports.length, 1); pass('repeat export reuses persisted receipt with no second Salesforce POST');
  const status = await call('status', 'admin-jwt', null, `?leadId=${LEAD}`); assert.equal(status.body.connected, true); assert.equal(status.body.export.recordId, RECORD); assert.equal(status.response.headers.get('cache-control'), 'no-store'); assert.ok(!JSON.stringify(status.body).includes('encrypted')); pass('status readback contains only safe connected/export metadata');
  assert.equal((await call('status', 'normal-jwt', null, `?leadId=${LEAD}`)).body.export, null); pass('normal user cannot observe pilot export');
+
  for (const secret of [ACCESS, REFRESH, SECRET, 'fixture-code', 'admin-jwt', 'normal-jwt']) assert.ok(!JSON.stringify(logs).includes(secret), 'secret leaked in telemetry'); pass('HTTP responses and telemetry contain no secrets');
 
  process.env.CRM_BACKEND_URL = 'https://crm.example.test';
@@ -177,9 +233,12 @@ function client(token, service = false) {
   assert.equal(url.origin, 'https://crm.example.test');
   assert.equal(init.redirect, 'manual');
   assert.equal(init.cache, 'no-store');
+
   if (url.pathname === '/api/integrations/salesforce/callback') return new Response(null, { status: 302, headers: { Location: 'http://localhost:3000/settings/integrations?salesforce=connected' } });
+
   return Response.json({ ok: true, proxied: true });
  };
+
  assert.equal((await call('status', 'admin-jwt', null, `?leadId=${LEAD}`)).body.proxied, true);
  assert.equal((await call('connect', 'admin-jwt')).body.proxied, true);
  const proxyCallback = await call('callback', null, null, '?code=backend-code&state=backend-state', 'os_salesforce_oauth=backend-cookie');
@@ -201,4 +260,6 @@ function client(token, service = false) {
  assert.deepEqual(proxyCalls[4].body, { leadId: LEAD });
  pass('CRM_BACKEND_URL proxies Salesforce OAuth, status, disconnect, and shared export paths');
  console.log(`${checks} Salesforce route checks passed (mocked boundaries; no live OAuth or database)`);
-})().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { console.info = originalInfo; global.fetch = originalFetch; delete global.__salesforceRouteTest; for (const key of Object.keys(process.env)) if (!(key in originalEnv)) delete process.env[key]; Object.assign(process.env, originalEnv); fs.rmSync(temporary, { recursive: true, force: true }); });
+})().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => { console.info = originalInfo; global.fetch = originalFetch; delete global.__salesforceRouteTest;
+
+ for (const key of Object.keys(process.env)) if (!(key in originalEnv)) delete process.env[key]; Object.assign(process.env, originalEnv); fs.rmSync(temporary, { recursive: true, force: true }); });

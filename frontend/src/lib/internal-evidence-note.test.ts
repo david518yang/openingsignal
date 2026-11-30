@@ -16,6 +16,7 @@ test("operator labels are removed and the sentence is kept", () => {
     ["tab X: venue site describes the open cafe", "venue site describes the open cafe"],
     ["FW permit dump 2026-10-05: PB26-03282 new drive-thru $700k issued", "PB26-03282 new drive-thru $700k issued"],
   ];
+
   for (const [note, expected] of cases) assert.equal(customerEvidenceNote(note), expected);
 });
 
@@ -47,6 +48,7 @@ test("ordinary notes are untouched", () => {
   ]) {
     assert.equal(customerEvidenceNote(note), note);
   }
+
   assert.equal(customerEvidenceNote(null), null);
 });
 
@@ -78,6 +80,7 @@ test("an agent label is removed and the fact after it is kept", () => {
       "Eater SF says Lucania comes from the A16 team at the Ferry Building.",
     ],
   ];
+
   for (const [note, expected] of cases) assert.equal(customerEvidenceNote(note), expected);
 });
 
@@ -117,6 +120,7 @@ test("live-check labels, status slugs and prod/staging remarks are cut and the f
       "Don Maguey IG bio 'Muy Pronto TATEMADO OAXACA ASADOR abre sus puertas 5915 SW 8th st'; DBPR inspection 2026-10-16",
     ],
   ];
+
   for (const [note, expected] of cases) assert.equal(customerEvidenceNote(note), expected);
 });
 

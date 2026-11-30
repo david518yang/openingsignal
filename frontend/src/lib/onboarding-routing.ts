@@ -50,7 +50,9 @@ export function hasMapAccess(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
   if (!profile) return false;
+
   if (normalizePlanValue(profile.tier) === "admin") return true;
+
   return Boolean(profile.map_access_granted_at) || skipsNewsletterGate(profile);
 }
 
@@ -62,6 +64,7 @@ export function skipsNewsletterGate(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
   if (isDemoMaxTrial(profile)) return true;
+
   return Boolean(
     profile &&
       normalizePlanValue(profile.tier) === "pro" &&
@@ -85,14 +88,17 @@ export function isDemoMaxTrial(
 /** A checkout return may resume before onboarding; the endpoint checks ownership. */
 export function getCheckoutSuccessReturnPath(value: string | null): string | null {
   if (!value) return null;
+
   try {
     const url = new URL(value, "https://www.openingsignal.com");
     const sessionId = url.searchParams.get("session_id");
+
     if (
       url.origin !== "https://www.openingsignal.com" ||
       url.pathname !== "/checkout/success" ||
       !sessionId || !/^cs_[a-zA-Z0-9_]+$/.test(sessionId)
     ) return null;
+
     return `${url.pathname}?${new URLSearchParams({ session_id: sessionId })}`;
   } catch {
     return null;
@@ -112,20 +118,26 @@ export function hasCompletedSurvey(industry: unknown): boolean {
   if (Array.isArray(industry)) {
     return industry.some((entry) => {
       if (typeof entry === "string") return entry.trim().length > 0;
+
       return Boolean(entry);
     });
   }
+
   if (typeof industry === "string") return industry.trim().length > 0;
+
   if (industry && typeof industry === "object") {
     return Object.keys(industry as Record<string, unknown>).length > 0;
   }
+
   return Boolean(industry);
 }
 
 export function hasZipcodes(zipcodes: unknown): boolean {
   if (!Array.isArray(zipcodes)) return false;
+
   return zipcodes.some((entry) => {
     if (typeof entry === "string") return entry.trim().length > 0;
+
     return Boolean(entry);
   });
 }
@@ -150,12 +162,14 @@ export function getPostAuthRedirectResult(
         reason: "awaiting_subscription_transfer",
       };
     }
+
     if (!hasMapAccess(profile)) {
       return {
         destination: "/welcome",
         reason: "awaiting_first_newsletter",
       };
     }
+
     return {
       destination: "/restaurantmap",
       reason: "ready",
@@ -167,6 +181,7 @@ export function getPostAuthRedirectResult(
     if (options?.unlockReason === "demo" || isDemoSignupUtm(profile?.utm_source)) {
       return { destination: "/pricing", reason: "requires_pricing" };
     }
+
     if (!hasCompletedTrialProfile(profile)) {
       return {
         destination: "/onboarding/survey",

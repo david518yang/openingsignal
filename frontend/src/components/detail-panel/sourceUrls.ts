@@ -55,13 +55,16 @@ export function msdhRecordUrl(url: string, record: Json | null | undefined): str
   if (!MSDH_SEARCH_RE.test(url.trim())) return url;
   const zip = asString(record?.zip_code)?.match(/^\d{5}/)?.[0];
   const names = Array.isArray(record?.facility_names) ? record?.facility_names : [];
+
   const name =
     asString(names[0]) ??
     asString(record?.business_name) ??
     asString(record?.restaurant_name) ??
     asString(record?.name);
+
   if (!zip || !name) return url;
   const params = new URLSearchParams({ s_FacilityName: name, s_FacilityZip: zip });
+
   return `https://apps.msdh.ms.gov/food/ComplaintGrid.aspx?${params.toString()}`;
 }
 
@@ -74,10 +77,13 @@ export function msdhRecordUrl(url: string, record: Json | null | undefined): str
 export function abcLicenseUrl(license: Json): string | null {
   for (const key of ["source_record_url", "details_url", "detail_url", "url", "source_url", "source_portal_url"]) {
     const stored = customerSourceUrl(license[key]);
+
     if (!stored || isPrivatePressUrl(stored) || !jurisdictionAllowsUrl(license, stored)) continue;
     const usable = withHubOmit(stored, license);
+
     if (usable) return usable;
   }
+
   return null;
 }
 
@@ -95,38 +101,51 @@ export function fbnFilingUrl(_record: Json): string | null {
 function asDigitString(v: unknown): string | null {
   if (typeof v === "string") {
     const text = v.trim();
+
     return /^\d+$/.test(text) ? text : null;
   }
+
   if (typeof v === "number" && Number.isFinite(v) && Number.isSafeInteger(v)) {
     return String(v);
   }
+
   return null;
 }
 
 /** Google Maps — `place_id` or `cid` give a stable maps URL. */
 export function googleMapsUrl(record: Json): string | null {
   if (record.found === false || record.found === "false") return null;
+
   if (asString(record.invalidated_reason)) return null;
+
   const stored = [record.google_maps_url, record.url, record.maps_url]
     .map(customerSourceUrl).find((url): url is string => Boolean(url));
+
   if (stored) return stored;
   const placeId = asString(record.place_id);
+
   if (placeId) return `https://www.google.com/maps/place/?q=place_id:${placeId}`;
   const cid = asDigitString(record.cid);
+
   if (cid) return `https://www.google.com/maps?cid=${encodeURIComponent(cid)}`;
+
   const query = [
     asString(record.name) ?? asString(record.title) ?? asString(record.business_name),
     asString(record.address) ?? asString(record.formatted_address),
   ].filter(Boolean).join(" ");
+
   if (query) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+
   return null;
 }
 
 /** Yelp — `url` if stored, else build from `slug`. */
 export function yelpListingUrl(record: Json): string | null {
   const stored = customerSourceUrl(record.url);
+
   if (stored) return stored;
   const slug = asString(record.slug);
+
   return slug ? `https://www.yelp.com/biz/${encodeURIComponent(slug)}` : null;
 }
 
@@ -141,9 +160,11 @@ export function healthInspectionUrl(_record: Json): string | null {
  *  stored an explicit per-record URL on the row. */
 export function buildingPermitUrl(permit: Json): string | null {
   const arr = permit.source_record_urls;
+
   if (Array.isArray(arr) && arr.length > 0 && typeof arr[0] === "string") {
     return arr[0];
   }
+
   return (
     asString(permit.url) ??
     asString(permit.permit_url) ??
@@ -219,7 +240,9 @@ export function mediaFeedUrl(record: Json): string | null {
     asString(record.url) ??
     asString(record.source_url) ??
     asString(record.link);
+
   if (url && isPrivatePressUrl(url)) return null;
+
   return url;
 }
 
@@ -230,8 +253,10 @@ export function instagramUrl(record: Json): string | null {
     asString(record.profile_url) ??
     asString(record.post_url) ??
     asString(record.handle_url);
+
   if (direct) return direct;
   const handle = (asString(record.handle) ?? "").replace(/^@/, "");
+
   return handle ? `https://www.instagram.com/${encodeURIComponent(handle)}/` : null;
 }
 
@@ -258,6 +283,7 @@ export function ccpaPortalUrl(_record: Json): string | null {
  */
 function resolveSourceRecordUrl(source: string, record: Json | null | undefined): string | null {
   if (!record) return null;
+
   if (source.split(":")[0] === "abc_licenses") return abcLicenseUrl(record);
 
   // Austin's source_url is the public-data feed. Prefer the direct ABC page
@@ -266,9 +292,11 @@ function resolveSourceRecordUrl(source: string, record: Json | null | undefined)
     const nestedPermit = toRecordValue(record.record);
     const link = toRecordValue(record.link) ?? toRecordValue(nestedPermit?.link);
     const direct = customerSourceUrl(asString(link?.url));
+
     if (direct) {
       try {
         const parsed = new URL(direct);
+
         if (
           parsed.protocol === "https:" &&
           parsed.hostname.toLowerCase() === "abc.austintexas.gov" &&
@@ -287,10 +315,13 @@ function resolveSourceRecordUrl(source: string, record: Json | null | undefined)
     record.source_url, record.source_portal_url]) {
     const raw = asString(candidate);
     const stored = raw ? msdhRecordUrl(raw, record) : null;
+
     if (!stored || !customerSourceUrl(resolveAgencyPath(stored)) ||
       isPrivatePressUrl(stored) || !jurisdictionAllowsUrl(record, resolveAgencyPath(stored))) continue;
     const usable = withHubOmit(resolveAgencyPath(stored), record);
+
     if (usable) return usable;
+
     // Dead ATC hub, generic MyLicense search, expiring Details GUID, or a
     // CA ABC lookup with a non-CA number: do not fall through to a templated
     // abc.ca.gov URL or mint Details.aspx?result=.
@@ -378,14 +409,18 @@ function resolveSourceRecordUrl(source: string, record: Json | null | undefined)
         (record.sources as Array<{ url?: string }> | undefined) ??
         (record.key_urls as string[] | undefined) ??
         (record.urls as string[] | undefined);
+
       if (Array.isArray(arr) && arr.length > 0) {
         const first = arr[0];
+
         if (typeof first === "string") return first;
+
         if (first && typeof first === "object") {
           return asString((first as Record<string, unknown>).link) ??
                  asString((first as Record<string, unknown>).url);
         }
       }
+
       return null;
     default:
       return null;
@@ -397,7 +432,9 @@ export function sourceRecordUrl(source: string, record: Json | null | undefined)
   if (!record) return null;
   const url = resolveSourceRecordUrl(source, record);
   const customerUrl = customerSourceUrl(url);
+
   if (!customerUrl || !jurisdictionAllowsUrl(record, customerUrl)) return null;
+
   return withHubOmit(customerUrl, record);
 }
 
@@ -413,14 +450,19 @@ export function resolvedPublicRecordUrl(
 ): string | null {
   if (!record) return null;
   const primary = sourceRecordUrl(source, record);
+
   if (primary) return primary;
+
   for (const extra of extras) {
     const extraText = asString(extra);
     const text = extraText ? msdhRecordUrl(extraText, record) : null;
+
     if (!text || !customerSourceUrl(resolveAgencyPath(text)) || isPrivatePressUrl(text) || !jurisdictionAllowsUrl(record, resolveAgencyPath(text))) continue;
     const usable = withHubOmit(resolveAgencyPath(text), record);
+
     if (usable) return usable;
   }
+
   return null;
 }
 
@@ -451,23 +493,30 @@ export function sourceLabel(
   // Historical DBA stamps name the source family, not the issuing state.
   // Colorado's SOS publishes trade names; it is not a county-clerk record.
   const portal = (asString(record?.source_portal) ?? "").toLowerCase();
+
   if (source.split(":")[0] === "fbn_filing" && (
     /^co_sos(?:_|$)/.test(portal) || record?.catalog_key === "co_sos_trade_names"
   )) return "Colorado Secretary of State";
   const stamped = asString(record?.agency);
+
   if (stamped) return stamped;
 
   switch (source) {
     case "abc_licenses": {
       if (isIndianaAtcRecord(record ?? null, url)) return "Indiana ATC";
       const portal = (asString(record?.source_portal) ?? "").toLowerCase();
+
       if (portal.includes("ny_state_sla") || portal.includes("nys_sla")) {
         return "NY State Liquor Authority";
       }
+
       const state = evidenceStateName(record ?? {});
+
       if (state === "California") return "California ABC";
+
       return state ? `${state} Alcohol Licensing` : "Alcohol Licensing";
     }
+
     case "ca_sos":
     case "ca_sos_filing": return "CA Secretary of State";
     case "fbn_filing": return "LA County FBN";
@@ -478,29 +527,46 @@ export function sourceLabel(
     case "yelp_listing:v12_overlay": return "Yelp";
     case "health_inspection": {
       const j = (asString(record?.jurisdiction) ?? "").toLowerCase();
+
       if (j.includes("la")) return "LA County Public Health";
+
       if (j.includes("orange")) return "OC Food Info";
+
       if (j.includes("san diego")) return "SD County DEH";
+
       if (j.includes("kern")) return "Kern Public Health";
+
       return "Health Department";
     }
+
     case "building_permits": {
       const portal = (asString(record?.source_portal) ?? "").toLowerCase();
+
       if (portal.includes("chino_hills")) return "Chino Hills EnerGov";
+
       if (portal.includes("glendale")) return "Glendale EnerGov";
+
       if (portal.includes("west_hollywood") || portal.includes("weho")) return "WeHo EnerGov";
+
       if (portal.includes("burbank")) return "Burbank Public Access";
+
       if (portal.includes("kern")) return "Kern Accela";
+
       if (portal.includes("ladbs")) return "LA DBS";
+
       return "Building Department";
     }
+
     case "business_license": {
       const portal = (asString(record?.source_portal) ?? "").toLowerCase();
       const hdl = portal.match(/^([a-z_]+)_hdl$/);
+
       if (hdl) {
         const city = hdl[1].replace(/_/g, " ");
+
         return `${city.replace(/\b\w/g, c => c.toUpperCase())} Business License`;
       }
+
       switch (portal) {
         case "glendale_energov": return "Glendale Business License";
         case "costa_mesa_energov": return "Costa Mesa Business License";
@@ -513,9 +579,11 @@ export function sourceLabel(
         case "bakersfield_pdf": return "Bakersfield Business License";
         case "la_city_naics": return "LA City Business License";
       }
+
       return asString(record?.city_portal)?.replace(".hdlgov.com", " Business License") ??
              "Business License";
     }
+
     case "plan_check": return "Plan Check (Accela)";
     case "cub_entitlement": return "LA City Planning";
     case "la_city_planning_case": return "LA City Planning";
@@ -529,19 +597,26 @@ export function sourceLabel(
     case "anaheim_planning": return "Anaheim Planning";
     case "planning_entitlement": {
       const j = (asString(record?.jurisdiction) ?? asString(record?.city) ?? "").toLowerCase();
+
       if (j.includes("glendale")) return "Glendale Planning";
+
       if (j.includes("burbank")) return "Burbank Planning";
+
       return j ? `${j.replace(/\b\w/g, (c) => c.toUpperCase())} Planning` : "Planning Entitlement";
     }
+
     case "gov_decision_letter":
     case "glendale_decision_letter":
     case "gov_record": {
       const j = (asString(record?.jurisdiction) ?? asString(record?.city) ?? "").toLowerCase();
+
       if (j.includes("glendale")) return "Glendale Decision Letter";
+
       return j
         ? `${j.replace(/\b\w/g, (c) => c.toUpperCase())} Decision Letter`
         : "Decision Letter";
     }
+
     case "burbank_econdev": return "Burbank Economic Development";
     case "burbank_pdf": return "Burbank Business License";
     case "media_feed": {
@@ -550,6 +625,7 @@ export function sourceLabel(
         asString(record?.source_url) ??
         asString(record?.url) ??
         url;
+
       const named = articleSourceLabel({
         url: articleUrl,
         feedSource: asString(record?.feed_source),
@@ -558,14 +634,18 @@ export function sourceLabel(
         outlet: asString(record?.outlet),
         source: asString(record?.source),
       });
+
       if (named) return named;
       const host = articleHostFromUrl(articleUrl);
+
       if (host) return host;
+
       const outlet =
         asString(record?.feed_source) ??
         asString(record?.publication) ??
         asString(record?.publisher) ??
         asString(record?.outlet);
+
       if (outlet && !isGenericArticleSourceLabel(outlet)) {
         return outlet
           .split(/[_\s-]+/)
@@ -577,8 +657,10 @@ export function sourceLabel(
           )
           .join(" ");
       }
+
       return "Press";
     }
+
     case "instagram":
     case "instagram_analysis":
     case "instagram_community_feed": return "Instagram";

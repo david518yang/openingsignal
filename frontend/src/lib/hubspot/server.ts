@@ -34,15 +34,20 @@ export async function handleHubSpot(
       : action === "disconnect"
         ? "/api/integrations/hubspot/disconnect"
         : null;
+
   if (backendPath) {
     const proxied = await proxyCrmBackend(request.clone(), backendPath);
+
     if (proxied) return proxied;
   }
+
   try {
     if (action === "callback") {
       const settings = hubspotConfig(),
         store = new SupabaseStore(createCrmClient());
+
       const destination = new URL("/settings/integrations", settings.appOrigin);
+
       try {
         await new HubSpotService(store, settings).callback(
           request.nextUrl.searchParams.get("state"),
@@ -56,6 +61,7 @@ export async function handleHubSpot(
         console.info("hubspot_connection_failed", { code });
         destination.searchParams.set("hubspot", code);
       }
+
       const response = NextResponse.redirect(destination, 303);
       response.cookies.set(COOKIE, "", {
         httpOnly: true,
@@ -67,12 +73,15 @@ export async function handleHubSpot(
       });
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("Referrer-Policy", "no-referrer");
+
       return response;
     }
+
     const context = await authenticatedTeam(request, {
       user: createServerClient,
       service: createCrmClient,
     });
+
     if (!context) {
       if (action === "status")
         return json({
@@ -90,14 +99,18 @@ export async function handleHubSpot(
         403,
       );
     }
+
     const store = new SupabaseStore(createCrmClient());
+
     if (action === "status") {
       const connection = await store.providerConnection(context.teamId, "hubspot");
       const settings = await store.settings(context.teamId);
       const leadId = request.nextUrl.searchParams.get("leadId");
       let leadExport = null;
+
       if (leadId && connection) {
         const row = await store.exported(context.teamId, connection.id, leadId);
+
         if (row && row.status !== "failed") {
           leadExport = {
             status: row.status,
@@ -114,6 +127,7 @@ export async function handleHubSpot(
           };
         }
       }
+
       return json({
         featureEnabled: true,
         connected: connection?.status === "connected",
@@ -127,8 +141,10 @@ export async function handleHubSpot(
         export: leadExport,
       });
     }
+
     const settings = hubspotConfig();
     const service = new HubSpotService(store, settings);
+
     if (action === "connect") {
       const result = await service.connect(context);
       const response = json({ authorizationUrl: result.authorizationUrl });
@@ -140,38 +156,49 @@ export async function handleHubSpot(
         domain: settings.cookieDomain,
         maxAge: 600,
       });
+
       return response;
     }
+
     if (action === "disconnect") {
       await service.disconnect(context);
+
       return json({ disconnected: true });
     }
+
     let body;
+
     try {
       body = await request.json();
     } catch {
       throw new CrmError("invalid_request", "Provide a lead ID.");
     }
+
     const requireLeadAccess = leadAccessForContext(
       context,
       createServerClient,
       requireRestaurantMapAccess,
     );
+
     const parsed = parseCrmExportBody(body);
+
     const loaded = await canonicalLead(
       request,
       parsed.leadId,
       requireLeadAccess,
       true,
     );
+
     if (loaded.response) return loaded.response;
     const result = await service.export(context, loaded.lead!);
+
     return json(
       result,
       result.status === "pending" || result.status === "uncertain" ? 202 : 200,
     );
   } catch (error) {
     const known = error instanceof CrmError;
+
     return json(
       {
         error: known

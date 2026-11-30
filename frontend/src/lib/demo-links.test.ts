@@ -28,6 +28,7 @@ describe("demo / signup link builders", () => {
         content: "acme_foods",
       })
     );
+
     assert.equal(url.searchParams.get("utm_medium"), "email");
     assert.equal(url.searchParams.get("utm_campaign"), "follow_up");
     assert.equal(url.searchParams.get("utm_content"), "acme_foods");

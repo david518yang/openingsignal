@@ -10,6 +10,7 @@ import { collectNormalizedPersonContacts } from "../src/lib/person-contacts";
 import { hubspotContactFields } from "../src/lib/hubspot/fields";
 import { contactCompanyPayload } from "../src/lib/hubspot/core";
 import { leadPayload } from "../src/lib/salesforce/core";
+
 const historical = {
   name: "Kevin Warden",
   role: "Founder, president and owner in2016 launch reporting (brand/group scope; location ownership not implied)",
@@ -19,8 +20,10 @@ const historical = {
   source: "web_research",
   source_url: "https://www.qsrmagazine.com/news/new-austin-concept-serves-feel-good-fast-food/",
 };
+
 function render(people: unknown[]) {
   const restaurant = { id: "role-proof", restaurant_name: "Flyrite Chicken", people } as Restaurant;
+
   return renderToStaticMarkup(<AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
     <DetailPanelContacts restaurant={restaurant} allPeople={collectNormalizedPersonContacts({people})} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);

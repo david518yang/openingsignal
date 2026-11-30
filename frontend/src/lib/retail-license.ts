@@ -23,7 +23,9 @@ function text(value: unknown): string {
 
 function rawField(record: RecordData, field: string): string {
   const raw = record.raw;
+
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "";
+
   return text((raw as RecordData)[field]);
 }
 
@@ -35,17 +37,22 @@ export function retailLicenseKind(record: RecordData | null | undefined): Retail
   if (portal.startsWith("ca_dcc")) {
     return { title: "Cannabis Retail License", agency: "CA Dept. of Cannabis Control" };
   }
+
   if (registry.includes("office of cannabis management") || portal.startsWith("ny_ocm")) {
     return { title: "Cannabis Dispensary License", agency: "NY Office of Cannabis Management" };
   }
+
   if (portal.startsWith("ca_bbc")) {
     return { title: "Salon License", agency: "CA Board of Barbering & Cosmetology" };
   }
+
   if (portal.startsWith("ny_dos_appearance")) {
     return { title: "Salon License", agency: "NY Department of State" };
   }
+
   if (portal.startsWith("tx_sales_tax")) {
     const firstSales = rawField(record, "outlet_first_sales_date").slice(0, 10);
+
     return {
       title: "Sales Tax Permit",
       agency: "Texas Comptroller",
@@ -54,6 +61,7 @@ export function retailLicenseKind(record: RecordData | null | undefined): Retail
         : null,
     };
   }
+
   return null;
 }
 
@@ -64,7 +72,10 @@ export function retailLicenseKind(record: RecordData | null | undefined): Retail
 export function retailLicenseTradingNote(record: RecordData | null | undefined): string | null {
   if (!record) return null;
   const status = text(record.operational_status).toLowerCase();
+
   if (status === "non-operational") return "Not yet trading";
+
   if (status === "operational") return "Trading";
+
   return null;
 }

@@ -42,16 +42,20 @@ const INTERNAL_TAG_EXACT = new Set<string>([
 
 export function isInternalTag(tag: string): boolean {
   if (!tag) return true;
+
   if (INTERNAL_TAG_EXACT.has(tag)) return true;
+
   for (const p of INTERNAL_TAG_PREFIXES) {
     if (tag.startsWith(p)) return true;
   }
+
   return false;
 }
 
 /** Filter an array of tags to user-facing only (cuisine, status, etc.). */
 export function userFacingTags(tags: unknown): string[] {
   if (!Array.isArray(tags)) return [];
+
   return tags.filter(
     (t): t is string => typeof t === "string" && t.length > 0 && !isInternalTag(t),
   );

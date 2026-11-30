@@ -73,6 +73,7 @@ function normalizeSurveyResponseObject(
   }
 
   const normalized: Record<string, unknown> = {};
+
   for (const [key, value] of Object.entries(input).slice(0, 100)) {
     if (
       BLOCKED_RESPONSE_KEYS.has(key) ||
@@ -83,6 +84,7 @@ function normalizeSurveyResponseObject(
     }
 
     const normalizedValue = normalizeSurveyResponseValue(value, depth);
+
     if (normalizedValue !== undefined) {
       normalized[key] = normalizedValue;
     }
@@ -93,6 +95,7 @@ function normalizeSurveyResponseObject(
 
 function normalizeStringArray(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
+
   return input
     .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
     .filter(Boolean);
@@ -110,6 +113,7 @@ function normalizeZipcodes(input: unknown): string[] {
 
   for (const entry of raw) {
     const zip = entry.trim();
+
     if (!/^\d{5}$/.test(zip) || seen.has(zip)) continue;
     seen.add(zip);
     zips.push(zip);
@@ -121,12 +125,14 @@ function normalizeZipcodes(input: unknown): string[] {
 function cleanString(input: unknown, maxLength = 5000) {
   if (typeof input !== "string") return null;
   const trimmed = input.trim();
+
   return trimmed.length > 0 ? trimmed.slice(0, maxLength) : null;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -148,6 +154,7 @@ export async function POST(req: NextRequest) {
     const fullName = cleanString(body.full_name, 120);
     const jobPosition = cleanString(body.job_position, 120);
     const companyName = String(body.company_name ?? "").trim();
+
     const industries = Array.isArray(body.industry)
       ? normalizeStringArray(body.industry)
       : typeof body.industry === "string" && body.industry.trim()
@@ -181,6 +188,7 @@ export async function POST(req: NextRequest) {
     if (profileError || !existingProfile) {
       return NextResponse.json({ error: "Could not load your account" }, { status: 500 });
     }
+
     if (isDemoSignupUtm(existingProfile.utm_source) && !hasPaidAccess(existingProfile)) {
       return NextResponse.json({ error: "Choose a plan before completing onboarding" }, { status: 403 });
     }
@@ -218,21 +226,25 @@ export async function POST(req: NextRequest) {
     // Add optional array fields if provided. Timing is stored in the current
     // survey vocabulary only (legacy prelaunch/systems/... map onto it).
     const leadTiming = normalizeLeadTiming(body.lead_timing);
+
     if (leadTiming.length > 0) {
       updateData.lead_timing = leadTiming;
     }
 
     const targetTypes = normalizeStringArray(body.target_types);
+
     if (targetTypes.length > 0) {
       updateData.target_types = targetTypes;
     }
 
     const currentSourcing = normalizeStringArray(body.current_sourcing);
+
     if (currentSourcing.length > 0) {
       updateData.current_sourcing = currentSourcing;
     }
 
     const leadPriorities = normalizeStringArray(body.lead_priorities);
+
     if (leadPriorities.length > 0) {
       updateData.lead_priorities = leadPriorities;
     }
@@ -255,20 +267,28 @@ export async function POST(req: NextRequest) {
     };
 
     if (fullName) surveyResponses.full_name = fullName;
+
     if (jobPosition) surveyResponses.job_position = jobPosition;
+
     if (leadTiming.length > 0) surveyResponses.lead_timing = leadTiming;
+
     if (targetTypes.length > 0) surveyResponses.target_types = targetTypes;
+
     if (currentSourcing.length > 0) {
       surveyResponses.current_sourcing = currentSourcing;
     }
+
     if (leadPriorities.length > 0) {
       surveyResponses.lead_priorities = leadPriorities;
     }
+
     const operatorTypesWanted = normalizeOperatorTypes(body.operator_types_wanted);
     const serviceStylesWanted = normalizeServiceStyles(body.service_styles_wanted);
+
     if (operatorTypesWanted.length > 0) {
       surveyResponses.operator_types_wanted = operatorTypesWanted;
     }
+
     if (serviceStylesWanted.length > 0) {
       surveyResponses.service_styles_wanted = serviceStylesWanted;
     }
@@ -295,13 +315,16 @@ export async function POST(req: NextRequest) {
     // map_access_granted_at is a billing column only the service role can set.
     if ((existingProfile.unlimited_zipcodes === true || skipsNewsletterGate(existingProfile)) && data) {
       const mapAccessGrantedAt = existingProfile.map_access_granted_at ?? new Date().toISOString();
+
       const { error: mapAccessError } = await createServiceRoleClient()
         .from("profiles")
         .update({ map_access_granted_at: mapAccessGrantedAt })
         .eq("user_id", user.id);
+
       if (mapAccessError) {
         return NextResponse.json({ error: mapAccessError.message }, { status: 500 });
       }
+
       data.map_access_granted_at = mapAccessGrantedAt;
     }
 
@@ -310,22 +333,28 @@ export async function POST(req: NextRequest) {
     // column must never fail the survey. The answers are also kept in
     // onboarding_survey_responses below.
     let leadFitStorage: "profile" | "responses_only" | "not_provided" = "not_provided";
+
     if (operatorTypesWanted.length > 0 || serviceStylesWanted.length > 0) {
       const leadFitUpdate: Record<string, string[]> = {};
+
       if (operatorTypesWanted.length > 0) {
         leadFitUpdate.operator_types_wanted = operatorTypesWanted;
       }
+
       if (serviceStylesWanted.length > 0) {
         leadFitUpdate.service_styles_wanted = serviceStylesWanted;
       }
+
       const { error: leadFitError } = await supabase
         .from("profiles")
         .update(leadFitUpdate)
         .eq("user_id", user.id);
+
       if (!leadFitError) {
         leadFitStorage = "profile";
       } else {
         leadFitStorage = "responses_only";
+
         if (!isMissingColumnError(leadFitError)) {
           console.warn("Survey lead preferences not saved to profile columns:", leadFitError.message);
         }
@@ -333,6 +362,7 @@ export async function POST(req: NextRequest) {
     }
 
     let responseStorage: "profile" | "auth_metadata" = "profile";
+
     const { error: responseUpdateError } = await supabase
       .from("profiles")
       .update({ onboarding_survey_responses: surveyResponses })
@@ -343,9 +373,11 @@ export async function POST(req: NextRequest) {
 
       try {
         const adminClient = createServiceRoleClient();
+
         const { error } = await adminClient.auth.admin.updateUserById(user.id, {
           user_metadata: { onboarding_survey_responses: surveyResponses },
         });
+
         metadataError = error;
       } catch (error) {
         metadataError = error instanceof Error ? error : new Error(String(error));

@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
 
     if (isReferralToken(ref)) {
       const referral = await getReferralByToken(serviceClient, ref);
+
       if (referral && isClaimableReferralStatus(referral.status)) {
         return NextResponse.json({ allowed: true, reason: "referral" });
       }
@@ -56,6 +57,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ allowed: false, reason: null });
   } catch (error) {
     console.error("Signup access lookup failed:", error);
+
     return NextResponse.json({ allowed: false, reason: null }, { status: 500 });
   }
 }

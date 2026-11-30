@@ -7,59 +7,91 @@ const food = [
   { id: '10000000-0000-0000-0000-000000000002', display_eligible: true, zip_code: '90001', created_at: '2026-11-04T00:00:00Z', restaurant_name: 'Address pending' },
   { id: '10000000-0000-0000-0000-000000000003', display_eligible: false, zip_code: '90001', created_at: '2026-11-05T00:00:00Z' },
 ];
+
 const retail = [{ ...food[0], id: '20000000-0000-0000-0000-000000000001', restaurant_name: 'Store' }];
 let allowed = true;
 let serviceCalls = 0;
 let foodTokens = [];
 let selections = [];
+
 // False until the zip5s migration runs; then `overlaps` errors like PostgREST.
 let zipIndexReady = true;
 let zipFilters = [];
+
 function client() {
   return { from(table) {
     let rows = table === 'restaurants_prod' ? [...food] : table === 'retail_leads_prod' ? [...retail] : [];
     let limit = Infinity;
     let error = null;
+
     const query = {
-      select(columns) { selections.push({ table, columns }); return query; },
-      eq(key, value) { rows = rows.filter(row => row[key] === value); return query; },
-      in(key, values) { rows = rows.filter(row => values.includes(row[key])); return query; },
-      gt(key, value) { rows = rows.filter(row => row[key] > value); return query; },
-      gte(key, value) { rows = rows.filter(row => row[key] >= value); return query; },
-      lt(key, value) { rows = rows.filter(row => row[key] < value); return query; },
+      select(columns) { selections.push({ table, columns });
+
+ return query; },
+      eq(key, value) { rows = rows.filter(row => row[key] === value);
+
+ return query; },
+      in(key, values) { rows = rows.filter(row => values.includes(row[key]));
+
+ return query; },
+      gt(key, value) { rows = rows.filter(row => row[key] > value);
+
+ return query; },
+      gte(key, value) { rows = rows.filter(row => row[key] >= value);
+
+ return query; },
+      lt(key, value) { rows = rows.filter(row => row[key] < value);
+
+ return query; },
       or(expression) {
         const zips = expression.split(',').map(term => term.match(/zip_code\.like\.\*(\d{5})\*/)?.[1]);
         assert.ok(zips.every(Boolean));
         zipFilters.push('like');
         rows = rows.filter(row => zips.some(zip => row.zip_code?.includes(zip)));
+
         return query;
       },
       overlaps(key, values) {
         assert.equal(key, 'zip5s');
         zipFilters.push('index');
+
         if (!zipIndexReady) error = { code: '42703', message: `column ${table}.zip5s does not exist` };
         rows = rows.filter(row => values.some(zip => (row.zip_code ?? '').match(/(?<![0-9])[0-9]{5}/g)?.includes(zip)));
+
         return query;
       },
-      order() { rows.sort((a, b) => a.id.localeCompare(b.id)); return query; },
-      limit(value) { limit = value; return query; },
+      order() { rows.sort((a, b) => a.id.localeCompare(b.id));
+
+ return query; },
+      limit(value) { limit = value;
+
+ return query; },
       then(resolve) { return Promise.resolve(error ? { data: null, error } : { data: rows.slice(0, limit), error: null }).then(resolve); },
     };
+
     return query;
   } };
 }
+
 mock.module('@/lib/supabase-server', { namedExports: {
-  createServerClient(token) { foodTokens.push(token); return client(); },
-  createServiceRoleClient() { serviceCalls++; return client(); },
+  createServerClient(token) { foodTokens.push(token);
+
+ return client(); },
+  createServiceRoleClient() { serviceCalls++;
+
+ return client(); },
 } });
+
 mock.module('@/lib/server-plan-access', { namedExports: {
   requireRestaurantMapAccess: async () => allowed
     ? { ok: true, token: 'verified-user-session', user: { id: 'user' } }
     : { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) },
 } });
+
 const { GET: pins } = await import('../src/app/api/restaurants/pins/route.ts');
 const { GET: cards } = await import('../src/app/api/restaurants/route.ts');
 const { resetPinRowCache, getEligiblePinRows } = await import('../src/lib/restaurant-pins.ts');
+
 function reset() { resetPinRowCache(); allowed = true; serviceCalls = 0; foodTokens = []; selections = []; zipIndexReady = true; zipFilters = []; }
 
 test('food pins and cards use verified user access; recent IDs include unmappable leads', async () => {
@@ -115,18 +147,22 @@ test('denied sessions cannot use a warm pin cache, and missing sessions fail clo
 test('default retail pins use the card classifier without collapsing to a loaded card page', async () => {
   const { readFile } = await import('node:fs/promises');
   const actual = JSON.parse(await readFile(new URL('../src/lib/__tests__/fixtures/retail-visibility1195.json', import.meta.url), 'utf8'));
+
   const labels = [
     { id: 'childcare', restaurant_name: 'Example Childcare', label: 'Childcare center' },
     { id: 'clinic', restaurant_name: 'Example Clinic', label: 'Medical clinic' },
     { id: 'bank', restaurant_name: 'Example Finance', label: 'Financial services' },
   ].map(({ label, ...row }) => ({ ...food[0], ...row, lead_kind: 'retail', lead_analysis_json: { establishment_type_label: label } }));
+
   const inserted = [...actual, ...labels].map(row => ({
     ...row,
     lead_analysis_json__establishment_type_label: row.lead_analysis_json?.establishment_type_label,
     lead_analysis_json__establishment_type: row.lead_analysis_json?.establishment_type,
     lead_analysis_json__retail_category: row.lead_analysis_json?.retail_category,
   }));
+
   retail.push(...inserted);
+
   try {
     reset();
     const response = await pins(new NextRequest('https://example.test/api/restaurants/pins?vertical=retail'));

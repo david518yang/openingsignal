@@ -37,25 +37,31 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
   const legacy = contactRolePresentation(roleTexts, person);
   const qualification = contactRoleQualification(roleTexts, person);
   const role = readContactRole(person);
+
   // A reviewed owner/founder is the owner even when the backend held the class
   // back as scope-limited (a brand founder); show the source's own role words.
   if ((!role || role.roleClass === "unknown") && qualification.reviewedOwner) {
     return { label: legacy.label, external: false, note: "", listedAs: null, roleClass: "owner" };
   }
+
   // No class, or one the backend could not settle: the source's own role words,
   // no hedge. An ownership word the evidence does not back is what the source listed.
   if (!role || role.roleClass === "unknown") {
     const listedOnly = qualification.qualified && !legacy.external && /\b(owner|founder|operator|proprietor|partner)\b/i.test(legacy.label);
+
     return { label: listedOnly ? "" : legacy.label, external: legacy.external, note: legacy.external ? legacy.note : qualification.displayNote,
       listedAs: listedOnly ? legacy.label : null, roleClass: role ? "unknown" : null };
   }
+
   // The generic applicant class also covers liquor filings. A cited ABC
   // record does not say this person submitted a building permit.
   let liquorApplicant = false;
+
   try {
     liquorApplicant = role.roleClass === "applicant"
       && /(^|\.)abc\.ca\.gov$/i.test(new URL(role.provenance?.url || "").hostname);
   } catch { /* retain the recorded class */ }
+
   const classLabel = liquorApplicant ? "Filing contact" : contactRoleLabel(role);
   const label = classLabel;
   // The backend writes its own label into an empty `role`; that is not the source's wording.
@@ -68,14 +74,17 @@ export function personRoleDisplay(person: Person): PersonRoleDisplay {
   // The class label says who this is. Only a stated limit on the role
   // (historical, brand-level) still needs saying; no "not the owner" hedges.
   const note = external ? "" : qualification.displayNote;
+
   return { label, external, note, listedAs, roleClass: role.roleClass };
 }
 
 /** "from: <source>" for a person: the stored provenance, null for rows without it. */
 export function personFrom(person: Person): ContactFrom | null {
   const role = readContactRole(person);
+
   if (!role?.provenance) return null;
   const linked = (person.attribution_sources || []).find(source => source.url);
+
   return contactFrom(role.provenance, linked ? { label: contactSourceLabel(linked), url: linked.url } : null);
 }
 
@@ -106,8 +115,11 @@ export function getBusinessLines(restaurant: { phone_numbers?: unknown; emails?:
   return attributeContacts(restaurant).flatMap(contact => {
     const value = contact.kind === "phone"
       ? formatPhoneForDisplay(contact.value) || contact.value : contact.value;
+
     const phone = contact.kind === "phone" ? formatPhoneForTel(contact.value) : null;
+
     if (contact.kind === "phone" && !phone) return [];
+
     return [{...contact, key: `${contact.kind}-${contact.value}`, value,
       href: contact.kind === "phone" ? `tel:${phone}` : `mailto:${contact.value}`}];
   });
@@ -124,8 +136,10 @@ export interface LineDisplay {
 export function businessLineDisplay(line: BusinessLine, context: { website?: string | string[] | null; ownerNames: string[] }): LineDisplay {
   const parts = contactLineParts({ ...line, ownerNames: context.ownerNames, website: context.website });
   const role = line.contactRole;
+
   if (role) {
     const external = !isOwnerRoleClass(role.roleClass) && !["business_line", "unknown"].includes(role.roleClass);
+
     return {
       parts,
       external,
@@ -133,7 +147,9 @@ export function businessLineDisplay(line: BusinessLine, context: { website?: str
       from: parts.source ? { label: sourceWord(String(parts.source), parts.sourceUrl), url: parts.sourceUrl ?? null } : null,
     };
   }
+
   const legacy = contactRolePresentation(line.roles);
+
   return {
     parts,
     external: legacy.external,
@@ -160,19 +176,24 @@ export interface HeldPersonRow {
 function recordedPersonSource(person: Person): ContactFrom | null {
   const sources = person.attribution_sources || [];
   const label = plainContactSource(sources, [person.source_type || "", ...(person.contact_sources || []), ...(person.sources || [])].filter(Boolean));
+
   if (!label) return null;
   const url = sources.find(source => source.url)?.url ?? null;
+
   return { label: sourceWord(label, url), url };
 }
 
 const THIRD_PARTY_CLASSES = new Set<ContactRoleClass>(["expediter", "architect", "contractor", "landlord", "realtor", "prior_tenant"]);
+
 /** Filing-side classes: a person here is often the owner; an organization is an agent service. */
 const FILING_CLASSES = new Set<ContactRoleClass>(["registered_agent", "filer", "applicant"]);
 const THIRD_PARTY_WORDS = /\b(consult\w*|expedit\w*|architect\w*|engineer\w*|contractor|attorney|lawyer|law (firm|office)|accountant|cpa|broker\w*|realtor|landlord|property manag\w*|designer|permit services?)\b/i;
 
 function isThirdParty(person: Person, role: PersonRoleDisplay, isOrganization: boolean): boolean {
   if (role.roleClass && THIRD_PARTY_CLASSES.has(role.roleClass)) return true;
+
   if (isOrganization && role.roleClass && FILING_CLASSES.has(role.roleClass)) return true;
+
   return THIRD_PARTY_WORDS.test([...(person.roles || []), person.role || ""].join(" · "));
 }
 
@@ -185,7 +206,9 @@ export function heldPeopleRows(restaurant: { held_people?: unknown; people?: unk
   const held = (Array.isArray(restaurant.held_people)
     ? restaurant.held_people as Person[]
     : collectHeldPersonContacts({ people: restaurant.people }) as Person[]);
+
   const shown = new Set(outreachPeople.map(person => person.name.trim().toLowerCase()));
+
   return held
     .filter(person => person?.name && !shown.has(person.name.trim().toLowerCase()))
     .map(person => {
@@ -193,17 +216,21 @@ export function heldPeopleRows(restaurant: { held_people?: unknown; people?: unk
       const isOrganization = isOrganizationContact(person);
       const thirdParty = isThirdParty(person, role, isOrganization);
       const from = personFrom(person) ?? recordedPersonSource(person);
+
       if (thirdParty) {
         return { name: person.name, isOrganization, from, thirdParty,
           role: { ...role, external: true } };
       }
+
       // A held "Owner" class may be a stale or other-business owner, so the
       // ownership word shows as what the record listed, not as a settled label.
       const ownerClass = role.roleClass === "owner" || role.roleClass === "operator";
+
       const shown = ownerClass
         ? { label: "", listedAs: role.listedAs ?? (role.label || null) }
         // No class label: the record's own role words ("Chief Executive Officer · Agent") lead.
         : { label: role.label || role.listedAs || "", listedAs: role.label ? role.listedAs : null };
+
       return { name: person.name, isOrganization, from, thirdParty,
         role: { ...role, ...shown, external: false, note: "" } };
     });
@@ -214,14 +241,18 @@ export function describeContactPanel(restaurant: {
   people?: unknown; held_people?: unknown; phone_numbers?: unknown; emails?: unknown; evidence?: unknown;
 }, allPeople: Person[], context: { website?: string | string[] | null; ownerNames?: string[] } = {}) {
   const ownerNames = context.ownerNames ?? [];
+
   const lines = getBusinessLines(restaurant).map(line => {
     const display = businessLineDisplay(line, { website: context.website, ownerNames });
+
     return { kind: line.kind, value: line.value, names: line.names, title: display.parts.title,
       from: display.from, group: display.external ? "project_and_filing" as const : "business" as const };
   });
+
   return {
     people: allPeople.map(person => {
       const role = personRoleDisplay(person);
+
       return { name: person.name, label: role.label, listedAs: role.listedAs, note: role.note,
         external: role.external, from: personFrom(person), mayEnrich: personMayEnrich(person) };
     }),

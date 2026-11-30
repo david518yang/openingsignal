@@ -20,6 +20,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
       disabled={disabled}
       onClick={(event) => {
         onClick?.(event)
+
         if (!event.defaultPrevented && !disabled) {
           onCheckedChange?.(!checked)
         }
@@ -40,6 +41,7 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(
     </button>
   )
 )
+
 Switch.displayName = "Switch"
 
 export { Switch }

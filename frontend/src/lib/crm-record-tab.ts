@@ -13,7 +13,9 @@ export function openCrmRecord(
     result.status === "exported"
       ? safeCrmRecordUrl(provider, result.recordUrl)
       : undefined;
+
   if (!url) return;
+
   try {
     open(url, "_blank", "noopener,noreferrer");
   } catch {

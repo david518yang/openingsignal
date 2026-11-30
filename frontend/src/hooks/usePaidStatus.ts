@@ -42,6 +42,7 @@ type ProfilePlanOnly = {
 
 function normalizeTier(value: unknown): Tier {
   const normalized = normalizePlanValue(value);
+
   if (
     normalized === "basic" ||
     normalized === "pro" ||
@@ -53,11 +54,13 @@ function normalizeTier(value: unknown): Tier {
   ) {
     return normalized;
   }
+
   return null;
 }
 
 function resolveEffectiveTier(tier: Tier, hasTeam: boolean): Tier {
   if (hasTeam) return "team";
+
   return tier;
 }
 
@@ -104,14 +107,18 @@ export function usePaidStatus() {
   const [user, setUser] = useState<User | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [teamInfo, setTeamInfo] = useState<TeamInfo | null>(null);
+
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual" | null>(
     null
   );
+
   const [subscriptionStatus, setSubscriptionStatus] = useState<string | null>(
     null
   );
+
   const [lookupCount, setLookupCount] = useState(0);
   const [unlimitedEnrichments, setUnlimitedEnrichments] = useState(false);
+
   const lookupLimit = unlimitedEnrichments
     ? Infinity
     : userTier === "free" || userTier === null
@@ -123,6 +130,7 @@ export function usePaidStatus() {
       : userTier === "team"
         ? 15
         : 10;
+
   const lookupLimitReached = lookupCount >= lookupLimit;
 
   const fetchTeamInfo = useCallback(async (accessToken: string) => {
@@ -149,8 +157,10 @@ export function usePaidStatus() {
     const checkPaidStatus = async () => {
       try {
         const supabase = getSupabaseClient();
+
         if (!supabase) {
           setIsLoaded(true);
+
           return;
         }
 
@@ -160,6 +170,7 @@ export function usePaidStatus() {
 
         if (!session) {
           setIsLoaded(true);
+
           return;
         }
 
@@ -170,6 +181,7 @@ export function usePaidStatus() {
           fetchProfilePlanOnly(supabase, session.user.id),
           fetchLookupCount(supabase, session.user.id),
         ]);
+
         if (!profile) {
           setUserTier(null);
           setIsAdmin(false);
@@ -179,6 +191,7 @@ export function usePaidStatus() {
           setUnlimitedEnrichments(false);
           setIsPaid(false);
           setTeamInfo(null);
+
           return;
         }
 
@@ -209,6 +222,7 @@ export function usePaidStatus() {
     checkPaidStatus();
 
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const {
@@ -241,6 +255,7 @@ export function usePaidStatus() {
     if (!userId) return;
 
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const channel = supabase
@@ -280,11 +295,13 @@ export function usePaidStatus() {
           // Read the cache column for optimistic display; source of truth is the RPC
           const rawCount =
             Number(payload.new?.monthly_enrichment_count ?? 0) || 0;
+
           setLookupCount(rawCount);
 
           const {
             data: { session },
           } = await supabase.auth.getSession();
+
           if (session && effectiveTier === "team") {
             await fetchTeamInfo(session.access_token);
           } else {
@@ -301,6 +318,7 @@ export function usePaidStatus() {
 
   const refreshTeamInfo = useCallback(async () => {
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const {
@@ -315,6 +333,7 @@ export function usePaidStatus() {
   const refreshLookupCount = useCallback(async () => {
     if (!userId) return;
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const count = await fetchLookupCount(supabase, userId, true);

@@ -15,20 +15,24 @@ const example = () => ({
 test("verified filing agents retain their literal name and official link", () => {
   assert.deepEqual(ndFilingAgents(example()), [{ name: "RICHARD LEWIS", sourceUrl: "https://firststop.sos.nd.gov/search/business", controlNumber: "0007528971" }]);
 });
+
 test("companies remain visible as registered agents without becoming person contacts", () => {
   const raw = example(); raw.contacts[0].name = "AGENT SERVICES LLC"; raw.contacts[0].source_value = "AGENT SERVICES LLC\nPO BOX 1";
   assert.equal(ndFilingAgents(raw)[0].name, "AGENT SERVICES LLC");
 });
+
 test("unreviewed, mismatched, revoked and rejected registry payloads do not produce filing contacts", () => {
   for (const patch of [{ legal_entity_match: null }, { entity_status: "Inactive" }, { revoked_at: "2026-09-22" },
     { evidence_gate: { relevance: "rejected" } }, { control_number: "wrong" }, { source_portal: "other" }]) {
     assert.deepEqual(ndFilingAgents({ ...example(), ...patch }), []);
   }
+
   for (const patch of [{ role: "owner" }, { source_label: "Owner" }, { name: "Rick Lewis" },
     { source_url: "https://example.com" }, { entity_id: 123 }, { control_number: "wrong" }]) {
     const raw = example(); Object.assign(raw.contacts[0], patch); assert.deepEqual(ndFilingAgents(raw), []);
   }
 });
+
 test("duplicate agent observations do not repeat names", () => {
   const raw = example(); raw.contacts.push({ ...raw.contacts[0] }); assert.equal(ndFilingAgents(raw).length, 1);
 });

@@ -66,6 +66,7 @@ const LIFECYCLE_STATUS_LABELS = new Set([
  */
 export function isLifecycleStatusLabel(value: string | null | undefined): boolean {
   if (!value) return false;
+
   return LIFECYCLE_STATUS_LABELS.has(normalizeStatusLabel(value));
 }
 

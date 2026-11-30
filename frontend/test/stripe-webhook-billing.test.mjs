@@ -4,9 +4,13 @@ import { NextRequest } from 'next/server.js';
 import { fakeSupabase, writes } from './fixtures/fake-supabase.mjs';
 
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_test';
+
 process.env.STRIPE_MAX_MONTHLY_PRICE_ID = 'price_max';
+
 process.env.NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID = 'price_team';
+
 delete process.env.MIXPANEL_TOKEN;
+
 delete process.env.NEXT_PUBLIC_MIXPANEL_TOKEN;
 
 let log;
@@ -23,8 +27,11 @@ const sub = (id, status, price = 'price_max') => ({
 
 const respond = (q) => {
   if (q.table === 'profiles' && q.op === 'select') return { data: profileRows, error: null };
+
   if (q.table === 'profiles') return { data: profileWriteError ? null : [{ user_id: 'user-1' }], error: profileWriteError };
+
   if (q.table === 'teams') return teamsError ? { data: null, error: teamsError } : { data: { id: 'team-1' }, error: null };
+
   return { data: null, error: null };
 };
 
@@ -32,6 +39,7 @@ mock.module('@/lib/supabase-server', { namedExports: {
   createServerClient: () => fakeSupabase('user', log, respond),
   createServiceRoleClient: () => fakeSupabase('service', log, respond),
 } });
+
 mock.module('@/lib/stripe', { namedExports: { getStripe: () => ({
   webhooks: { constructEvent: (payload) => JSON.parse(payload) },
   subscriptions: {
@@ -41,8 +49,11 @@ mock.module('@/lib/stripe', { namedExports: { getStripe: () => ({
   },
   customers: { update: async () => ({}) },
 }) } });
+
 mock.module('@sentry/nextjs', { namedExports: { captureException: () => {} } });
+
 mock.module('@/lib/openclaw-notifications', { namedExports: { notifyCheckoutCompleted: async () => [] } });
+
 mock.module('@/lib/referral-server', { namedExports: {
   claimReferrerReward: async () => false,
   clearReferrerRewardClaim: async () => {},
@@ -58,11 +69,13 @@ function send(type, object) {
     body: JSON.stringify({ id: 'evt_1', type, created: 1, data: { object } }),
   }));
 }
+
 const profileWrites = () => writes(log).filter((q) => q.table === 'profiles');
 
 const quiet = async (fn) => {
   const saved = [console.error, console.warn, console.log];
   console.error = console.warn = console.log = () => {};
+
   try { return await fn(); } finally { [console.error, console.warn, console.log] = saved; }
 };
 

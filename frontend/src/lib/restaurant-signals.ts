@@ -8,6 +8,7 @@ function normalizeSignalToken(value: string): string {
 export function getRestaurantSignalStatus(value: unknown): string | null {
   if (typeof value === "string") {
     const normalized = normalizeSignalToken(value);
+
     return normalized.length > 0 ? normalized : null;
   }
 
@@ -31,14 +32,17 @@ export function restaurantSignalMatches(
   expected: string[]
 ): boolean {
   const status = getRestaurantSignalStatus(value);
+
   if (!status) return false;
 
   const allowed = new Set(expected.map(normalizeSignalToken));
+
   return allowed.has(status);
 }
 
 export function formatRestaurantSignalLabel(value: unknown): string | null {
   const status = getRestaurantSignalStatus(value);
+
   if (!status) return null;
 
   if (status === "present") return "Present";

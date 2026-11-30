@@ -124,8 +124,10 @@ const stateDisplayOrder = [
 function compareStates(left: string, right: string): number {
   const rank = (state: string) => {
     const index = stateDisplayOrder.indexOf(state);
+
     return index < 0 ? stateDisplayOrder.length : index;
   };
+
   return rank(left) - rank(right) || left.localeCompare(right);
 }
 
@@ -150,6 +152,7 @@ export const coverageStatusCopy: Record<CoverageStatus, string> = {
 export function leadCountLine(area: CoverageArea): string | null {
   if (!area.leads) return null;
   const { visible, new30 } = area.leads;
+
   return `${visible.toLocaleString("en-US")} leads · ${new30.toLocaleString("en-US")} added in 30 days`;
 }
 
@@ -182,16 +185,21 @@ export function withExpansionAreas(
   expansionStates: Readonly<Record<string, ExpansionAreaState>> = expansionAreaStates,
 ): StateGroup[] {
   const merged = groups.map((group) => ({ ...group, areaNames: [...group.areaNames] }));
+
   for (const area of areas) {
     const state = expansionStates[area.name];
+
     if (!state) continue;
     let group = merged.find((candidate) => candidate.id === state.state);
+
     if (!group) {
       group = { id: state.state, label: state.stateLabel, areaNames: [] };
       merged.push(group);
     }
+
     if (!group.areaNames.includes(area.name)) group.areaNames.push(area.name);
   }
+
   return merged;
 }
 
@@ -223,14 +231,19 @@ export type TerritoryLabelPoint = {
 function labelPosition(area: CoverageArea, territory: CoverageTerritory) {
   const zips = new Set(territory.zips);
   const points = area.zipPoints.filter((point) => zips.has(point.zip));
+
   if (points.length === 0) {
     const [west, south, east, north] = territory.bbox;
+
     return { lon: (west + east) / 2, lat: (south + north) / 2 };
   }
+
   const lon = points.reduce((sum, point) => sum + point.lon, 0) / points.length;
   const lat = points.reduce((sum, point) => sum + point.lat, 0) / points.length;
+
   const distance = (point: { lon: number; lat: number }) =>
     (point.lon - lon) ** 2 + (point.lat - lat) ** 2;
+
   return points.reduce((nearest, point) =>
     distance(point) < distance(nearest) ? point : nearest,
   );
@@ -258,6 +271,7 @@ export function territoryLabelPoints(
     )
     .map(({ territory, rank }) => {
       const { lon, lat } = labelPosition(area, territory);
+
       return { id: territory.id, name: territory.name, rank, lon, lat };
     });
 }
@@ -278,23 +292,29 @@ export function comingSoonByState(
 ): ComingSoonState[] {
   const listed = new Set(areas.map((area) => area.id));
   const groups: ComingSoonState[] = [];
+
   for (const metro of metros) {
     if (listed.has(metro.id)) continue;
     let group = groups.find((candidate) => candidate.state === metro.state);
+
     if (!group) {
       group = { state: metro.state, stateLabel: metro.stateLabel, metros: [] };
       groups.push(group);
     }
+
     group.metros.push(metro);
   }
+
   return groups.sort((left, right) => compareStates(left.state, right.state));
 }
 
 /** Promoted expansion metros are appended to the state's static line. */
 export function metroLine(group: StateGroup) {
   const base = stateMetroLines[group.id];
+
   if (!base) return group.areaNames.join(", ");
   const core = stateGroups.find((candidate) => candidate.id === group.id)?.areaNames ?? [];
   const promoted = group.areaNames.filter((name) => !core.includes(name));
+
   return promoted.length ? `${base}, ${promoted.join(", ")}` : base;
 }

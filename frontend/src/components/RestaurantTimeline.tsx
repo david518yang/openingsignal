@@ -101,7 +101,9 @@ const METADATA_DATE_TYPES = new Set(["deadline", "validity", "appeal"]);
 function formatTimelineDate(dateStr: string): string {
   try {
     const date = parseTimelineDate(dateStr);
+
     if (!date) return dateStr;
+
     return formatOfficialCalendarDate(dateStr);
   } catch {
     return dateStr;
@@ -127,19 +129,25 @@ const MONTH_ABBR: Record<string, string> = {
 function normalizeDateInput(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const raw = value.trim();
+
   if (!raw) return null;
   const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+
   if (abc) {
     const month = MONTH_ABBR[abc[2].toUpperCase()];
+
     if (month) return `${abc[3]}-${month}-${abc[1].padStart(2, "0")}`;
   }
+
   return raw;
 }
 
 function parseTimelineDate(value: unknown): Date | null {
   const normalized = normalizeDateInput(value);
+
   if (!normalized) return null;
   const date = new Date(normalized);
+
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
@@ -151,6 +159,7 @@ function firstRecord(value: unknown): EvidenceRecord | null {
   if (Array.isArray(value)) {
     return asRecord(value[0]);
   }
+
   return asRecord(value);
 }
 
@@ -160,19 +169,25 @@ function recordArray(value: unknown, nestedKey?: string): EvidenceRecord[] {
       Boolean(item) && typeof item === "object" && !Array.isArray(item)
     );
   }
+
   const record = asRecord(value);
+
   if (!record) return [];
+
   if (nestedKey && Array.isArray(record[nestedKey])) {
     return recordArray(record[nestedKey]);
   }
+
   return [record];
 }
 
 function firstDateValue(...values: unknown[]): string | null {
   for (const value of values) {
     const normalized = normalizeDateInput(value);
+
     if (normalized && parseTimelineDate(normalized)) return normalized;
   }
+
   return null;
 }
 
@@ -203,6 +218,7 @@ function hasMisleadingRolloutVerdict(record: EvidenceRecord): boolean {
     .find(Boolean);
 
   if (!verdict) return false;
+
   return [
     "predecessor",
     "closed_predecessor",
@@ -219,9 +235,12 @@ function isOfficialYelpRolloutEvidence(
   record: EvidenceRecord | null
 ): record is EvidenceRecord {
   if (!record?.oldest_review_date) return false;
+
   if (normalizedToken(record.verdict) !== "match_open") return false;
+
   if (record.addresses_match === false || record.name_matches === false) return false;
   const closedStatus = normalizedToken(record.closed_status);
+
   return !closedStatus || closedStatus === "open";
 }
 
@@ -231,6 +250,7 @@ function isOfficialGoogleMapsRolloutEvidence(
   if (!record?.found) return false;
 
   const status = normalizedToken(record.business_status);
+
   if (status === "closed_permanently" || status === "closed_temporarily") return false;
 
   if (
@@ -288,13 +308,19 @@ function bucketedEventStatus(
   now: number
 ): TimelineEvent["status"] {
   const token = `${event.status ?? ""} ${event.label}`.toLowerCase();
+
   if (/\b(pend|submit|receiv|intake|review|applied|in progress)\b/.test(token)) {
     return "pending";
   }
+
   const ts = new Date(event.date).getTime();
+
   if (!Number.isFinite(ts)) return "completed";
+
   if (ts > now) return "upcoming";
+
   if (now - ts < 90 * 24 * 60 * 60 * 1000) return "recent";
+
   return "completed";
 }
 
@@ -305,9 +331,11 @@ function toTimelineEvent(event: BucketedTimelineEvent, now: number): TimelineEve
     valuation: event.valuation,
     status: event.status,
   });
+
   const completion = event.completionDate
     ? `Permit completed ${formatOfficialCalendarDate(event.completionDate)}`
     : null;
+
   return {
     id: event.id,
     label: event.label,
@@ -326,20 +354,35 @@ function toTimelineEvent(event: BucketedTimelineEvent, now: number): TimelineEve
 
 function themeTypeForIcon(icon: TimelineEvent["icon"]): string {
   if (icon === Wine) return "abc_license";
+
   if (icon === HardHat) return "building_permit";
+
   if (icon === HeartPulse) return "health_inspection";
+
   if (icon === Gavel) return "la_city_planning_case";
+
   if (icon === ClipboardCheck) return "plan_check";
+
   if (icon === FileText) return "ca_sos";
+
   if (icon === ScrollText) return "fbn_filing";
+
   if (icon === Store) return "business_license";
+
   if (icon === Calendar) return "opening_analysis";
+
   if (icon === Newspaper) return "press_coverage";
+
   if (icon === Instagram) return "instagram";
+
   if (icon === MapPin) return "google_maps";
+
   if (icon === Building2) return "burbank_econdev";
+
   if (icon === Briefcase) return "job_postings";
+
   if (icon === MessageSquare) return "media_feed";
+
   return "other";
 }
 
@@ -349,10 +392,13 @@ function themeTypeForIcon(icon: TimelineEvent["icon"]): string {
  */
 export function timelineEventUrls(restaurant: Restaurant): Set<string> {
   const urls = new Set<string>();
+
   for (const event of getTimelineEvents(restaurant)) {
     const key = evidenceUrlKey(event.href);
+
     if (key) urls.add(key);
   }
+
   return urls;
 }
 
@@ -363,10 +409,13 @@ export function timelineEventUrls(restaurant: Restaurant): Set<string> {
  */
 export function timelineCoversGovernmentRecord(restaurant: Restaurant): boolean {
   const items = (restaurant.evidence as any)?.government_record?.items;
+
   if (!Array.isArray(items) || items.length === 0) return false;
+
   const shown = getTimelineEvents(restaurant).filter((event) =>
     event.id.startsWith("government_record-")
   ).length;
+
   return shown >= items.length;
 }
 
@@ -399,10 +448,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     (restaurant.evidence as any)?.gov_decision_letter ||
     (restaurant.evidence as any)?.glendale_decision_letter ||
     (restaurant.evidence as any)?.gov_record;
+
   const planningEv = (restaurant.evidence as any)?.planning_entitlement;
+
   const govCases: string[] = (() => {
     const raw = govLetter?.cases ?? planningEv?.cases ?? [];
+
     if (!Array.isArray(raw)) return [];
+
     return raw
       .map((c: unknown) =>
         typeof c === "string"
@@ -415,11 +468,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       )
       .filter((c: string | null): c is string => Boolean(c));
   })();
+
   const caseDetail = govCases.length ? govCases.slice(0, 2).join(" · ") : undefined;
+
   const hearingDate =
     govLetter?.hearing_date || planningEv?.hearing_date || null;
+
   if (hearingDate) {
     const ts = new Date(hearingDate).getTime();
+
     if (!Number.isNaN(ts)) {
       events.push({
         id: "gov-hearing",
@@ -437,13 +494,17 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       });
     }
   }
+
   const govSourceEventDate = (() => {
     const type = normalizedToken(
       govLetter?.source_event_date_type ?? planningEv?.source_event_date_type
     );
+
     if (METADATA_DATE_TYPES.has(type)) return null;
+
     return govLetter?.source_event_date || planningEv?.source_event_date || null;
   })();
+
   const decisionDate =
     govLetter?.decision_date ||
     govLetter?.approval_date ||
@@ -451,8 +512,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     planningEv?.approval_date ||
     govSourceEventDate ||
     null;
+
   if (decisionDate) {
     const ts = new Date(decisionDate).getTime();
+
     if (!Number.isNaN(ts)) {
       events.push({
         id: "gov-decision",
@@ -474,18 +537,23 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // FBN (Fictitious Business Name / DBA) filing — county-level, co-equal to
   // the state-level CA SOS filing. la_county_fbn shape exposes filed_date.
   const fbn = (restaurant.evidence as any)?.fbn_filing;
+
   const fbnFiledDate =
     fbn?.source_event_date ??
     fbn?.la_county_fbn?.source_event_date ??
     fbn?.la_county_fbn?.filed_date ??
     fbn?.filed_date ??
     fbn?.signal_date;
+
   if (fbnFiledDate) {
     const ts = new Date(fbnFiledDate).getTime();
+
     const coloradoTradeName = fbn?.source_portal === "co_sos_trade_name" ||
       fbn?.catalog_key === "co_sos_trade_names";
+
     const fbnNumber = fbn?.la_county_fbn?.filing_number ??
       fbn?.mastertradenameid ?? fbn?.license_number;
+
     events.push({
       id: "fbn_filing",
       label: coloradoTradeName ? "Trade Name Effective" : "DBA / FBN Filed",
@@ -501,14 +569,18 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // CEQA filings (Conditional Use Permit / Notice of Exemption). Submitted
   // date marks the start of the entitlement clock.
   const ceqaCup = (restaurant.evidence as any)?.ceqa_cup;
+
   const ceqaSubmitted =
     ceqaCup?.source_event_date ?? ceqaCup?.submitted_date ?? ceqaCup?.signal_date;
+
   if (ceqaSubmitted) {
     const ts = new Date(ceqaSubmitted).getTime();
+
     const caseLabel: string | undefined =
       Array.isArray(ceqaCup?.case_numbers) && ceqaCup.case_numbers.length > 0
         ? String(ceqaCup.case_numbers[0])
         : ceqaCup?.document_type;
+
     events.push({
       id: "ceqa",
       label: "CEQA Filing",
@@ -521,6 +593,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
 
   // CUB/Zoning Filing
   const cubEntitlement = (restaurant.evidence as any)?.cub_entitlement;
+
   if (cubEntitlement?.filing_date) {
     const filingTs = new Date(cubEntitlement.filing_date).getTime();
     events.push({
@@ -539,6 +612,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
 
   // LA City Planning hearing notices (ENS PDFs) — scheduled public hearings.
   const laPlanningHearing = (restaurant.evidence as any)?.la_city_planning_hearing;
+
   if (laPlanningHearing) {
     const hearingDocuments = [
       laPlanningHearing.primary_document,
@@ -547,15 +621,20 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : []),
       ...(Array.isArray(laPlanningHearing.documents) ? laPlanningHearing.documents : []),
     ].filter(Boolean);
+
     const seenHearingCases = new Set<string>();
+
     for (const document of hearingDocuments) {
       const hearingDate = document?.hearing_date || document?.signal_date;
       const caseNum = String(document?.case_number || "").toUpperCase();
+
       if (!hearingDate || !caseNum || seenHearingCases.has(caseNum)) continue;
       seenHearingCases.add(caseNum);
       const ts = new Date(hearingDate).getTime();
       const detailParts: string[] = [caseNum];
+
       if (document?.hearing_time) detailParts.push(String(document.hearing_time));
+
       if (document?.requested_action) detailParts.push(String(document.requested_action));
       events.push({
         id: `la_planning_hearing_${caseNum}`,
@@ -575,18 +654,23 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // LA City Planning bi-weekly case (CUB / RBPA / ZAA / DIR / ENV).
   // 6-12mo pre-open signal — the earliest entitlement event in LA City.
   const laPlanning = (restaurant.evidence as any)?.la_city_planning_case;
+
   if (laPlanning?.case_number) {
     const filingDate =
       laPlanning.source_event_date ||
       laPlanning.application_date ||
       laPlanning.signal_date ||
       laPlanning.biweekly_report_date;
+
     if (filingDate) {
       const ts = new Date(filingDate).getTime();
       const caseNum: string = String(laPlanning.case_number || "").toUpperCase();
+
       const subtype: string =
         laPlanning.case_subtype || laPlanning.case_type || "";
+
       let caseLabel = "LA Planning Case";
+
       if (caseNum.includes("RBPA")) caseLabel = "Restaurant Beverage Program";
       else if (caseNum.includes("CUB")) caseLabel = "Conditional Use Beverage";
       else if (caseNum.includes("CUC") || caseNum.includes("CUX"))
@@ -596,7 +680,9 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       else if (caseNum.startsWith("DIR")) caseLabel = "Director Determination";
       else if (subtype) caseLabel = String(subtype);
       const detailParts: string[] = [caseNum];
+
       if (laPlanning.has_alcohol === true) detailParts.push("alcohol");
+
       if (laPlanning.concept_hint) detailParts.push(String(laPlanning.concept_hint));
       events.push({
         id: "la_planning_case",
@@ -614,6 +700,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // issuance — 1-3mo pre-open through to opening day.
   const sdDehLive = (restaurant.evidence as any)?.sd_deh_permit ||
     (restaurant.evidence as any)?.sd_county_deh_aca;
+
   if (sdDehLive?.record_id || sdDehLive?.record_number) {
     const dehDate =
       sdDehLive.source_event_date ||
@@ -621,12 +708,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       sdDehLive.application_date ||
       sdDehLive.last_updated ||
       sdDehLive.issue_date;
+
     if (dehDate) {
       const ts = new Date(dehDate).getTime();
       const recordId = sdDehLive.record_id || sdDehLive.record_number;
       const status = sdDehLive.permit_status || sdDehLive.status || "Submitted";
+
       const isLive = String(status).toLowerCase().includes("issued") ||
         String(status).toLowerCase().includes("active");
+
       events.push({
         id: "sd_deh_permit",
         label: "SD County DEH Permit",
@@ -642,11 +732,13 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // SB County DPH official portal — operating-facility evidence with
   // earliest-visible inspection date as the opening proxy.
   const sbOfficial = (restaurant.evidence as any)?.sb_county_official;
+
   if (sbOfficial?.facility_id) {
     const inspDate =
       sbOfficial.earliest_inspection_date ||
       sbOfficial.signal_date ||
       sbOfficial.latest_inspection_date;
+
     if (inspDate) {
       const ts = new Date(inspDate).getTime();
       events.push({
@@ -666,12 +758,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // SD City development permits (DSD building permits — restaurant TI /
   // change-of-use). 2-6mo pre-open.
   const sdCityPermit = (restaurant.evidence as any)?.sd_city_dev_permit;
+
   if (sdCityPermit?.approval_id || sdCityPermit?.permit_number) {
     const permitDate =
       sdCityPermit.source_event_date ||
       sdCityPermit.issue_date ||
       sdCityPermit.application_date ||
       sdCityPermit.signal_date;
+
     if (permitDate) {
       const ts = new Date(permitDate).getTime();
       const status = sdCityPermit.permit_status || sdCityPermit.approval_status || "Issued";
@@ -694,15 +788,19 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     "anaheim_planning",
   ]) {
     const ev = (restaurant.evidence as any)?.[src];
+
     if (!ev?.record_number) continue;
     const evDate = ev.source_event_date || ev.signal_date || ev.application_date || ev.date;
+
     if (!evDate) continue;
     const ts = new Date(evDate).getTime();
+
     const labelMap: Record<string, string> = {
       chula_vista_building: "Chula Vista Building Permit",
       chula_vista_planning: "Chula Vista Planning Case",
       anaheim_planning: "Anaheim Planning Case",
     };
+
     events.push({
       id: src,
       label: labelMap[src],
@@ -719,6 +817,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // number, type, status, contractor, and portal URL come through and become
   // their own dated event. Sorted newest first by issue_date.
   const permits = (restaurant.evidence as any)?.building_permits;
+
   const permitArray: Array<Record<string, any>> = Array.isArray(permits)
     ? permits
     : (permits && typeof permits === "object" && Array.isArray((permits as any).permits))
@@ -726,17 +825,22 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       : (permits && typeof permits === "object")
         ? [permits as Record<string, any>]
         : [];
+
   if (permitArray.length > 0) {
     const sorted = [...permitArray].sort((a, b) => {
       const da = new Date(String(permitTimelineDate(a) || 0)).getTime();
       const db = new Date(String(permitTimelineDate(b) || 0)).getTime();
+
       return db - da;
     });
+
     sorted.forEach((p, i) => {
       const permitDate = String(permitTimelineDate(p) || "");
+
       if (!permitDate || Number.isNaN(new Date(permitDate).getTime())) return;
       const permitTs = new Date(permitDate).getTime();
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
+
       // Accela portals (Kern, and every other `aca-prod.accela.com` tenant)
       // name the same fields `record_type` / `record_number` / `detail_url`,
       // and carry the only human sentence in `project_description`. Reading
@@ -745,16 +849,21 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const permitType = String(
         p.permit_type || p.permittypemapped || p.record_type || p.type || "Permit"
       );
+
       const permitNumber = String(
         p.permit_number || p.permit_no || p.permitnum || p.record_number || ""
       );
+
       const status = String(p.status || p.statuscurrent || p.permit_status || "");
+
       const contractor = String(
         p.contractor || p.companyname || p.licensed_professional || p.applicant_name || ""
       );
+
       const useDesc = String(p.use_desc || p.proposed_use || p.use_code_description || "");
       const description = String(p.project_description || p.description || p.work_description || "");
       const agency = String(p.agency || "");
+
       const detailParts = [
         permitNumber && `#${permitNumber}`,
         status,
@@ -762,6 +871,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         contractor || null,
         agency || null,
       ].filter(Boolean);
+
       events.push({
         id: `permit_${permitNumber || i}`,
         label: permitTimelineLabel(p, permitType.length > 32 ? permitType.slice(0, 30) + "…" : permitType),
@@ -789,6 +899,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     // Fallback for rows that only have the flat latest_permit_date column
     const permitDate = restaurant.latest_permit_date;
     const permitTs = new Date(permitDate).getTime();
+
     if (Number.isFinite(permitTs)) {
       const isRecent = (now - permitTs) < (90 * 24 * 60 * 60 * 1000);
       events.push({
@@ -804,6 +915,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // ABC License / pending application. ABC evidence may arrive as either a
   // flattened array from the route handler or the raw { licenses: [...] } blob.
   const abc = (restaurant.evidence as any)?.abc_licenses ?? restaurant.alcohol_license_details;
+
   // Keep the dot for a record the agency returned, whatever it numbered it.
   // A pending application carries `file_number` (CA ABC) or `application_id`
   // (NY SLA) and no licence number at all — requiring one dropped the dot for
@@ -811,12 +923,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // Evidence card so the two surfaces cannot disagree about what exists.
   const abcTimelineLicenses = recordArray(abc, "licenses").filter((license) => {
     const status = normalizedToken(license.status ?? license.license_status);
+
     return (
       Boolean(evidenceRecordIdentifier(license)) &&
       status !== "not_found" &&
       license.found !== false
     );
   });
+
   if (abcTimelineLicenses.length > 0) {
     const license = abcTimelineLicenses[0];
     const indiana = isIndianaAtcRecord(license);
@@ -826,17 +940,21 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     const isActive = licenseStatusToken.includes("active");
     const dates = abcLicenseDates(license, isPending);
     const licenseDate = dates.bestDate;
+
     // MyLicense stores the class on `permit_type`. Do not blank it for
     // Indiana RR###### — only hearing-row disposition words stay off.
     const permitType =
       typeof license.permit_type === "string" ? license.permit_type : null;
+
     const officialType =
       permitType && !indianaAtcDispositionLabel(permitType) ? permitType : null;
+
     const licenseTypeRaw =
       officialType ??
       license.license_type_label ??
       license.license_type ??
       license.description;
+
     // "47 - On-Sale General restaurant (Type 47)" names the type twice.
     const licenseType =
       typeof licenseTypeRaw === "string"
@@ -846,6 +964,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
             // A bare class code ("21") reads as a stray number.
             .replace(/^(\d+)$/, "Type $1")
         : null;
+
     // The headline already says "Application Filed"; "PENDING" repeats it.
     const licenseStatusText =
       isPending && /^pending$/i.test(licenseStatus.trim())
@@ -853,9 +972,11 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         : licenseStatus && licenseStatus === licenseStatus.toUpperCase() && !licenseStatus.includes("_")
           ? licenseStatus.charAt(0) + licenseStatus.slice(1).toLowerCase()
           : licenseStatus && plainLabel(licenseStatus);
+
     const recordNumber = evidenceRecordIdentifier(license);
     const href = sourceRecordUrl("abc_licenses", license) ?? undefined;
     const indianaDetail = indiana ? indianaAtcTimelineDetail(license) : undefined;
+
     const detailParts = indianaDetail
       ? [indianaDetail]
       : [
@@ -863,6 +984,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           licenseType,
           licenseStatusText ? `Status: ${licenseStatusText}` : null,
         ].filter(Boolean);
+
     const dateDisplay =
       dates.dateGrain === "month"
         ? formatHearingPeriod(dates.hearingPeriod ?? licenseDate) ??
@@ -923,6 +1045,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     (restaurant.evidence as any)?.business_license,
     now,
   );
+
   if (businessLicenseEvent) {
     events.push({
       ...businessLicenseEvent,
@@ -939,20 +1062,25 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // inspection. Submission date is the "filed" event; approved_date is the
   // unblock event. Surface whichever is available, preferring approved.
   const planCheck = (restaurant.evidence as any)?.plan_check;
+
   const planCheckDate: string | undefined =
     planCheck?.approved_date ??
     planCheck?.submission_date ??
     planCheck?.first_activity_date;
+
   if (planCheckDate) {
     const ts = new Date(planCheckDate).getTime();
+
     const stage =
       typeof planCheck?.current_stage === "string"
         ? planCheck.current_stage.replace(/_/g, " ")
         : null;
+
     const program =
       typeof planCheck?.program_element === "string"
         ? planCheck.program_element
         : null;
+
     events.push({
       id: "plan_check",
       label: planCheck?.approved_date ? "Plan Check Approved" : "Plan Check Filed",
@@ -967,12 +1095,16 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // SD County Dept of Environmental Health permit — county-specific
   // pre-opening permit. Never substitute ingestion time for the permit date.
   const sdDeh = (restaurant.evidence as any)?.sd_deh_permit;
+
   const sdDehDate: string | undefined =
     sdDeh?.source_event_date ?? sdDeh?.signal_date ?? sdDeh?.issue_date;
+
   if (sdDehDate && sdDeh) {
     const ts = new Date(sdDehDate).getTime();
     const detailParts: string[] = [];
+
     if (sdDeh.permit_type) detailParts.push(String(sdDeh.permit_type));
+
     if (sdDeh.permit_status) detailParts.push(String(sdDeh.permit_status));
     events.push({
       id: "sd_deh",
@@ -989,22 +1121,28 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // An undated scrape is still useful evidence, but is not a timeline event.
   const jobs = (restaurant.evidence as any)?.job_postings;
   const jobArray: any[] = Array.isArray(jobs?.jobs) ? jobs.jobs : [];
+
   if (jobArray.length > 0 || (jobs && jobs.entity_status === "opening_soon")) {
     const firstJob = jobArray[0];
+
     const jobDate: string | undefined =
       firstJob?.source_event_date ??
       firstJob?.posted_at ??
       firstJob?.published_at ??
       jobs?.source_event_date;
+
     if (jobDate) {
       const ts = new Date(jobDate).getTime();
+
       const platformName =
         typeof jobs?.platform === "string"
           ? jobs.platform.replace(/_/g, " ")
           : null;
+
       const detail = jobArray.length > 0
         ? `${jobArray.length} role${jobArray.length === 1 ? "" : "s"}${platformName ? ` on ${platformName}` : ""}`
         : (platformName ? `Listed on ${platformName}` : undefined);
+
       events.push({
         id: "jobs",
         label: "Now Hiring",
@@ -1050,10 +1188,12 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // e.g. an LA City business-tax registration or a county "plans filed" list.
   // Undated items stay in Sources & details; ingestion time is not an event.
   const governmentRecord = (restaurant.evidence as any)?.government_record;
+
   const governmentItems: any[] = Array.isArray(governmentRecord?.items)
     ? governmentRecord.items
     : [];
-  const shownHrefs = new Set(events.map((event) => event.href).filter(Boolean));
+
+  const shownHrefs = new Set(events.flatMap((event) => event.href || []));
   governmentItems
     .filter(
       (item) =>
@@ -1089,6 +1229,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const igAnalysis = (restaurant.evidence as any)?.instagram_analysis;
   const igRecord = Array.isArray(igAnalysis) ? igAnalysis[0] : igAnalysis;
   const igGrandOpening = igRecord?.summary?.grand_opening_post;
+
   if (igGrandOpening?.posted_at) {
     const ts = new Date(igGrandOpening.posted_at).getTime();
     events.push({
@@ -1112,6 +1253,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // listing. Predecessor/host/mismatch listings can be useful evidence, but
   // their old review history is not part of the new restaurant's timeline.
   const yelpRecord = firstRecord(evidence?.yelp_listing);
+
   if (isOfficialYelpRolloutEvidence(yelpRecord)) {
     const oldestReviewDate = String(yelpRecord.oldest_review_date);
     const ts = new Date(oldestReviewDate).getTime();
@@ -1134,10 +1276,12 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // chronological press events in addition to press_coverage articles.
   const mediaFeed = (restaurant.evidence as any)?.media_feed;
   const substackFeed = (restaurant.evidence as any)?.substack;
+
   const mediaItems: any[] = [
     ...(Array.isArray(mediaFeed) ? mediaFeed : mediaFeed ? [mediaFeed] : []),
     ...(Array.isArray(substackFeed) ? substackFeed : substackFeed ? [substackFeed] : []),
   ];
+
   mediaItems
     .filter((m) => !isPrivatePressPayload(m))
     .filter((m) => !isWhatsOpeningPayload(m))
@@ -1150,6 +1294,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     .forEach((m, idx) => {
       const publishedDate = m.source_event_date || m.article_published_at;
       const ts = new Date(publishedDate).getTime();
+
       // Name the outlet — or the article host for referred-url / web_article
       // ingest — instead of a generic "News Mention" / "WEB Article".
       const articleUrl =
@@ -1157,6 +1302,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         (typeof m.url === "string" && m.url) ||
         (typeof m.source_url === "string" && m.source_url) ||
         undefined;
+
       const source = articleSourcePresentation({
         url: articleUrl,
         feedSource: typeof m.feed_source === "string" ? m.feed_source : undefined,
@@ -1165,6 +1311,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         outlet: typeof m.outlet === "string" ? m.outlet : undefined,
         fallback: "Press",
       });
+
       events.push({
         id: `media-${idx}`,
         label: source.label || "Press",
@@ -1186,6 +1333,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     { key: "instagram_press_post", label: "Instagram Mention", icon: Instagram },
     { key: "ceqanet_pdf", label: "CEQA Document", icon: FileText },
   ];
+
   for (const { key, label, icon } of overlayPressKeys) {
     if (isWhatsOpeningSourceValue(key)) continue;
     const raw = (restaurant.evidence as any)?.[key];
@@ -1196,11 +1344,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       .slice(0, 2)
       .forEach((it, idx) => {
         const ts = new Date(it.signal_date).getTime();
+
         const itemTitle: string | undefined =
           (typeof it.title === "string" && it.title) ||
           (typeof it.publisher === "string" && it.publisher) ||
           undefined;
+
         const itemUrl = typeof it.url === "string" ? it.url : undefined;
+
         const source = articleSourcePresentation({
           url: itemUrl,
           publication: typeof it.publication === "string" ? it.publication : undefined,
@@ -1208,6 +1359,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           feedSource: typeof it.feed_source === "string" ? it.feed_source : undefined,
           fallback: label,
         });
+
         events.push({
           id: `${key}-${idx}`,
           label: source.host ? source.label : label,
@@ -1230,20 +1382,25 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     .forEach((article, idx) => {
       const publishedDate = article.publishedAt as string;
       const ts = new Date(publishedDate).getTime();
+
       const publication =
         articlePublicationName(article.raw.publication, article.raw.publisher) ??
         article.publication;
+
       const articleUrl = article.url ?? undefined;
       const socialPlatform = socialPlatformForUrl(articleUrl);
+
       const socialKind = socialPlatform
         ? socialUrlKind(socialPlatform, articleUrl)
         : undefined;
+
       const platformName =
         socialPlatform === "instagram"
           ? "Instagram"
           : socialPlatform === "facebook"
             ? "Facebook"
             : "Social";
+
       const source = articleSourcePresentation({
         url: articleUrl,
         publication,
@@ -1252,6 +1409,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
         outlet: typeof article.raw.outlet === "string" ? article.raw.outlet : undefined,
         fallback: "Press",
       });
+
       events.push({
         id: `press-${idx}`,
         label: socialPlatform
@@ -1272,8 +1430,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // shaped rows keep their inspections in `inspections_in_window` /
   // `latest_inspection` with a camelCase `inspectionDate`.
   const healthEv = (restaurant.evidence as any)?.health_inspection;
+
   const healthInspectionDate = (i: any) =>
     i?.inspection_date || i?.inspectionDate || i?.source_event_date || i?.date;
+
   const health = [
     ...(Array.isArray(healthEv?.inspections) ? healthEv.inspections : []),
     ...(Array.isArray(healthEv?.inspections_in_window)
@@ -1284,23 +1444,30 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       ? [healthEv.latest_inspection]
       : []),
   ].filter((i: any) => healthInspectionDate(i));
+
   if (health.length === 0 && healthEv?.source_event_date) {
     health.push(healthEv);
   }
+
   if (health.length > 0) {
     const sortedHealth = [...health].sort((a: any, b: any) => {
       const dateA = new Date(healthInspectionDate(a) || 0).getTime();
       const dateB = new Date(healthInspectionDate(b) || 0).getTime();
+
       return dateA - dateB;
     });
+
     const firstInspection = sortedHealth[0];
     const inspectionDate = healthInspectionDate(firstInspection);
     const grade = firstInspection.grade || firstInspection.result;
+
     const rawDesc: string =
       (typeof firstInspection.description === "string" && firstInspection.description.trim()) ||
       (typeof firstInspection.inspection_type === "string" && firstInspection.inspection_type.trim()) ||
       "";
+
     const descU = rawDesc.toUpperCase();
+
     const label = /PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(descU)
       ? "Health Plan Review"
       : /\bCOMMISSARY\b/.test(descU)
@@ -1310,13 +1477,18 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
           : /RE0?\d|RE1\d|ROUTINE/.test(descU)
             ? "Health Permit"
             : "Health Inspection";
+
     const status: string | undefined =
       typeof firstInspection.status === "string" ? firstInspection.status : undefined;
+
     const tagMatch = rawDesc.match(/\[([^\]]+)\]/);
     const projectTag = tagMatch ? tagMatch[1] : null;
     const detailParts: string[] = [];
+
     if (projectTag) detailParts.push(projectTag);
+
     if (status) detailParts.push(status);
+
     if (grade) detailParts.push(`Grade: ${grade}`);
 
     if (inspectionDate) {
@@ -1356,9 +1528,11 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // "Grand Opening Coming Soon"). Their GM listings had 0 reviews and no
   // first_review_date — sparse claimed listings, not proof of operation.
   const gmaps = firstRecord(evidence?.google_maps);
+
   const gmapsStatus = typeof gmaps?.business_status === "string"
     ? gmaps.business_status.toUpperCase()
     : undefined;
+
   const hasListing = hasVerifiedGoogleMapsPlace(gmaps);
 
   // Pre-open status is itself a strong signal that the lead is NOT yet open
@@ -1367,33 +1541,40 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   const PRE_OPEN_STATUSES = new Set([
     "pre_open", "opening_soon", "imminent", "detected", "emerging", "unknown",
   ]);
+
   const leadStatus = (restaurant.operational_status as string | null) ?? "";
   const leadIsPreOpen = PRE_OPEN_STATUSES.has(leadStatus);
 
   // Aggregate ground-truth open signals from the evidence sources.
   const rawReviewCount = gmaps?.user_rating_count ?? gmaps?.review_count;
+
   const parsedReviewCount =
     typeof rawReviewCount === "number"
       ? rawReviewCount
       : typeof rawReviewCount === "string"
         ? Number(rawReviewCount)
         : 0;
+
   const reviewCount = Number.isFinite(parsedReviewCount) ? parsedReviewCount : 0;
+
   const firstReview =
     typeof gmaps?.first_review_date === "string"
       ? gmaps.first_review_date
       : typeof gmaps?.earliest_review_date === "string"
         ? gmaps.earliest_review_date
         : null;
+
   const newestReview =
     typeof gmaps?.newest_review_date === "string"
       ? gmaps.newest_review_date
       : typeof gmaps?.most_recent_review_date === "string"
         ? gmaps.most_recent_review_date
         : null;
+
   const REVIEW_OPEN_THRESHOLD = 5;
 
   const healthInspections = (restaurant.evidence as any)?.health_inspection?.inspections;
+
   const hasInspectionAtAddress: boolean =
     Array.isArray(healthInspections) &&
     healthInspections.some((i: any) => {
@@ -1401,32 +1582,39 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       const desc = String(i?.description ?? i?.inspection_type ?? "").toUpperCase();
       const isPlanReviewOnly = /PLAN REVIEW|PLAN CHECK|FP0?9|FP10/.test(desc);
       const isPermitOnly = /PERMIT|APPLICATION/.test(desc) && !/ROUTINE|RE0?\d|RE1\d/.test(desc);
+
       return !isPlanReviewOnly && !isPermitOnly && (i?.facility_address_matches_lead !== false);
     });
 
   const yelpRec = firstRecord(evidence?.yelp_listing);
   const rawYelpReviewCount = yelpRec?.review_count;
+
   const parsedYelpReviewCount =
     typeof rawYelpReviewCount === "number"
       ? rawYelpReviewCount
       : typeof rawYelpReviewCount === "string"
         ? Number(rawYelpReviewCount)
         : 0;
+
   const yelpReviewCount = Number.isFinite(parsedYelpReviewCount)
     ? parsedYelpReviewCount
     : 0;
+
   const hasYelpOpen =
     isOfficialYelpRolloutEvidence(yelpRec) &&
     yelpReviewCount >= REVIEW_OPEN_THRESHOLD;
 
   const abcLicensesRaw = (restaurant.evidence as any)?.abc_licenses;
+
   const abcLicenses: any[] = Array.isArray(abcLicensesRaw)
     ? abcLicensesRaw
     : Array.isArray(abcLicensesRaw?.licenses)
       ? abcLicensesRaw.licenses
       : [];
+
   const hasActiveAbc = abcLicenses.some((l: any) => {
     const s = String(l?.status ?? l?.license_status ?? "").toUpperCase();
+
     return s === "ACTIVE";
   });
 
@@ -1435,12 +1623,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     restaurant.restaurant_name
   ).some((article) => {
     const text = `${article.title} ${article.summary ?? ""}`.toLowerCase();
+
     const mentionsOpening = /\b(now open|grand opening|just opened|recently opened|opens? today)\b/.test(
       text
     );
+
     const dateOk = article.publishedAt
       ? new Date(article.publishedAt).getTime() <= now
       : false;
+
     return mentionsOpening && dateOk;
   });
 
@@ -1460,12 +1651,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       typeof gmaps.rating === "number" || typeof gmaps.rating === "string"
         ? gmaps.rating
         : null;
+
     const detailBits: string[] = [];
+
     if (rating) {
       detailBits.push(`★ ${rating}${reviewCount ? ` (${reviewCount} ${Number(reviewCount) === 1 ? "review" : "reviews"})` : ''}`);
     } else if (reviewCount) {
       detailBits.push(`${reviewCount} ${Number(reviewCount) === 1 ? "review" : "reviews"}`);
     }
+
     // "unknown" is the absence of a Maps business status, not a status.
     if (gmapsStatus && gmapsStatus !== "OPERATIONAL" && gmapsStatus.toUpperCase() !== "UNKNOWN") {
       detailBits.push(gmapsStatus.toLowerCase().replace(/_/g, " "));
@@ -1481,6 +1675,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
 
     let label: string;
     let dateDisplay: string;
+
     if (claimOpen) {
       label = "Now Open";
       dateDisplay = firstReview ? formatTimelineDate(firstReview) : "Currently operational";
@@ -1506,12 +1701,15 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
 
   // Keep inferred timing separate from independently sourced announcements.
   const timing = timingPresentation(restaurant);
+
   if (timing.start || timing.end) {
     const openingDate = timing.start || timing.end;
     let dateDisplay = formatTimelineDate(openingDate!);
+
     if (timing.start && timing.end && timing.start !== timing.end) {
       dateDisplay = `${formatTimelineDate(timing.start)} - ${formatTimelineDate(timing.end)}`;
     }
+
     events.push({
       id: "opening",
       label: timing.label,
@@ -1529,6 +1727,7 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       restaurant.location_start_date,
       (restaurant as { opening_detected_at?: string }).opening_detected_at
     );
+
     if (registrationDate) {
       const openingTs = new Date(registrationDate).getTime();
       events.push({
@@ -1553,26 +1752,36 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // operational rows to the end so they don't scramble dated history.
   const visible = events.filter((event) => {
     if (isWhatsOpeningSourceValue(event.label)) return false;
+
     if (isWhatsOpeningSourceValue(event.sourceLabel)) return false;
+
     if (isWhatsOpeningSourceValue(event.themeType)) return false;
+
     if (isWhatsOpeningUrl(event.href)) return false;
+
     return true;
   });
 
   visible.sort((a, b) => {
     if (a.id === "operational") return 1;
+
     if (b.id === "operational") return -1;
 
     try {
       const dateA = a.date.includes("operational") || a.date === "Listed"
         ? Infinity
         : new Date(a.isoDate ?? a.date).getTime();
+
       const dateB = b.date.includes("operational") || b.date === "Listed"
         ? Infinity
         : new Date(b.isoDate ?? b.date).getTime();
+
       if (!Number.isFinite(dateA) && !Number.isFinite(dateB)) return 0;
+
       if (!Number.isFinite(dateA)) return 1;
+
       if (!Number.isFinite(dateB)) return -1;
+
       return dateB - dateA;
     } catch {
       return 0;
@@ -1582,17 +1791,23 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // Joined evidence can repeat the same event. Keep distinct dates, statuses,
   // and record details even when they share a portal URL.
   const seen = new Set<string>();
-  return visible.map((event) => withBrand(event, restaurant.state)).filter((event) => {
+
+  return visible.flatMap((unbranded) => {
+    const event = withBrand(unbranded, restaurant.state);
     const articleUrl = evidenceUrlKey(event.href);
+
     // A publication event can arrive through press and RSS with different
     // outlet labels. Keep different dates/titles/notes (including revisions)
     // and all non-article events even when they share a destination.
     const article = event.icon === Newspaper && articleUrl &&
       /^(media-|press-|press_article-|whatnow_press-)/.test(event.id);
+
     const key = JSON.stringify([article ? "article" : event.label, event.date, event.detail, event.note, event.status, articleUrl]);
-    if (seen.has(key)) return false;
+
+    if (seen.has(key)) return [];
     seen.add(key);
-    return true;
+
+    return [event];
   });
 }
 
@@ -1602,12 +1817,14 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
  */
 function withBrand(event: TimelineEvent, leadState: string | null | undefined): TimelineEvent {
   if (event.faviconSrc) return event;
+
   const brand = brandForSource(
     event.brandSource ?? event.themeType ?? null,
     event.href,
     event.brandRecord ?? null,
     leadState
   );
+
   return isSquareBrand(brand) ? { ...event, brand: brand! } : event;
 }
 
@@ -1642,9 +1859,11 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
             // Fall back to a generic glyph so an event built without an icon
             // renders instead of crashing the panel.
             const Icon = event.icon ?? ScrollText;
+
             const theme = getEvidenceTheme(
               event.themeType ?? themeTypeForIcon(Icon)
             );
+
             const dateColor =
               event.status === "pending" || event.status === "upcoming"
                 ? "text-amber-700"
@@ -1738,6 +1957,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
             );
 
             const safeHref = customerSourceUrl(event.href);
+
             return safeHref ? (
               <a
                 key={event.id}

@@ -71,12 +71,16 @@ export type ZoningBearing = {
  */
 export function isResidentialLead(lead: ZoningBearing | null | undefined): boolean {
   const siteKind = lead?.address_details?.land_use?.verdict?.site_kind;
+
   if (siteKind && siteKind !== "unknown") return siteKind === "residential";
 
   const zoning = lead?.address_details?.zoning;
+
   if (!zoning) return false;
+
   if (zoning.is_residential === true) return true;
   // Some rows carry a qualified value like "residential:single_family".
   const base = (zoning.classification || "").toLowerCase().split(":")[0];
+
   return base === "residential";
 }

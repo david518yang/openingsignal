@@ -43,7 +43,9 @@ export type InlinePart = string | { anchor: string; href: string };
  */
 export function splitTrailingPunctuation(url: string): [string, string] {
   const match = /[.,;:!?]+$/.exec(url);
+
   if (!match) return [url, ""];
+
   return [url.slice(0, match.index), match[0]];
 }
 
@@ -67,6 +69,7 @@ export function parseInlineLinks(text: string): InlinePart[] {
 
   while ((match = regex.exec(text)) !== null) {
     const start = match.index ?? 0;
+
     if (start > cursor) parts.push(text.slice(cursor, start));
 
     if (match[1] !== undefined && match[2] !== undefined) {
@@ -76,11 +79,14 @@ export function parseInlineLinks(text: string): InlinePart[] {
       // A scheme with no host left after trimming is not a link. Prod carries
       // at least one brief with the broken shape "[source](https://)".
       parts.push(isLinkable(href) ? { anchor: href, href } : href);
+
       if (trailing) parts.push(trailing);
     }
+
     cursor = start + match[0].length;
   }
 
   if (cursor < text.length) parts.push(text.slice(cursor));
+
   return parts;
 }

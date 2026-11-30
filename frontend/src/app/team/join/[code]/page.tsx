@@ -31,10 +31,12 @@ export default function JoinTeamPage() {
       try {
         // Check if user is logged in
         const supabase = getSupabaseClient();
+
         if (supabase) {
           const {
             data: { session },
           } = await supabase.auth.getSession();
+
           setIsLoggedIn(!!session);
         } else {
           setIsLoggedIn(false);
@@ -50,6 +52,7 @@ export default function JoinTeamPage() {
             const data = await response.json();
             setError(data.error || "Failed to load team info");
           }
+
           return;
         }
 
@@ -71,8 +74,10 @@ export default function JoinTeamPage() {
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         setError("Configuration error");
+
         return;
       }
 
@@ -83,6 +88,7 @@ export default function JoinTeamPage() {
       if (!session) {
         // Redirect to sign up with team code
         router.push(`/sign-up?team=${code}`);
+
         return;
       }
 
@@ -98,6 +104,7 @@ export default function JoinTeamPage() {
       if (!response.ok) {
         const data = await response.json();
         setError(data.error || "Failed to join team");
+
         return;
       }
 

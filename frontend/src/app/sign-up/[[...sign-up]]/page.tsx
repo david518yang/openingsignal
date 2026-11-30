@@ -34,16 +34,22 @@ async function verifySignUpAccess(
   });
 
   const params = new URLSearchParams();
+
   if (tokens.team) params.set("team", tokens.team);
+
   if (tokens.ref) params.set("ref", tokens.ref);
+
   if (tokens.demo) params.set("demo", tokens.demo);
+
   if (tokens.utmSource) params.set("utm_source", tokens.utmSource);
+
   if (tokens.migrate) params.set("migrate", tokens.migrate);
 
   if (params.toString()) {
     try {
       const response = await fetch(`/api/signup/access?${params.toString()}`);
       const data = await response.json().catch(() => ({}));
+
       if (
         data?.allowed === true &&
         (data.reason === "team" ||
@@ -71,6 +77,7 @@ function SignUpContent() {
   const searchParams = useSearchParams();
   const teamCode = searchParams.get("team");
   const [isChecking, setIsChecking] = useState(true);
+
   const [unlockReason, setUnlockReason] = useState<SignUpUnlockReason | null | undefined>(
     undefined
   );
@@ -96,6 +103,7 @@ function SignUpContent() {
       return response.ok;
     } catch (err) {
       console.error("Error joining team:", err);
+
       return false;
     }
   };
@@ -107,19 +115,24 @@ function SignUpContent() {
     const { destination } = getPostAuthRedirectResult(profile, {
       unlockReason: reason,
     });
+
     router.replace(destination);
   };
 
   const finishSignup = async (session: Session, reason: SignUpUnlockReason | null) => {
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
     await initializeUserProfile(session.user.id, session.user.email, session.access_token);
+
     if (teamCode) await attemptJoinTeam(session.access_token);
+
     const { data: profile } = await supabase
       .from("profiles")
       .select(ONBOARDING_PROFILE_SELECT)
       .eq("user_id", session.user.id)
       .single();
+
     await handlePostSignupRedirect(profile, reason);
   };
 
@@ -127,18 +140,24 @@ function SignUpContent() {
     const checkSession = async () => {
       const tokens = captureSignUpTokensFromWindow();
       const reason = await verifySignUpAccess(tokens);
+
       if (reason) {
         rememberSignUpUnlock(reason);
       }
+
       setUnlockReason(reason);
 
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         if (!reason) {
           router.replace("/sign-in");
+
           return;
         }
+
         setIsChecking(false);
+
         return;
       }
 
@@ -158,6 +177,7 @@ function SignUpContent() {
     void checkSession();
 
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const {

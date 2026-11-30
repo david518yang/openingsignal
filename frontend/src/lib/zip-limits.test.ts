@@ -46,6 +46,7 @@ test("Max counts ZIPs held at once; Pro counts lifetime unique ZIPs", () => {
 test("current basis: a full territory can be swapped for a new one of the same size", () => {
   const florida = zips(33001, 100);
   const texas = zips(75001, 100);
+
   const swap = checkZipCap({
     limit: 100,
     basis: "current",
@@ -53,6 +54,7 @@ test("current basis: a full territory can be swapped for a new one of the same s
     priorTotalZips: florida,
     requestedZips: texas,
   });
+
   assert.equal(swap.allowed, true);
   assert.equal(swap.totalZips.length, 200); // lifetime history still recorded
 
@@ -63,6 +65,7 @@ test("current basis: a full territory can be swapped for a new one of the same s
     priorTotalZips: florida,
     requestedZips: [...florida, "75001"],
   });
+
   assert.equal(grow.allowed, false);
 });
 

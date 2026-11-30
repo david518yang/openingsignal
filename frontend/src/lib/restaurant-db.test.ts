@@ -72,6 +72,7 @@ describe("JSON projections", () => {
       },
       [projection]
     );
+
     assert.deepEqual(row, {
       id: "1",
       address_details: { land_use: { verdict: { site_kind: "residential" } }, zoning: { is_residential: false } },
@@ -87,6 +88,7 @@ describe("JSON projections", () => {
     for (const key of LIST_OPENING_ESTIMATE_KEYS) {
       assert.ok(OPENING_ESTIMATE_READ_KEYS.includes(key), key);
     }
+
     const source = process.env.PIN_ESTIMATE_COLUMN === "0" ? "opening_estimate_json" : "pin_estimate";
     const select = source === "pin_estimate" ? "opening_estimate_json:pin_estimate" : `opening_estimate_json__lead_status:${source}->lead_status`;
     assert.ok(RESTAURANT_LIST_SELECT.includes(select));
@@ -108,9 +110,11 @@ describe("JSON projections", () => {
 
   it("keeps ranking fields and contacts while reserving full detail JSON for hydration", () => {
     const columns = selectColumns(RESTAURANT_LIST_SELECT);
+
     for (const key of ["display_priority", "display_tier", "people", "phone_numbers", "emails", "operational_status", "created_at"]) {
       assert.ok(columns.includes(key), key);
     }
+
     assert.ok(!columns.includes("address_details"));
     assert.ok(!columns.includes("industry_opportunities_json"));
     assert.ok(RESTAURANT_LIST_SELECT.includes("address_details__land_use__verdict__site_kind:"));

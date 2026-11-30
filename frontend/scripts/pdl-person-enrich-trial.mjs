@@ -53,10 +53,12 @@ function parseDotEnv(filePath) {
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
+
     if (!line || line.startsWith("#")) continue;
 
     const cleanLine = line.startsWith("export ") ? line.slice(7) : line;
     const splitIndex = cleanLine.indexOf("=");
+
     if (splitIndex === -1) continue;
 
     const key = cleanLine.slice(0, splitIndex).trim();
@@ -77,10 +79,13 @@ function parseDotEnv(filePath) {
 
 function normalizePhone(raw) {
   const digits = String(raw ?? "").replace(/\D/g, "");
+
   if (!digits) return "";
 
   if (digits.length === 10) return `+1${digits}`;
+
   if (digits.length === 11 && digits.startsWith("1")) return `+${digits}`;
+
   return `+${digits}`;
 }
 
@@ -91,44 +96,64 @@ function clamp(value, min, max) {
 function parseDate(value) {
   if (!value || typeof value !== "string") return null;
   const date = new Date(value);
+
   if (Number.isNaN(date.getTime())) return null;
+
   return date;
 }
 
 function daysSince(value) {
   const date = parseDate(value);
+
   if (!date) return null;
+
   return (Date.now() - date.getTime()) / (24 * 60 * 60 * 1000);
 }
 
 function freshnessScore(value) {
   const days = daysSince(value);
+
   if (days === null) return 0.45;
+
   if (days <= 180) return 1.0;
+
   if (days <= 365) return 0.85;
+
   if (days <= 730) return 0.65;
+
   if (days <= 1460) return 0.45;
+
   return 0.25;
 }
 
 function mostRecentDate(data, keys) {
   let best = null;
+
   for (const key of keys) {
     const value = data?.[key];
+
     if (!value) continue;
+
     if (Array.isArray(value)) {
       for (const item of value) {
         const candidate = item?.last_seen || item?.first_seen;
         const candidateDate = parseDate(candidate);
+
         if (!candidateDate) continue;
+
         if (!best || candidateDate > best) best = candidateDate;
       }
+
       continue;
     }
+
     const candidateDate = parseDate(value);
+
     if (!candidateDate) continue;
+
     if (!best || candidateDate > best) best = candidateDate;
   }
+
   return best ? best.toISOString().slice(0, 10) : null;
 }
 
@@ -142,34 +167,43 @@ function extractPhones(data) {
   const direct = dedupe([mobilePhone, ...phoneNumbers]);
   const riskRows = Array.isArray(data?.phones) ? data.phones : [];
   const risk = dedupe(riskRows.map((item) => item?.number));
+
   return dedupe([...direct, ...risk]);
 }
 
 function extractEmails(data) {
   const workEmail = typeof data?.work_email === "string" ? data.work_email : null;
+
   const recommendedPersonalEmail =
     typeof data?.recommended_personal_email === "string" ? data.recommended_personal_email : null;
+
   const personalEmails = Array.isArray(data?.personal_emails) ? data.personal_emails : [];
   const direct = dedupe([workEmail, recommendedPersonalEmail, ...personalEmails]);
   const emailRows = Array.isArray(data?.emails) ? data.emails : [];
   const allEmails = dedupe(emailRows.map((item) => item?.address));
+
   return dedupe([...direct, ...allEmails]);
 }
 
 function maxNumSources(dataArray) {
   if (!Array.isArray(dataArray) || dataArray.length === 0) return 0;
+
   return dataArray.reduce((best, row) => {
     const value = Number(row?.num_sources || 0);
+
     return value > best ? value : best;
   }, 0);
 }
 
 function computeConfidence({ likelihood, matched, inputKeys, data }) {
   const likelihoodNorm = clamp((Number(likelihood || 0) - 1) / 9, 0, 1);
+
   const matchedCount = inputKeys.filter((key) => {
     if (Array.isArray(matched)) return matched.includes(key);
+
     return matched?.[key] === true;
   }).length;
+
   const matchedNorm = inputKeys.length ? matchedCount / inputKeys.length : 0;
 
   const phoneSourceScore = clamp(maxNumSources(data?.phones) / 5, 0, 1);
@@ -183,6 +217,7 @@ function computeConfidence({ likelihood, matched, inputKeys, data }) {
     "phones",
     "experience",
   ]);
+
   const recencyNorm = freshnessScore(recentSignalDate);
 
   const confidenceRaw =
@@ -219,6 +254,7 @@ async function callPdlEnrich(payload, apiKey) {
 
   const bodyText = await response.text();
   let body;
+
   try {
     body = JSON.parse(bodyText);
   } catch {
@@ -234,6 +270,7 @@ async function callPdlEnrich(payload, apiKey) {
 
 function summarizeAttempt({ strategyId, payload, result }) {
   const pdlStatus = Number(result?.body?.status || result?.httpStatus);
+
   const summary = {
     strategy: strategyId,
     request: payload,
@@ -250,10 +287,12 @@ function summarizeAttempt({ strategyId, payload, result }) {
   if (result.httpStatus !== 200 || pdlStatus !== 200 || !result?.body?.data) {
     const errorValue = result?.body?.error || result?.body?.message || "No person match";
     summary.error = typeof errorValue === "string" ? errorValue : JSON.stringify(errorValue);
+
     return summary;
   }
 
   const data = result.body.data;
+
   const confidence = computeConfidence({
     likelihood: result.body.likelihood,
     matched: result.body.matched || {},
@@ -301,17 +340,21 @@ function summarizeAttempt({ strategyId, payload, result }) {
 
 function bestAttempt(attempts) {
   const successes = attempts.filter((a) => a.confidence?.score !== undefined);
+
   if (successes.length === 0) return null;
   successes.sort((a, b) => b.confidence.score - a.confidence.score);
+
   return successes[0];
 }
 
 function printAttempt(attempt) {
   const base = `  - ${attempt.strategy}: HTTP ${attempt.httpStatus}, PDL ${attempt.pdlStatus}`;
+
   if (!attempt.confidence) {
     console.log(
       `${base}, no match (${attempt.error || "unknown"})${attempt.authVariant ? ` via ${attempt.authVariant}` : ""}`
     );
+
     return;
   }
 
@@ -353,19 +396,23 @@ async function run() {
     console.log(`\n${contact.restaurant} | ${contact.person} | ${normalizedPhone}`);
 
     const attempts = [];
+
     for (const strategy of STRATEGIES) {
       const payload = strategy.buildPayload(contact);
       const result = await callPdlEnrich(payload, apiKey);
+
       const attemptSummary = summarizeAttempt({
         strategyId: strategy.id,
         payload,
         result,
       });
+
       attempts.push(attemptSummary);
       printAttempt(attemptSummary);
     }
 
     const best = bestAttempt(attempts);
+
     if (best) {
       console.log(
         `  => Best strategy: ${best.strategy} (confidence ${best.confidence.score}, likelihood ${best.likelihood})`

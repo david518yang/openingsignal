@@ -13,10 +13,13 @@ export function CrmLogo({
 }) {
   if (provider === "hubspot")
     return <HubSpotLogo className={className || "h-5 w-5"} />;
+
   if (provider === "freshsales")
     return <FreshworksLogo className={className || "h-5 w-5"} />;
+
   if (provider === "salesforce")
     return <SalesforceLogo className={className || "h-auto w-5"} />;
+
   return (
     <span
       aria-hidden="true"

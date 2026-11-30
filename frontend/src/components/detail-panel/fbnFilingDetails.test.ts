@@ -14,6 +14,7 @@ test("Colorado trade-name evidence shows the matched lead's filing fields withou
     address: "6365 E Hampden Ave Ste 101",
     status: "success",
   };
+
   const card = fbnFilingDetails(raw);
   assert.equal(card.title, "Colorado Trade Name Filing");
   assert.equal(card.businessName, "Miya Moon");
@@ -30,6 +31,7 @@ test("LA County FBN fields remain readable", () => {
     business_name: "Example Cafe", filing_number: "20261234",
     registered_owner: "Example LLC", filed_date: "2026-03-01", status: "filed",
   }});
+
   assert.equal(card.businessName, "Example Cafe");
   assert.equal(card.registrantLabel, "Owner");
   assert.equal(card.status, "filed");
@@ -46,6 +48,7 @@ test("Colorado trade-name issuer overrides the legacy County Clerk DBA stamp", (
   for (const source_portal of ["co_sos", "co_sos_html", "co_sos_trade_name"]) {
     assert.equal(sourceLabel("fbn_filing", {source_portal, agency: "County Clerk (DBA)"}), "Colorado Secretary of State");
   }
+
   assert.equal(sourceLabel("fbn_filing", {catalog_key: "co_sos_trade_names", agency: "County Clerk (DBA)"}), "Colorado Secretary of State");
   assert.equal(sourceLabel("fbn_filing", {source_portal: "la_county_fbn", agency: "County Clerk (DBA)"}), "County Clerk (DBA)");
   assert.equal(sourceLabel("fbn_filing", {}), "LA County FBN");

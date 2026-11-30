@@ -5,8 +5,10 @@ import { INDUSTRIES, industryPath } from "./industries";
 
 export const SITE_URL = "https://www.openingsignal.com";
 export const SITE_NAME = "OpeningSignal";
+
 export const DEFAULT_SITE_DESCRIPTION =
   "OpeningSignal finds restaurants before they open, from permits, filings and liquor licenses, so vendor sales teams reach owners first.";
+
 export const DEFAULT_OG_IMAGE = "/favicon-192.png";
 
 // Landable, indexable marketing pages.

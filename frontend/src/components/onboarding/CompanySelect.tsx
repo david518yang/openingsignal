@@ -33,11 +33,13 @@ export default function CompanySelect({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const matches = useMemo(() => matchCompanies(value), [value]);
+
   // A preview shows whenever the current text exactly names a catalog company.
   const selected: Company | undefined = useMemo(
     () => findCompanyByName(value),
     [value],
   );
+
   const showDropdown = open && matches.length > 0 && !selected;
 
   useEffect(() => setActive(0), [value]);
@@ -45,10 +47,13 @@ export default function CompanySelect({
   // Close the dropdown on outside click.
   useEffect(() => {
     if (!showDropdown) return;
+
     const onClick = (e: MouseEvent) => {
       if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
     };
+
     document.addEventListener("mousedown", onClick);
+
     return () => document.removeEventListener("mousedown", onClick);
   }, [showDropdown]);
 
@@ -59,6 +64,7 @@ export default function CompanySelect({
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!showDropdown) return;
+
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((i) => Math.min(i + 1, matches.length - 1));

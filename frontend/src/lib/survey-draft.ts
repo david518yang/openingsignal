@@ -32,19 +32,25 @@ const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function readSurveyDraft(): SurveyDraft | null {
   if (typeof window === "undefined") return null;
+
   try {
     const raw = window.localStorage.getItem(SURVEY_DRAFT_KEY);
+
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
+
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const draft = parsed as SurveyDraft;
+
     if (
       typeof draft.savedAt === "number" &&
       Date.now() - draft.savedAt > DRAFT_TTL_MS
     ) {
       clearSurveyDraft();
+
       return null;
     }
+
     return draft;
   } catch {
     return null;

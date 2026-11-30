@@ -27,7 +27,8 @@ export type PinRow = Record<string, unknown> & {
 /** Bound PostgREST URL size. Unusual or broad filters keep the complete scan
  * and the existing in-memory substring match. Only digits enter raw `or`. */
 export function boundedPinZipScope(zips: readonly string[] = []): string[] {
-  const scope = Array.from(new Set(zips.map(zip => zip.trim()).filter(Boolean))).sort();
+  const scope = Array.from(new Set(zips.flatMap(zip => zip.trim() || []))).sort();
+
   return scope.length <= 100 && scope.every(zip => /^\d{5}$/.test(zip)) ? scope : [];
 }
 
@@ -39,8 +40,11 @@ export function sortNewestFirst<T extends PinRow>(rows: T[]): T[] {
     const tb = b.created_at ? Date.parse(b.created_at) : NaN;
     const aNull = Number.isNaN(ta);
     const bNull = Number.isNaN(tb);
+
     if (aNull !== bNull) return aNull ? 1 : -1;
+
     if (!aNull && ta !== tb) return tb - ta;
+
     return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
   });
 }
@@ -53,13 +57,18 @@ export function sortNewestFirst<T extends PinRow>(rows: T[]): T[] {
  * table scan; in memory it is free, so every territory gets the same rule.
  */
 export function filterRowsByZip<T extends PinRow>(rows: T[], zips: string[]): T[] {
-  const wanted = zips.map((z) => z.trim()).filter(Boolean);
+  const wanted = zips.flatMap((z) => z.trim() || []);
+
   if (!wanted.length) return rows;
   const exact = new Set(wanted);
+
   return rows.filter((row) => {
     const zip = typeof row.zip_code === "string" ? row.zip_code : "";
+
     if (!zip) return false;
+
     if (exact.has(zip)) return true;
+
     return wanted.some((z) => zip.includes(z));
   });
 }
@@ -71,6 +80,7 @@ export function filterRowsByZip<T extends PinRow>(rows: T[], zips: string[]): T[
  */
 export function withCategoryKeys<T extends PinRow>(row: T, keepAnalysis: boolean): T {
   const category_keys = categoryKeys(row as LeadForCategory);
+
   return keepAnalysis
     ? { ...row, category_keys }
     : { ...row, category_keys, lead_analysis_json: null };
@@ -88,6 +98,7 @@ export function filterRowsByCategory<T extends PinRow>(
   operator: string[] = []
 ): T[] {
   if (!conceptType.length && !cuisine.length && !operator.length) return rows;
+
   return rows.filter((row) =>
     matchesCategoryKeys(
       row.category_keys ?? categoryKeys(row as LeadForCategory),

@@ -28,9 +28,11 @@ export default function Header({
   hideMobileBrandUntilHeroPast = false,
 }: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
+
   const [mobileBrandVisible, setMobileBrandVisible] = useState(
     !hideMobileBrandUntilHeroPast,
   );
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function Header({
 
     updateScrollState();
     window.addEventListener("scroll", handleScroll, { passive: true });
+
     return () => window.removeEventListener("scroll", handleScroll);
   }, [hideMobileBrandUntilHeroPast]);
 
@@ -213,6 +216,7 @@ export default function Header({
                   rel="noopener noreferrer"
                   onClick={() => {
                     setMobileMenuOpen(false);
+
                     if (session?.user?.email) {
                       captureWarmLeadEvent({
                         eventType: "demo.intent",

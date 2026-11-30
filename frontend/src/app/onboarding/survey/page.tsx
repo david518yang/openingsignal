@@ -171,6 +171,7 @@ function parseStringArray(value: unknown): string[] {
 
 function parseResponseObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+
   return value as Record<string, unknown>;
 }
 
@@ -209,6 +210,7 @@ function OptionGrid({
       {options.map((option) => {
         const isSelected = selected.includes(option.id);
         const isSquare = variant === "square";
+
         return (
           <button
             key={option.id}
@@ -287,6 +289,7 @@ function SurveyContent() {
   const isLastStep = stepIndex === STEPS.length - 1;
   const progress = ((stepIndex + 1) / STEPS.length) * 100;
   const isEmailValid = EMAIL_REGEX.test(email.trim());
+
   const canSubmit =
     (session ? true : isEmailValid) &&
     fullName.trim().length > 1 &&
@@ -317,12 +320,19 @@ function SurveyContent() {
         jobPosition.trim().length > 1
       );
     }
+
     if (currentStep.id === "company") return companyName.trim().length > 1;
+
     if (currentStep.id === "territory") return parsedZips.length > 0;
+
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
+
     if (currentStep.id === "openings") return selectedOpenings.length > 0;
+
     if (currentStep.id === "formats") return selectedFormats.length > 0;
+
     if (currentStep.id === "timing") return selectedTimings.length > 0;
+
     return true;
   })();
 
@@ -338,6 +348,7 @@ function SurveyContent() {
   ) => {
     const operatorTypesWanted = operatorTypesForChoices(answers.openings);
     const serviceStylesWanted = normalizeServiceStyles(answers.formats);
+
     const response = await fetch("/api/onboarding/survey", {
       method: "POST",
       headers: {
@@ -393,20 +404,29 @@ function SurveyContent() {
 
     const hydrateFromDraft = (draft: SurveyDraft | null) => {
       if (!draft) return;
+
       if (draft.email) setEmail(draft.email);
+
       if (draft.fullName) setFullName(draft.fullName);
+
       if (draft.jobPosition) setJobPosition(draft.jobPosition);
+
       if (draft.companyName) setCompanyName(draft.companyName);
+
       if (draft.zipCodes) setZipCodes(draft.zipCodes);
+
       if (draft.industries?.length) {
         setSelectedIndustries(parseStringArray(draft.industries));
       }
+
       if (draft.timings?.length) {
         setSelectedTimings(normalizeLeadTiming(draft.timings));
       }
+
       if (draft.openings?.length) {
         setSelectedOpenings(parseStringArray(draft.openings));
       }
+
       if (draft.formats?.length) {
         setSelectedFormats(normalizeServiceStyles(draft.formats));
       }
@@ -415,6 +435,7 @@ function SurveyContent() {
     if (!supabase) {
       hydrateFromDraft(readSurveyDraft());
       setIsCheckingSession(false);
+
       return;
     }
 
@@ -429,6 +450,7 @@ function SurveyContent() {
         // survey requires a session. The anonymous pre-signup mode below is
         // kept dormant in case self-serve reopens.
         router.replace("/sign-in");
+
         return;
       }
 
@@ -466,11 +488,13 @@ function SurveyContent() {
 
       if (!paidAccess && getPostAuthRedirect(profile) === "/pricing") {
         router.replace("/pricing");
+
         return;
       }
 
       if (isAccountMigrationProfile(profile)) {
         router.replace(getPostAuthRedirect(profile));
+
         return;
       }
 
@@ -479,14 +503,17 @@ function SurveyContent() {
         // already finished. Survey is done — send them to plan choice or the app.
         clearSurveyDraft();
         router.replace(getPostAuthRedirect(profile));
+
         return;
       }
 
       const userMetadata = parseResponseObject(session.user.user_metadata);
+
       const savedResponses = {
         ...parseResponseObject(userMetadata.onboarding_survey_responses),
         ...parseResponseObject(responseProfile?.onboarding_survey_responses),
       };
+
       setFullName(
         parseResponseString(savedResponses.full_name) ||
           parseResponseString(userMetadata.full_name) ||
@@ -543,6 +570,7 @@ function SurveyContent() {
         const draftZips = parseZipCodes(draft.zipCodes ?? "");
         const draftIndustries = parseStringArray(draft.industries);
         const draftTimings = normalizeLeadTiming(draft.timings);
+
         const draftComplete =
           (draft.fullName ?? "").trim().length > 1 &&
           (draft.jobPosition ?? "").trim().length > 1 &&
@@ -554,6 +582,7 @@ function SurveyContent() {
         if (draftComplete && !autoResumeRef.current) {
           autoResumeRef.current = true;
           setIsResuming(true);
+
           try {
             await submitAnswers(
               session,
@@ -606,8 +635,10 @@ function SurveyContent() {
 
   const handleNext = () => {
     if (!canContinue) return;
+
     if (!session) {
       saveSurveyDraft(buildDraft());
+
       if (
         currentStep.id === "profile" &&
         !captureStartedRef.current &&
@@ -623,6 +654,7 @@ function SurveyContent() {
         });
       }
     }
+
     setStepIndex((value) => Math.min(value + 1, STEPS.length - 1));
   };
 
@@ -632,6 +664,7 @@ function SurveyContent() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
     if (!canSubmit) return;
 
     if (!session) {
@@ -658,10 +691,12 @@ function SurveyContent() {
         timing_count: selectedTimings.length,
       });
       router.push("/sign-in");
+
       return;
     }
 
     setIsSubmitting(true);
+
     try {
       await submitAnswers(
         session,
@@ -807,6 +842,7 @@ function SurveyContent() {
         const allFormatsSelected = FORMAT_OPTIONS.every((option) =>
           selectedFormats.includes(option.id),
         );
+
         return (
           <div className="space-y-3">
             <button
@@ -825,6 +861,7 @@ function SurveyContent() {
           </div>
         );
       }
+
       case "timing":
         return (
           <OptionGrid

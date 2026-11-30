@@ -23,6 +23,7 @@ function isMissingColumnError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const code = String((error as { code?: unknown }).code || "");
   const message = String((error as { message?: unknown }).message || "");
+
   return (
     code === "42703" ||
     code === "PGRST204" ||
@@ -43,8 +44,11 @@ function normalizeZipcodes(input: unknown): string[] {
 
   for (const v of raw) {
     const s = String(v ?? "").trim();
+
     if (!s) continue;
+
     if (!/^\d{5}$/.test(s)) continue;
+
     if (seen.has(s)) continue;
     seen.add(s);
     zips.push(s);
@@ -56,6 +60,7 @@ function normalizeZipcodes(input: unknown): string[] {
 export async function POST(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -94,8 +99,10 @@ export async function POST(req: NextRequest) {
     // Deploy-order safety: if the total_zips migration hasn't run yet, fall
     // back to the legacy shape instead of failing every save.
     let totalZipsColumnExists = true;
+
     if (fetchError && isMissingColumnError(fetchError)) {
       totalZipsColumnExists = false;
+
       const fallback = await supabase
         .from("profiles")
         .select(
@@ -103,6 +110,7 @@ export async function POST(req: NextRequest) {
         )
         .eq("user_id", user.id)
         .maybeSingle();
+
       existingProfile = fallback.data as typeof existingProfile;
       fetchError = fallback.error;
     }
@@ -118,6 +126,7 @@ export async function POST(req: NextRequest) {
     // Use existing email or auth user email, but don't set null
     const existing = existingProfile as ExistingProfileRow | null;
     const email = user.email || existing?.email || null;
+
     const { limit: zipLimit, basis: zipLimitBasis } = resolveZipLimitPolicy({
       tier: existing?.tier,
       hasTeam: Boolean(existing?.team_id),
@@ -139,6 +148,7 @@ export async function POST(req: NextRequest) {
       priorTotalZips: normalizeZipcodes(existing?.total_zips),
       requestedZips: zipcodes,
     });
+
     const totalZips = cap.totalZips;
 
     if (!cap.allowed) {
@@ -161,6 +171,7 @@ export async function POST(req: NextRequest) {
       user_id: user.id,
       zipcodes,
     };
+
     if (totalZipsColumnExists) {
       upsertData.total_zips = totalZips;
     }
@@ -178,11 +189,13 @@ export async function POST(req: NextRequest) {
 
     if (upsertError && isMissingColumnError(upsertError)) {
       delete upsertData.total_zips;
+
       const retry = await supabase
         .from("profiles")
         .upsert(upsertData, { onConflict: "user_id" })
         .select("user_id, zipcodes, email")
         .single();
+
       data = retry.data;
       upsertError = retry.error;
     }

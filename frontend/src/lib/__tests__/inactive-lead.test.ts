@@ -48,6 +48,7 @@ test("a retired prod row becomes a name-and-reason notice only", () => {
       retired: { reason: "already_operational", actor: "matt", evidence_url: "https://example.com/x", note: "open since 2017" },
     },
   });
+
   assert.deepEqual(notice, {
     status: "retired",
     name: "Kebab Corner",
@@ -97,13 +98,16 @@ test("api.getRestaurant turns a 410 notice into InactiveLeadError", async () => 
   const { api } = await import("@/lib/api");
   const { InactiveLeadError } = await import("@/lib/inactive-lead");
   const realFetch = globalThis.fetch;
+
   const reply = (status: number, body: unknown) =>
     (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+
   try {
     globalThis.fetch = reply(410, { status: "retired", name: "Kebab Corner", reason_label: "It has closed." });
     await assert.rejects(api.getRestaurant("x"), (err: unknown) => {
       assert.ok(err instanceof InactiveLeadError);
       assert.deepEqual(err.notice, { status: "retired", name: "Kebab Corner", reason_label: "It has closed." });
+
       return true;
     });
 

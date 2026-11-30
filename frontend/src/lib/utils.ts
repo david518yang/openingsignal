@@ -18,6 +18,7 @@ export function cn(...inputs: ClassValue[]) {
 export function getPublicAppUrl(): string {
   if (typeof window !== "undefined" && window.location?.origin) {
     const { hostname, port, protocol } = window.location;
+
     if (
       hostname === "127.0.0.1" ||
       hostname === "0.0.0.0" ||
@@ -32,6 +33,7 @@ export function getPublicAppUrl(): string {
 
   // Server-side fallback only
   const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+
   if (envUrl) {
     return envUrl.replace(/\/+$/, "");
   }

@@ -29,6 +29,9 @@ npm run typecheck
 step "lint (errors only): eslint --quiet"
 npx --no-install eslint . --ext .js,.jsx,.ts,.tsx --quiet
 
+step "anti-slop (errors only): npm run lint:slop"
+npm run lint:slop
+
 step "unit tests: npm test"
 npm test
 

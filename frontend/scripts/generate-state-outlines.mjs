@@ -12,6 +12,7 @@ import path from "node:path";
 
 const STATE_ENDPOINT =
   "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query";
+
 const ABBR = {
   "04": "az", "11": "dc", "20": "ks", "24": "md", "25": "ma", "26": "mi", "29": "mo",
   "32": "nv", "35": "nm", "37": "nc", "42": "pa", "49": "ut", "51": "va",
@@ -19,13 +20,16 @@ const ABBR = {
   "44": "ri", "09": "ct", "33": "nh", "50": "vt", "23": "me", "40": "ok", "19": "ia",
   "31": "ne", "10": "de", "01": "al", "54": "wv", "16": "id", "30": "mt", "56": "wy",
 };
+
 const SIZE = 200;
 const PAD = 12;
 
 function ringArea(ring) {
   let sum = 0;
+
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++)
     sum += (ring[j][0] - ring[i][0]) * (ring[j][1] + ring[i][1]);
+
   return Math.abs(sum / 2);
 }
 
@@ -34,9 +38,12 @@ async function outline(fips) {
     f: "json", where: `STATE='${fips}'`, outFields: "NAME", returnGeometry: "true",
     outSR: "4326", maxAllowableOffset: "0.01",
   });
+
   const response = await fetch(`${STATE_ENDPOINT}?${params}`);
+
   if (!response.ok) throw new Error(`${fips}: HTTP ${response.status}`);
   const feature = (await response.json()).features?.[0];
+
   if (!feature) throw new Error(`${fips}: no state boundary`);
   const rings = feature.geometry.rings;
   const largest = Math.max(...rings.map(ringArea));
@@ -50,6 +57,7 @@ async function outline(fips) {
   const scale = SIZE / Math.max(Math.max(...xs) - minX, Math.max(...ys) - minY);
   const width = (Math.max(...xs) - minX) * scale + PAD * 2;
   const height = (Math.max(...ys) - minY) * scale + PAD * 2;
+
   const d = projected
     .map((ring) =>
       ring
@@ -59,11 +67,13 @@ async function outline(fips) {
         .join("") + "Z",
     )
     .join("");
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width.toFixed(2)} ${height.toFixed(2)}" fill="black">\n  <path fill-rule="evenodd" d="${d}"/>\n</svg>\n`;
 }
 
 for (const fips of process.argv.slice(2)) {
   const abbr = ABBR[fips];
+
   if (!abbr) throw new Error(`Add ${fips} to ABBR first`);
   const file = path.join("public/icons/states", `outline-${abbr}.svg`);
   await fs.writeFile(file, await outline(fips));

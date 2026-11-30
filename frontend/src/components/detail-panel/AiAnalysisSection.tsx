@@ -56,7 +56,9 @@ const TAG_CLASS: Record<Tone, string> = {
 function titleize(value: string | null | undefined): string | null {
   if (!value) return null;
   const normalized = value.replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
+
   if (!normalized) return null;
+
   return normalized.replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
@@ -79,6 +81,7 @@ function getExternalPublicName(restaurant: Restaurant): string | null {
 
   const googleMaps = asRecord(evidence.google_maps);
   const mapsName = toCleanString(googleMaps.name);
+
   if (mapsName && isOfficialGoogleMapsRecord(googleMaps)) {
     return mapsName;
   }
@@ -98,11 +101,13 @@ function getIdentityState(restaurant: Restaurant): {
   const normalizedEntity = normalizeNameForCompare(entityName);
 
   const genericName = PLACEHOLDER_NAME_RE.test(storedName);
+
   const entityOnly =
     Boolean(entityName) &&
     normalizedStored.length > 0 &&
     normalizedStored === normalizedEntity &&
     LEGAL_SUFFIX_RE.test(storedName);
+
   const legalNameOnly = LEGAL_SUFFIX_RE.test(storedName) && !externalName;
 
   if (externalName && (genericName || entityOnly || legalNameOnly)) {
@@ -134,10 +139,12 @@ function getIdentityState(restaurant: Restaurant): {
 
 function getStatusLabel(restaurant: Restaurant): string {
   const pill = getRestaurantOperationalStatusPill(restaurant);
+
   if (pill.status !== "other") return pill.label;
 
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const stage = titleize(toCleanString(leadAnalysis.development_stage));
+
   if (stage) return stage;
 
   return "Lead";
@@ -154,17 +161,23 @@ function normalizeToken(value: string): string {
  */
 function repeatsLeadName(value: string, restaurant: Restaurant): boolean {
   const name = normalizeToken(getStoredName(restaurant) ?? "");
+
   if (!name || name.length < 4) return false;
+
   return normalizeToken(value).includes(name);
 }
 
 function getStatusTone(statusLabel: string): Tone {
   const lower = statusLabel.toLowerCase();
+
   if (lower.includes("pre")) return "amber";
+
   if (lower.includes("soon") || lower.includes("imminent")) return "blue";
+
   if (lower.includes("operational") || lower === "open" || lower.includes("now open")) {
     return "green";
   }
+
   return "gray";
 }
 
@@ -191,14 +204,18 @@ const HIDDEN_FACT_LABELS = new Set(["Previously", "Format"]);
 
 function factIcon(label: string): LucideIcon {
   if (FACT_ICONS[label]) return FACT_ICONS[label];
+
   if (label.endsWith("case")) return Flag;
+
   return Flag;
 }
 
 function factChipLabel(fact: LeadAnalysisFact): string {
   // "Investment: Significant" reads better as a build-out phrase.
   if (fact.label === "Investment") return `${fact.value} build-out`;
+
   if (fact.label === "Operator") return `${fact.value} operator`;
+
   return fact.value;
 }
 
@@ -217,14 +234,18 @@ function TruncatedBrief({ text }: { text: string }) {
   useLayoutEffect(() => {
     setExpanded(false);
     const el = ref.current;
+
     if (!el) return;
+
     const check = () => {
       if (el.scrollHeight - el.clientHeight > 1) setOverflowing(true);
       else setOverflowing(false);
     };
+
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);
+
     return () => ro.disconnect();
   }, [text]);
 
@@ -281,6 +302,7 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   const openingEstimate = asRecord(restaurant.opening_estimate_json);
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const industryOpportunities = asRecord(restaurant.industry_opportunities_json);
+
   const hasAnyAnalysis =
     Object.keys(openingEstimate).length > 0 ||
     Object.keys(leadAnalysis).length > 0 ||
@@ -296,12 +318,14 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   // Always non-empty, never an assertion of non-existence. See lead-summary.ts.
   const summary = buildSummary(restaurant, evidenceSignals, statusLabel);
   const confidenceRaw = toCleanString(openingEstimate.confidence)?.toLowerCase();
+
   // Only surface confidence when it's an actual quality signal — hide
   // "low" / "insufficient_data" since those read as weakness to users.
   const confidence =
     confidenceRaw === "high" || confidenceRaw === "moderate" || confidenceRaw === "medium"
       ? titleize(confidenceRaw)
       : null;
+
   const analysisFacts = getLeadAnalysisFacts(restaurant)
     .filter((fact) => !HIDDEN_FACT_LABELS.has(fact.label))
     // A chip that only says the lead's own name back ("Krispy Krunchy Chicken
@@ -310,7 +334,9 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
     // Signals already render as tags above; the same word twice in one card,
     // once as a pill and once as a chip, looks like two findings.
     .filter((fact) => !evidenceSignalSet.has(normalizeToken(fact.value)));
+
   const topLinks = getLeadTopLinks(restaurant);
+
   // Concept label moved here from the evidence feed's removed "Business
   // Details" card (2026-08-08): the analyst's establishment label is analysis
   // output, so it belongs in the analysis section. Label preference mirrors
@@ -381,6 +407,7 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
           <div className="mt-2 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
             {analysisFacts.map((fact, index) => {
               const Icon = factIcon(fact.label);
+
               return (
                 <span
                   key={`${fact.label}-${fact.value}-${index}`}

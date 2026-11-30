@@ -20,6 +20,7 @@ export async function requireAdminUser(
   request: Request
 ): Promise<AdminAuthSuccess | AdminAuthFailure> {
   const authHeader = request.headers.get("authorization");
+
   if (!authHeader?.startsWith("Bearer ")) {
     return {
       ok: false,
@@ -29,6 +30,7 @@ export async function requireAdminUser(
 
   const token = authHeader.slice("Bearer ".length);
   const supabase = createServerClient(token);
+
   const {
     data: { user },
     error: authError,

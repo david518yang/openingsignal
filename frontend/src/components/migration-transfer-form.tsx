@@ -27,34 +27,50 @@ export function MigrationTransferForm({ verificationToken, sourceEmail, destinat
   const submit = useCallback(async () => {
     setLoading(true);
     setError(null);
+
     try {
       const supabase = getSupabaseClient();
       const session = (await supabase?.auth.getSession())?.data.session;
-      if (!session) { setError("Sign in with your new email."); return; }
+
+      if (!session) { setError("Sign in with your new email.");
+
+ return; }
+
       if (!verificationToken) {
         if (destinationEmail && session.user.email?.toLowerCase() !== destinationEmail.toLowerCase()) {
           setError("Sign in with your new email.");
+
           return;
         }
+
         await sendMigrationLink(sourceEmail ?? email, session.user.id, session.access_token);
         setSent(true);
+
         return;
       }
+
       const response = await fetch("/api/migrate/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
         body: JSON.stringify({ token: verificationToken }),
       });
+
       const payload = await response.json().catch(() => ({})) as { error?: unknown; success?: unknown };
+
       if (!response.ok) {
         setError(typeof payload.error === "string" ? payload.error : "Couldn't continue. Try again.");
+
         return;
       }
+
       if (payload.success !== true) {
         setError("Couldn't finish the switch. Try again.");
+
         return;
       }
+
       try { sessionStorage.removeItem("os_migration_token"); } catch { /* transfer is complete */ }
+
       clearMigrationSource();
       router.replace("/restaurantmap");
     } catch (error) { setError(error instanceof Error ? error.message : "Couldn't continue. Try again."); }
@@ -63,6 +79,7 @@ export function MigrationTransferForm({ verificationToken, sourceEmail, destinat
 
   useEffect(() => {
     const action = verificationToken ?? (sourceEmail ? `send:${sourceEmail}:${destinationEmail}` : null);
+
     if (!action || startedToken.current === action) return;
     startedToken.current = action;
     void submit();
@@ -93,6 +110,7 @@ export function MigrationTransferForm({ verificationToken, sourceEmail, destinat
             className="min-h-11 text-sm underline underline-offset-4">Sign in with your new email</button>
           <button type="button" disabled={loading} onClick={() => {
             try { sessionStorage.removeItem("os_migration_token"); } catch { /* navigate without the link */ }
+
             clearMigrationSendReceipt();
             window.location.replace("/migrate");
           }} className="min-h-11 text-sm text-muted-foreground underline underline-offset-4">Send a new link</button>

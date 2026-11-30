@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
   try {
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -125,6 +126,7 @@ export async function POST(req: NextRequest) {
 
       if (updateError) {
         console.error("Error joining team:", updateError);
+
         return NextResponse.json(
           { error: "Failed to join team" },
           { status: 500 }
@@ -141,6 +143,7 @@ export async function POST(req: NextRequest) {
 
       if (insertError) {
         console.error("Error creating profile and joining team:", insertError);
+
         return NextResponse.json(
           { error: "Failed to join team" },
           { status: 500 }
@@ -159,6 +162,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Join team error:", error);
+
     return NextResponse.json(
       { error: "Failed to join team" },
       { status: 500 }
@@ -248,6 +252,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("Get team by invite code error:", error);
+
     return NextResponse.json(
       { error: "Failed to get team info" },
       { status: 500 }

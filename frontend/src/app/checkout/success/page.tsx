@@ -21,14 +21,19 @@ function CheckoutSuccessContent() {
         const returnPath = getCheckoutSuccessReturnPath(
           `/checkout/success?${new URLSearchParams({ session_id: sessionId ?? "" })}`
         );
+
         if (!returnPath) {
           router.replace("/pricing");
+
           return;
         }
+
         const signInHref = `/sign-in?${new URLSearchParams({ next: returnPath })}`;
         const supabase = getSupabaseClient();
+
         if (!supabase) {
           router.replace(signInHref);
+
           return;
         }
 
@@ -38,6 +43,7 @@ function CheckoutSuccessContent() {
 
         if (!session) {
           router.replace(signInHref);
+
           return;
         }
 
@@ -63,26 +69,32 @@ function CheckoutSuccessContent() {
 
             if (confirmRes.status === 401) {
               router.replace(signInHref);
+
               return;
             }
+
             if (!confirmRes.ok) {
               const errorText = await confirmRes.text();
               console.error("Checkout confirmation failed:", errorText);
               trackEvent("Checkout Failed", { session_id: sessionId, error: "confirmation_response_not_ok" });
               router.push("/pricing?error=checkout_failed");
+
               return;
             }
 
             const confirmData = await confirmRes.json();
+
             if (confirmData.confirmed) {
               trackEvent("Checkout Confirmed", { session_id: sessionId, tier: confirmData.tier });
               router.replace(confirmData.redirect);
+
               return;
             }
           } catch (e) {
             console.error("Checkout confirmation error:", e);
             trackEvent("Checkout Failed", { session_id: sessionId, error: e instanceof Error ? e.message : "confirmation_error" });
             router.push("/pricing?error=checkout_error");
+
             return;
           }
 

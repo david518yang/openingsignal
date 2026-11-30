@@ -40,10 +40,13 @@ export function summarizePipelineProof(
 
   for (const row of rows) {
     if (internalUserIds.has(row.user_id)) continue;
+
     if (!WORKED.has(row.pipeline_stage)) continue;
     reps.add(row.user_id);
     conversations += 1;
+
     if (MEETING.has(row.pipeline_stage)) meetings += 1;
+
     if (row.pipeline_stage === "won") won += 1;
   }
 

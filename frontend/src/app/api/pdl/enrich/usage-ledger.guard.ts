@@ -5,7 +5,9 @@ import { NextRequest } from "next/server";
 import { createEnrichmentPostHandler } from "./handler";
 
 type Op = { method: string; args: unknown[] };
+
 type Result = { data: unknown; error: { code?: string; message: string } | null };
+
 type Insert = { table: string; rows: Array<Record<string, unknown>> };
 
 /**
@@ -19,27 +21,36 @@ function clients(lead: Record<string, unknown>) {
 
   function make(role: "user" | "service") {
     const inserts = role === "user" ? userInserts : serviceInserts;
+
     function run(table: string, ops: Op[]): Result {
       const write = ops.find((op) => ["upsert", "update", "insert"].includes(op.method));
+
       if (write?.method === "insert") {
         const rows = (Array.isArray(write.args[0]) ? write.args[0] : [write.args[0]]) as Array<
           Record<string, unknown>
         >;
+
         inserts.push({ table, rows });
+
         if (table === "api_calls" && role === "user") {
           return {
             data: null,
             error: { code: "42501", message: "permission denied for table api_calls" },
           };
         }
+
         return { data: null, error: null };
       }
+
       if (table === "profiles" && !write) {
         return { data: { tier: "pro", subscription_status: "active" }, error: null };
       }
+
       if (table === "restaurants_prod") return { data: write ? null : lead, error: null };
+
       return { data: null, error: null };
     }
+
     function chain(table: string, ops: Op[]): unknown {
       return new Proxy(() => undefined, {
         get(_target, prop) {
@@ -47,19 +58,24 @@ function clients(lead: Record<string, unknown>) {
             return (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
               Promise.resolve(run(table, ops)).then(resolve, reject);
           }
+
           return (...args: unknown[]) => {
             const next = [...ops, { method: String(prop), args }];
+
             if (prop === "maybeSingle" || prop === "single") return Promise.resolve(run(table, next));
+
             return chain(table, next);
           };
         },
       });
     }
+
     return {
       auth: { getUser: async () => ({ data: { user: { id: "user-a" } } }) },
       from: (table: string) => chain(table, []),
     };
   }
+
   return { user: make("user"), service: make("service"), userInserts, serviceInserts };
 }
 
@@ -91,6 +107,7 @@ async function enrich(handler: ReturnType<typeof createEnrichmentPostHandler>) {
       body: JSON.stringify({ restaurantId: "lead-1", personName: "Sadie Newman" }),
     })
   );
+
   return response.status;
 }
 
@@ -115,6 +132,7 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
   it("writes api_calls with the service role, not the user JWT", async (t) => {
     const c = clients(lead);
     mockSearchbug(t as never);
+
     const handler = createEnrichmentPostHandler({
       createServerClient: (() => c.user) as never,
       createServiceRoleClient: (() => c.service) as never,
@@ -148,6 +166,7 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
   it("skips the ledger, without failing the lookup, when the service client is unavailable", async (t) => {
     const c = clients(lead);
     mockSearchbug(t as never);
+
     const handler = createEnrichmentPostHandler({
       createServerClient: (() => c.user) as never,
       createServiceRoleClient: (() => {

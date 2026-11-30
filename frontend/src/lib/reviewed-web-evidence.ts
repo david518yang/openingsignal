@@ -22,9 +22,12 @@ const PARTICIPANT_LABELS: Record<string, string> = {
 /** Preserve the participant's role; never relabel a broker as the operator. */
 export function reviewedWebResultFallback(entry: Record<string, unknown>) {
   const kind = typeof entry.source_type === "string" ? entry.source_type : "";
+
   const title = Object.prototype.hasOwnProperty.call(PARTICIPANT_LABELS, kind)
     ? PARTICIPANT_LABELS[kind] : undefined;
+
   const excerpt = typeof entry.excerpt === "string" ? entry.excerpt.trim() : "";
+
   return title && excerpt ? { title, snippet: excerpt } : undefined;
 }
 
@@ -36,6 +39,7 @@ export function isReviewedLocationWebSource(source: string): boolean {
 function rejectedReview(record: Record<string, unknown>): boolean {
   const gate = record.evidence_gate && typeof record.evidence_gate === "object"
     ? record.evidence_gate as Record<string, unknown> : {};
+
   return record.found === false || record.rejected === true || Boolean(record.revoked_at || record.rejected_at || record.rejected_reason)
     || record.held === true || record.requires_review === true
     || record.may_mirror_publicly === false || gate.may_mirror_publicly === false
@@ -51,13 +55,17 @@ export function reviewedLocationWebRecords(evidence: Record<string, unknown>): R
     .flatMap(([, payload]) => savedEvidenceRecords(payload))
     .flatMap(record => {
       if (rejectedReview(record) || isPrivatePressPayload(record)) return [];
+
       const assertion = record.source_assertion && typeof record.source_assertion === "object"
         ? record.source_assertion as Record<string, unknown> : {};
+
       if (assertion.basis !== "direct_source_review" || rejectedReview(assertion) || isPrivatePressPayload(assertion)) return [];
       const url = customerSourceUrl(record.source_url);
       const title = typeof record.source_title === "string" ? record.source_title.trim() : "Reviewed location source";
       const snippet = typeof assertion.text === "string" ? assertion.text.trim() : "";
+
       if (!url || !snippet) return [];
+
       return [{ sources: [{ url, title, snippet, source_type: "Website" }] }];
     });
 }

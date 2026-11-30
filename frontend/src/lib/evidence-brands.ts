@@ -22,7 +22,7 @@ export interface EvidenceBrand {
    * tile skip them and keep their glyph; callers with a header row can show
    * them at their natural aspect.
    */
-  shape?: "square" | "wordmark";
+  layout?: "square" | "wordmark";
 }
 
 /**
@@ -71,10 +71,10 @@ const SOURCE_BRANDS: Record<string, EvidenceBrand> = {
  * from the link they carry — commercial listings, press, delivery menus.
  */
 const DOMAIN_BRANDS: Array<[string, EvidenceBrand]> = [
-  ["loopnet.com", { iconSrc: "/logos/loopnet.png", label: "LoopNet", shape: "wordmark" }],
-  ["costar.com", { iconSrc: "/logos/costar.webp", label: "CoStar", shape: "wordmark" }],
-  ["showcase.com", { iconSrc: "/logos/costar.webp", label: "CoStar", shape: "wordmark" }],
-  ["cbre.com", { iconSrc: "/logos/cbre.png", label: "CBRE", shape: "wordmark" }],
+  ["loopnet.com", { iconSrc: "/logos/loopnet.png", label: "LoopNet", layout: "wordmark" }],
+  ["costar.com", { iconSrc: "/logos/costar.webp", label: "CoStar", layout: "wordmark" }],
+  ["showcase.com", { iconSrc: "/logos/costar.webp", label: "CoStar", layout: "wordmark" }],
+  ["cbre.com", { iconSrc: "/logos/cbre.png", label: "CBRE", layout: "wordmark" }],
   ["whatnow.com", { iconSrc: "/icons/whatnow.png", label: "WhatNow" }],
   ["eater.com", { iconSrc: "/icons/eater.svg", label: "Eater" }],
   ["theinfatuation.com", { iconSrc: "/icons/infatuation.png", label: "The Infatuation" }],
@@ -122,17 +122,20 @@ function hostnameOf(url: string): string | null {
 
 /** True when the mark reads at icon-tile size. */
 export function isSquareBrand(brand: EvidenceBrand | null): boolean {
-  return Boolean(brand) && brand!.shape !== "wordmark";
+  return Boolean(brand) && brand!.layout !== "wordmark";
 }
 
 /** Brand for a URL, or null when the domain has no bundled mark. */
 export function brandForUrl(url: string | null | undefined): EvidenceBrand | null {
   if (!url) return null;
   const host = hostnameOf(url);
+
   if (!host) return null;
   // Longest domain first so `publichealth.lacounty.gov` beats `lacounty.gov`.
   const matches = DOMAIN_BRANDS.filter(([domain]) => host.endsWith(domain) || host.includes(domain));
+
   if (matches.length === 0) return null;
+
   return matches.sort((a, b) => b[0].length - a[0].length)[0][1];
 }
 
@@ -257,18 +260,25 @@ const PORTAL_FIELDS = ["source_portal", "catalog_key", "portal", "source_tag", "
 
 function portalTokens(record: Record<string, unknown> | null | undefined): string[] {
   if (!record) return [];
-  return PORTAL_FIELDS.map((field) => record[field])
-    .filter((value): value is string => typeof value === "string" && value.trim() !== "")
-    .map((value) => value.trim().toLowerCase().replace(/^(cpra|apra)_/, ""));
+
+  return PORTAL_FIELDS.flatMap((field) => {
+    const value = record[field];
+
+    return typeof value === "string" && value.trim() !== ""
+      ? [value.trim().toLowerCase().replace(/^(cpra|apra)_/, "")]
+      : [];
+  });
 }
 
 function portalBrand(tokens: string[]): EvidenceBrand | null {
   let best: [string, EvidenceBrand] | null = null;
+
   for (const token of tokens) {
     for (const entry of PORTAL_BRANDS) {
       if (token.startsWith(entry[0]) && (!best || entry[0].length > best[0].length)) best = entry;
     }
   }
+
   return best ? best[1] : null;
 }
 
@@ -285,21 +295,32 @@ export function brandForSource(
 ): EvidenceBrand | null {
   const base = source ? source.split(":")[0].toLowerCase() : "";
   const fromPortal = portalBrand(portalTokens(record));
+
   if (fromPortal) return fromPortal;
+
   if (url && isInGovHost(url)) return brandForUrl(url) ?? STATE_ALCOHOL_BRANDS.IN;
+
   if (record && isIndianaAtcRecord(record, url)) return STATE_ALCOHOL_BRANDS.IN;
+
   if (base === "abc_licenses") {
     const state = evidenceState(record ?? {}) ?? leadState?.trim().toUpperCase() ?? null;
+
     return state ? STATE_ALCOHOL_BRANDS[state] ?? null : null;
   }
+
   const fromUrl = brandForUrl(url);
+
   if (fromUrl) return fromUrl;
+
   if (!base) return null;
   const fromSourceKey = portalBrand([base]);
+
   if (fromSourceKey) return fromSourceKey;
+
   const keys = Object.keys(SOURCE_BRANDS)
     .filter((key) => base === key || base.startsWith(key))
     .sort((a, b) => b.length - a.length);
+
   return keys.length > 0 ? SOURCE_BRANDS[keys[0]] : null;
 }
 
@@ -311,5 +332,6 @@ export function allAgencyIconPaths(): string[] {
     ...PORTAL_BRANDS.map(([, brand]) => brand),
     ...Object.values(STATE_ALCOHOL_BRANDS),
   ];
+
   return Array.from(new Set(brands.map((brand) => brand.iconSrc)));
 }

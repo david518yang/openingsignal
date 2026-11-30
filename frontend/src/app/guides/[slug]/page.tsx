@@ -24,7 +24,9 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: Params): Metadata {
   const guide = getGuide(params.slug);
+
   if (!guide) return {};
+
   return createPageMetadata({
     title: guide.metaTitle,
     description: guide.metaDescription,
@@ -35,6 +37,7 @@ export function generateMetadata({ params }: Params): Metadata {
 
 export default function GuidePage({ params }: Params) {
   const guide = getGuide(params.slug);
+
   if (!guide) notFound();
 
   const structuredData = {

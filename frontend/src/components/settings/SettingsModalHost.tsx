@@ -42,7 +42,9 @@ export default function SettingsModalHost() {
         handleClose();
       }
     };
+
     window.addEventListener("keydown", handleEsc);
+
     return () => window.removeEventListener("keydown", handleEsc);
   }, [handleClose, isOpen]);
 

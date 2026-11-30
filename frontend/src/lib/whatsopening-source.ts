@@ -24,9 +24,12 @@ function sourceTokens(value: string): string[] {
 function hostOf(url: unknown): string {
   if (typeof url !== "string") return "";
   const text = url.trim();
+
   if (!text) return "";
+
   try {
     const parsed = new URL(text.includes("://") ? text : `https://${text}`);
+
     return parsed.hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return "";
@@ -35,13 +38,16 @@ function hostOf(url: unknown): string {
 
 function tokenNamesWhatsOpening(token: string): boolean {
   const compact = compactAlnum(token);
+
   return compact === "whatsopening" || compact.startsWith("whatsopening");
 }
 
 function phraseNamesWhatsOpening(value: string): boolean {
   const compact = compactAlnum(value);
+
   if (tokenNamesWhatsOpening(compact)) return true;
   const tokens = sourceTokens(value);
+
   return tokens[0] === "whats" && tokens[1] === "opening" && tokens.length <= 3;
 }
 
@@ -49,7 +55,9 @@ function phraseNamesWhatsOpening(value: string): boolean {
 export function isWhatsOpeningSourceValue(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
+
   if (!trimmed) return false;
+
   if (/^https?:\/\//i.test(trimmed) || trimmed.includes("://")) {
     return isWhatsOpeningUrl(trimmed);
   }
@@ -57,13 +65,16 @@ export function isWhatsOpeningSourceValue(value: unknown): boolean {
   for (const part of trimmed.split(":")) {
     if (phraseNamesWhatsOpening(part)) return true;
   }
+
   return false;
 }
 
 /** True when the URL’s host is What’s Opening, not a path on another site. */
 export function isWhatsOpeningUrl(url: unknown): boolean {
   const host = hostOf(url);
+
   if (!host) return false;
+
   return host.split(".").some((label) => tokenNamesWhatsOpening(label));
 }
 
@@ -91,15 +102,19 @@ function recordLooksWhatsOpening(record: Record<string, unknown>): boolean {
   for (const key of SOURCE_FIELD_KEYS) {
     if (isWhatsOpeningSourceValue(record[key])) return true;
   }
+
   for (const key of URL_FIELD_KEYS) {
     if (isWhatsOpeningUrl(record[key]) || isWhatsOpeningSourceValue(record[key])) {
       return true;
     }
   }
+
   const nested = record.source;
+
   if (nested && typeof nested === "object" && !Array.isArray(nested)) {
     return recordLooksWhatsOpening(nested as Record<string, unknown>);
   }
+
   return false;
 }
 
@@ -111,7 +126,9 @@ export function isWhatsOpeningPayload(payload: unknown): boolean {
   if (Array.isArray(payload)) {
     return payload.length > 0 && payload.every((item) => isWhatsOpeningPayload(item));
   }
+
   if (!payload || typeof payload !== "object") return false;
+
   return recordLooksWhatsOpening(payload as Record<string, unknown>);
 }
 

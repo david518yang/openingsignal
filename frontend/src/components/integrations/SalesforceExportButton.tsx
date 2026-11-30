@@ -19,14 +19,18 @@ export function SalesforceExportView({ status, loading, exporting, blocked, onEx
   if (!status && loading && eligible) return <div className={inline ? "contents" : "space-y-1.5 border-b border-slate-100 px-4 py-2 text-sm"}>
     <Button variant="outline" size="sm" className="h-6 gap-1.5 border-gray-200 px-2 text-[11px] shadow-none" aria-label="Checking Salesforce" aria-busy="true" disabled><ExportButtonContent busy /></Button>
   </div>;
+
   if (!status?.featureEnabled || !status.teamAvailable) return null;
   const exported = status?.export?.status === "exported";
   const uncertain = blocked || status?.export?.status === "pending" || status?.export?.status === "uncertain";
   const recordUrl = safeSalesforceRecordUrl(status?.export?.recordUrl);
+
   const connectionHint = !loading && (!status.connected || status.requiresReconnect)
     ? `${status.requiresReconnect ? "Reconnect" : "Connect"} Salesforce before exporting leads.`
     : "";
+
   const exportButton = <Button variant="outline" size="sm" className="h-6 gap-1.5 border-gray-200 px-2 text-[11px] shadow-none" aria-label={loading ? "Checking Salesforce" : exporting ? "Exporting..." : "Export to Salesforce"} aria-busy={loading || exporting} disabled={loading || exporting || !status?.connected || status.requiresReconnect} onClick={onExport}><ExportButtonContent busy={loading || exporting} /></Button>;
+
   return <div className={inline ? "contents" : "space-y-1.5 border-b border-slate-100 px-4 py-2 text-sm"}>
     {exported && inline ? <>
       {recordUrl ? <a href={recordUrl} target="_blank" rel="noopener noreferrer" aria-label="View exported lead in Salesforce" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-5" />Exported<ExternalLink className="h-3 w-3" /></a> : <span role="status" className="inline-flex h-6 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[11px] font-medium text-emerald-700"><SalesforceLogo className="h-auto w-5" />Exported</span>}
@@ -52,13 +56,17 @@ export default function SalesforceExportButton({ leadId, inline = false, eligibl
   const [blocked, setBlocked] = useState(false);
   const locked = useRef(false);
   const generation = useRef(0);
+
   const check = useCallback(async () => {
     const current = ++generation.current;
     setLoading(true);
+
     try {
       const result = await salesforceRequest<SalesforceStatus>(`status?leadId=${encodeURIComponent(leadId)}`);
+
       if (generation.current === current) {
         setStatus(result); setBlocked(false);
+
         if (result.export?.status === "pending" || result.export?.status === "uncertain") {
           toast.error({ title: "Export needs verification", description: "Check Salesforce before trying again. The export may already exist.", duration: 8000 });
         }
@@ -66,20 +74,26 @@ export default function SalesforceExportButton({ leadId, inline = false, eligibl
     } catch (e) { if (generation.current === current) toast.error({ title: "Could not check Salesforce", description: e instanceof Error ? e.message : "Unable to check export status.", duration: 8000 }); }
     finally { if (generation.current === current) setLoading(false); }
   }, [leadId]);
+
   useEffect(() => {
     const requests = generation;
     void check();
+
     return () => { requests.current++; };
   }, [check]);
+
   async function exportLead() {
     if (locked.current || loading || blocked || !status?.connected || status.requiresReconnect || status.export) return;
     locked.current = true; setExporting(true);
     const current = generation.current;
+
     try {
       const result = await salesforceRequest<SalesforceExport>("export", { leadId });
       openSalesforceRecord(result);
+
       if (generation.current === current) {
         setStatus(previous => previous ? { ...previous, export: result } : previous);
+
         if (result.status !== "exported") toast.error({ title: "Export needs verification", description: "Check Salesforce before trying again. The export may already exist.", duration: 8000 });
       }
     } catch (e) {
@@ -91,13 +105,17 @@ export default function SalesforceExportButton({ leadId, inline = false, eligibl
         actionLabel: "Check export status",
         onAction: () => void check(),
       });
+
       // An interrupted response may follow a successful Salesforce write. Read status before retrying.
       if (!(e instanceof SalesforceRequestError) || ["busy", "unavailable", "export_uncertain", "export_pending"].includes(e.code)) setBlocked(true);
+
       if (e instanceof SalesforceRequestError && e.code === "reconnect_required") setStatus(previous => previous ? { ...previous, requiresReconnect: true } : previous);
     } finally {
       locked.current = false;
+
       if (generation.current === current) setExporting(false);
     }
   }
+
   return <SalesforceExportView eligible={eligible} inline={inline} status={status} loading={loading} exporting={exporting} blocked={blocked} onExport={() => void exportLead()} onCheck={() => void check()} />;
 }

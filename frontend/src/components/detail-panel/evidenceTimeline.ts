@@ -136,8 +136,10 @@ export function isOfficialTimelineBucket(bucket: EvidenceBucket): boolean {
 
 function displayValue(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
+
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
+
   return trimmed ? trimmed : null;
 }
 
@@ -146,6 +148,7 @@ function lookupDisplay(
   keys: string[]
 ): string | null {
   const raw = lookupAliasRaw(index, keys);
+
   return displayValue(raw) ?? (raw != null ? displayValue(String(raw)) : null);
 }
 
@@ -168,11 +171,14 @@ function eventFingerprint(event: BucketedTimelineEvent): string {
 function humanizeKind(value: string | null): string | null {
   if (!value) return null;
   const trimmed = value.trim();
+
   if (!trimmed || /^unknown$/i.test(trimmed)) return null;
+
   // Machine tokens: CACT, BBPERMIT, CAF31A203, plan_check.
   if (!/[a-z]/.test(trimmed) && !/\s/.test(trimmed) && trimmed.length <= 16) {
     return null;
   }
+
   if (/_/.test(trimmed) && trimmed === trimmed.toLowerCase()) {
     return trimmed
       .split(/[_-]+/)
@@ -180,13 +186,16 @@ function humanizeKind(value: string | null): string | null {
       .map((token) => token.charAt(0).toUpperCase() + token.slice(1))
       .join(" ");
   }
+
   return trimmed;
 }
 
 function formatIdentifier(value: string | null): string | null {
   if (!value) return null;
   const trimmed = value.trim();
+
   if (!trimmed) return null;
+
   return trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
 }
 
@@ -202,6 +211,7 @@ export function buildTimelineDetail(parts: {
 }): string | undefined {
   const seen = new Set<string>();
   const out: string[] = [];
+
   for (const part of [
     formatIdentifier(parts.identifier ?? null),
     humanizeKind(parts.kind ?? null),
@@ -210,10 +220,12 @@ export function buildTimelineDetail(parts: {
   ]) {
     if (!part) continue;
     const key = part.toLowerCase();
+
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(part);
   }
+
   return out.length ? out.join(" · ") : undefined;
 }
 
@@ -231,22 +243,29 @@ export function collectBucketedTimelineEvents(
   for (const [key, payload] of Object.entries(evidence)) {
     if (key.startsWith("_")) continue;
     const base = baseSource(key);
+
     if (HANDWRITTEN_TIMELINE_KEYS.has(base)) continue;
+
     if (EDITORIAL_KEYS.has(base)) continue;
+
     if (isNonDisplaySource(key)) continue;
+
     if (isWhatsOpeningPayload(payload)) continue;
 
     collectBucketRecords(payload).forEach((record, index) => {
       if (record.found === false || record.found === "false") return;
       const url = recordUrl(key, record);
       const bucket = bucketForRecord(key, url);
+
       if (!isOfficialTimelineBucket(bucket)) return;
 
       const aliases = aliasesForBucket(bucket);
       const fields = lowercaseFieldIndex(record);
       const date = coerceEvidenceDate(lookupAliasRaw(fields, aliases.date));
+
       if (!date) return;
       const parsed = new Date(date);
+
       if (!Number.isFinite(parsed.getTime())) return;
 
       const rawStatus = lookupDisplay(fields, aliases.status);
@@ -258,10 +277,12 @@ export function collectBucketedTimelineEvents(
       const valuation = compactMoney(lookupAliasRaw(fields, aliases.valuation));
       // The date can be a filing date even when the record is now issued.
       const dateType = String(record.source_event_date_type ?? record.event_type ?? '').toLowerCase();
+
       const datedStatus = permitPresentation?.headlineStatus ?? (
         /^(filing|application|submitted)$/.test(dateType) ? 'filed'
           : dateType === 'registration' ? 'registered' : status
       );
+
       const headline = filingHeadline(BUCKET_LABEL[bucket], datedStatus);
       const portal = portalLabel(key, record, url);
 
@@ -282,7 +303,9 @@ export function collectBucketedTimelineEvents(
         href: url ?? undefined,
         record,
       };
+
       const fingerprint = eventFingerprint(event);
+
       if (seen.has(fingerprint)) return;
       seen.add(fingerprint);
       events.push(event);

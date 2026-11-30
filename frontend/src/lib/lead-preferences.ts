@@ -24,6 +24,7 @@ export const OPERATOR_TYPES = [
   "ownership_change",
   "concept_swap",
 ] as const;
+
 export type OperatorType = (typeof OPERATOR_TYPES)[number];
 
 /**
@@ -76,6 +77,7 @@ export const SERVICE_STYLE_CHOICES: ChoiceOption[] = [
   { id: "catering_mobile", label: "Catering and mobile" },
   { id: "grocery_market", label: "Grocery and markets" },
 ];
+
 const SERVICE_STYLE_IDS = new Set(SERVICE_STYLE_CHOICES.map((choice) => choice.id));
 
 /** The current survey's timing ids (stored in profiles.lead_timing). */
@@ -86,6 +88,7 @@ export const TIMING_CHOICES: ChoiceOption[] = [
   { id: "pre-open", label: "Pre open" },
   { id: "newly-operational", label: "Newly operational" },
 ];
+
 const TIMING_IDS = TIMING_CHOICES.map((choice) => choice.id);
 
 function slug(value: string): string {
@@ -98,8 +101,10 @@ function strings(value: unknown): string[] {
       .map((entry) => (typeof entry === "string" ? entry.trim() : ""))
       .filter(Boolean);
   }
+
   if (typeof value === "string" && value.trim()) {
     const text = value.trim();
+
     if (text.startsWith("[")) {
       try {
         return strings(JSON.parse(text));
@@ -107,8 +112,10 @@ function strings(value: unknown): string[] {
         return [text];
       }
     }
+
     return [text];
   }
+
   return [];
 }
 
@@ -146,37 +153,43 @@ export function normalizeLeadTiming(value: unknown): string[] {
       .map((entry) => LEGACY_TIMING[slug(entry)])
       .filter((entry): entry is string => Boolean(entry)),
   );
+
   return TIMING_IDS.filter((id) => found.has(id));
 }
 
 /** Stored operator types, validated and in vocabulary order. */
 export function normalizeOperatorTypes(value: unknown): OperatorType[] {
   const found = new Set(strings(value).map((entry) => entry.trim().toLowerCase().replace(/[\s-]+/g, "_")));
+
   return OPERATOR_TYPES.filter((type) => found.has(type));
 }
 
 /** Stored service styles, validated and in choice order. */
 export function normalizeServiceStyles(value: unknown): string[] {
   const found = new Set(strings(value).map((entry) => entry.trim().toLowerCase().replace(/[\s-]+/g, "_")));
-  return SERVICE_STYLE_CHOICES.map((choice) => choice.id).filter(
-    (id) => SERVICE_STYLE_IDS.has(id) && found.has(id),
+
+  return SERVICE_STYLE_CHOICES.flatMap((choice) =>
+    SERVICE_STYLE_IDS.has(choice.id) && found.has(choice.id) ? [choice.id] : [],
   );
 }
 
 /** Survey choice ids -> stored operator types. */
 export function operatorTypesForChoices(choiceIds: readonly string[]): OperatorType[] {
   const types = new Set<OperatorType>();
+
   for (const choice of OPERATOR_TYPE_CHOICES) {
     if (choiceIds.includes(choice.id)) choice.types.forEach((type) => types.add(type));
   }
+
   return OPERATOR_TYPES.filter((type) => types.has(type));
 }
 
 /** Stored operator types -> survey choice ids (a choice is on when any of its types is stored). */
 export function choicesForOperatorTypes(value: unknown): string[] {
   const stored = new Set<string>(normalizeOperatorTypes(value));
-  return OPERATOR_TYPE_CHOICES.filter((choice) => choice.types.some((type) => stored.has(type))).map(
-    (choice) => choice.id,
+
+  return OPERATOR_TYPE_CHOICES.flatMap((choice) =>
+    choice.types.some((type) => stored.has(type)) ? [choice.id] : [],
   );
 }
 
@@ -187,6 +200,7 @@ export function choicesForOperatorTypes(value: unknown): string[] {
  */
 export function toggleAllChoices(selected: readonly string[], options: readonly ChoiceOption[]): string[] {
   const all = options.map((option) => option.id);
+
   return all.every((id) => selected.includes(id)) ? [] : all;
 }
 
@@ -199,7 +213,9 @@ export function isMissingColumnError(
   error: { code?: string | null; message?: string | null } | null | undefined,
 ): boolean {
   if (!error) return false;
+
   if (error.code === "42703" || error.code === "PGRST204") return true;
   const message = (error.message ?? "").toLowerCase();
+
   return /column .* does not exist/.test(message) || message.includes("schema cache");
 }

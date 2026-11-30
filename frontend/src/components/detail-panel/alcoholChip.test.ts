@@ -154,6 +154,7 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
       exp: "2027-01-01",
       status: "In Escrow",
     });
+
     assert.equal(chip.entity, "214-26 BAYSIDE LLC");
     assert.equal(chip.expiration, "2027-01-01");
     assert.equal(chip.status, "In Escrow");
@@ -168,6 +169,7 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
       source_event_date: "2026-05-12",
       report_date: "2026-08-17",
     });
+
     assert.equal(chip.licenseNumber, "MB123456");
     assert.equal(chip.licenseType, "Mixed Beverage Permit");
     assert.equal(chip.status, "Active");
@@ -181,6 +183,7 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
       status: "Pending",
       source_event_date: "2026-07-02",
     });
+
     assert.equal(chip.licenseNumber, "APP-88912");
     assert.equal(chip.status, "Pending");
     assert.equal(chip.issued, "2026-07-02");
@@ -195,6 +198,7 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
       "dba/business name": "PennePazze",
       "expiration date": "06/12/2027",
     });
+
     assert.equal(chip.entity, "PennePazze");
     assert.equal(chip.dba, "PennePazze");
     assert.equal(chip.licenseNumber, "LBDRST-DAV-2600172");
@@ -209,6 +213,7 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
       permit_code: "RR1",
       issued: "1/23/2024",
     });
+
     assert.equal(chip.issued, "1/23/2024");
     assert.equal(chip.status, null);
   });
@@ -216,10 +221,12 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
   it("never uses a Details.aspx GUID as license #", () => {
     const guid = "2130e38f-adc2-406a-a1ac-f42e3d3e546f";
     assert.equal(isRottingGuid(guid), true);
+
     const chip = alcoholChipFields({
       license_number: guid,
       file_number: "00674164",
     });
+
     assert.equal(chip.licenseNumber, "00674164");
     assert.equal(
       alcoholChipFields({ license_number: guid }).licenseNumber,
@@ -229,8 +236,10 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
 
   it("omits Search.aspx and Details.aspx?result= as the record href", () => {
     const search = IN_MYLICENSE.source_url;
+
     const details =
       "https://mylicense.in.gov/everification/Details.aspx?result=2130e38f-adc2-406a-a1ac-f42e3d3e546f";
+
     assert.equal(indianaMyLicenseSearchHref(search), search);
     assert.equal(isIndianaMyLicenseDetailsUrl(details), true);
     assert.equal(withHubOmit(search, IN_MYLICENSE), null);
@@ -244,6 +253,7 @@ describe("alcohol chip aliases (FM-IN-059)", () => {
       state: "IN",
       legal_name: "Example LLC",
     };
+
     assert.equal(isIndianaAtcRecord(row), true);
     assert.notEqual(sourceLabel("abc_licenses", row), "California ABC");
   });

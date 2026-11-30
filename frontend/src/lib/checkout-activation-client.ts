@@ -30,6 +30,7 @@ function buildCheckoutActivationDestination(
       intent: "paid",
       plan: tier || profile?.tier || "max",
     });
+
     return `/onboarding/survey?${params.toString()}`;
   }
 
@@ -54,6 +55,7 @@ export async function linkCheckoutSession(
   });
 
   const data = await response.json().catch(() => ({}));
+
   if (!response.ok) {
     throw new Error(data.error || "Failed to activate subscription");
   }
@@ -73,15 +75,18 @@ export async function linkCheckoutAndRedirect(
   );
 
   const linkResult = await linkCheckoutSession(session.access_token, sessionId);
+
   if (!linkResult.confirmed) {
     throw new Error("Subscription is not active yet. Try again shortly.");
   }
 
   const supabase = getSupabaseClient();
+
   if (!supabase) {
     router.replace(
       buildCheckoutActivationDestination(null, linkResult.tier ?? "max")
     );
+
     return linkResult;
   }
 
@@ -96,5 +101,6 @@ export async function linkCheckoutAndRedirect(
   router.replace(
     buildCheckoutActivationDestination(profile, linkResult.tier ?? profile?.tier)
   );
+
   return linkResult;
 }

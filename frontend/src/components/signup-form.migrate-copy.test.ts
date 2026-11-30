@@ -22,6 +22,7 @@ describe("migrate signup copy", () => {
   it("does not render the Toast Tab / subscription-transfer subtitle", () => {
     for (const path of MIGRATE_SIGNUP_SOURCES) {
       const source = readFileSync(path, "utf8");
+
       for (const phrase of FORBIDDEN_COPY) {
         assert.equal(
           source.includes(phrase),

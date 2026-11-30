@@ -91,11 +91,13 @@ describe("resolveVerifiedLeadWebsite", () => {
 
   test("does not borrow same-location approval from a sibling article", () => {
     const selected = "https://wrong-cafe.example/";
+
     const acceptedArticle = {
       url: "https://local-news.example/chopshop-opening",
       same_location: true,
       adjudication: { disposition: "public_evidence", may_supply_contacts: true },
     };
+
     for (const selectedCandidate of [
       { url: selected, same_location: false, adjudication: { disposition: "public_evidence", may_supply_contacts: true } },
       { url: selected, same_location: true, rejected_reason: "foreign website", adjudication: { disposition: "public_evidence", may_supply_contacts: true } },
@@ -160,6 +162,7 @@ describe("resolveWebsitePresentation", () => {
       results: [{ url: "https://palmbeachnow.com/parma-opening", kind: "press", same_location: true,
         adjudication: { disposition: "public_evidence", may_supply_contacts: false } }],
     });
+
     assert.deepEqual(presentation, { url: "https://palmbeachnow.com/parma-opening", kind: "press", label: "Press article", maySupplyContacts: false });
   });
 
@@ -169,6 +172,7 @@ describe("resolveWebsitePresentation", () => {
       website_candidates: [{ url: "https://visitcurry.example/dining/curry-house", kind: "tourism_listing", same_location: true,
         adjudication: { disposition: "public_evidence", may_supply_contacts: false } }],
     });
+
     assert.equal(presentation?.kind, "directory");
     assert.equal(presentation?.label, "Directory or tourism listing");
   });
@@ -178,6 +182,7 @@ describe("resolveWebsitePresentation", () => {
       url: "https://parmacafe.example/locations/palm-beach", kind: "operator_site", same_location: true,
       adjudication: { disposition: "public_evidence", may_supply_contacts: true },
     }] };
+
     assert.equal(resolveWebsitePresentation(record)?.kind, "official");
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_research: record } }), "https://parmacafe.example/locations/palm-beach");
   });
@@ -197,6 +202,7 @@ describe("resolveWebsitePresentation", () => {
       has_website: null,
       web_results_count: 2,
     };
+
     assert.equal(resolveWebsitePresentation(record), null);
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
   });
@@ -213,6 +219,7 @@ describe("resolveWebsitePresentation", () => {
         gate_method: "city_distinctive_name",
       }],
     };
+
     assert.equal(resolveWebsitePresentation(record), null);
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
   });
@@ -224,6 +231,7 @@ describe("resolveWebsitePresentation", () => {
       results: [{ url: "https://business.example/", kind: "operator_website", same_location: true,
         adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
     };
+
     assert.equal(websitePresentationVetoed(record), true);
     assert.equal(resolveWebsitePresentation(record), null);
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
@@ -238,6 +246,7 @@ describe("resolveWebsitePresentation", () => {
         adjudication: { disposition: "public_evidence", may_supply_contacts: true },
       }],
     };
+
     assert.equal(resolveWebsitePresentation(base)?.kind, "official");
     assert.equal(resolveWebsitePresentation({ ...base, results: [{
       ...base.results[0], url: "https://operator.example/location?store=99#menu",
@@ -254,6 +263,7 @@ describe("resolveWebsitePresentation", () => {
         adjudication: { disposition: "public_evidence", may_supply_contacts: true },
       }],
     };
+
     assert.equal(resolveWebsitePresentation(record), null);
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
   });
@@ -282,6 +292,7 @@ describe("resolveWebsitePresentation", () => {
         adjudication: { disposition: "public_evidence", may_supply_contacts: true },
       }],
     };
+
     assert.deepEqual(resolveWebsitePresentation(record), {
       url: "https://business.example/", kind: "official", label: "Official website", maySupplyContacts: false,
     });
@@ -296,6 +307,7 @@ describe("resolveWebsitePresentation", () => {
         url: "https://business.example/", kind: "operator_website", same_location: true,
         adjudication: { disposition: "public_evidence", may_supply_contacts: true } }],
     };
+
     assert.equal(resolveWebsitePresentation(record)?.maySupplyContacts, false);
     assert.equal(resolveVerifiedLeadWebsite({ evidence: { web_presence: record } }), null);
   });
@@ -305,6 +317,7 @@ describe("resolveWebsitePresentation", () => {
       url: "https://parmacafe.example/", kind: "operator_site", same_location: true, rejected_reason: "foreign location",
       adjudication: { disposition: "public_evidence", may_supply_contacts: true },
     }] };
+
     assert.equal(resolveWebsitePresentation(record), null);
     assert.equal(websitePresentationVetoed(record), true);
   });
@@ -316,6 +329,7 @@ describe("resolvedInstagramProfile", () => {
       best_instagram_url: "https://www.instagram.com/adaptordiecafela/",
       best_instagram_handle: "adaptordiecafela",
     });
+
     assert.deepEqual(profile, {
       url: "https://www.instagram.com/adaptordiecafela/",
       handle: "@adaptordiecafela",
@@ -333,6 +347,7 @@ describe("resolvedInstagramProfile", () => {
         },
       ],
     });
+
     assert.deepEqual(profile, {
       url: "https://www.instagram.com/adaptordiecafela/",
       handle: "@adaptordiecafela",
@@ -343,6 +358,7 @@ describe("resolvedInstagramProfile", () => {
     const profile = resolvedInstagramProfile({
       social_urls_found: ["https://www.instagram.com/penguinsfroyo/?hl=en"],
     });
+
     assert.deepEqual(profile, {
       url: "https://www.instagram.com/penguinsfroyo/",
       handle: "@penguinsfroyo",
@@ -356,12 +372,14 @@ describe("resolvedInstagramProfile", () => {
       }),
       null
     );
+
     // ...unless a separate handle field rescues it.
     const rescued = resolvedInstagramProfile({
       instagram_candidates: [
         { url: "https://www.instagram.com/reel/Cxyz123abc/", handle: "@somecafe" },
       ],
     });
+
     assert.deepEqual(rescued, {
       url: "https://www.instagram.com/somecafe/",
       handle: "@somecafe",
@@ -392,6 +410,7 @@ describe("resolveLeadInstagram", () => {
       instagram_handle: "bodegabaratl",
       instagram_url: "https://www.instagram.com/bodegabaratl/",
     });
+
     assert.deepEqual(profile, {
       url: "https://www.instagram.com/bodegabaratl/",
       handle: "@bodegabaratl",
@@ -407,6 +426,7 @@ describe("resolveLeadInstagram", () => {
         },
       },
     });
+
     assert.equal(profile?.handle, "@bodegabaratl");
   });
 });

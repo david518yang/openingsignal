@@ -24,12 +24,15 @@ const OUT = path.resolve(
 );
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 const key =
   process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+
 if (!url || !key) {
   console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
   process.exit(1);
 }
+
 const sb = createClient(url, key);
 
 const LEADS = [
@@ -145,9 +148,12 @@ for (const lead of LEADS) {
     .select(RESTAURANT_COLUMNS)
     .eq("id", lead.id)
     .maybeSingle();
+
   if (error) throw new Error(`${lead.id}: ${error.message}`);
+
   if (!row) {
     const kept = previous.get(lead.id);
+
     if (!kept) throw new Error(`${lead.id}: not in restaurants_prod`);
     console.warn(`  ${lead.id} is gone from prod; keeping the committed fixture`);
     fixtures.push(kept);
@@ -158,6 +164,7 @@ for (const lead of LEADS) {
     .from("restaurant_evidence_prod")
     .select("source, raw_data, collected_at, event_date, event_type, department")
     .eq("restaurant_id", lead.id);
+
   if (evidenceError) throw new Error(`${lead.id}: ${evidenceError.message}`);
 
   const { data: photos, error: photoError } = await sb
@@ -169,12 +176,14 @@ for (const lead of LEADS) {
     .order("is_primary", { ascending: false })
     .order("collected_at", { ascending: false })
     .limit(8);
+
   if (photoError) throw new Error(`${lead.id}: ${photoError.message}`);
 
   // The API layer hands the panel one `evidence` object keyed by source, with
   // the raw row payload as the value. Duplicate-merged sources keep their
   // suffix so the panel's dedupe path is exercised by the fixture.
   const evidence = {};
+
   for (const record of evidenceRows ?? []) {
     evidence[record.source] = record.raw_data;
   }
@@ -204,6 +213,7 @@ writeFileSync(
 );
 
 console.log(`Wrote ${fixtures.length} fixtures to ${OUT}`);
+
 for (const fixture of fixtures) {
   console.log(
     `  ${fixture.restaurant.restaurant_name} — ${fixture.evidenceSourceCount} sources, ${fixture.photoCount} photos`

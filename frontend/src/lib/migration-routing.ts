@@ -8,8 +8,12 @@ export function resolveMigrationMode(
   verificationToken: string | null,
 ): "transfer" | "switch" | "blocked" | "recover" {
   if (verificationToken) return "transfer";
+
   if (profile?.tier === "admin" || profile?.is_internal) return "blocked";
+
   if (source && source.userId !== userId) return "transfer";
+
   if (hasPaidAccess(profile)) return "switch";
+
   return "recover";
 }

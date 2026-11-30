@@ -30,6 +30,7 @@ import {
 // each time calling oauth-guard and init-profile. Explicit callers (sign-up,
 // auth callback, checkout) still call initializeUserProfile directly.
 const initializedThisLoad = new Set<string>();
+
 function initializeUserProfileOnce(
   userId: string,
   email: string | undefined,
@@ -44,6 +45,7 @@ export function useInitializeUserProfile() {
   useEffect(() => {
     const initializeProfile = async () => {
       const supabase = getSupabaseClient();
+
       if (!supabase) return;
 
       const {
@@ -65,6 +67,7 @@ export function useInitializeUserProfile() {
 
     // Listen for auth changes
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const {
@@ -108,34 +111,42 @@ export async function initializeUserProfile(
 
     // Get Supabase session to get token
     const supabase = getSupabaseClient();
+
     if (!supabase) return;
 
     const sessionResult = accessToken
       ? null
       : await supabase.auth.getSession();
+
     const token = accessToken ?? sessionResult?.data.session?.access_token;
 
     if (!token) {
       console.error("[Profile Init] No session available");
+
       return;
     }
 
     const {
       data: { session: liveSession },
     } = await supabase.auth.getSession();
+
     const sessionForGuard =
       liveSession && liveSession.access_token === token ? liveSession : null;
+
     const guard = sessionForGuard
       ? await guardOAuthSession(sessionForGuard)
       : await postOAuthGuard(token, readOAuthSignupUnlock());
+
     if (guard.blocked) {
       await supabase.auth.signOut({ scope: "local" });
+
       if (
         typeof window !== "undefined" &&
         !window.location.pathname.startsWith("/sign-in")
       ) {
         window.location.replace(OAUTH_SIGNUP_BLOCKED_HREF);
       }
+
       return;
     }
 
@@ -156,6 +167,7 @@ export async function initializeUserProfile(
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       console.error("[Profile Init] Error:", response.status, response.statusText);
+
       if (
         response.status === 403 &&
         body &&
@@ -164,6 +176,7 @@ export async function initializeUserProfile(
         body.blocked
       ) {
         await supabase.auth.signOut({ scope: "local" });
+
         if (
           typeof window !== "undefined" &&
           !window.location.pathname.startsWith("/sign-in")
@@ -171,6 +184,7 @@ export async function initializeUserProfile(
           window.location.replace(OAUTH_SIGNUP_BLOCKED_HREF);
         }
       }
+
       return;
     }
 
@@ -190,6 +204,7 @@ async function attributeReferralFromStorage(accessToken: string) {
   if (typeof window === "undefined") return;
 
   const referralToken = localStorage.getItem("os_ref");
+
   if (!isReferralToken(referralToken)) return;
 
   try {
@@ -205,6 +220,7 @@ async function attributeReferralFromStorage(accessToken: string) {
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       console.warn("[Referral Attribute] skipped:", body?.error || response.status);
+
       return;
     }
 

@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
   try {
     // Get auth token from Authorization header
     const authHeader = req.headers.get("authorization");
+
     if (!authHeader) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -48,10 +49,12 @@ export async function GET(req: NextRequest) {
 
     // Get team - either owned or member of (owned row is already loaded)
     let team = ownedTeam;
+
     if (!team) {
       if (!profile.team_id) {
         return NextResponse.json({ team: null });
       }
+
       const { data: memberTeam, error: teamError } = await supabase
         .from("teams")
         .select("*")
@@ -61,6 +64,7 @@ export async function GET(req: NextRequest) {
       if (teamError || !memberTeam) {
         return NextResponse.json({ team: null });
       }
+
       team = memberTeam;
     }
 
@@ -104,6 +108,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("Get team error:", error);
+
     return NextResponse.json(
       { error: "Failed to get team info" },
       { status: 500 }

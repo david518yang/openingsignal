@@ -11,5 +11,6 @@ import { useInitializeUserProfile } from "@/hooks/useInitializeUserProfile";
  */
 export function ProfileInitializer({ children }: { children: React.ReactNode }) {
   useInitializeUserProfile();
+
   return <>{children}</>;
 }

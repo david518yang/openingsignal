@@ -36,6 +36,7 @@ function providerStatus(
   canManage: boolean,
 ): CrmProviderStatus {
   const connected = connection?.status === "connected";
+
   return {
     connected,
     enabled: enabled && connected && connection?.status !== "reconnect_required",
@@ -59,6 +60,7 @@ export async function crmStatusFor(request: NextRequest): Promise<CrmStatus> {
     user: createServerClient,
     service: createCrmClient,
   });
+
   if (!context) {
     const empty: CrmProviderStatus = {
       connected: false,
@@ -67,6 +69,7 @@ export async function crmStatusFor(request: NextRequest): Promise<CrmStatus> {
       requiresReconnect: false,
       connection: null,
     };
+
     return {
       featureEnabled: false,
       pilotAdmin: false,
@@ -77,17 +80,22 @@ export async function crmStatusFor(request: NextRequest): Promise<CrmStatus> {
       export: null,
     };
   }
+
   const store = new SupabaseStore(createCrmClient());
+
   const [connections, settings] = await Promise.all([
     store.allConnections(context.teamId),
     store.settings(context.teamId),
   ]);
+
   const byProvider = new Map(
     connections.map((row) => [row.provider || "salesforce", row]),
   );
+
   const salesforce = byProvider.get("salesforce");
   const hubspot = byProvider.get("hubspot");
   const activeCrm = resolveActiveCrm(settings, { salesforce, hubspot });
+
   return {
     featureEnabled: true,
     pilotAdmin: context.pilotAdmin === true,
@@ -144,26 +152,32 @@ export async function handleCrm(
       : action === "active"
         ? "/api/integrations/crm/active"
         : "/api/integrations/crm/export";
+
   const proxied = await proxyCrmBackend(
     request.clone(),
     backendPath,
     action === "status" ? { search: "" } : undefined,
   );
+
   if (proxied) return proxied;
+
   try {
     if (action === "status") {
       return json(toCanonicalCrmStatus(await crmStatusFor(request)));
     }
+
     const context = await authenticatedTeam(request, {
       user: createServerClient,
       service: createCrmClient,
     });
+
     if (!context)
       throw new CrmError(
         "feature_unavailable",
         "CRM export is available only to configured pilot admins.",
         403,
       );
+
     if (!context.canManage)
       throw new CrmError(
         "forbidden",
@@ -171,27 +185,33 @@ export async function handleCrm(
         403,
       );
     const store = new SupabaseStore(createCrmClient());
+
     if (action === "active") {
       let body: { active?: unknown; provider?: unknown };
+
       try {
         body = await request.json();
       } catch {
         throw new CrmError("invalid_request", "Provide an active CRM.");
       }
+
       // Canonical key is `active` (BE #802). `provider` is not part of the contract.
       const raw = body.active;
       const provider = raw === "none" || raw === null ? null : raw;
+
       if (
         provider !== null &&
         provider !== "salesforce" &&
         provider !== "hubspot"
       )
         throw new CrmError("invalid_request", "Provide an active CRM.");
+
       if (provider) {
         const connection = await store.providerConnection(
           context.teamId,
           provider,
         );
+
         if (connection?.status !== "connected")
           throw new CrmError(
             "no_connection",
@@ -199,26 +219,34 @@ export async function handleCrm(
             409,
           );
       }
+
       await store.setActive(context.teamId, provider, context.userId);
+
       return json(toCanonicalCrmStatus(await crmStatusFor(request)));
     }
+
     let body;
+
     try {
       body = await request.json();
     } catch {
       throw new CrmError("invalid_request", "Provide a lead ID.");
     }
+
     const [exportConnections, exportSettings] = await Promise.all([
       store.allConnections(context.teamId),
       store.settings(context.teamId),
     ]);
+
     const exportByProvider = new Map(
       exportConnections.map((row) => [row.provider || "salesforce", row]),
     );
+
     const active = resolveActiveCrm(exportSettings, {
       salesforce: exportByProvider.get("salesforce"),
       hubspot: exportByProvider.get("hubspot"),
     });
+
     if (!active)
       throw new CrmError(
         "no_active_crm",
@@ -226,51 +254,62 @@ export async function handleCrm(
         409,
       );
     const connection = exportByProvider.get(active);
+
     if (connection?.status === "reconnect_required")
       throw new CrmError(
         "reconnect_required",
         `${active === "hubspot" ? "HubSpot" : "Salesforce"} authorization expired. Reconnect to export leads.`,
         409,
       );
+
     if (connection?.status !== "connected")
       throw new CrmError(
         "no_connection",
         `Connect ${active === "hubspot" ? "HubSpot" : "Salesforce"} before exporting leads.`,
         409,
       );
+
     const requireLeadAccess = leadAccessForContext(
       context,
       createServerClient,
       requireRestaurantMapAccess,
     );
+
     const parsed = parseCrmExportBody(body);
+
     const loaded = await canonicalLead(
       request,
       parsed.leadId,
       requireLeadAccess,
       active === "hubspot",
     );
+
     if (loaded.response) return loaded.response;
+
     if (active === "salesforce") {
       const result = await new SalesforceService(
         store,
         salesforceConfig(),
       ).export(context, loaded.lead!);
+
       return json(
         { ...result, provider: "salesforce" },
         result.status === "pending" || result.status === "uncertain" ? 202 : 200,
       );
     }
+
     const result = await new HubSpotService(store, hubspotConfig()).export(
       context,
       loaded.lead!,
     );
+
     return json(
       result,
       result.status === "pending" || result.status === "uncertain" ? 202 : 200,
     );
   } catch (error) {
     const known = error instanceof CrmError;
+
     return json(
       {
         error: known

@@ -26,7 +26,9 @@ import { instagramVerification } from "@/lib/instagram-verification";
 import { hubspotContactFields } from "@/lib/hubspot/fields";
 
 const here = dirname(fileURLToPath(import.meta.url));
+
 type Columns = { people?: unknown; phone_numbers?: unknown; emails?: unknown };
+
 type Lead = {
   key: string;
   lead: Columns & { id: string; restaurant_name: string; instagram_handle?: string | null; instagram_handle_source?: string | null };
@@ -34,16 +36,20 @@ type Lead = {
   /** Trimmed, in the shape the detail API serves (single rows unwrapped). */
   evidence: Record<string, unknown>;
 };
+
 const LEADS: Lead[] = JSON.parse(readFileSync(join(here, "contactRolesRealLeads.fixture.json"), "utf8")).leads;
+
 const lead = (key: string) => {
   const found = LEADS.find(item => item.key === key);
   assert.ok(found, `fixture lead ${key}`);
+
   return found;
 };
 
 /** The contact fields as the detail API serves them (restaurant-evidence-server normalizeRestaurantRow). */
 function served(item: Lead, variant: "stored" | "labelled") {
   const row = { ...item.lead, ...(variant === "labelled" ? item.labelled : {}), evidence: item.evidence };
+
   return {
     ...row,
     phone_numbers: normalizePhoneNumbers(row.phone_numbers),
@@ -55,12 +61,14 @@ function served(item: Lead, variant: "stored" | "labelled") {
 
 function panel(item: Lead, variant: "stored" | "labelled") {
   const restaurant = served(item, variant);
+
   return describeContactPanel(restaurant, collectAllPeople(restaurant));
 }
 
 const line = (model: ReturnType<typeof panel>, value: string) => {
   const found = model.lines.find(item => item.value.replace(/\D/g, "").endsWith(value.replace(/\D/g, "")) || item.value === value);
   assert.ok(found, `line ${value}`);
+
   return found;
 };
 
@@ -71,6 +79,7 @@ describe("rows written before the backend labels them", () => {
         assert.equal(entry.role_class, undefined, `${item.key} is a pre-label row`);
       }
     }
+
     // The Maps line at the old Rambla Sushi address still reads as before.
     assert.equal(line(panel(lead("ezo_omakase_rambla"), "stored"), "4085550104").title, "Business phone");
     // Michael Backlinder-style legacy owner wording is untouched and still enrichable.

@@ -2,7 +2,9 @@ import type { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { TeamContext } from "./service";
 import { CrmError } from "./core";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function canonicalLead(
   request: Request,
   id: string,
@@ -15,7 +17,9 @@ export async function canonicalLead(
 ) {
   if (!UUID.test(id)) throw new CrmError("not_found", "Lead not found.", 404);
   const access = await requireAccess(request);
+
   if (!access.ok) return { response: access.response };
+
   const { data, error } = await access.supabase
     .from("restaurants_prod")
     .select(
@@ -24,9 +28,12 @@ export async function canonicalLead(
     .eq("id", id)
     .eq("display_eligible", true)
     .maybeSingle();
+
   if (error)
     throw new CrmError("lead_unavailable", "Could not load this lead.", 503);
+
   if (!data) throw new CrmError("not_found", "Lead not found.", 404);
+
   if (includeWebPresence) {
     const { data: evidence, error: evidenceError } = await access.supabase
       .from("restaurant_evidence_prod")
@@ -35,11 +42,14 @@ export async function canonicalLead(
       .is("raw_data->>revoked_at", null)
       .order("collected_at", { ascending: false, nullsFirst: false })
       .limit(1000);
+
     if (evidenceError || (evidence?.length ?? 0) >= 1000)
       throw new CrmError("lead_unavailable", "Could not load this lead's contact details.", 503);
     const { mergeEvidenceRows } = await import("@/lib/restaurant-evidence-server");
+
     return { lead: { ...data, evidence: mergeEvidenceRows(evidence || []) } };
   }
+
   return { lead: data };
 }
 
@@ -53,8 +63,10 @@ export function leadAccessForContext(
     if (!context.pilotAdmin || !context.canManage)
       return requireMapAccess(request);
     const header = request.headers.get("authorization");
+
     if (!header?.startsWith("Bearer "))
       throw new CrmError("unauthorized", "Unauthorized", 401);
+
     return { ok: true as const, supabase: createUserClient(header.slice(7)) };
   };
 }

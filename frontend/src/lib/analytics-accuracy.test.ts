@@ -12,8 +12,10 @@ import { engagementRow } from "./analytics-ingest";
 
 const now = Date.parse("2026-09-27T12:00:00Z");
 const id = "11111111-1111-4111-8111-111111111111";
+
 test("sessions survive reload, expire on inactivity, and tolerate blocked storage", () => {
   const map = new Map<string, string>();
+
   const storage = {
     getItem: (k: string) => map.get(k) ?? null,
     setItem: (k: string, v: string) => {
@@ -23,6 +25,7 @@ test("sessions survive reload, expire on inactivity, and tolerate blocked storag
       map.delete(k);
     },
   };
+
   let next = 0;
   const ids = () => String(++next);
   const first = createSessionTracker(() => storage, ids);
@@ -35,12 +38,15 @@ test("sessions survive reload, expire on inactivity, and tolerate blocked storag
   });
   reloaded.reset();
   assert.equal(reloaded.touch(now + 100 + SESSION_TIMEOUT_MS).isNew, true);
+
   const blocked = createSessionTracker(() => {
     throw Error("storage denied");
   }, ids);
+
   const a = blocked.touch(now);
   assert.deepEqual(blocked.touch(now + 10), { id: a.id, isNew: false });
 });
+
 test("production gate excludes previews and local testing by default", () => {
   assert.equal(analyticsEnabled("localhost"), false);
   assert.equal(analyticsEnabled("branch.vercel.app", "preview"), false);
@@ -50,6 +56,7 @@ test("production gate excludes previews and local testing by default", () => {
     false,
   );
 });
+
 test("campaign classification does not relabel Bing or a misleading hostname as Google", () => {
   assert.equal(
     isPaidGoogleLanding({ utm_source: "bing", utm_medium: "cpc" }),
@@ -66,6 +73,7 @@ test("campaign classification does not relabel Bing or a misleading hostname as 
     true,
   );
 });
+
 test("analytics redact credentials, contact values, search text and nested objects", () => {
   const result = sanitizeEventProperties({
     page_url: "https://www.openingsignal.com/auth/callback?code=secret#token",
@@ -75,12 +83,14 @@ test("analytics redact credentials, contact values, search text and nested objec
     dwell_ms: Infinity,
     url: "mailto:person@example.com",
   });
+
   assert.deepEqual(result, {
     page_url: "https://www.openingsignal.com/auth/callback",
     nested: ["safe"],
     url: "",
   });
 });
+
 test("ingest preserves retry IDs and uses only server-verified user identity", () => {
   const event = {
     event_name: "Page Viewed",
@@ -89,6 +99,7 @@ test("ingest preserves retry IDs and uses only server-verified user identity", (
     page_url: "https://www.openingsignal.com/?token=secret",
     properties: { user_id: "forged", distinct_id: "forged" },
   };
+
   const row = engagementRow(event, "verified", now, () => "unused");
   assert.equal(row?.id, id);
   assert.equal(row?.user_id, "verified");
@@ -96,6 +107,7 @@ test("ingest preserves retry IDs and uses only server-verified user identity", (
   assert.equal(row?.page_url, "https://www.openingsignal.com/");
   assert.equal(engagementRow(event, null, now, () => "unused")?.user_id, null);
 });
+
 test("ingest rejects malformed rows and protects the time window", () => {
   for (const event of [
     null,

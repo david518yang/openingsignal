@@ -58,15 +58,19 @@ const INTERNAL_EXACT: ReadonlySet<string> = new Set([
 
 export function isInternalTag(tag: string): boolean {
   if (!tag) return true;
+
   if (INTERNAL_EXACT.has(tag)) return true;
+
   for (const p of INTERNAL_PREFIXES) {
     if (tag.startsWith(p)) return true;
   }
+
   return false;
 }
 
 export function filterPublicTags(tags: unknown): string[] {
   if (!Array.isArray(tags)) return [];
+
   return tags
     .filter((t): t is string => typeof t === "string")
     .filter((t) => !isInternalTag(t));
@@ -79,11 +83,13 @@ export function filterPublicTags(tags: unknown): string[] {
  */
 export function deriveLeadSource(tags: unknown): string | null {
   if (!Array.isArray(tags)) return null;
+
   for (const t of tags) {
     if (typeof t === "string" && t.startsWith("pipeline:")) {
       return t.slice("pipeline:".length);
     }
   }
+
   return null;
 }
 
@@ -93,11 +99,16 @@ export function deriveLeadSource(tags: unknown): string | null {
  */
 export function deriveLeadPressTag(tags: unknown): string | null {
   if (!Array.isArray(tags)) return null;
+
   for (const t of tags) {
     if (typeof t !== "string") continue;
+
     if (t === "press_coverage_whatnow") return "press_coverage_whatnow";
+
     if (t.startsWith("name_resolved_via_press")) return "name_resolved_via_press";
+
     if (t.startsWith("name_resolved_via_instagram")) return "name_resolved_via_instagram";
   }
+
   return null;
 }

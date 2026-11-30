@@ -15,9 +15,11 @@ import type { Restaurant } from "@/lib/api";
 const fixture = JSON.parse(
   readFileSync(new URL("./__fixtures__/austinBuildingPermit.json", import.meta.url), "utf8")
 ) as { source: string; raw_data: Record<string, unknown> };
+
 const chuanbei = JSON.parse(
   readFileSync(new URL("./__fixtures__/chuanbeiPermitActual.json", import.meta.url), "utf8")
 ) as { restaurant: Restaurant };
+
 const EXPECTED_DETAIL_URL =
   "https://abc.austintexas.gov/web/permit/public-search-other?t_detail=1&t_selected_folderrsn=13718765";
 
@@ -49,6 +51,7 @@ test("event-date wording requires the explicit Austin issue event", () => {
 
 test("a permit on the timeline is not repeated as a Sources & details card", () => {
   Object.assign(globalThis, { React });
+
   const restaurant = {
     id: "austin-permit-fixture",
     restaurant_name: "Chuanbei House",
@@ -58,6 +61,7 @@ test("a permit on the timeline is not repeated as a Sources & details card", () 
     zip_code: "78749",
     evidence: { [fixture.source]: fixture.raw_data },
   } as unknown as Restaurant;
+
   const html = renderToStaticMarkup(React.createElement(EvidenceFeed, { restaurant }));
   const timelineHtml = renderToStaticMarkup(React.createElement(RestaurantTimeline, { restaurant }));
 
@@ -71,6 +75,7 @@ test("a permit on the timeline is not repeated as a Sources & details card", () 
 test("actual Chuanbei production-shaped row keeps issue and completion dates distinct in timeline and source card", () => {
   Object.assign(globalThis, { React });
   const restaurant = chuanbei.restaurant;
+
   const permitEvent = collectBucketedTimelineEvents(restaurant.evidence as Record<string, unknown>)
     .find((event) => event.source === "tx_austin_building_permit");
 
@@ -82,9 +87,11 @@ test("actual Chuanbei production-shaped row keeps issue and completion dates dis
   const timelineHtml = renderToStaticMarkup(
     React.createElement(RestaurantTimeline, { restaurant })
   );
+
   const evidenceHtml = renderToStaticMarkup(
     React.createElement(EvidenceFeed, { restaurant })
   );
+
   assert.match(timelineHtml, /Building permit issued/);
   assert.match(timelineHtml, /Permit completed Oct 1, 2026/);
   assert.match(timelineHtml, /dateTime="2026-06-11T00:00:00\+00:00"/);

@@ -14,7 +14,9 @@ export async function handleFreshsales(
     `/api/integrations/freshsales/${action}`,
     { search: "" },
   );
+
   if (proxied) return proxied;
+
   return NextResponse.json(
     {
       error: "Freshworks is unavailable. Please try again later.",

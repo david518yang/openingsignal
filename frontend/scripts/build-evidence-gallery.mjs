@@ -23,15 +23,19 @@ const OUT = path.resolve(
 );
 
 const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 const key =
   process.env.SUPABASE_SECRET_KEY;
+
 if (!url || !key) {
   console.error("SUPABASE_URL and SUPABASE_SECRET_KEY are required");
   process.exit(1);
 }
+
 const sb = createClient(url, key);
 
 const limitArgIndex = process.argv.indexOf("--limit-per-bucket");
+
 const LIMIT_PER_BUCKET =
   limitArgIndex > -1 ? Number(process.argv[limitArgIndex + 1]) : 3;
 
@@ -60,6 +64,7 @@ const NON_DISPLAY = new Set([
   "osm_newly_added",
   "scout_v1",
 ]);
+
 const OPERATOR_OVERLAY_RE =
   /_nathalia_|^keep_|^gt_vis_|^tier\d+_agent_|^scc_|^la_\d+zip_|^conejo_|_reapply_|^kiri_/i;
 
@@ -94,22 +99,29 @@ const humanize = (value) =>
 
 function bucketFor(source) {
   const base = baseSource(source);
+
   for (const [bucket, pattern] of BUCKET_RULES) {
     if (pattern.test(base)) return bucket;
   }
+
   return "other";
 }
 
 async function scanAll(table, columns, apply) {
   const out = [];
+
   for (let page = 0; page < 500; page += 1) {
     let query = sb.from(table).select(columns);
+
     if (apply) query = apply(query);
     const { data, error } = await query.range(page * 1000, page * 1000 + 999);
+
     if (error) throw new Error(`${table}: ${error.message}`);
     out.push(...data);
+
     if (data.length < 1000) break;
   }
+
   return out;
 }
 
@@ -117,9 +129,11 @@ async function scanAll(table, columns, apply) {
 function payloadScore(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return 0;
   const flat = { ...raw, ...(raw.record ?? {}) };
+
   const filled = Object.values(flat).filter(
     (value) => value !== null && value !== undefined && value !== ""
   ).length;
+
   return raw.found === false ? 0 : filled;
 }
 
@@ -135,12 +149,15 @@ const evidence = await scanAll(
 );
 
 const byBucket = new Map();
+
 for (const row of evidence) {
   if (!visible.has(row.restaurant_id)) continue;
   const source = row.source ?? "";
   const base = baseSource(source);
+
   if (NON_DISPLAY.has(base) || OPERATOR_OVERLAY_RE.test(base)) continue;
   const score = payloadScore(row.raw_data);
+
   if (score === 0) continue;
   const bucket = bucketFor(source);
   const list = byBucket.get(bucket) ?? [];
@@ -149,23 +166,29 @@ for (const row of evidence) {
 }
 
 const picked = [];
+
 for (const [bucket, rows] of byBucket) {
   // One example per distinct source, richest payload first, capped so the
   // gallery stays reviewable.
   const seen = new Set();
   rows.sort((a, b) => b.score - a.score);
+
   for (const row of rows) {
     const base = baseSource(row.source);
+
     if (seen.has(base)) continue;
     seen.add(base);
     picked.push(row);
+
     if (seen.size >= LIMIT_PER_BUCKET) break;
   }
+
   console.log(`${bucket}: ${seen.size} example(s) from ${rows.length} rows`);
 }
 
 const leadIds = [...new Set(picked.map((row) => row.restaurant_id))];
 const leads = new Map();
+
 for (let i = 0; i < leadIds.length; i += 100) {
   const { data, error } = await sb
     .from("restaurants_prod")
@@ -173,34 +196,36 @@ for (let i = 0; i < leadIds.length; i += 100) {
       "id,restaurant_name,business_entity_name,address,city,state,zip_code,restaurant_type"
     )
     .in("id", leadIds.slice(i, i + 100));
+
   if (error) throw new Error(`restaurants_prod: ${error.message}`);
+
   for (const lead of data) leads.set(lead.id, lead);
 }
 
-const examples = picked
-  .map((row) => {
-    const lead = leads.get(row.restaurant_id);
-    if (!lead) return null;
-    return {
-      key: baseSource(row.source),
-      label: humanize(baseSource(row.source)),
-      group: BUCKET_GROUP[row.bucket] ?? "operations",
-      bucket: row.bucket,
-      dbSource: row.source,
-      rowId: row.id,
-      restaurantId: row.restaurant_id,
-      restaurantName: lead.restaurant_name,
-      collectedAt: row.collected_at,
-      score: row.score,
-      restaurant: {
-        ...lead,
-        alcohol_license_details: [],
-        photos: [],
-        evidence: { [row.source]: row.raw_data },
-      },
-    };
-  })
-  .filter(Boolean);
+const examples = picked.flatMap((row) => {
+  const lead = leads.get(row.restaurant_id);
+
+  if (!lead) return [];
+
+  return [{
+    key: baseSource(row.source),
+    label: humanize(baseSource(row.source)),
+    group: BUCKET_GROUP[row.bucket] ?? "operations",
+    bucket: row.bucket,
+    dbSource: row.source,
+    rowId: row.id,
+    restaurantId: row.restaurant_id,
+    restaurantName: lead.restaurant_name,
+    collectedAt: row.collected_at,
+    score: row.score,
+    restaurant: {
+      ...lead,
+      alcohol_license_details: [],
+      photos: [],
+      evidence: { [row.source]: row.raw_data },
+    },
+  }];
+});
 
 writeFileSync(
   OUT,
@@ -215,4 +240,5 @@ writeFileSync(
     2
   )}\n`
 );
+
 console.log(`\nwrote ${examples.length} examples to ${OUT}`);

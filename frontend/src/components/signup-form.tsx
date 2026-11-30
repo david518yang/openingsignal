@@ -55,6 +55,7 @@ export function SignUpForm({
   useEffect(() => {
     if (isMigration) return;
     const draftEmail = readSurveyDraft()?.email;
+
     if (draftEmail) {
       setEmail((current) => current || draftEmail);
     }
@@ -68,8 +69,10 @@ export function SignUpForm({
   const oauthUnlock = () => {
     if (variant === "migration" || variant === "demo") {
       rememberSignUpUnlock(variant);
+
       return variant;
     }
+
     return readOAuthSignupUnlock();
   };
 
@@ -80,6 +83,7 @@ export function SignUpForm({
 
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         throw new Error(
           "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
@@ -88,9 +92,11 @@ export function SignUpForm({
 
       const appUrl = getPublicAppUrl();
       const unlock = oauthUnlock();
+
       const emailRedirectTo = appUrl
         ? buildAuthCallbackHref(appUrl, { unlock })
         : undefined;
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
@@ -118,9 +124,11 @@ export function SignUpForm({
           email,
           password,
         });
+
         if (signedIn.error || !signedIn.data.session) {
           throw signedIn.error ?? new Error("Failed to sign in");
         }
+
         session = signedIn.data.session;
       }
 
@@ -149,16 +157,19 @@ export function SignUpForm({
           // Same-route router.push is a no-op on /migrate, so force a remount
           // into the transfer step. Auth state on that page also listens.
           window.location.replace("/migrate");
+
           return;
         }
 
         router.push(onboardingHref);
+
         return;
       }
 
       // Otherwise, email confirmation is required.
       if (isMigration) {
         setConfirmationSent(true);
+
         return;
       }
 
@@ -179,8 +190,10 @@ export function SignUpForm({
   const handleGoogleSignUp = async () => {
     setLoading(true);
     setError(null);
+
     try {
       const supabase = getSupabaseClient();
+
       if (!supabase) {
         throw new Error(
           "Supabase is not configured in this environment. Please set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY."
@@ -189,9 +202,11 @@ export function SignUpForm({
 
       const appUrl = getPublicAppUrl();
       const unlock = oauthUnlock();
+
       const redirectTo = appUrl
         ? buildAuthCallbackHref(appUrl, { unlock })
         : undefined;
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -199,6 +214,7 @@ export function SignUpForm({
           queryParams: GOOGLE_OAUTH_QUERY_PARAMS,
         },
       });
+
       if (error) throw error;
     } catch (err: unknown) {
       setError(

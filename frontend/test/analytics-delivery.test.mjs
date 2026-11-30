@@ -2,23 +2,30 @@ import assert from "node:assert/strict";
 import { test, mock } from "node:test";
 
 process.env.NEXT_PUBLIC_MIXPANEL_TOKEN = "isolated-test-token";
+
 const values = new Map();
+
 const storage = {
   getItem: (key) => values.get(key) ?? null,
   setItem: (key, value) => values.set(key, value),
   removeItem: (key) => values.delete(key),
 };
+
 globalThis.localStorage = storage;
+
 globalThis.sessionStorage = storage;
+
 globalThis.window = {
   location: new URL("https://www.openingsignal.com/restaurantmap?code=secret"),
   gtag() {},
 };
+
 let config;
 let neverCallback = false;
 let resets = 0;
 let properties = {};
 const sent = [];
+
 const client = {
   init(_token, options) {
     config = options;
@@ -34,6 +41,7 @@ const client = {
         },
       }),
     );
+
     if (!neverCallback) callback();
   },
   has_opted_out_tracking: () => false,
@@ -53,19 +61,26 @@ const client = {
   },
   people: { set() {}, set_once() {} },
 };
+
 mock.module("mixpanel-browser", { defaultExport: client });
+
 mock.module("@vercel/analytics", { namedExports: { track() {} } });
+
 const { trackEvent, identifyUser, resetMixpanelIdentity } =
   await import("../src/lib/mixpanel.ts");
+
 const { flushQueue, setAnalyticsAuthToken } =
   await import("../src/lib/analytics.ts");
+
 const requests = [];
 let status = 503;
+
 globalThis.fetch = async (_url, options) => {
   requests.push({
     token: options.headers.Authorization,
     events: JSON.parse(options.body).events,
   });
+
   return { status };
 };
 

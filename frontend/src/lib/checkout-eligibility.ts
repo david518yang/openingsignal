@@ -30,7 +30,9 @@ export function isAdminProfile(profile: {
   is_admin?: unknown;
 } | null | undefined): boolean {
   if (!profile) return false;
+
   if (profile.is_admin === true) return true;
+
   return normalizePlanValue(profile.tier) === "admin";
 }
 
@@ -79,18 +81,23 @@ export function decideCheckoutAccess(
   if (facts.isAdmin) {
     return { allowed: true, reason: "admin" };
   }
+
   if (facts.hasExistingPaidAccess) {
     return { allowed: true, reason: "existing_subscription" };
   }
+
   if (facts.hasReturningCanceledSubscription) {
     return { allowed: true, reason: "returning_subscriber" };
   }
+
   if (facts.demoCompleted) {
     return { allowed: true, reason: "demo_completed" };
   }
+
   if (facts.hasServerInvite) {
     return { allowed: true, reason: "invite" };
   }
+
   return {
     allowed: false,
     reason: "denied",
@@ -118,8 +125,11 @@ export function profileIsDemoSignupCheckout(profile: {
   demo_completed?: unknown;
 } | null | undefined): boolean {
   if (!profile) return false;
+
   if (profile.demo_completed === true) return true;
+
   if (normalizedAttribution(profile.utm_source) === "demo") return true;
+
   return normalizedAttribution(profile.utm_campaign) === "matt_demo";
 }
 
@@ -127,6 +137,7 @@ const CHURNED_INDIVIDUAL_TIERS = new Set(["pro", "max", "basic"]);
 
 export function isCanceledSubscriptionStatus(value: unknown): boolean {
   const normalized = normalizePlanValue(value);
+
   return normalized === "canceled" || normalized === "cancelled";
 }
 
@@ -140,8 +151,10 @@ export function profileIsChurnedCanceledIndividual(profile: {
   subscription_status?: unknown;
 } | null | undefined): boolean {
   if (!profile) return false;
+
   if (!isCanceledSubscriptionStatus(profile.subscription_status)) return false;
   const tier = normalizePlanValue(profile.tier);
+
   return Boolean(tier && CHURNED_INDIVIDUAL_TIERS.has(tier));
 }
 
@@ -150,7 +163,9 @@ export function profileHasUsedCheckoutTrial(profile: {
 } | null | undefined): boolean {
   if (!profile || typeof profile.trial_end_at !== "string") return false;
   const trialEndAt = profile.trial_end_at.trim();
+
   if (!trialEndAt) return false;
+
   return Number.isFinite(Date.parse(trialEndAt));
 }
 
@@ -160,13 +175,16 @@ export function shouldOfferIndividualCheckoutTrial(profile: {
   trial_end_at?: unknown;
 } | null | undefined): boolean {
   if (profileIsChurnedCanceledIndividual(profile)) return false;
+
   if (isCanceledSubscriptionStatus(profile?.subscription_status)) return false;
+
   if (
     profileHasUsedCheckoutTrial(profile) &&
     !hasActiveSubscriptionStatus(profile?.subscription_status)
   ) {
     return false;
   }
+
   return true;
 }
 
@@ -175,7 +193,9 @@ export function individualCheckoutTrialPeriodDays(options: {
   trialAllowed: boolean;
 }): number | undefined {
   if (options.tier === "team") return undefined;
+
   if (!options.trialAllowed) return undefined;
+
   return INDIVIDUAL_CHECKOUT_TRIAL_DAYS;
 }
 
@@ -185,6 +205,7 @@ export function profileHasExistingPaidAccess(profile: {
   subscription_cancel_at?: unknown;
 } | null | undefined): boolean {
   if (!profile) return false;
+
   if (
     hasDirectCurrentPlanAccess({
       tier: typeof profile.tier === "string" ? profile.tier : null,
@@ -200,6 +221,7 @@ export function profileHasExistingPaidAccess(profile: {
   ) {
     return true;
   }
+
   return hasActiveSubscriptionStatus(profile.subscription_status);
 }
 
@@ -209,15 +231,19 @@ export function referralIsServerInvite(referral: {
   status?: unknown;
 } | null | undefined, userId: string): boolean {
   if (!referral) return false;
+
   if (referral.referrer_user_id && referral.referrer_user_id === userId) {
     return false;
   }
+
   if (referral.referred_user_id && referral.referred_user_id === userId) {
     return true;
   }
+
   if (referral.referred_user_id && referral.referred_user_id !== userId) {
     return false;
   }
+
   return isClaimableReferralStatus(referral.status);
 }
 

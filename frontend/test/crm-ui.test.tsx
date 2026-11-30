@@ -39,6 +39,7 @@ const connected: CrmStatus = {
     },
   },
 };
+
 const both: CrmStatus = {
   ...connected,
   activeCrm: "hubspot",
@@ -54,6 +55,7 @@ const both: CrmStatus = {
     freshsales: connected.providers.freshsales,
   },
 };
+
 const none: CrmStatus = {
   ...connected,
   activeCrm: null,
@@ -63,7 +65,9 @@ const none: CrmStatus = {
     freshsales: connected.providers.freshsales,
   },
 };
+
 const noop = () => {};
+
 function integration(status: CrmStatus, overrides = {}) {
   return renderToStaticMarkup(
     <CrmIntegrationsView
@@ -81,6 +85,7 @@ function integration(status: CrmStatus, overrides = {}) {
     />,
   );
 }
+
 function lead(status: CrmStatus, overrides = {}) {
   return renderToStaticMarkup(
     <CrmExportView
@@ -167,6 +172,7 @@ test("prechecked eligibility shows a disabled action before lead status arrives"
   const html = renderToStaticMarkup(
     <CrmExportView status={null} eligible loading exporting={false} onExport={noop} onCheck={noop} inline />,
   );
+
   assert.match(html, /aria-label="Checking CRM"/);
   assert.match(html, /disabled=""/);
   assert.match(html, />Export<\/span>/);
@@ -188,6 +194,7 @@ test("HubSpot exported state shows a safe record link", () => {
       recordUrl: "https://app.hubspot.com/contacts/12345678/contact/456",
     },
   });
+
   assert.match(html, /Exported to HubSpot/);
   assert.match(html, /View in HubSpot/);
   assert.match(html, /href="https:\/\/app\.hubspot\.com\/contacts\/12345678\/contact\/456"/);
@@ -199,6 +206,7 @@ test("ordinary accounts never see CRM controls", () => {
     featureEnabled: false,
     activeCrm: null,
   };
+
   assert.doesNotMatch(integration(hidden), /Salesforce|HubSpot|Connect|Disconnect/);
   assert.equal(lead(hidden), "");
   assert.equal(lead(connected, { eligible: false }), "");
@@ -256,6 +264,7 @@ test("Freshworks modal form asks for the URL and a masked API key", () => {
   const html = renderToStaticMarkup(
     <FreshsalesConnectForm reconnect={false} onSubmit={async () => null} />,
   );
+
   assert.match(html, /<label[^>]*for="freshworks-url"[^>]*>CRM URL<\/label>/);
   assert.match(html, /id="freshworks-key" type="password"|type="password"[^>]*id="freshworks-key"/);
   assert.match(html, /Personal Settings &gt; API Settings/);
@@ -283,6 +292,7 @@ test("Freshworks export shows Exported with a new-tab link to the deal", () => {
     },
     { inline: true },
   );
+
   assert.match(html, /href="https:\/\/acme\.myfreshworks\.com\/crm\/sales\/deals\/701"/);
   assert.match(html, /target="_blank"/);
   assert.match(html, /View exported lead in Freshworks/);

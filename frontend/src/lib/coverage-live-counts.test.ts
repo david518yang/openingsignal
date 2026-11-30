@@ -8,6 +8,7 @@ describe("countLeadsByArea", () => {
       { id: "a", zipPoints: [{ zip: "90001" }, { zip: "90002" }] },
       { id: "b", zipPoints: [{ zip: "90002" }, { zip: "90003" }] },
     ];
+
     const counts = countLeadsByArea(
       areas,
       [
@@ -20,6 +21,7 @@ describe("countLeadsByArea", () => {
       ],
       new Date("2026-10-28T12:00:00Z"),
     );
+
     assert.deepEqual(counts, {
       a: { visible: 2, new30: 2, asOf: "2026-10-28" },
       b: { visible: 3, new30: 1, asOf: "2026-10-28" },

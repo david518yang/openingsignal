@@ -15,6 +15,7 @@ test("filing sort applies to unordered responses and ignores ingestion priority"
     { id: "d", latest_official_filing_date: "2026-09-02" },
     { id: "e", latest_official_filing_date: "invalid" },
   ];
+
   assert.deepEqual(rows.sort(compareOfficialFilings).map(row => row.id), ["d", "c", "b", "e", "a"]);
 });
 

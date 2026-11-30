@@ -45,31 +45,40 @@ function fakeServiceRole() {
   return {
     from(table) {
       let rows = table === 'restaurants_prod' ? [...prodRows] : [];
+
       const builder = {
         select: () => builder,
-        eq: (col, value) => { rows = rows.filter((r) => r[col] === value); return builder; },
+        eq: (col, value) => { rows = rows.filter((r) => r[col] === value);
+
+ return builder; },
         like: () => builder,
         order: () => builder,
         limit: (n) => Promise.resolve({ data: rows.slice(0, n), error: null }),
         maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
       };
+
       return builder;
     },
   };
 }
 
 mock.module('@/lib/supabase-server', { namedExports: { createServiceRoleClient: fakeServiceRole } });
+
 mock.module('@/lib/server-plan-access', { namedExports: {
   requireRestaurantMapAccess: async () => ({ ok: true, supabase: { viewer: true } }),
 } });
+
 // Viewer hydration only ever returns display-eligible prod rows.
 mock.module('@/lib/restaurant-evidence-server', { namedExports: {
   // With a retail client (vertical=retail|all), a missing food id falls back
   // to retail_leads_prod, as the real hydrateRestaurantsByIds does.
   hydrateRestaurantById: async ({ id, retailSupabase }) => {
     const row = prodRows.find((r) => r.id === String(id) && r.display_eligible === true);
+
     if (row) return { id: row.id, name: row.name };
+
     if (retailSupabase && String(id) === RETAIL) return { id: RETAIL, name: 'Corner Boutique', lead_kind: 'retail' };
+
     return null;
   },
 } });
@@ -78,6 +87,7 @@ const { GET } = await import('../src/app/api/restaurants/[id]/route.ts');
 
 async function get(id, query = '') {
   const res = await GET(new NextRequest(`https://www.openingsignal.com/api/restaurants/${id}${query}`), { params: { id } });
+
   return { status: res.status, body: await res.json() };
 }
 

@@ -14,6 +14,7 @@ if (!supabaseUrl || !secretKey) {
 const supabase = createClient(supabaseUrl, secretKey);
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 20;
+
 const BASE_SELECT_COLUMNS = [
   "id",
   "restaurant_name",
@@ -27,14 +28,17 @@ const BASE_SELECT_COLUMNS = [
 
 function toArray(value) {
   if (Array.isArray(value)) return value;
+
   if (typeof value === "string") {
     try {
       const parsed = JSON.parse(value);
+
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   }
+
   return [];
 }
 
@@ -51,6 +55,7 @@ function getRestaurantLabel(r) {
 function hasDirectContact(person) {
   const phones = Array.isArray(person?.pdl_phones) ? person.pdl_phones.length : 0;
   const emails = Array.isArray(person?.pdl_emails) ? person.pdl_emails.length : 0;
+
   return (
     phones > 0 ||
     emails > 0 ||
@@ -64,6 +69,7 @@ function groupCount(rows, keyFn) {
   return rows.reduce((acc, row) => {
     const key = keyFn(row) ?? "unknown";
     acc[key] = (acc[key] || 0) + 1;
+
     return acc;
   }, {});
 }
@@ -81,15 +87,19 @@ async function loadRestaurants() {
     if (!testQuery.error) break;
 
     const error = testQuery.error;
+
     const missingMatch = String(error.message || "").match(
       /column restaurants\.([a-zA-Z0-9_]+) does not exist/
     );
+
     if (error.code === "42703" && missingMatch?.[1]) {
       const missingColumn = missingMatch[1];
       selectColumns = selectColumns.filter((c) => c !== missingColumn);
+
       if (!selectColumns.includes("id")) {
         selectColumns.unshift("id");
       }
+
       if (
         !selectColumns.includes("people") &&
         !selectColumns.includes("sos_organizers") &&
@@ -101,6 +111,7 @@ async function loadRestaurants() {
         );
         process.exit(1);
       }
+
       console.warn(
         `Audit fallback: dropped missing column '${missingColumn}', retrying...`
       );
@@ -116,6 +127,7 @@ async function loadRestaurants() {
   for (let page = 0; page < MAX_PAGES; page++) {
     const from = page * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
+
     const { data, error } = await supabase
       .from("restaurants")
       .select(selectClause)
@@ -128,10 +140,12 @@ async function loadRestaurants() {
 
     const rows = data || [];
     allRows.push(...rows);
+
     if (rows.length < PAGE_SIZE) break;
   }
 
   console.log(`Audit using columns: ${selectClause}`);
+
   return allRows;
 }
 
@@ -141,14 +155,17 @@ function flattenEnrichments(restaurants) {
 
   for (const r of restaurants) {
     const restaurantLabel = getRestaurantLabel(r);
+
     for (const bucket of buckets) {
       for (const person of toArray(r[bucket])) {
         if (!person || typeof person !== "object") continue;
         const summary = person.pdl_enrichment;
+
         if (!summary || typeof summary !== "object") continue;
 
         const diagnostics = summary.diagnostics || {};
         const direct = hasDirectContact(person);
+
         const inferredContactOutcome = direct
           ? "direct_contact"
           : summary.availability_only
@@ -192,6 +209,7 @@ function flattenEnrichments(restaurants) {
 
 function printExamples(title, rows, limit = 12) {
   console.log(`\n${title} (${rows.length})`);
+
   for (const row of rows.slice(0, limit)) {
     console.log(
       `- ${row.restaurant} | ${row.name} | status=${row.status} | local_match=${row.local_match_mode} | contact=${row.contact_outcome} | likelihood=${row.likelihood ?? "n/a"} | strategy=${row.selected_strategy ?? "n/a"}`
@@ -220,12 +238,15 @@ async function main() {
   const trueNoMatch = enrichments.filter(
     (x) => x.status === "not_found" && x.local_match_mode !== "no_local_record"
   );
+
   const localRecordMiss = enrichments.filter(
     (x) => x.local_match_mode === "no_local_record"
   );
+
   const matchedNoDirect = enrichments.filter(
     (x) => x.status === "matched" && !x.direct_contact
   );
+
   const lowLikelihood = enrichments.filter(
     (x) => x.status === "matched" && typeof x.likelihood === "number" && x.likelihood <= 3
   );

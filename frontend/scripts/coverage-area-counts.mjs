@@ -46,8 +46,11 @@ const STATUS_RANK = { Early: 0, Expanding: 1, Live: 2 };
 
 export function earnedStatus({ vis, new30, created30 }) {
   if (vis >= 100 && new30 >= 30 && created30 > 0) return "Live";
+
   if (vis >= 10 && new30 >= 10) return "Expanding";
+
   if (vis >= 10) return "Early";
+
   return null;
 }
 
@@ -57,18 +60,23 @@ const ALWAYS_LISTED_EARLY = new Set(["ma-boston"]);
 
 export function checkAreaStatuses(areas, rows) {
   const byId = new Map(rows.map((row) => [row.area_id, row]));
+
   return areas.map((area) => {
     const row = byId.get(area.id);
+
     const counts = {
       vis: Number(row?.vis ?? 0),
       new30: Number(row?.new30 ?? 0),
       created30: Number(row?.created30 ?? 0),
     };
+
     const earned = earnedStatus(counts);
+
     const ok =
       earned !== null
         ? STATUS_RANK[area.status] <= STATUS_RANK[earned]
         : ALWAYS_LISTED_EARLY.has(area.id) && area.status === "Early";
+
     return { id: area.id, name: area.name, status: area.status, earned, ok, ...counts };
   });
 }
@@ -76,6 +84,7 @@ export function checkAreaStatuses(areas, rows) {
 /** Zones with 10+ visible leads and no listed area ZIP in any of their ZIP3s. */
 export function unlistedZones(areas, rows, zones) {
   const listedZip3s = new Set(areas.flatMap((area) => area.zipPoints.map((point) => point.zip.slice(0, 3))));
+
   return rows
     .filter((row) => row.area_id.startsWith("zone:") && Number(row.vis) >= 10)
     .map((row) => ({ zone: row.area_id.slice(5), vis: Number(row.vis) }))
@@ -87,9 +96,11 @@ export function areaCountsSql(areas, zones) {
   const values = areas
     .map((area) => `('${area.id}','${area.zipPoints.map((point) => point.zip).join("")}')`)
     .join(",\n");
+
   const zoneValues = Object.entries(zones)
     .map(([zone, zip3s]) => `('zone:${zone}','${zip3s.join("")}')`)
     .join(",\n");
+
   const counts = (z) => `count(distinct ${z}) zips,
        count(r.z) vis,
        count(r.z) filter (where r.os = 'pre_open') pre,
@@ -97,6 +108,7 @@ export function areaCountsSql(areas, zones) {
        count(r.z) filter (where r.created_at > now() - interval '30 days') created30,
        count(r.z) filter (where r.created_at > now() - interval '7 days') created7,
        count(distinct ${z}) filter (where r.z is null) zips_empty`;
+
   return `with pa0(area_id, zs) as (values
 ${values}),
 pa as (select area_id, substr(zs, g * 5 + 1, 5) z from pa0, generate_series(0, length(zs) / 5 - 1) g),
@@ -122,32 +134,40 @@ order by vis desc;`;
 
 function argValue(name) {
   const arg = process.argv.find((value) => value.startsWith(`--${name}=`));
+
   return arg ? arg.slice(name.length + 3) : null;
 }
 
 async function main() {
   const { coverageAreas } = await import("../src/components/landing/coverage-data.ts");
   const { zones } = JSON.parse(await fs.readFile(ZONES_FILE, "utf8"));
+
   if (process.argv.includes("--sql")) {
     // Listed areas by their page ZIPs, plus every expansion metro by its
     // backend ZIP allowlist, so one result file drives
     // `generate-coverage-data.mjs --counts=<rows.json>`.
     const { countTargets } = await import("./generate-coverage-data.mjs");
     console.log(areaCountsSql(countTargets(coverageAreas), zones));
+
     return;
   }
+
   const file = argValue("check");
+
   if (!file) throw new Error("Pass --sql or --check=<rows.json>");
   const parsed = JSON.parse(await fs.readFile(file, "utf8"));
   const rows = Array.isArray(parsed) ? parsed : parsed.rows;
   const results = checkAreaStatuses(coverageAreas, rows);
   console.log("| Area | Label | Earned | Visible | New 30d | Created 30d | OK |");
   console.log("|---|---|---|---|---|---|---|");
+
   for (const r of results)
     console.log(`| ${r.name} | ${r.status} | ${r.earned ?? "fold"} | ${r.vis} | ${r.new30} | ${r.created30} | ${r.ok ? "yes" : "NO"} |`);
+
   if (!rows.some((row) => row.area_id.startsWith("zone:")))
     console.error("No zone:<key> rows in the counts file; rerun --sql to check for unlisted zones.");
   const missing = unlistedZones(coverageAreas, rows, zones);
+
   for (const { zone, vis } of missing)
     console.log(`Zone ${zone} has ${vis} visible leads and no area on the page.`);
   process.exit(results.every((r) => r.ok) && missing.length === 0 ? 0 : 1);
