@@ -22,7 +22,7 @@ export interface EvidenceBrand {
    * tile skip them and keep their glyph; callers with a header row can show
    * them at their natural aspect.
    */
-  shape?: "square" | "wordmark";
+  layout?: "square" | "wordmark";
 }
 
 /**
@@ -71,10 +71,10 @@ const SOURCE_BRANDS: Record<string, EvidenceBrand> = {
  * from the link they carry — commercial listings, press, delivery menus.
  */
 const DOMAIN_BRANDS: Array<[string, EvidenceBrand]> = [
-  ["loopnet.com", { iconSrc: "/logos/loopnet.png", label: "LoopNet", shape: "wordmark" }],
-  ["costar.com", { iconSrc: "/logos/costar.webp", label: "CoStar", shape: "wordmark" }],
-  ["showcase.com", { iconSrc: "/logos/costar.webp", label: "CoStar", shape: "wordmark" }],
-  ["cbre.com", { iconSrc: "/logos/cbre.png", label: "CBRE", shape: "wordmark" }],
+  ["loopnet.com", { iconSrc: "/logos/loopnet.png", label: "LoopNet", layout: "wordmark" }],
+  ["costar.com", { iconSrc: "/logos/costar.webp", label: "CoStar", layout: "wordmark" }],
+  ["showcase.com", { iconSrc: "/logos/costar.webp", label: "CoStar", layout: "wordmark" }],
+  ["cbre.com", { iconSrc: "/logos/cbre.png", label: "CBRE", layout: "wordmark" }],
   ["whatnow.com", { iconSrc: "/icons/whatnow.png", label: "WhatNow" }],
   ["eater.com", { iconSrc: "/icons/eater.svg", label: "Eater" }],
   ["theinfatuation.com", { iconSrc: "/icons/infatuation.png", label: "The Infatuation" }],
@@ -122,7 +122,7 @@ function hostnameOf(url: string): string | null {
 
 /** True when the mark reads at icon-tile size. */
 export function isSquareBrand(brand: EvidenceBrand | null): boolean {
-  return Boolean(brand) && brand!.shape !== "wordmark";
+  return Boolean(brand) && brand!.layout !== "wordmark";
 }
 
 /** Brand for a URL, or null when the domain has no bundled mark. */

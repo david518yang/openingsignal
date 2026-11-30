@@ -297,7 +297,7 @@ function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
   };
 }
 
-function hasWebPresenceShape(value: unknown): boolean {
+function looksLikeWebPresence(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
 
   return Object.prototype.hasOwnProperty.call(value, "social_media") ||
@@ -316,7 +316,7 @@ function getWebPresence(restaurant: Restaurant) {
       return webPresence;
     }
 
-    if (hasWebPresenceShape(evidence)) {
+    if (looksLikeWebPresence(evidence)) {
       return evidence;
     }
   }

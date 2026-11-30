@@ -65,7 +65,7 @@ describe("isNegativeAnalysisText", () => {
   });
 
   test("catches every shape named in the incident report", () => {
-    const shapes = [
+    const phrasings = [
       "There is no evidence of a food business at this suite.",
       "We found no web presence for this brand.",
       "Zero positive signals were returned by the sweep.",
@@ -75,7 +75,7 @@ describe("isNegativeAnalysisText", () => {
       "The claim is unsubstantiated.",
     ];
 
-    for (const text of shapes) {
+    for (const text of phrasings) {
       assert.equal(isNegativeAnalysisText(text), true, text);
     }
   });

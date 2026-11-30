@@ -302,7 +302,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
 
   const payload = rawPayload as Record<string, unknown>;
 
-  const hasCanonicalShape =
+  const hasCanonicalWebPresenceKeys =
     Object.prototype.hasOwnProperty.call(payload, "social_media") ||
     Object.prototype.hasOwnProperty.call(payload, "official_website") ||
     Object.prototype.hasOwnProperty.call(payload, "news_articles") ||
@@ -347,7 +347,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
   }
 
   if (
-    !hasCanonicalShape &&
+    !hasCanonicalWebPresenceKeys &&
     (directWebsiteUrls.length > 0 || Object.keys(directSocialMedia).length > 0)
   ) {
     const websiteUrl = directWebsiteUrls[0];
@@ -364,7 +364,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     };
   }
 
-  if (hasCanonicalShape && socialMediaIsCanonicalObject) {
+  if (hasCanonicalWebPresenceKeys && socialMediaIsCanonicalObject) {
     const officialWebsiteUrl = detectWebsiteUrl(payload);
 
     if (
@@ -383,7 +383,7 @@ function normalizeWebPresencePayload(rawPayload: unknown): unknown {
     }
   }
 
-  if (hasCanonicalShape) {
+  if (hasCanonicalWebPresenceKeys) {
     const socialMedia: Record<string, { url: string; handle?: string }> = {};
 
     if (Array.isArray(socialMediaRaw)) {

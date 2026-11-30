@@ -1806,14 +1806,14 @@ async function buildTerritory(area, territory) {
 export async function zoneAllowlist(config, zip3) {
   const stateFips = config.countyFips[0].slice(0, 2);
 
-  const shapes = [
+  const allowlistTerritories = [
     ...config.countyFips.map((fips) => ({ kind: "county", fips })),
     ...config.territories,
   ];
 
   const zips = new Set();
 
-  for (const territory of shapes) {
+  for (const territory of allowlistTerritories) {
     const polygon = await getPolygonForTerritory(territory);
 
     for (const zcta of await getZctasForGeometry(polygon, true)) {
