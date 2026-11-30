@@ -45,6 +45,26 @@ function resolveAgencyPath(url: string): string {
     : url;
 }
 
+const MSDH_SEARCH_RE = /^https?:\/\/apps\.msdh\.ms\.gov\/food\/ComplaintSearch\.aspx\/?$/i;
+
+/** Mississippi MSDH food search is a bare form page: it shows no record.
+ * Its result grid takes the same filters as GET params, and name + ZIP
+ * returns the one facility (name matches as a prefix, so "Vibez" finds
+ * "Vibez LLC"). Upgrade the stored search URL to that filtered grid. */
+export function msdhRecordUrl(url: string, record: Json | null | undefined): string {
+  if (!MSDH_SEARCH_RE.test(url.trim())) return url;
+  const zip = asString(record?.zip_code)?.match(/^\d{5}/)?.[0];
+  const names = Array.isArray(record?.facility_names) ? record?.facility_names : [];
+  const name =
+    asString(names[0]) ??
+    asString(record?.business_name) ??
+    asString(record?.restaurant_name) ??
+    asString(record?.name);
+  if (!zip || !name) return url;
+  const params = new URLSearchParams({ s_FacilityName: name, s_FacilityZip: zip });
+  return `https://apps.msdh.ms.gov/food/ComplaintGrid.aspx?${params.toString()}`;
+}
+
 /* ─────────────────────────────────────────────────────────────────────
  *  Per-source URL templates
  *  ───────────────────────────────────────────────────────────────────── */
@@ -265,7 +285,8 @@ function resolveSourceRecordUrl(source: string, record: Json | null | undefined)
   // 1) If the record/raw_data carries a self-referential URL field, prefer it.
   for (const candidate of [record.source_record_url, record.detail_url, record.url,
     record.source_url, record.source_portal_url]) {
-    const stored = asString(candidate);
+    const raw = asString(candidate);
+    const stored = raw ? msdhRecordUrl(raw, record) : null;
     if (!stored || !customerSourceUrl(resolveAgencyPath(stored)) ||
       isPrivatePressUrl(stored) || !jurisdictionAllowsUrl(record, resolveAgencyPath(stored))) continue;
     const usable = withHubOmit(resolveAgencyPath(stored), record);
@@ -394,7 +415,8 @@ export function resolvedPublicRecordUrl(
   const primary = sourceRecordUrl(source, record);
   if (primary) return primary;
   for (const extra of extras) {
-    const text = asString(extra);
+    const extraText = asString(extra);
+    const text = extraText ? msdhRecordUrl(extraText, record) : null;
     if (!text || !customerSourceUrl(resolveAgencyPath(text)) || isPrivatePressUrl(text) || !jurisdictionAllowsUrl(record, resolveAgencyPath(text))) continue;
     const usable = withHubOmit(resolveAgencyPath(text), record);
     if (usable) return usable;
