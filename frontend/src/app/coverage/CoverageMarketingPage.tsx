@@ -11,6 +11,7 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import { ArrowRight, X } from "lucide-react";
 import mapboxgl from "mapbox-gl";
+import Link from "next/link";
 import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
 import {
@@ -29,6 +30,7 @@ import {
   type ComingSoonState,
   type StateGroup,
 } from "./coverage-groups";
+import { coverageStatePath, stateSlug } from "./coverage-states";
 import type { AreaLeadCounts } from "@/lib/coverage-live-counts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import styles from "./coverage.module.css";
@@ -724,6 +726,10 @@ export default function CoverageMarketingPage({
               <ComingSoonList states={comingSoonStates} />
             ) : (
             <div className={styles.localeStack} aria-label="City coverage">
+              <Link className={styles.stateLink} href={coverageStatePath(stateSlug(selectedState.label))}>
+                {selectedState.label} restaurant openings
+                <ArrowRight aria-hidden="true" size={14} />
+              </Link>
               {stateAreas.map((area) => (
                 <CoverageAreaGrid
                   activeTerritoryName={activeTerritoryName}

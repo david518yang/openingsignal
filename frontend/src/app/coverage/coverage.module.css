@@ -1223,3 +1223,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+.stateLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  flex: none;
+  padding: 2px 6px;
+  color: #157a45;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.stateLink:hover,
+.stateLink:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
