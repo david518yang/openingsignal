@@ -44,7 +44,7 @@ const stateFipsByGroupId: Record<string, string> = {
   NE: "31", DE: "10", AL: "01", WV: "54", ID: "16", MT: "30", WY: "56",
 };
 
-const COUNTS_FIXTURE = "test/fixtures/coverage-area-counts-20261111.json";
+const COUNTS_FIXTURE = "test/fixtures/coverage-area-counts-20261130.json";
 
 function countsRows() {
   return JSON.parse(fs.readFileSync(path.join(process.cwd(), COUNTS_FIXTURE), "utf8")).rows;
@@ -174,7 +174,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
       assert.equal(areaForName(gone), undefined, gone);
     assert.equal(area("Southwest & First Coast").status, "Live"); // earned by 2026-11-09
     assert.equal(area("Other Indiana Cities").status, "Early");
-    assert.equal(area("Upstate New York").status, "Expanding"); // 12 added in 30 days by 2026-11-11
+    assert.equal(area("Upstate New York").status, "Expanding"); // 11 added in 30 days by 2026-11-30
   });
 
   it("only claims a status the production counts support", () => {
@@ -182,7 +182,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
     assert.deepEqual(results.filter((result: { ok: boolean }) => !result.ok), []);
     // The over-claims the review found are gone.
     assert.equal(area("North Bay").status, "Expanding"); // 16 new in 30 days by 2026-11-09
-    assert.equal(area("Kern & South Valley").status, "Expanding"); // 28 added in 30 days by 2026-11-11
+    assert.equal(area("Kern & South Valley").status, "Expanding"); // 14 added in 30 days by 2026-11-30
     assert.equal(area("Sacramento Valley").status, "Early");
 
     // Earned by 2026-10-23.
@@ -190,7 +190,7 @@ describe("coverage areas from the 2026-10-06 review", () => {
       assert.equal(area(name).status, "Expanding", name);
   });
 
-  it("labels every area from the 2026-11-11 production counts", () => {
+  it("labels every area from the 2026-11-30 production counts", () => {
     // The committed labels are exactly what a counted run produces.
     const plan = planCoverageAreas({ committedAreas: coverageAreas, rows: countsRows() });
     assert.deepEqual(plan.thinCore, []);
@@ -202,10 +202,11 @@ describe("coverage areas from the 2026-10-06 review", () => {
     for (const listed of coverageAreas) assert.equal(listed.status, planned[listed.name], listed.name);
 
     // Earned upgrades since the 2026-10-12 review; Boston crossed 100 visible on 2026-10-27.
-    for (const name of ["King County", "Denver Metro", "Nashville", "Indianapolis Metro", "Phoenix", "Las Vegas", "Boston"])
+    for (const name of ["Denver Metro", "Nashville", "Indianapolis Metro", "Phoenix", "Las Vegas", "Boston"])
       assert.equal(area(name).status, "Live", name);
 
-    for (const name of ["New Orleans"])
+    // King County fell to 17 added in 30 days by 2026-11-30.
+    for (const name of ["New Orleans", "King County"])
       assert.equal(area(name).status, "Expanding", name);
 
     for (const name of ["Fort Wayne"]) assert.equal(area(name).status, "Early", name);
@@ -220,10 +221,10 @@ describe("coverage areas from the 2026-10-06 review", () => {
 
     for (const listed of coverageAreas) {
       const row = rows.get(listed.id) as { vis: number; new30: number };
-      assert.deepEqual(listed.leads, { visible: row.vis, new30: row.new30, asOf: "2026-11-11" }, listed.name);
+      assert.deepEqual(listed.leads, { visible: row.vis, new30: row.new30, asOf: "2026-11-30" }, listed.name);
     }
 
-    assert.equal(leadCountLine(area("Los Angeles County")), "1,654 leads · 319 added in 30 days");
+    assert.equal(leadCountLine(area("Los Angeles County")), "1,515 leads · 210 added in 30 days");
     assert.equal(leadCountLine({ ...area("Chicago"), leads: undefined }), null);
   });
 
@@ -272,6 +273,11 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
       "St. Louis", "Kansas City", "Kansas City, KS", "Raleigh-Durham", "Charlotte",
       // 2026-10-27: zones (config/zones.yaml) that crossed 10 visible leads.
       "Portland", "Memphis", "Charleston", "Milwaukee", "Richmond", "Northern Virginia",
+      // 2026-11-30: zones added to config/zones.yaml after 2026-11-11, and older
+      // zones that crossed 10 visible leads with no metro.
+      "Cape Cod & Islands", "Worcester", "Pioneer Valley", "New Bedford & Fall River",
+      "Fort Myers & Cape Coral", "Daytona Beach", "Gainesville", "Tallahassee", "Pensacola",
+      "Northeast Colorado", "Pittsburgh", "Stockton & Modesto", "Northwest Indiana",
     ])
       assert.ok(names.includes(name), name);
   });
@@ -317,10 +323,10 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
 
     for (const metro of comingSoonMetros) assert.ok(!listedIds.has(metro.id), metro.name);
     const groups = comingSoonByState();
-    // 2026-11-11: the new statewide zones under 10 visible leads wait here.
+    // 2026-11-30: zones under 10 visible leads wait here. Delaware fell to 9.
     assert.deepEqual(
       groups.map((group) => group.state),
-      ["AL", "CT", "IA", "ID", "WV", "NH", "ME", "MT", "RI", "VT", "WY"],
+      ["MA", "CO", "IA", "ID", "WV", "NH", "MT", "DE", "VT", "WY"],
     );
 
     for (const group of resolvedStateGroups())
@@ -369,15 +375,15 @@ describe("expansion metros (New coverage zones until 10 visible leads)", () => {
   });
 
   it("flags a backend zone with 10+ visible leads and no listed area", () => {
-    const zones = { la_county: ["900"], pittsburgh: ["152"], toledo: ["436"] };
+    const zones = { la_county: ["900"], toledo: ["436"], dayton: ["453"] };
 
     const rows = [
       { area_id: "zone:la_county", vis: 1700 },
-      { area_id: "zone:pittsburgh", vis: 12 },
-      { area_id: "zone:toledo", vis: 9 },
+      { area_id: "zone:toledo", vis: 12 },
+      { area_id: "zone:dayton", vis: 9 },
     ];
 
-    assert.deepEqual(unlistedZones(coverageAreas, rows, zones), [{ zone: "pittsburgh", vis: 12 }]);
+    assert.deepEqual(unlistedZones(coverageAreas, rows, zones), [{ zone: "toledo", vis: 12 }]);
   });
 
   it("stops a counted run when a core area falls under 10 visible", () => {
