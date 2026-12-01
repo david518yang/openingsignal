@@ -180,7 +180,7 @@ export function coverageYear(now: Date = new Date()): number {
   return now.getUTCFullYear();
 }
 
-export function stateMetaTitle(state: CoverageState, year: number = coverageYear()): string {
+export function stateMetaTitle(state: Pick<CoverageState, "label">, year: number = coverageYear()): string {
   return `New Restaurants Opening in ${state.label} in ${year} | Pre-Opening Leads | OpeningSignal`;
 }
 
@@ -190,8 +190,9 @@ export function stateMetaDescription(state: CoverageState): string {
   return `Find new restaurants in ${state.label} before they open. Pre-opening restaurant leads in ${areaNames}, from permits, liquor licenses and business filings.`;
 }
 
-export function stateH1(state: CoverageState, year: number = coverageYear()): string {
-  return `New restaurants opening in ${state.label} in ${year}`;
+/** H1 stays short so the map heading fits one line; titles carry the year. */
+export function stateH1(state: Pick<CoverageState, "label">): string {
+  return `New restaurants opening in ${state.label}`;
 }
 
 export function stateIntro(state: CoverageState): string {
@@ -237,7 +238,7 @@ export function stateStatusLines(state: CoverageState): string[] {
 export function stateFaqs(state: CoverageState, totals: StateLeadTotals): { question: string; answer: string }[] {
   const areaLines: string[] = [];
 
-  for (const area of state.areas) areaLines.push(`${area.name} (${area.market})`);
+  for (const area of state.areas) areaLines.push(metroPlace(area));
 
   const faqs = [
     {
@@ -284,8 +285,8 @@ export function metroMetaDescription(metro: CoverageMetro): string {
   return `Pre-opening restaurants in ${metroPlace(metro.area)}, ${metro.state.label}${where}. Find new restaurants before they open, from permits, liquor licenses and business filings.`;
 }
 
-export function metroH1(metro: CoverageMetro, year: number = coverageYear()): string {
-  return `New restaurants opening in ${metroPlace(metro.area)} in ${year}`;
+export function metroH1(metro: CoverageMetro): string {
+  return `New restaurants opening in ${metroPlace(metro.area)}`;
 }
 
 export function metroIntro(metro: CoverageMetro): string {

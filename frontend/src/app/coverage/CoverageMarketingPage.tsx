@@ -9,9 +9,8 @@ import {
   useState,
 } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowDown, ArrowRight, X } from "lucide-react";
 import mapboxgl from "mapbox-gl";
-import Link from "next/link";
 import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
 import {
@@ -30,7 +29,16 @@ import {
   type ComingSoonState,
   type StateGroup,
 } from "./coverage-groups";
-import { coverageStatePath, stateSlug } from "./coverage-states";
+import CoverageStateDetails from "./CoverageStateDetails";
+import {
+  coverageStatePath,
+  coverageStates,
+  stateH1,
+  stateLeadTotals,
+  stateMetaTitle,
+  stateSlug,
+  type StateLeadTotals,
+} from "./coverage-states";
 import type { AreaLeadCounts } from "@/lib/coverage-live-counts";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import styles from "./coverage.module.css";
@@ -498,14 +506,35 @@ function StateOutlineIcon({ stateId }: { stateId: string }) {
   );
 }
 
+const GENERIC_HEADING = "Coverage across major metros and emerging markets";
+
+const COVERAGE_TITLE = "Coverage | OpeningSignal";
+
+/** State id for /coverage/<slug>, or null for /coverage and anything else. */
+function stateIdForPath(pathname: string): string | null {
+  const match = /^\/coverage\/([^/]+)\/?$/.exec(pathname);
+
+  if (!match) return null;
+
+  return coverageStates().find((state) => state.slug === match[1])?.id ?? null;
+}
+
 export default function CoverageMarketingPage({
   leadCounts,
+  stateTotals,
+  initialStateId,
 }: {
   /** Live per-area counts from page.tsx; static coverage-data counts when absent. */
   leadCounts?: AreaLeadCounts;
+  /** Per-state totals computed on the server, where each lead counts once. */
+  stateTotals?: Record<string, StateLeadTotals>;
+  /** Set on /coverage/<state>: that tab starts selected and the URL tracks the tab. */
+  initialStateId?: string;
 }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [selectedStateId, setSelectedStateId] = useState(stateGroups[0].id);
+  const [selectedStateId, setSelectedStateId] = useState(initialStateId ?? stateGroups[0].id);
+  /** Non-null once the URL names a state, so the heading names it too. */
+  const [routeStateId, setRouteStateId] = useState<string | null>(initialStateId ?? null);
   const [showComingSoon, setShowComingSoon] = useState(false);
 
   const [collapsedAreaIds, setCollapsedAreaIds] = useState<
@@ -563,7 +592,7 @@ export default function CoverageMarketingPage({
     checkSession();
   }, []);
 
-  function selectState(group: StateGroup) {
+  function applyState(group: StateGroup) {
     const nextAreas = areasForState(group);
     const nextArea = nextAreas[0];
 
@@ -573,6 +602,34 @@ export default function CoverageMarketingPage({
     setActiveTerritoryName(null);
     setExpandedAreaId(null);
   }
+
+  /** Tab click: select the state and move the URL to its page, without a reload. */
+  function selectState(group: StateGroup) {
+    applyState(group);
+    setRouteStateId(group.id);
+
+    const path = coverageStatePath(stateSlug(group.label));
+
+    if (window.location.pathname !== path) window.history.pushState(null, "", path);
+
+    document.title = stateMetaTitle(group);
+  }
+
+  // Back and forward between state URLs re-select the matching tab.
+  useEffect(() => {
+    function onPopState() {
+      const id = stateIdForPath(window.location.pathname);
+      const group = stateGroups.find((candidate) => candidate.id === id) ?? stateGroups[0];
+
+      applyState(group);
+      setRouteStateId(id);
+      document.title = id ? stateMetaTitle(group) : COVERAGE_TITLE;
+    }
+
+    window.addEventListener("popstate", onPopState);
+
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   function toggleAreaCities(area: CoverageArea) {
     setSelectedAreaName(area.name);
@@ -654,13 +711,21 @@ export default function CoverageMarketingPage({
     }
   }
 
+  const detailsState = {
+    id: selectedState.id,
+    label: selectedState.label,
+    slug: stateSlug(selectedState.label),
+    areas: stateAreas,
+  };
+
   return (
+    <>
     <div className={styles.pageShell}>
       <Header session={session} hasBanner={false} />
 
       <main className={styles.page}>
         <section className={styles.hero}>
-          <h1>Coverage across major metros and emerging markets</h1>
+          <h1>{routeStateId ? stateH1(selectedState) : GENERIC_HEADING}</h1>
         </section>
 
       <section className={styles.explorer} aria-label="Coverage explorer">
@@ -726,10 +791,10 @@ export default function CoverageMarketingPage({
               <ComingSoonList states={comingSoonStates} />
             ) : (
             <div className={styles.localeStack} aria-label="City coverage">
-              <Link className={styles.stateLink} href={coverageStatePath(stateSlug(selectedState.label))}>
-                {selectedState.label} restaurant openings
-                <ArrowRight aria-hidden="true" size={14} />
-              </Link>
+              <a className={styles.stateLink} href="#state-details">
+                About {selectedState.label} coverage
+                <ArrowDown aria-hidden="true" size={14} />
+              </a>
               {stateAreas.map((area) => (
                 <CoverageAreaGrid
                   activeTerritoryName={activeTerritoryName}
@@ -758,6 +823,11 @@ export default function CoverageMarketingPage({
         <CoverageRequestForm userEmail={session?.user?.email ?? ""} />
       </main>
     </div>
+    <CoverageStateDetails
+      state={detailsState}
+      totals={stateTotals?.[selectedState.id] ?? stateLeadTotals(stateAreas)}
+    />
+    </>
   );
 }
 
