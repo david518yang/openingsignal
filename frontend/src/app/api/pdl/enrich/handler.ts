@@ -1187,7 +1187,9 @@ function toAgentLedgerApiCallRows(rows: Array<Record<string, unknown>>) {
 
     return {
       agent_run_id: null,
-      agent_name: "contact_enrichment",
+      // User-clicked lookup. Kept apart from the backend contact timer
+      // (agent_name "contact_enrichment") so spend audits do not read it as proactive.
+      agent_name: "user_contact_enrichment",
       provider,
       model: null,
       endpoint: row.endpoint || "contact_enrichment",

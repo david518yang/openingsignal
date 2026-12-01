@@ -150,7 +150,7 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
     assert.equal(ledger.length, 1, "one agent-ledger insert, no feature-shape retry");
     const row = ledger[0].rows.find((r) => r.provider === "searchbug");
     assert.ok(row, "searchbug spend reaches the ledger");
-    assert.equal(row.agent_name, "contact_enrichment");
+    assert.equal(row.agent_name, "user_contact_enrichment");
     assert.equal(row.unit_type, "requests");
     assert.equal(row.restaurant_id, "lead-1");
     assert.equal(typeof row.usd_cost, "number");
