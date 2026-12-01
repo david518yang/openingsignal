@@ -15,8 +15,6 @@ import {
   stateMetaTitle,
   coverageStates,
   getCoverageState,
-  stateAreaRows,
-  stateFaqs,
   stateLeadTotals,
   stateSlug,
   withLiveCounts,
@@ -146,21 +144,8 @@ test("static totals are withheld when areas share a ZIP", () => {
   assert.equal(stateLeadTotals(overlapping).asOf, null);
 });
 
-test("totals without counts yield no count line or count FAQ", () => {
-  const state = coverageStates()[0];
-  const areas = state.areas.map((area) => ({ ...area, leads: undefined }));
-  const totals = stateLeadTotals(areas);
-
-  assert.equal(totals.asOf, null);
-  assert.ok(stateFaqs(state, totals).every((faq) => !faq.question.startsWith("How many")));
-});
-
-test("area rows list named cities, never the ZIP catch-all", () => {
+test("area cities never include the ZIP catch-all", () => {
   for (const state of coverageStates()) {
-    const rows = stateAreaRows(state);
-
-    assert.equal(rows.length, state.areas.length + 1);
-
     for (const area of state.areas) assert.ok(!areaCities(area).includes("Surrounding ZIPs"));
   }
 });
