@@ -5,6 +5,7 @@ import {
   type VisibleLeadRow,
 } from "@/lib/coverage-live-counts";
 import { createServiceRoleClient } from "@/lib/supabase-server";
+import { coverageStates, stateLeadTotals, withLiveCounts, type StateLeadTotals } from "./coverage-states";
 
 const PAGE_SIZE = 1000;
 
@@ -47,4 +48,24 @@ export async function liveLeadCounts(): Promise<AreaLeadCounts | undefined> {
   const rows = await visibleLeadRows();
 
   return rows ? countLeadsByArea(coverageAreas, rows, new Date()) : undefined;
+}
+
+export type CoverageMapData = {
+  leadCounts?: AreaLeadCounts;
+  /** Per state; each lead counts once even where areas share ZIPs. */
+  stateTotals: Record<string, StateLeadTotals>;
+};
+
+/** Counts for the coverage map pages: per area, and per state without double counting. */
+export async function coverageMapData(): Promise<CoverageMapData> {
+  const rows = await visibleLeadRows();
+  const now = new Date();
+  const leadCounts = rows ? countLeadsByArea(coverageAreas, rows, now) : undefined;
+  const stateTotals: Record<string, StateLeadTotals> = {};
+
+  for (const state of coverageStates()) {
+    stateTotals[state.id] = stateLeadTotals(withLiveCounts(state.areas, leadCounts), rows, now);
+  }
+
+  return { leadCounts, stateTotals };
 }
