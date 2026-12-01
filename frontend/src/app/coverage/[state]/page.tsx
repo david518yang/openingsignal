@@ -12,9 +12,11 @@ import {
 } from "@/components/content/ContentPage";
 import { absoluteUrl, createPageMetadata } from "@/lib/site-metadata";
 import {
+  coverageMetroPath,
   coverageStatePath,
   coverageStates,
   getCoverageState,
+  metrosForState,
   stateAreaRows,
   stateCountLine,
   stateFaqs,
@@ -81,6 +83,11 @@ export default async function CoverageStatePage({ params }: Params) {
     ],
   };
 
+  const metroLinks = metrosForState(state).map((metro) => ({
+    href: coverageMetroPath(state.slug, metro.slug),
+    label: `New restaurants opening in ${metro.area.name}`,
+  }));
+
   const related = [
     { href: "/coverage", label: "Coverage map" },
     ...coverageStates().flatMap((other) =>
@@ -95,6 +102,17 @@ export default async function CoverageStatePage({ params }: Params) {
       <section className="mt-12 flow-root">
         <h2 className="text-[1.375rem] font-semibold tracking-tight">{state.label} coverage by area</h2>
         <SimpleTable rows={stateAreaRows(state)} />
+        {metroLinks.length > 0 ? (
+          <ul className="mt-4 list-disc space-y-1.5 pl-5 leading-relaxed text-slate-700">
+            {metroLinks.map((link) => (
+              <li key={link.href}>
+                <Link className="font-medium text-[#157a45] underline underline-offset-2" href={link.href}>
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <p className="mt-3 leading-relaxed text-slate-700">
           See every ZIP code on the{" "}
           <Link className="font-medium text-[#157a45] underline underline-offset-2" href="/coverage">

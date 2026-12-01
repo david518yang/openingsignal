@@ -5,7 +5,14 @@ import { resolvedStateGroups } from "./coverage-groups";
 import {
   areaCities,
   areasAreDisjoint,
-  coverageStatePaths,
+  coverageMetros,
+  coveragePagePaths,
+  getCoverageMetro,
+  metroFaqs,
+  metroPlace,
+  metroZipRows,
+  metrosForState,
+  stateMetaTitle,
   coverageStates,
   getCoverageState,
   stateAreaRows,
@@ -41,12 +48,63 @@ test("unknown and two-letter slugs do not resolve", () => {
   assert.equal(getCoverageState("nowhere"), undefined);
 });
 
-test("sitemap paths cover every state page", () => {
-  const paths = coverageStatePaths();
+test("sitemap paths cover every state and metro page once", () => {
+  const paths = coveragePagePaths();
 
-  assert.equal(paths.length, coverageStates().length);
+  assert.equal(paths.length, coverageStates().length + coverageMetros().length);
+  assert.equal(new Set(paths).size, paths.length);
   assert.ok(paths.includes("/coverage/texas"));
-  assert.ok(paths.includes("/coverage/california"));
+  assert.ok(paths.includes("/coverage/florida/orlando-central-florida"));
+});
+
+test("metro pages exist only in states with two or more areas, with unique slugs", () => {
+  for (const state of coverageStates()) {
+    const metros = metrosForState(state);
+
+    assert.equal(metros.length, state.areas.length >= 2 ? state.areas.length : 0);
+    assert.equal(new Set(metros.map((metro) => metro.slug)).size, metros.length);
+
+    for (const metro of metros) {
+      assert.match(metro.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+      assert.equal(getCoverageMetro(state.slug, metro.slug)?.area.id, metro.area.id);
+    }
+  }
+
+  assert.equal(getCoverageMetro("florida", "nowhere"), undefined);
+  assert.equal(getCoverageMetro("texas", "orlando-central-florida"), undefined);
+});
+
+test("metro place adds the market only when the name lacks it", () => {
+  const orlando = coverageMetros().find((metro) => metro.slug === "orlando-central-florida");
+  const broward = coverageMetros().find((metro) => metro.slug === "broward-county");
+
+  assert.equal(orlando && metroPlace(orlando.area), "Orlando / Central Florida");
+  assert.equal(broward && metroPlace(broward.area), "Broward County (Fort Lauderdale)");
+});
+
+test("metro ZIP rows list every area ZIP once, catch-all last", () => {
+  for (const metro of coverageMetros()) {
+    const rows = metroZipRows(metro.area);
+    const listed = rows.slice(1).flatMap((row) => row[1].split(", "));
+    const territoryZips = metro.area.territories.flatMap((territory) => territory.zips);
+
+    assert.deepEqual([...listed].sort(), [...territoryZips].sort());
+    assert.ok(rows.slice(1, -1).every((row) => row[0] !== "Other ZIP codes"));
+  }
+});
+
+test("metro FAQ count question needs counts", () => {
+  const metro = coverageMetros()[0];
+  const without = metroFaqs({ ...metro, area: { ...metro.area, leads: undefined } });
+
+  assert.ok(without.every((faq) => !faq.question.startsWith("How many")));
+});
+
+test("titles carry the year", () => {
+  assert.equal(
+    stateMetaTitle(coverageStates()[0], 2027),
+    `New Restaurants Opening in ${coverageStates()[0].label} in 2027 | Pre-Opening Leads | OpeningSignal`,
+  );
 });
 
 test("live totals count a lead in a shared ZIP once", () => {
