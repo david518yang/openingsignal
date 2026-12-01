@@ -39,6 +39,7 @@ export type EvidenceBucket =
   | "press_media"
   | "social"
   | "web_presence"
+  | "government_record"
   | "other";
 
 /**
@@ -94,10 +95,11 @@ export function baseSource(source: string): string {
 
 const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["plan_check", /plan.?check|plan.?review|food.?plan/],
-  ["alcohol_license", /(^|_)abc(_|$)|abc_licen|liquor|tabc|rlps|beer.?(permit|board)|alcohol/],
+  // State liquor boards name themselves: PA PLCB, WA WSLCB, OR OLCC, UT DABS, AZ DLLC.
+  ["alcohol_license", /(^|_)abc(_|$)|abc_licen|liquor|tabc|rlps|beer.?(permit|board)|alcohol|plcb|wslcb|olcc|(^|_)dabs(_|$)|(^|_)dllc(_|$)/],
   [
     "health_permit",
-    /health.?inspection|health.?permit|healthspace|(^|_)deh(q)?(_|$)|environmental.?health|(^|_)ehd?(_|$)|county.?health|food.?facility|opening.?confirm|opening.?inspection/,
+    /health.?inspection|health.?permit|healthspace|(^|_)deh(q)?(_|$)|environmental.?health|(^|_)ehd?(_|$)|county.?health|food.?facility|food.?permits?|opening.?confirm|opening.?inspection/,
   ],
   // Ahead of the permit rule: `planning_sign_permits` is a storefront-signage
   // case the planning desk publishes, not a building permit, and the generic
@@ -122,9 +124,11 @@ const BUCKET_RULES: ReadonlyArray<readonly [EvidenceBucket, RegExp]> = [
   ["social", /instagram|tiktok|facebook|social|apify|brightdata|bio_link/],
   [
     "web_presence",
-    /web_research|web_presence|web_search|web_enrich|website|serper|tavily|firecrawl|delivery_menu|ordering|google_maps|yelp|maps|store_locator|job_postings/,
+    /web_research|web_presence|web_search|web_enrich|website|serper|tavily|firecrawl|delivery_menu|ordering|google_maps|yelp|maps|store_locator|job_postings|listing/,
   ],
-  ["other", /public_records|cpra|nextrequest|government_record/],
+  // A reviewed record from a government roll, PDF or records request whose
+  // department the lane name does not say (lead_ops `government_record`).
+  ["government_record", /public_records|cpra|nextrequest|government_record|county_official|city_official/],
 ];
 
 export function bucketForSource(source: string): EvidenceBucket {
@@ -259,6 +263,7 @@ const BUCKET_TRUST: Record<EvidenceBucket, EvidenceTrustTier> = {
   press_media: "corroborated",
   social: "derived",
   web_presence: "derived",
+  government_record: "official",
   other: "derived",
 };
 
@@ -797,6 +802,7 @@ const BUCKET_DEPARTMENT_SUFFIX: Record<EvidenceBucket, string> = {
   press_media: "Press",
   social: "Social",
   web_presence: "Web",
+  government_record: "Government Record",
   other: "Public Record",
 };
 
@@ -813,6 +819,7 @@ export const BUCKET_LABEL: Record<EvidenceBucket, string> = {
   press_media: "Press & Media",
   social: "Social",
   web_presence: "Web Presence",
+  government_record: "Government Record",
   other: "Public Record",
 };
 
@@ -863,6 +870,7 @@ const DEPARTMENT_TOKENS = new Set([
   "sales", "tax", "comptroller", "taxpayer", "healthspace",
   "locations", "minutes", "board", "record", "records", "public", "city",
   "dev", "sos", "fbn", "v1", "v2", "pending", "inspection", "inspections",
+  "liquor", "certificate", "hearing", "notices", "government",
 ]);
 
 /** How WE obtained the record. Never part of the agency's name, and a rep
@@ -879,6 +887,8 @@ const ACRONYMS: Record<string, string> = {
   dph: "DPH", deh: "DEH", dehq: "DEHQ", ehd: "EHD", ehs: "EHS", eh: "EH",
   abc: "ABC", tabc: "TABC", ceqa: "CEQA", cup: "CUP", cub: "CUB",
   osm: "OSM", ig: "IG", cre: "CRE", dbs: "DBS", ladbs: "LADBS",
+  az: "AZ", ut: "UT", pa: "PA", nm: "NM", sb: "SB", slc: "SLC", pli: "PLI",
+  dllc: "DLLC", plcb: "PLCB", wslcb: "WSLCB", olcc: "OLCC", dabs: "DABS",
 };
 
 function titleCaseToken(token: string): string {

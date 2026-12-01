@@ -148,6 +148,7 @@ import {
   Building2,
   Globe2,
   ScrollText,
+  Landmark,
   Instagram,
   Globe,
   CheckCircle,
@@ -1798,13 +1799,14 @@ const BUCKET_ICONS: Record<EvidenceBucket, React.ComponentType<{ className?: str
   press_media: Newspaper,
   social: Instagram,
   web_presence: Globe2,
+  government_record: Landmark,
   other: ScrollText,
 };
 
 const BUCKET_SORT_ORDER: Record<EvidenceBucket, number> = {
   plan_check: 1, building_permit: 1, health_permit: 1, alcohol_license: 1,
   planning: 2, business_license: 2, business_entity: 2, economic_program: 2,
-  press_media: 3, tenant_directory: 4, social: 5, web_presence: 6, other: 7,
+  government_record: 2, press_media: 3, tenant_directory: 4, social: 5, web_presence: 6, other: 7,
 };
 
 /** First alias whose value can be shown as text. */

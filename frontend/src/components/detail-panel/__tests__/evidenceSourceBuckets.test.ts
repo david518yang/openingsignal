@@ -84,7 +84,7 @@ const PROD_SOURCE_BUCKETS: ReadonlyArray<[string, EvidenceBucket]> = [
   ["delivery_menu", "web_presence"],
   ["tavily", "web_presence"],
 
-  ["public_records", "other"],
+  ["public_records", "government_record"],
   ["opening_confirmation", "health_permit"],
   ["sunbiz", "business_entity"],
   ["tx_tabc_license", "alcohol_license"],
