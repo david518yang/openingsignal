@@ -364,6 +364,12 @@ const BUCKET_THEME: Record<EvidenceBucket, EvidenceTheme> = {
     iconBg: "#ffedd5",
     iconColor: "#c2410c",
   },
+  government_record: {
+    accent: "border-l-slate-500",
+    surface: "border-slate-200 bg-gradient-to-br from-white to-slate-50/60",
+    iconBg: "#e2e8f0",
+    iconColor: "#334155",
+  },
   other: FALLBACK_EVIDENCE_THEME,
 };
 

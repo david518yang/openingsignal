@@ -53,6 +53,7 @@ import {
   Newspaper,
   Building2,
   ScrollText,
+  Landmark,
   ClipboardCheck,
   Briefcase,
   Instagram,
@@ -300,6 +301,7 @@ const BUCKET_TIMELINE_ICONS: Record<BucketedTimelineEvent["bucket"], TimelineEve
   press_media: Newspaper,
   social: Instagram,
   web_presence: MapPin,
+  government_record: Landmark,
   other: ScrollText,
 };
 
@@ -366,6 +368,8 @@ function themeTypeForIcon(icon: TimelineEvent["icon"]): string {
   if (icon === FileText) return "ca_sos";
 
   if (icon === ScrollText) return "fbn_filing";
+
+  if (icon === Landmark) return "government_record";
 
   if (icon === Store) return "business_license";
 
