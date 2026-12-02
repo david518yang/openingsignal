@@ -66,6 +66,8 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
       R("salon_spa", "Salon / spa", /\b(salon|nails?|lash\w*|brows?|barber\w*|hair|spa|med ?spa|aesthetic\w*|wax\w*|massage|tanning|beauty|skin ?care|skin)\b/, "Salon & spa"),
       R("fitness", "Fitness studio / gym", /\b(fitness|gym|pilates|yoga|barre|crossfit|boxing|cycling studio|training (facility|studio|club)|athletic club|athletics|lagree|bootcamp)\b/, "Fitness"),
       R("recreation", "Entertainment / recreation", /\b(entertainment|arcade|escape room|pickleball|golf|cinema|theater|theatre|bowling|trampoline|playground|playhouse|claw|vr|virtual reality|sim racing|paint(ing)? studio|pottery studio|recreation)\b/, "Recreation"),
+      // A hookah lounge is a visible retail kind (David, 2026-12-02); a hookah supply shop stays hidden.
+      R("hookah_lounge", "Hookah lounge", /\b(hookah|hooka|shisha|narghile|nargile|argileh)\b/),
       R("medical", "Medical / wellness", /\b(clinic|medical|dental|dentist|therapy|chiropract\w*|urgent care|emergency|er|pediatric|dermatology|orthopedic|physicians?|health ?care|wellness|pharmacy|optometr\w*|vet(erinary)?|psych\w*|spine|gastro\w*)\b/, "Medical"),
       R("cannabis", "Cannabis dispensary", /\b(cannabis|dispensary|marijuana)\b/, "Cannabis"),
       R("classes", "Classes / education", /\b(martial arts?|taekwondo|karate|jiu[- ]?jitsu|dance|ballet|cheer|music lessons|tutoring|academy|school|ninja)\b/, "Classes"),
@@ -76,7 +78,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
 
 /** Leads of these kinds are hidden from the retail feed (David, 2026-11-18). */
 const HIDDEN_RULES: Rule[] = [
-  R("tobacco_vape", "Tobacco / vape", /\b(tobacco|vape|vapor|smoke shop|cigar|hookah|smoke)\b/),
+  R("tobacco_vape", "Tobacco / vape", /\b(tobacco|vape|vapor|smoke shop|cigar|(hookah|shisha) (shop|store|supply|supplies|wholesale|distributor\w*)|smoke)\b/),
   R("furniture", "Furniture", /\b(furniture|mattress\w*|furnishings?)\b/),
   R("flooring", "Flooring / building materials", /\b(flooring|floor (source|covering|store)|tile|countertops?|cabinets?|lumber|building (materials|supply)|remodel\w*)\b/),
   R("appliances", "Appliances", /\b(appliances?|kitchen appliance)\b/),
@@ -142,6 +144,7 @@ const EMOJI: Record<string, string> = {
   salon_spa: "💅",
   fitness: "🏋️",
   recreation: "🎳",
+  hookah_lounge: "💨",
   medical: "🩺",
   cannabis: "🌿",
   classes: "🎓",

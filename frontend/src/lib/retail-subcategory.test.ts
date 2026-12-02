@@ -122,3 +122,18 @@ test("the analyzer's retail_subcategory wins over the keyword rules; unknown val
   assert.equal(retailSubcategory({ ...boutiqueGym, retail_subcategory: "boutique" }), "clothing");
   assert.equal(retailSubcategory({ ...boutiqueGym, retail_subcategory: null }), "clothing");
 });
+
+test("a hookah lounge is a visible retail kind; smoke and hookah supply shops stay hidden", () => {
+  // David, 2026-12-02. Same cases as backend tests/test_hookah_retail_20261202.py.
+  assert.equal(retailSubcategory(lead("Hookah lounge")), "hookah_lounge");
+  assert.equal(retailSubcategory(lead("Shisha lounge")), "hookah_lounge");
+  assert.equal(retailSubcategory({ restaurant_name: "Nile Hookah Lounge" }), "hookah_lounge");
+  assert.equal(retailSubcategoryLabel("hookah_lounge"), "Hookah lounge");
+  assert.equal(matchesRetailFilter(lead("Hookah lounge"), []), true);
+  assert.equal(matchesRetailFilter(lead("Hookah lounge"), ["hookah_lounge"]), true);
+  assert.equal(matchesRetailFilter(lead("Smoke shop / vape"), []), false);
+  assert.equal(matchesRetailFilter(lead("Hookah supply shop"), []), false);
+  assert.equal(matchesRetailFilter(lead("Shisha store"), []), false);
+  const services = RETAIL_FILTER_GROUPS[2].options.map((option) => option.value);
+  assert.ok(services.includes("hookah_lounge"));
+});
