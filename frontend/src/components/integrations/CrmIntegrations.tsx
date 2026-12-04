@@ -335,7 +335,8 @@ export function CrmIntegrationsView({
           if (!open) setKeyDialog(null);
         }}
       >
-        <DialogContent className="max-w-md">
+        {/* Opens over the settings modal (z-[95]/z-[96]), so it sits above it. */}
+        <DialogContent className="z-[98] max-w-md" overlayClassName="z-[97]">
           <DialogTitle>
             Connect {keyDialog ? CRM_LABEL[keyDialog] : "CRM"}
           </DialogTitle>
