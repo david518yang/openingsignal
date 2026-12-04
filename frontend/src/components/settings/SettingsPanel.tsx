@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import CrmIntegrations from "@/components/integrations/CrmIntegrations";
-import LeadPreferencesSection from "@/components/settings/LeadPreferencesSection";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { isCrmCandidate } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -217,30 +216,30 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
 
   return (
     <div className="w-full rounded-xl border border-slate-200 bg-white text-sm text-slate-900">
-      <header className="border-b border-slate-200 px-5 py-5 pr-14 sm:px-6 sm:pr-14">
-        <h1 className="text-xl font-semibold">Settings</h1>
+      <header className="border-b border-slate-200 px-4 py-3 pr-12">
+        <h1 className="text-base font-semibold">Settings</h1>
       </header>
 
-      <div className="divide-y divide-slate-200 px-5 sm:px-6">
-        <section aria-labelledby="account-heading" className="space-y-4 py-6">
+      <div className="divide-y divide-slate-200 px-4">
+        <section aria-labelledby="account-heading" className="space-y-1.5 py-3">
           <h2 id="account-heading" className="font-semibold">Account</h2>
-          <div className="space-y-1">
-            <p className="text-slate-500">Email</p>
-            <p className="break-words">{user?.email}</p>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-slate-500">Email</span>
+            <span className="min-w-0 break-words text-right">{user?.email}</span>
           </div>
           <details className="text-slate-500">
             <summary className="w-fit cursor-pointer text-xs hover:text-slate-900">Account ID</summary>
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-1 flex items-center gap-2">
               <code className="min-w-0 break-all text-xs">{user?.id}</code>
               <Button type="button" variant="ghost" size="icon" onClick={copyUserId}
-                className="h-8 w-8 shrink-0" aria-label={copied ? "Account ID copied" : "Copy account ID"}>
+                className="h-7 w-7 shrink-0" aria-label={copied ? "Account ID copied" : "Copy account ID"}>
                 {copied ? <Check className="h-4 w-4 text-emerald-700" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
           </details>
         </section>
 
-        <section aria-labelledby="subscription-heading" className="space-y-4 py-6">
+        <section aria-labelledby="subscription-heading" className="space-y-2 py-3">
           <h2 id="subscription-heading" className="font-semibold">Subscription</h2>
           <div className="flex items-center justify-between gap-4">
             <span className="text-slate-500">Current plan</span>
@@ -266,13 +265,11 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
           {error && <p role="alert" className="text-red-700">{error}</p>}
         </section>
 
-        {user?.id && <LeadPreferencesSection key={user.id} userId={user.id} />}
-
         {user && isCrmCandidate(directProfile) && (
           <CrmIntegrations key={user.id} />
         )}
 
-        <section aria-labelledby="support-heading" className="space-y-3 py-6">
+        <section aria-labelledby="support-heading" className="flex items-center justify-between gap-4 py-3">
           <h2 id="support-heading" className="font-semibold">Support</h2>
           <a href="mailto:support@openingsignal.com" className="text-slate-600 underline underline-offset-4 hover:text-slate-900">
             support@openingsignal.com

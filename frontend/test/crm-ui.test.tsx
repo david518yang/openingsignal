@@ -144,7 +144,7 @@ test("enabling one CRM grays out and disables the other card", () => {
   assert.match(salesforce, /title="Turn off HubSpot to use Salesforce\."/);
   assert.match(salesforce, /role="switch"[^>]*disabled=""[^>]*aria-label="Enable Salesforce"/);
   assert.match(salesforce, /<button[^>]*disabled=""[^>]*>Disconnect<\/button>/);
-  assert.match(hubspot, /<li class="flex [^"]*py-2\.5">/);
+  assert.match(hubspot, /<li class="flex [^"]*py-1\.5">/);
   assert.doesNotMatch(hubspot, /role="switch"[^>]*disabled=""[^>]*aria-label="Enable HubSpot"/);
 });
 
