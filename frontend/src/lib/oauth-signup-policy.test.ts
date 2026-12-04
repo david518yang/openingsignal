@@ -217,6 +217,8 @@ describe("Salesforce callbacks remain separate from Supabase sign-in", () => {
       "/api/integrations/salesforce/callback",
       "/integrations/hubspot/callback",
       "/api/integrations/hubspot/callback",
+      "/integrations/twenty/callback",
+      "/api/integrations/twenty/callback",
     ]) {
       assert.equal(shouldBounceOAuthReturnToCallback(path, "code=salesforce-code&state=state"), false);
       assert.equal(shouldDetectOAuthSessionInUrl(path), false);

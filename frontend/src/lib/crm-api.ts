@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   safeSalesforceRecordUrl,
@@ -663,10 +664,9 @@ export async function connectFreshsales(
 }
 
 /**
- * Twenty has no OAuth app flow either: a team owner pastes the workspace URL
- * (cloud or self-hosted https) and an API key. The backend verifies the key,
- * stores it encrypted, and makes Twenty the active CRM. The key is never
- * returned.
+ * Twenty fallback: a team owner pastes the workspace URL (cloud or
+ * self-hosted https) and an API key. The backend verifies the key, stores it
+ * encrypted, and makes Twenty the active CRM. The key is never returned.
  */
 export async function connectTwenty(
   baseUrl: string,
@@ -677,6 +677,58 @@ export async function connectTwenty(
       baseUrl: baseUrl.trim(),
       apiKey: apiKey.trim(),
     }),
+  );
+}
+
+/** Where the Twenty sign-in popup lands; it reports back and closes. */
+export const TWENTY_OAUTH_DONE_PATH = "/integrations/twenty/done";
+
+/**
+ * Starts "Sign in with Twenty". A blank workspace URL means Twenty Cloud and
+ * the workspace the user is signed in to there.
+ */
+export async function startTwentyOAuth(
+  workspaceUrl: string,
+): Promise<{ authorizationUrl: string }> {
+  return normalizeCrmAuthorization(
+    await crmRequest<unknown>("twenty/oauth/start", {
+      workspaceUrl: workspaceUrl.trim(),
+      returnTo: TWENTY_OAUTH_DONE_PATH,
+    }),
+  );
+}
+
+export const CRM_OAUTH_MESSAGE = "openingsignal:crm-oauth";
+
+const crmOAuthMessageSchema = z.object({
+  type: z.literal(CRM_OAUTH_MESSAGE),
+  provider: z.literal("twenty"),
+  result: z.string().max(80),
+});
+
+export type CrmOAuthMessage = z.infer<typeof crmOAuthMessageSchema>;
+
+/** The sign-in popup's report, or null for any other message. */
+export function parseCrmOAuthMessage(event: MessageEvent): CrmOAuthMessage | null {
+  const parsed = crmOAuthMessageSchema.safeParse(event.data);
+
+  return parsed.success ? parsed.data : null;
+}
+
+const TWENTY_OAUTH_ERRORS: Record<string, string> = {
+  authorization_denied: "Twenty sign-in was cancelled.",
+  invalid_oauth_state: "The Twenty sign-in expired. Please try again.",
+  oauth_state_expired: "The Twenty sign-in expired. Please try again.",
+  different_twenty_workspace:
+    "Disconnect Twenty before connecting a different workspace.",
+  twenty_unavailable: "Twenty is unavailable. Please try again later.",
+  twenty_rate_limited: "Twenty is busy. Please try again in a minute.",
+};
+
+export function twentyOAuthErrorMessage(code: string): string {
+  return (
+    TWENTY_OAUTH_ERRORS[code] ??
+    "Twenty sign-in did not complete. Please try again."
   );
 }
 

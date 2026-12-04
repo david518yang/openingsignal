@@ -135,7 +135,9 @@ export function shouldBounceOAuthReturnToCallback(
     path === "/integrations/salesforce/callback" ||
     path === "/api/integrations/salesforce/callback" ||
     path === "/integrations/hubspot/callback" ||
-    path === "/api/integrations/hubspot/callback"
+    path === "/api/integrations/hubspot/callback" ||
+    path === "/integrations/twenty/callback" ||
+    path === "/api/integrations/twenty/callback"
   ) return false;
 
   const params =

@@ -1,0 +1,11 @@
+{
+  "client_id": "https://www.openingsignal.com/oauth/twenty-client.json",
+  "client_name": "OpeningSignal",
+  "client_uri": "https://www.openingsignal.com",
+  "logo_uri": "https://www.openingsignal.com/favicon-192.png",
+  "redirect_uris": ["https://www.openingsignal.com/integrations/twenty/callback"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "api"
+}

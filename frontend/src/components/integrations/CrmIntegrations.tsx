@@ -21,15 +21,18 @@ import {
   connectTwenty,
   disconnectCrm,
   fetchCrmStatus,
+  parseCrmOAuthMessage,
   setActiveCrm,
+  startTwentyOAuth,
   toCrmRequestError,
+  twentyOAuthErrorMessage,
   type CrmProvider,
   type CrmStatus,
 } from "@/lib/crm-api";
 
 const PROVIDERS: CrmProvider[] = ["salesforce", "hubspot", "freshsales", "twenty"];
 
-/** CRMs connected with a pasted URL and API key instead of OAuth. */
+/** CRMs connected in a dialog: Freshworks by API key; Twenty by sign-in, or an API key. */
 type KeyCrmProvider = "freshsales" | "twenty";
 
 type KeyFormCopy = {
@@ -63,9 +66,8 @@ function isKeyCrmProvider(provider: CrmProvider): provider is KeyCrmProvider {
 }
 
 /**
- * Freshworks and Twenty have no OAuth app flow: the team owner pastes the
- * CRM URL and an API key. `onSubmit` resolves to an error message, or null on
- * success.
+ * The team owner pastes the CRM URL and an API key (Freshworks; Twenty's
+ * fallback). `onSubmit` resolves to an error message, or null on success.
  */
 function KeyConnectForm({
   copy,
@@ -159,6 +161,134 @@ export function TwentyConnectForm(props: {
   return <KeyConnectForm copy={KEY_FORM_COPY.twenty} {...props} />;
 }
 
+/**
+ * "Sign in with Twenty": a popup runs Twenty's sign-in and approval. The
+ * workspace URL is optional (blank = Twenty Cloud). An API key stays
+ * available for teams that prefer one. Both callbacks resolve to an error
+ * message, or null on success.
+ */
+export function TwentyConnect({
+  reconnect,
+  onSignIn,
+  onSubmitKey,
+}: {
+  reconnect: boolean;
+  onSignIn: (workspaceUrl: string) => Promise<string | null>;
+  onSubmitKey: (baseUrl: string, apiKey: string) => Promise<string | null>;
+}) {
+  const [useKey, setUseKey] = useState(false);
+  const [workspaceUrl, setWorkspaceUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  if (useKey)
+    return (
+      <div className="space-y-3">
+        <KeyConnectForm
+          copy={KEY_FORM_COPY.twenty}
+          reconnect={reconnect}
+          onSubmit={onSubmitKey}
+        />
+        <button
+          type="button"
+          className="text-xs text-slate-500 underline underline-offset-2 hover:text-slate-900"
+          onClick={() => setUseKey(false)}
+        >
+          Sign in with Twenty instead
+        </button>
+      </div>
+    );
+
+  return (
+    <form
+      className="space-y-4 text-sm"
+      onSubmit={async (event) => {
+        event.preventDefault();
+
+        if (busy) return;
+        setBusy(true);
+        setError("");
+        // onSignIn opens the popup before it awaits, inside this click.
+        const failure = await onSignIn(workspaceUrl);
+        setBusy(false);
+
+        if (failure) setError(failure);
+      }}
+    >
+      <p className="text-slate-600">
+        Sign in to Twenty and approve OpeningSignal. Leads export to the
+        workspace you approve.
+      </p>
+      <div className="space-y-1.5">
+        <Label htmlFor="twenty-workspace">Workspace URL (optional)</Label>
+        <Input
+          id="twenty-workspace"
+          placeholder="yourworkspace.twenty.com"
+          value={workspaceUrl}
+          onChange={(event) => setWorkspaceUrl(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={busy}
+        />
+        <p className="text-xs text-slate-500">
+          Leave blank for Twenty Cloud. Enter it for a self-hosted Twenty.
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className="text-red-700">
+          {error}
+        </p>
+      )}
+      <DialogFooter className="items-center gap-2 sm:justify-between">
+        <button
+          type="button"
+          className="text-xs text-slate-500 underline underline-offset-2 hover:text-slate-900"
+          onClick={() => setUseKey(true)}
+          disabled={busy}
+        >
+          Use an API key instead
+        </button>
+        <Button type="submit" size="sm" disabled={busy}>
+          {busy ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" /> Waiting for Twenty...
+            </>
+          ) : reconnect ? (
+            "Reconnect with Twenty"
+          ) : (
+            "Sign in with Twenty"
+          )}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** Resolves with the popup's report, or null when it closes without one. */
+function waitForTwentyPopup(popup: Window): Promise<string | null> {
+  return new Promise((resolve) => {
+    const finish = (result: string | null) => {
+      window.removeEventListener("message", onMessage);
+      window.clearInterval(timer);
+      resolve(result);
+    };
+
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== popup)
+        return;
+      const message = parseCrmOAuthMessage(event);
+
+      if (message) finish(message.result);
+    };
+
+    const timer = window.setInterval(() => {
+      if (popup.closed) finish(null);
+    }, 500);
+
+    window.addEventListener("message", onMessage);
+  });
+}
+
 function statusPill(
   label: string,
   connected: boolean,
@@ -202,6 +332,7 @@ export function CrmIntegrationsView({
   onConnect,
   onConnectFreshsales,
   onConnectTwenty,
+  onSignInTwenty,
   onDisconnect,
   onEnable,
   onReload,
@@ -218,6 +349,7 @@ export function CrmIntegrationsView({
     apiKey: string,
   ) => Promise<string | null>;
   onConnectTwenty: (baseUrl: string, apiKey: string) => Promise<string | null>;
+  onSignInTwenty: (workspaceUrl: string) => Promise<string | null>;
   onDisconnect: (provider: CrmProvider) => void;
   onEnable: (provider: CrmProvider, enabled: boolean) => void;
   onReload: () => void;
@@ -340,15 +472,31 @@ export function CrmIntegrationsView({
           <DialogTitle>
             Connect {keyDialog ? CRM_LABEL[keyDialog] : "CRM"}
           </DialogTitle>
-          {keyDialog && (
+          {keyDialog === "twenty" && (
+            <TwentyConnect
+              reconnect={status.providers.twenty.requiresReconnect}
+              onSignIn={async (workspaceUrl) => {
+                const failure = await onSignInTwenty(workspaceUrl);
+
+                if (!failure) setKeyDialog(null);
+
+                return failure;
+              }}
+              onSubmitKey={async (crmUrl, apiKey) => {
+                const failure = await onConnectTwenty(crmUrl, apiKey);
+
+                if (!failure) setKeyDialog(null);
+
+                return failure;
+              }}
+            />
+          )}
+          {keyDialog === "freshsales" && (
             <KeyConnectForm
-              key={keyDialog}
-              copy={KEY_FORM_COPY[keyDialog]}
-              reconnect={status.providers[keyDialog].requiresReconnect}
+              copy={KEY_FORM_COPY.freshsales}
+              reconnect={status.providers.freshsales.requiresReconnect}
               onSubmit={async (crmUrl, apiKey) => {
-                const failure = await (keyDialog === "twenty"
-                  ? onConnectTwenty(crmUrl, apiKey)
-                  : onConnectFreshsales(crmUrl, apiKey));
+                const failure = await onConnectFreshsales(crmUrl, apiKey);
 
                 if (!failure) setKeyDialog(null);
 
@@ -509,6 +657,58 @@ export default function CrmIntegrations() {
     }
   }
 
+  async function signInTwenty(workspaceUrl: string): Promise<string | null> {
+    if (locked.current) return "Another CRM change is in progress.";
+    // Open the popup now, inside the click, so the browser allows it.
+    const popup = window.open("", "openingsignal-twenty", "popup,width=520,height=720");
+    locked.current = true;
+    setBusy("twenty:connect");
+    setError("");
+    setNotice("");
+    setCallbackResults({});
+
+    try {
+      const { authorizationUrl } = await startTwentyOAuth(workspaceUrl);
+
+      if (!popup) {
+        // Popup blocked: sign in in this tab; the done page returns to Settings.
+        window.location.assign(authorizationUrl);
+
+        return null;
+      }
+
+      popup.location.href = authorizationUrl;
+      const result = await waitForTwentyPopup(popup);
+      const next = await fetchCrmStatus();
+      setStatus(next);
+      const row = next.providers.twenty;
+      const connected = row.connected && !row.requiresReconnect;
+
+      if (connected && (result === "connected" || result === null)) {
+        setNotice(
+          next.activeCrm === "twenty"
+            ? "Twenty connected. It is now the active CRM for export."
+            : "Twenty connected.",
+        );
+
+        return null;
+      }
+
+      if (result === null) return "The Twenty window closed before sign-in finished.";
+
+      return result === "connected"
+        ? "Twenty returned successfully, but the connection could not be verified. Check the connection status before trying again."
+        : twentyOAuthErrorMessage(result);
+    } catch (e) {
+      popup?.close();
+
+      return toCrmRequestError(e).message;
+    } finally {
+      locked.current = false;
+      setBusy(null);
+    }
+  }
+
   async function enable(provider: CrmProvider, enabled: boolean) {
     if (locked.current) return;
     locked.current = true;
@@ -580,6 +780,7 @@ export default function CrmIntegrations() {
       onConnectTwenty={(baseUrl, apiKey) =>
         connectWithKey("twenty", baseUrl, apiKey)
       }
+      onSignInTwenty={signInTwenty}
       onDisconnect={(provider) => void perform(provider, "disconnect")}
       onEnable={(provider, enabled) => void enable(provider, enabled)}
       onReload={() => void reload()}
