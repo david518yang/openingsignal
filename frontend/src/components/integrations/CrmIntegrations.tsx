@@ -228,7 +228,7 @@ export function CrmIntegrationsView({
     if (!error) return null;
 
     return (
-      <div role="alert" className="space-y-2 py-6 text-sm text-red-700">
+      <div role="alert" className="space-y-2 py-3 text-sm text-red-700">
         <p>{error}</p>
         <Button variant="outline" size="sm" onClick={onReload} disabled={loading}>
           Retry integrations
@@ -241,7 +241,7 @@ export function CrmIntegrationsView({
     <section
       id="integrations"
       aria-labelledby="integrations-heading"
-      className="space-y-4 py-6 text-sm"
+      className="space-y-2 py-3 text-sm"
     >
       <h2 id="integrations-heading" className="font-semibold text-slate-900">
         CRM integration
@@ -266,7 +266,7 @@ export function CrmIntegrationsView({
                   ? `Turn off ${CRM_LABEL[status.activeCrm!]} to use ${label}.`
                   : undefined
               }
-              className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5${locked ? " opacity-50" : ""}`}
+              className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5${locked ? " opacity-50" : ""}`}
             >
               <span className="flex w-6 shrink-0 justify-center">
                 <CrmLogo
