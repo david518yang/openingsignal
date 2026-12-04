@@ -2,7 +2,7 @@
  * Safe integration outcomes are logged explicitly by the server service.
  */
 const OAUTH_PATTERN =
-  /(?:integrations\/(?:salesforce|hubspot)|services\/oauth2|\.salesforce\.com|app\.hubspot\.com|api\.hubapi\.com)/i;
+  /(?:integrations\/(?:salesforce|hubspot|twenty)|twenty\.com\/oauth|services\/oauth2|\.salesforce\.com|app\.hubspot\.com|api\.hubapi\.com)/i;
 
 /** Sentry's SDK-internal field. It holds raw request, scope and span objects
  * (often circular) and is stripped before the event is sent. */

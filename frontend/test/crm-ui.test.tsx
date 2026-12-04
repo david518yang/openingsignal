@@ -5,10 +5,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   CrmIntegrationsView,
   FreshsalesConnectForm,
+  TwentyConnect,
   TwentyConnectForm,
 } from "../src/components/integrations/CrmIntegrations";
 import { CrmExportView } from "../src/components/integrations/CrmExportButton";
-import type { CrmStatus } from "../src/lib/crm-api";
+import {
+  CRM_OAUTH_MESSAGE,
+  parseCrmOAuthMessage,
+  twentyOAuthErrorMessage,
+  type CrmStatus,
+} from "../src/lib/crm-api";
 
 const connected: CrmStatus = {
   featureEnabled: true,
@@ -89,6 +95,7 @@ function integration(status: CrmStatus, overrides = {}) {
       onConnect={noop}
       onConnectFreshsales={async () => null}
       onConnectTwenty={async () => null}
+      onSignInTwenty={async () => null}
       onDisconnect={noop}
       onEnable={noop}
       onReload={noop}
@@ -353,6 +360,55 @@ test("Twenty modal form asks for the workspace URL and a masked API key", () => 
   assert.match(html, /Settings → APIs &amp; Webhooks \(Developers\) → Create API key/);
   assert.match(html, /companies, people, opportunities and notes/);
   assert.match(html, /<button[^>]*type="submit"[^>]*disabled=""/);
+});
+
+test("Twenty dialog leads with sign-in; the workspace URL is optional and no key is asked", () => {
+  const html = renderToStaticMarkup(
+    <TwentyConnect
+      reconnect={false}
+      onSignIn={async () => null}
+      onSubmitKey={async () => null}
+    />,
+  );
+
+  assert.match(html, /<label[^>]*for="twenty-workspace"[^>]*>Workspace URL \(optional\)<\/label>/);
+  assert.match(html, /Leave blank for Twenty Cloud/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*>Sign in with Twenty<\/button>/);
+  assert.doesNotMatch(html, /<button[^>]*type="submit"[^>]*disabled=""/);
+  assert.match(html, />Use an API key instead<\/button>/);
+  assert.doesNotMatch(html, /type="password"/);
+});
+
+test("Twenty dialog says Reconnect when the sign-in was revoked", () => {
+  const html = renderToStaticMarkup(
+    <TwentyConnect reconnect onSignIn={async () => null} onSubmitKey={async () => null} />,
+  );
+
+  assert.match(html, />Reconnect with Twenty<\/button>/);
+});
+
+test("only a well-formed popup report is accepted", () => {
+  type PopupData = { type: string; provider: string; result: string } | string | null;
+
+  const event = (data: PopupData) => new MessageEvent("message", { data });
+
+  assert.deepEqual(
+    parseCrmOAuthMessage(event({ type: CRM_OAUTH_MESSAGE, provider: "twenty", result: "connected" })),
+    { type: CRM_OAUTH_MESSAGE, provider: "twenty", result: "connected" },
+  );
+  assert.equal(parseCrmOAuthMessage(event({ type: "other", provider: "twenty", result: "connected" })), null);
+  assert.equal(parseCrmOAuthMessage(event({ type: CRM_OAUTH_MESSAGE, provider: "hubspot", result: "connected" })), null);
+  assert.equal(parseCrmOAuthMessage(event("connected")), null);
+  assert.equal(parseCrmOAuthMessage(event(null)), null);
+});
+
+test("Twenty sign-in errors read as plain sentences", () => {
+  assert.equal(twentyOAuthErrorMessage("authorization_denied"), "Twenty sign-in was cancelled.");
+  assert.equal(
+    twentyOAuthErrorMessage("different_twenty_workspace"),
+    "Disconnect Twenty before connecting a different workspace.",
+  );
+  assert.equal(twentyOAuthErrorMessage("anything_else"), "Twenty sign-in did not complete. Please try again.");
 });
 
 test("connected Twenty offers Disconnect and Enable", () => {

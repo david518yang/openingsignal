@@ -8,6 +8,8 @@ test("OAuth callback errors are dropped including query code and binding cookie"
     "/integrations/salesforce/callback",
     "/api/integrations/hubspot/callback",
     "/integrations/hubspot/callback",
+    "/api/integrations/twenty/callback",
+    "/integrations/twenty/callback",
   ]) {
     assert.equal(omitSalesforceTelemetry({request: {url: `https://api.openingsignal.com${path}?code=secret`, headers: {cookie: "binding=secret"}}}), null);
   }
