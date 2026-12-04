@@ -162,6 +162,11 @@ test("connect accepts FastAPI snake_case and legacy Next camelCase", () => {
 test("HubSpot export body prefers Salesforce-shaped { leadId }", () => {
   assert.deepEqual(crmExportBody("lead-1"), { leadId: "lead-1" });
   assert.equal("restaurant_id" in crmExportBody("lead-1"), false);
+  assert.deepEqual(crmExportBody("lead-1", "retail"), {
+    leadId: "lead-1",
+    leadKind: "retail",
+  });
+  assert.deepEqual(crmExportBody("lead-1", null), { leadId: "lead-1" });
 });
 
 test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () => {
