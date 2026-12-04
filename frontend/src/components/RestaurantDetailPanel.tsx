@@ -199,7 +199,7 @@ export function RestaurantDetailPanel({
           hydrationError={hydrationError}
           onRetryHydration={onRetryHydration}
           hasPhotoHero={hasPhotoHero}
-          extraAction={isOpen ? <CrmExportButton eligible={crmEligible} key={String(restaurant.id)} leadId={String(restaurant.id)} inline /> : undefined}
+          extraAction={isOpen ? <CrmExportButton eligible={crmEligible} key={String(restaurant.id)} leadId={String(restaurant.id)} leadKind={restaurant.lead_kind ?? null} inline /> : undefined}
         />
 
         <ScrollArea

@@ -19,6 +19,7 @@ import {
   safeCrmRecordUrl,
   toCrmRequestError,
   type CrmExport,
+  type CrmLeadKind,
   type CrmProvider,
   type CrmStatus,
 } from "@/lib/crm-api";
@@ -281,10 +282,12 @@ export function CrmExportView({
 
 export default function CrmExportButton({
   leadId,
+  leadKind = null,
   inline = false,
   eligible = false,
 }: {
   leadId: string;
+  leadKind?: CrmLeadKind | null;
   inline?: boolean;
   eligible?: boolean;
 }) {
@@ -367,6 +370,7 @@ export default function CrmExportButton({
       const result: CrmExport = await exportCrmLead(leadId, {
         activeCrm: active,
         portalId: status?.providers.hubspot.connection?.portalId,
+        leadKind,
       });
 
       const provider = result.provider ?? active;

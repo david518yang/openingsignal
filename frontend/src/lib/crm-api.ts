@@ -196,8 +196,21 @@ export function crmExportTarget(
 }
 
 /** Prefer `{ leadId }` to match Salesforce FE. BE also accepts `restaurant_id`. */
-export function crmExportBody(leadId: string): { leadId: string } {
-  return { leadId };
+export type CrmLeadKind = "food" | "retail";
+
+type CrmExportBody = { leadId: string; leadKind?: CrmLeadKind };
+
+/**
+ * Some ids exist as both a food and a retail lead. Sending the kind makes the
+ * backend export the lead the user is looking at.
+ */
+export function crmExportBody(
+  leadId: string,
+  leadKind?: CrmLeadKind | null,
+): CrmExportBody {
+  if (!leadKind) return { leadId };
+
+  return { leadId, leadKind };
 }
 
 /**
@@ -680,6 +693,7 @@ export async function exportCrmLead(
   options?: {
     activeCrm?: CrmProvider | null;
     portalId?: string;
+    leadKind?: CrmLeadKind | null;
   },
 ): Promise<CrmExport> {
   const active =
@@ -696,7 +710,7 @@ export async function exportCrmLead(
     );
 
   return normalizeCrmExport(
-    await crmRequest<unknown>(target, crmExportBody(leadId)),
+    await crmRequest<unknown>(target, crmExportBody(leadId, options?.leadKind)),
     options?.portalId,
     active ?? "hubspot",
   );
