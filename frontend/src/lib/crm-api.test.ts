@@ -162,6 +162,11 @@ test("connect accepts FastAPI snake_case and legacy Next camelCase", () => {
 test("HubSpot export body prefers Salesforce-shaped { leadId }", () => {
   assert.deepEqual(crmExportBody("lead-1"), { leadId: "lead-1" });
   assert.equal("restaurant_id" in crmExportBody("lead-1"), false);
+  assert.deepEqual(crmExportBody("lead-1", "retail"), {
+    leadId: "lead-1",
+    leadKind: "retail",
+  });
+  assert.deepEqual(crmExportBody("lead-1", null), { leadId: "lead-1" });
 });
 
 test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () => {
@@ -371,4 +376,92 @@ test("Freshworks record links allow only deal pages on the org host", () => {
     "javascript:alert(1)",
   ])
     assert.equal(safeCrmRecordUrl("freshsales", bad), undefined, bad);
+});
+
+const twentyRecord =
+  "https://acme.twenty.com/object/opportunity/0b6c1f9e-3a51-4c2e-9d7a-6f1e2b3c4d5e";
+
+test("normalizeCrmStatus reads the Twenty provider and its workspace URL", () => {
+  const status = normalizeCrmStatus({
+    salesforce: { connected: false, enabled: false },
+    hubspot: { connected: false, enabled: false },
+    freshsales: { connected: false, enabled: false },
+    twenty: {
+      connected: true,
+      enabled: true,
+      canManage: true,
+      requiresReconnect: false,
+      fieldsLimited: false,
+      connection: { instanceUrl: "https://acme.twenty.com" },
+    },
+    active: "twenty",
+  });
+
+  assert.equal(status.activeCrm, "twenty");
+  assert.equal(status.providers.twenty.connected, true);
+  assert.equal(status.providers.twenty.enabled, true);
+  assert.equal(status.providers.twenty.connection?.instanceUrl, "https://acme.twenty.com");
+  assert.equal(status.providers.freshsales.enabled, false);
+});
+
+test("normalizeCrmExport keeps the Twenty opportunity URL", () => {
+  const result = normalizeCrmExport(
+    {
+      ok: true,
+      provider: "twenty",
+      status: "exported",
+      export_id: "exp-1",
+      object_type: "Opportunity",
+      record_id: "0b6c1f9e-3a51-4c2e-9d7a-6f1e2b3c4d5e",
+      record_url: twentyRecord,
+      recordId: "0b6c1f9e-3a51-4c2e-9d7a-6f1e2b3c4d5e",
+      recordUrl: twentyRecord,
+      alreadyExported: true,
+      company_id: "c-1",
+      contact_ids: ["p-1", "p-2"],
+      error: null,
+      error_code: null,
+    },
+    undefined,
+    "twenty",
+  );
+
+  assert.equal(result.provider, "twenty");
+  assert.equal(result.status, "exported");
+  assert.equal(result.recordId, "0b6c1f9e-3a51-4c2e-9d7a-6f1e2b3c4d5e");
+  assert.equal(result.recordUrl, twentyRecord);
+  assert.equal(result.alreadyExported, true);
+  assert.equal(result.companyId, "c-1");
+});
+
+test("Twenty record links allow opportunity pages on the workspace host only", () => {
+  assert.equal(safeCrmRecordUrl("twenty", twentyRecord), twentyRecord);
+
+  const selfHosted =
+    "https://crm.acme.dev/object/opportunity/0b6c1f9e-3a51-4c2e-9d7a-6f1e2b3c4d5e";
+
+  assert.equal(safeCrmRecordUrl("twenty", selfHosted), undefined);
+  assert.equal(
+    safeCrmRecordUrl("twenty", selfHosted, "https://crm.acme.dev"),
+    selfHosted,
+  );
+  assert.equal(
+    safeCrmRecordUrl("twenty", selfHosted, "https://other.acme.dev"),
+    undefined,
+  );
+  assert.equal(
+    safeCrmRecordUrl("twenty", selfHosted.replace("https:", "http:"), "http://crm.acme.dev"),
+    undefined,
+  );
+
+  for (const bad of [
+    twentyRecord.replace("https:", "http:"),
+    twentyRecord.replace("acme.twenty.com", "acme.twenty.com.evil.com"),
+    twentyRecord.replace("acme.twenty.com", "a.b.twenty.com"),
+    twentyRecord.replace("/opportunity/", "/person/"),
+    `${twentyRecord}?x=1`,
+    "https://acme.twenty.com/object/opportunity/not-a-uuid",
+    "javascript:alert(1)",
+  ])
+    assert.equal(safeCrmRecordUrl("twenty", bad), undefined, bad);
 });

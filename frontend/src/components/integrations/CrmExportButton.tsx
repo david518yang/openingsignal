@@ -19,6 +19,7 @@ import {
   safeCrmRecordUrl,
   toCrmRequestError,
   type CrmExport,
+  type CrmLeadKind,
   type CrmProvider,
   type CrmStatus,
 } from "@/lib/crm-api";
@@ -55,6 +56,31 @@ function ExportButtonContent({
 
 function exportLabel(provider: CrmProvider | null) {
   return provider ? `Export to ${CRM_LABEL[provider]}` : "Export";
+}
+
+/**
+ * Receipt text on the exported badge. Twenty says "Open in Twenty" on the
+ * record link and "Already in Twenty" for a lead exported before; the other
+ * CRMs keep the plain "Exported" badge.
+ */
+function receiptText(
+  provider: CrmProvider | null,
+  receipt: CrmExport | null | undefined,
+  linked: boolean,
+): string {
+  if (provider !== "twenty") return "Exported";
+
+  if (receipt?.alreadyExported) return "Already in Twenty";
+
+  return linked ? "Open in Twenty" : "Exported";
+}
+
+/** The connected workspace URL, used to vet self-hosted record links. */
+function connectionInstanceUrl(
+  status: CrmStatus | null | undefined,
+  provider: CrmProvider | null | undefined,
+): string | undefined {
+  return provider ? status?.providers[provider]?.connection?.instanceUrl : undefined;
 }
 
 export function CrmExportView({
@@ -111,10 +137,15 @@ export function CrmExportView({
     status?.export?.status === "pending" ||
     status?.export?.status === "uncertain";
 
+  const receiptProvider = status?.export?.provider ?? active ?? undefined;
+
   const recordUrl = safeCrmRecordUrl(
-    status?.export?.provider ?? active ?? undefined,
+    receiptProvider,
     status?.export?.recordUrl,
+    connectionInstanceUrl(status, receiptProvider),
   );
+
+  const receipt = receiptText(active, status?.export, Boolean(recordUrl));
 
   const connectionHint = !loading && !active
     ? "Enable a CRM in Settings before exporting leads."
@@ -167,7 +198,7 @@ export function CrmExportView({
               provider={active}
               className={active === "salesforce" ? "h-auto w-5" : "h-4 w-4"}
             />
-            Exported
+            {receipt}
             <ExternalLink className="h-3 w-3" />
           </a>
         ) : (
@@ -179,7 +210,7 @@ export function CrmExportView({
               provider={active}
               className={active === "salesforce" ? "h-auto w-5" : "h-4 w-4"}
             />
-            Exported
+            {receipt}
           </span>
         )
       ) : exported ? (
@@ -188,8 +219,10 @@ export function CrmExportView({
             role="status"
             className="inline-flex items-center gap-1.5 font-medium text-emerald-700"
           >
-            <CrmLogo provider={active} /> <Check className="h-4 w-4" /> Exported
-            to {label}
+            <CrmLogo provider={active} /> <Check className="h-4 w-4" />{" "}
+            {status?.export?.alreadyExported && active === "twenty"
+              ? receipt
+              : `Exported to ${label}`}
           </span>
           {recordUrl && (
             <a
@@ -198,7 +231,8 @@ export function CrmExportView({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-slate-600 underline"
             >
-              View in {label} <ExternalLink className="h-3 w-3" />
+              {active === "twenty" ? "Open" : "View"} in {label}{" "}
+              <ExternalLink className="h-3 w-3" />
             </a>
           )}
         </div>
@@ -248,10 +282,12 @@ export function CrmExportView({
 
 export default function CrmExportButton({
   leadId,
+  leadKind = null,
   inline = false,
   eligible = false,
 }: {
   leadId: string;
+  leadKind?: CrmLeadKind | null;
   inline?: boolean;
   eligible?: boolean;
 }) {
@@ -334,9 +370,17 @@ export default function CrmExportButton({
       const result: CrmExport = await exportCrmLead(leadId, {
         activeCrm: active,
         portalId: status?.providers.hubspot.connection?.portalId,
+        leadKind,
       });
 
-      openCrmRecord(result, result.provider ?? active);
+      const provider = result.provider ?? active;
+
+      openCrmRecord(
+        result,
+        provider,
+        undefined,
+        connectionInstanceUrl(status, provider),
+      );
 
       if (generation.current === current) {
         setStatus((previous) =>
