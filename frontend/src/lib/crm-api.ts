@@ -7,7 +7,7 @@ import {
 } from "@/lib/salesforce-api";
 import type { JsonObject } from "@/lib/json-value";
 
-export type CrmProvider = "salesforce" | "hubspot" | "freshsales";
+export type CrmProvider = "salesforce" | "hubspot" | "freshsales" | "twenty";
 
 export type CrmActive = CrmProvider | "none";
 
@@ -68,6 +68,13 @@ export type CanonicalCrmStatus = {
     requiresReconnect?: boolean;
     connection?: CrmProviderStatus["connection"];
   };
+  twenty?: {
+    connected: boolean;
+    enabled: boolean;
+    canManage?: boolean;
+    requiresReconnect?: boolean;
+    connection?: CrmProviderStatus["connection"];
+  };
   active: CrmActive | null;
   featureEnabled?: boolean;
   pilotAdmin?: boolean;
@@ -89,6 +96,7 @@ export const CRM_LABEL: Record<CrmProvider, string> = {
   salesforce: "Salesforce",
   hubspot: "HubSpot",
   freshsales: "Freshworks",
+  twenty: "Twenty",
 };
 
 /**
@@ -161,7 +169,10 @@ function emptyProvider(): CrmProviderStatus {
 
 export function isCrmProvider(value: unknown): value is CrmProvider {
   return (
-    value === "salesforce" || value === "hubspot" || value === "freshsales"
+    value === "salesforce" ||
+    value === "hubspot" ||
+    value === "freshsales" ||
+    value === "twenty"
   );
 }
 
@@ -397,6 +408,8 @@ export function normalizeCrmStatus(raw: unknown): CrmStatus {
     active === "freshsales",
   );
 
+  const twenty = providerRow(data.twenty ?? nested?.twenty, active === "twenty");
+
   return {
     featureEnabled:
       data.featureEnabled === undefined && data.feature_enabled === undefined
@@ -413,11 +426,14 @@ export function normalizeCrmStatus(raw: unknown): CrmStatus {
     canManage:
       data.canManage === undefined && data.can_manage === undefined
         ? Boolean(
-            salesforce.canManage || hubspot.canManage || freshsales.canManage,
+            salesforce.canManage ||
+              hubspot.canManage ||
+              freshsales.canManage ||
+              twenty.canManage,
           )
         : Boolean(data.canManage ?? data.can_manage),
     activeCrm: active,
-    providers: { salesforce, hubspot, freshsales },
+    providers: { salesforce, hubspot, freshsales, twenty },
     export: (data.export as CrmExport | null) ?? null,
   };
 }
@@ -511,7 +527,12 @@ export function composeCrmStatus(
     teamAvailable: Boolean(salesforce?.teamAvailable),
     canManage: Boolean(salesforce?.canManage),
     activeCrm: resolvedActive,
-    providers: { salesforce: sf, hubspot: hs, freshsales: emptyProvider() },
+    providers: {
+      salesforce: sf,
+      hubspot: hs,
+      freshsales: emptyProvider(),
+      twenty: emptyProvider(),
+    },
     export: leadExport ?? (salesforce?.export as CrmExport | null) ?? null,
   };
 }
@@ -628,6 +649,24 @@ export async function connectFreshsales(
   );
 }
 
+/**
+ * Twenty has no OAuth app flow either: a team owner pastes the workspace URL
+ * (cloud or self-hosted https) and an API key. The backend verifies the key,
+ * stores it encrypted, and makes Twenty the active CRM. The key is never
+ * returned.
+ */
+export async function connectTwenty(
+  baseUrl: string,
+  apiKey: string,
+): Promise<CrmStatus> {
+  return normalizeCrmStatus(
+    await crmRequest<unknown>("twenty/connect", {
+      baseUrl: baseUrl.trim(),
+      apiKey: apiKey.trim(),
+    }),
+  );
+}
+
 export async function setActiveCrm(
   provider: CrmProvider | "none" | null,
 ): Promise<CrmStatus> {
@@ -666,10 +705,13 @@ export async function exportCrmLead(
 export function safeCrmRecordUrl(
   provider: CrmProvider | undefined,
   value?: string,
+  instanceUrl?: string,
 ): string | undefined {
   if (provider === "hubspot") return safeHubSpotRecordUrl(value);
 
   if (provider === "freshsales") return safeFreshsalesRecordUrl(value);
+
+  if (provider === "twenty") return safeTwentyRecordUrl(value, instanceUrl);
 
   return safeSalesforceRecordUrl(value);
 }
@@ -701,6 +743,48 @@ export function safeFreshsalesRecordUrl(value?: string): string | undefined {
         : /^\/deals\/\d+$/;
 
     return host && path.test(url.pathname) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const TWENTY_OPPORTUNITY_PATH =
+  /^\/object\/opportunity\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * An opportunity page in the team's Twenty workspace, nothing else. Twenty
+ * Cloud hosts are `*.twenty.com`. A self-hosted workspace is accepted only
+ * when it has the same origin as the connected workspace URL.
+ */
+export function safeTwentyRecordUrl(
+  value?: string,
+  instanceUrl?: string,
+): string | undefined {
+  if (!value) return undefined;
+
+  try {
+    const url = new URL(value);
+
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      !TWENTY_OPPORTUNITY_PATH.test(url.pathname)
+    )
+      return undefined;
+
+    const cloud =
+      !url.port && /^[a-z0-9][a-z0-9-]*\.twenty\.com$/.test(url.hostname);
+
+    if (cloud) return url.href;
+
+    const workspace = instanceUrl ? new URL(instanceUrl) : null;
+
+    return workspace?.protocol === "https:" && workspace.origin === url.origin
+      ? url.href
+      : undefined;
   } catch {
     return undefined;
   }

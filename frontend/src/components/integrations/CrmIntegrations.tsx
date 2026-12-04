@@ -18,6 +18,7 @@ import {
   CRM_LABEL,
   connectCrm,
   connectFreshsales,
+  connectTwenty,
   disconnectCrm,
   fetchCrmStatus,
   setActiveCrm,
@@ -26,24 +27,60 @@ import {
   type CrmStatus,
 } from "@/lib/crm-api";
 
-const PROVIDERS: CrmProvider[] = ["salesforce", "hubspot", "freshsales"];
+const PROVIDERS: CrmProvider[] = ["salesforce", "hubspot", "freshsales", "twenty"];
+
+/** CRMs connected with a pasted URL and API key instead of OAuth. */
+type KeyCrmProvider = "freshsales" | "twenty";
+
+type KeyFormCopy = {
+  idPrefix: string;
+  urlLabel: string;
+  urlPlaceholder: string;
+  urlHelp: string;
+  keyHelp: string;
+};
+
+const KEY_FORM_COPY: Record<KeyCrmProvider, KeyFormCopy> = {
+  freshsales: {
+    idPrefix: "freshworks",
+    urlLabel: "CRM URL",
+    urlPlaceholder: "yourcompany.myfreshworks.com",
+    urlHelp: "The address you use to open Freshworks.",
+    keyHelp: "Find it in Personal Settings > API Settings in Freshworks.",
+  },
+  twenty: {
+    idPrefix: "twenty",
+    urlLabel: "Workspace URL",
+    urlPlaceholder: "https://yourworkspace.twenty.com",
+    urlHelp: "The address you use to open Twenty.",
+    keyHelp:
+      "In Twenty, open Settings → APIs & Webhooks (Developers) → Create API key. Give the key a role that can create companies, people, opportunities and notes.",
+  },
+};
+
+function isKeyCrmProvider(provider: CrmProvider): provider is KeyCrmProvider {
+  return provider === "freshsales" || provider === "twenty";
+}
 
 /**
- * Freshworks has no OAuth app flow: the team owner pastes the org URL and an
- * API key. `onSubmit` resolves to an error message, or null on success.
+ * Freshworks and Twenty have no OAuth app flow: the team owner pastes the
+ * CRM URL and an API key. `onSubmit` resolves to an error message, or null on
+ * success.
  */
-export function FreshsalesConnectForm({
+function KeyConnectForm({
+  copy,
   reconnect,
   onSubmit,
 }: {
+  copy: KeyFormCopy;
   reconnect: boolean;
-  onSubmit: (bundleUrl: string, apiKey: string) => Promise<string | null>;
+  onSubmit: (crmUrl: string, apiKey: string) => Promise<string | null>;
 }) {
-  const [bundleUrl, setBundleUrl] = useState("");
+  const [crmUrl, setCrmUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const ready = Boolean(bundleUrl.trim() && apiKey.trim());
+  const ready = Boolean(crmUrl.trim() && apiKey.trim());
 
   return (
     <form
@@ -54,31 +91,29 @@ export function FreshsalesConnectForm({
         if (!ready || busy) return;
         setBusy(true);
         setError("");
-        const failure = await onSubmit(bundleUrl, apiKey);
+        const failure = await onSubmit(crmUrl, apiKey);
         setBusy(false);
 
         if (failure) setError(failure);
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="freshworks-url">CRM URL</Label>
+        <Label htmlFor={`${copy.idPrefix}-url`}>{copy.urlLabel}</Label>
         <Input
-          id="freshworks-url"
-          placeholder="yourcompany.myfreshworks.com"
-          value={bundleUrl}
-          onChange={(event) => setBundleUrl(event.target.value)}
+          id={`${copy.idPrefix}-url`}
+          placeholder={copy.urlPlaceholder}
+          value={crmUrl}
+          onChange={(event) => setCrmUrl(event.target.value)}
           autoComplete="off"
           spellCheck={false}
           disabled={busy}
         />
-        <p className="text-xs text-slate-500">
-          The address you use to open Freshworks.
-        </p>
+        <p className="text-xs text-slate-500">{copy.urlHelp}</p>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="freshworks-key">API key</Label>
+        <Label htmlFor={`${copy.idPrefix}-key`}>API key</Label>
         <Input
-          id="freshworks-key"
+          id={`${copy.idPrefix}-key`}
           type="password"
           value={apiKey}
           onChange={(event) => setApiKey(event.target.value)}
@@ -86,9 +121,7 @@ export function FreshsalesConnectForm({
           spellCheck={false}
           disabled={busy}
         />
-        <p className="text-xs text-slate-500">
-          Find it in Personal Settings &gt; API Settings in Freshworks.
-        </p>
+        <p className="text-xs text-slate-500">{copy.keyHelp}</p>
       </div>
       {error && (
         <p role="alert" className="text-red-700">
@@ -110,6 +143,20 @@ export function FreshsalesConnectForm({
       </DialogFooter>
     </form>
   );
+}
+
+export function FreshsalesConnectForm(props: {
+  reconnect: boolean;
+  onSubmit: (bundleUrl: string, apiKey: string) => Promise<string | null>;
+}) {
+  return <KeyConnectForm copy={KEY_FORM_COPY.freshsales} {...props} />;
+}
+
+export function TwentyConnectForm(props: {
+  reconnect: boolean;
+  onSubmit: (baseUrl: string, apiKey: string) => Promise<string | null>;
+}) {
+  return <KeyConnectForm copy={KEY_FORM_COPY.twenty} {...props} />;
 }
 
 function statusPill(
@@ -154,6 +201,7 @@ export function CrmIntegrationsView({
   notice,
   onConnect,
   onConnectFreshsales,
+  onConnectTwenty,
   onDisconnect,
   onEnable,
   onReload,
@@ -169,11 +217,12 @@ export function CrmIntegrationsView({
     bundleUrl: string,
     apiKey: string,
   ) => Promise<string | null>;
+  onConnectTwenty: (baseUrl: string, apiKey: string) => Promise<string | null>;
   onDisconnect: (provider: CrmProvider) => void;
   onEnable: (provider: CrmProvider, enabled: boolean) => void;
   onReload: () => void;
 }) {
-  const [freshworksOpen, setFreshworksOpen] = useState(false);
+  const [keyDialog, setKeyDialog] = useState<KeyCrmProvider | null>(null);
 
   if (!status?.featureEnabled) {
     if (!error) return null;
@@ -260,8 +309,8 @@ export function CrmIntegrationsView({
                       className="w-24"
                       disabled={idle}
                       onClick={() =>
-                        provider === "freshsales"
-                          ? setFreshworksOpen(true)
+                        isKeyCrmProvider(provider)
+                          ? setKeyDialog(provider)
                           : onConnect(provider)
                       }
                     >
@@ -280,16 +329,27 @@ export function CrmIntegrationsView({
           );
         })}
       </ul>
-      <Dialog open={freshworksOpen} onOpenChange={setFreshworksOpen}>
+      <Dialog
+        open={keyDialog !== null}
+        onOpenChange={(open) => {
+          if (!open) setKeyDialog(null);
+        }}
+      >
         <DialogContent className="max-w-md">
-          <DialogTitle>Connect Freshworks</DialogTitle>
-          {freshworksOpen && (
-            <FreshsalesConnectForm
-              reconnect={status.providers.freshsales.requiresReconnect}
-              onSubmit={async (bundleUrl, apiKey) => {
-                const failure = await onConnectFreshsales(bundleUrl, apiKey);
+          <DialogTitle>
+            Connect {keyDialog ? CRM_LABEL[keyDialog] : "CRM"}
+          </DialogTitle>
+          {keyDialog && (
+            <KeyConnectForm
+              key={keyDialog}
+              copy={KEY_FORM_COPY[keyDialog]}
+              reconnect={status.providers[keyDialog].requiresReconnect}
+              onSubmit={async (crmUrl, apiKey) => {
+                const failure = await (keyDialog === "twenty"
+                  ? onConnectTwenty(crmUrl, apiKey)
+                  : onConnectFreshsales(crmUrl, apiKey));
 
-                if (!failure) setFreshworksOpen(false);
+                if (!failure) setKeyDialog(null);
 
                 return failure;
               }}
@@ -415,24 +475,28 @@ export default function CrmIntegrations() {
     }
   }
 
-  async function connectFreshsalesKey(
-    bundleUrl: string,
+  async function connectWithKey(
+    provider: KeyCrmProvider,
+    crmUrl: string,
     apiKey: string,
   ): Promise<string | null> {
     if (locked.current) return "Another CRM change is in progress.";
     locked.current = true;
-    setBusy("freshsales:connect");
+    setBusy(`${provider}:connect`);
     setError("");
     setNotice("");
     setCallbackResults({});
 
     try {
-      const next = await connectFreshsales(bundleUrl, apiKey);
+      const next = await (provider === "twenty"
+        ? connectTwenty(crmUrl, apiKey)
+        : connectFreshsales(crmUrl, apiKey));
+
       setStatus(next);
       setNotice(
-        next.activeCrm === "freshsales"
-          ? "Freshworks connected. It is now the active CRM for export."
-          : "Freshworks connected.",
+        next.activeCrm === provider
+          ? `${CRM_LABEL[provider]} connected. It is now the active CRM for export.`
+          : `${CRM_LABEL[provider]} connected.`,
       );
 
       return null;
@@ -509,7 +573,12 @@ export default function CrmIntegrations() {
       error={error || verificationError}
       notice={notice || callbackNotice}
       onConnect={(provider) => void perform(provider, "connect")}
-      onConnectFreshsales={connectFreshsalesKey}
+      onConnectFreshsales={(bundleUrl, apiKey) =>
+        connectWithKey("freshsales", bundleUrl, apiKey)
+      }
+      onConnectTwenty={(baseUrl, apiKey) =>
+        connectWithKey("twenty", baseUrl, apiKey)
+      }
       onDisconnect={(provider) => void perform(provider, "disconnect")}
       onEnable={(provider, enabled) => void enable(provider, enabled)}
       onReload={() => void reload()}

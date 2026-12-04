@@ -76,7 +76,12 @@ export async function crmStatusFor(request: NextRequest): Promise<CrmStatus> {
       teamAvailable: false,
       canManage: false,
       activeCrm: null,
-      providers: { salesforce: empty, hubspot: empty, freshsales: empty },
+      providers: {
+        salesforce: empty,
+        hubspot: empty,
+        freshsales: empty,
+        twenty: empty,
+      },
       export: null,
     };
   }
@@ -111,6 +116,8 @@ export async function crmStatusFor(request: NextRequest): Promise<CrmStatus> {
       hubspot: providerStatus(hubspot, activeCrm === "hubspot", context.canManage),
       // Freshworks runs only in the FastAPI CRM service (no local adapter).
       freshsales: providerStatus(undefined, false, context.canManage),
+      // Twenty also runs only in the FastAPI CRM service.
+      twenty: providerStatus(undefined, false, context.canManage),
     },
     export: null,
   };

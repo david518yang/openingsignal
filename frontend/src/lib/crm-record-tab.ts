@@ -8,10 +8,12 @@ export function openCrmRecord(
     target: string,
     features: string,
   ) => unknown = (url, target, features) => window.open(url, target, features),
+  /** The connected workspace URL; needed for self-hosted Twenty links. */
+  instanceUrl?: string,
 ) {
   const url =
     result.status === "exported"
-      ? safeCrmRecordUrl(provider, result.recordUrl)
+      ? safeCrmRecordUrl(provider, result.recordUrl, instanceUrl)
       : undefined;
 
   if (!url) return;

@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   CrmIntegrationsView,
   FreshsalesConnectForm,
+  TwentyConnectForm,
 } from "../src/components/integrations/CrmIntegrations";
 import { CrmExportView } from "../src/components/integrations/CrmExportButton";
 import type { CrmStatus } from "../src/lib/crm-api";
@@ -37,6 +38,13 @@ const connected: CrmStatus = {
       requiresReconnect: false,
       connection: null,
     },
+    twenty: {
+      connected: false,
+      enabled: false,
+      canManage: true,
+      requiresReconnect: false,
+      connection: null,
+    },
   },
 };
 
@@ -53,6 +61,7 @@ const both: CrmStatus = {
       connection: { portalId: "12345678" },
     },
     freshsales: connected.providers.freshsales,
+    twenty: connected.providers.twenty,
   },
 };
 
@@ -63,6 +72,7 @@ const none: CrmStatus = {
     salesforce: { ...connected.providers.salesforce, enabled: false },
     hubspot: connected.providers.hubspot,
     freshsales: connected.providers.freshsales,
+    twenty: connected.providers.twenty,
   },
 };
 
@@ -78,6 +88,7 @@ function integration(status: CrmStatus, overrides = {}) {
       error=""
       onConnect={noop}
       onConnectFreshsales={async () => null}
+      onConnectTwenty={async () => null}
       onDisconnect={noop}
       onEnable={noop}
       onReload={noop}
@@ -248,6 +259,7 @@ const freshworks: CrmStatus = {
       requiresReconnect: false,
       connection: { instanceUrl: "https://acme.myfreshworks.com/crm/sales" },
     },
+    twenty: connected.providers.twenty,
   },
 };
 
@@ -300,4 +312,122 @@ test("Freshworks export shows Exported with a new-tab link to the deal", () => {
 
 test("Freshworks export button names the CRM", () => {
   assert.match(lead(freshworks), /aria-label="Export to Freshworks"/);
+});
+
+const twentyRecordId = "0b6c1f9e-3a51-4c2e-9d7a-6f1e2b3c4d5e";
+
+const twenty: CrmStatus = {
+  ...connected,
+  activeCrm: "twenty",
+  providers: {
+    salesforce: connected.providers.hubspot,
+    hubspot: connected.providers.hubspot,
+    freshsales: connected.providers.freshsales,
+    twenty: {
+      connected: true,
+      enabled: true,
+      canManage: true,
+      requiresReconnect: false,
+      connection: { instanceUrl: "https://crm.acme.dev" },
+    },
+  },
+};
+
+test("Twenty row is fourth, with the same Connect button and no inline form", () => {
+  const html = integration(none);
+  const row = html.split("</li>")[3];
+  assert.match(row, /data-crm-logo="twenty"/);
+  assert.match(row, /Twenty Not connected/);
+  assert.match(row, />Connect<\/button>/);
+  assert.doesNotMatch(html, /Workspace URL/);
+});
+
+test("Twenty modal form asks for the workspace URL and a masked API key", () => {
+  const html = renderToStaticMarkup(
+    <TwentyConnectForm reconnect={false} onSubmit={async () => null} />,
+  );
+
+  assert.match(html, /<label[^>]*for="twenty-url"[^>]*>Workspace URL<\/label>/);
+  assert.match(html, /placeholder="https:\/\/yourworkspace\.twenty\.com"/);
+  assert.match(html, /id="twenty-key" type="password"|type="password"[^>]*id="twenty-key"/);
+  assert.match(html, /Settings → APIs &amp; Webhooks \(Developers\) → Create API key/);
+  assert.match(html, /companies, people, opportunities and notes/);
+  assert.match(html, /<button[^>]*type="submit"[^>]*disabled=""/);
+});
+
+test("connected Twenty offers Disconnect and Enable", () => {
+  const card = integration(twenty).split("</li>")[3];
+  assert.match(card, /Twenty Connected/);
+  assert.match(card, /Disconnect/);
+  assert.match(card, /aria-label="Enable Twenty"/);
+});
+
+test("Twenty export links Open in Twenty on the self-hosted workspace", () => {
+  const recordUrl = `https://crm.acme.dev/object/opportunity/${twentyRecordId}`;
+
+  const html = lead(
+    { ...twenty, export: { status: "exported", provider: "twenty", recordUrl } },
+    { inline: true },
+  );
+
+  assert.ok(html.includes(`href="${recordUrl}"`));
+  assert.match(html, /target="_blank"/);
+  assert.match(html, /Open in Twenty/);
+  assert.match(html, /View exported lead in Twenty/);
+
+  const block = lead({
+    ...twenty,
+    export: { status: "exported", provider: "twenty", recordUrl },
+  });
+
+  assert.match(block, /Exported to Twenty/);
+  assert.match(block, />Open in Twenty </);
+});
+
+test("Twenty re-export says Already in Twenty", () => {
+  const html = lead(
+    {
+      ...twenty,
+      export: {
+        status: "exported",
+        provider: "twenty",
+        alreadyExported: true,
+        recordUrl: `https://crm.acme.dev/object/opportunity/${twentyRecordId}`,
+      },
+    },
+    { inline: true },
+  );
+
+  assert.match(html, /Already in Twenty/);
+  assert.doesNotMatch(html, /Open in Twenty/);
+});
+
+test("Twenty export link to another host is dropped", () => {
+  const html = lead(
+    {
+      ...twenty,
+      export: {
+        status: "exported",
+        provider: "twenty",
+        recordUrl: `https://evil.example/object/opportunity/${twentyRecordId}`,
+      },
+    },
+    { inline: true },
+  );
+
+  assert.doesNotMatch(html, /href=/);
+  assert.match(html, />Exported</);
+});
+
+test("new tab opens a self-hosted Twenty record only for the connected workspace", async () => {
+  const { openCrmRecord } = await import("../src/lib/crm-record-tab");
+  const calls: string[][] = [];
+  const open = (...args: string[]) => calls.push(args);
+  const recordUrl = `https://crm.acme.dev/object/opportunity/${twentyRecordId}`;
+  const result = { status: "exported" as const, recordUrl, provider: "twenty" as const };
+  openCrmRecord(result, "twenty", open);
+  openCrmRecord(result, "twenty", open, "https://other.acme.dev");
+  assert.equal(calls.length, 0);
+  openCrmRecord(result, "twenty", open, "https://crm.acme.dev");
+  assert.deepEqual(calls, [[recordUrl, "_blank", "noopener,noreferrer"]]);
 });
