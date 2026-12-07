@@ -2,6 +2,7 @@
 
 import { contactQuality } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
+import { CsvExportButton } from "@/components/integrations/CsvExportButton";
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -321,7 +322,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const zipcodeSaveRequestVersionRef = useRef(0);
 
   // Plan/tier info for zip code limits
-  const { userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
+  const { isPaid, userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
 
   // Non-admins always get the default food feed.
   const leadVertical: string | undefined =
@@ -2292,6 +2293,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                         }restaurants`}
                   </p>
                   <div className="flex items-center gap-2">
+                    <CsvExportButton
+                      leads={sortedRestaurants}
+                      leadVertical={leadVertical}
+                      canExport={isPaid || isAdmin}
+                      partial={listIsPartial}
+                      disabled={loading}
+                    />
                     {selectedRestaurant && (
                       <Button
                         variant="outline"
@@ -2629,7 +2637,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               ) : (
                 <div>
                   {/* Results Header */}
-                  <div className="border-b border-gray-200 pb-2">
+                  <div className="flex items-center justify-between gap-2 border-b border-gray-200 pb-2">
                     <p
                       className="text-lg font-semibold mt-1"
                       style={{ color: "#0B1215" }}
@@ -2639,6 +2647,13 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                         {hasClientSideLeadFilters ? "matching restaurants" : "restaurants"}
                       </span>
                     </p>
+                    <CsvExportButton
+                      leads={sortedRestaurants}
+                      leadVertical={leadVertical}
+                      canExport={isPaid || isAdmin}
+                      partial={listIsPartial}
+                      disabled={loading}
+                    />
                   </div>
 
                   {/* Restaurant Cards: only the ones near the screen render. */}
