@@ -66,15 +66,23 @@ export function readSavedEmails(value: unknown): string[] {
   return value.map(textOrNull).filter((email): email is string => Boolean(email));
 }
 
+/** Most phones the card lists from one lookup. One lookup can return 20+. */
+export const MAX_SAVED_CARD_PHONES = 3;
+
 /**
  * The extra phones and emails of an unlocked lookup, in the shape the contact
- * card lists under a person. Each carries the provider as its source.
+ * card lists under a person. Each carries the provider as its source. Phones
+ * are stored best first; the card drops stale ones and keeps the first three.
  */
 export function savedContactLists(row: { phones?: unknown; emails?: unknown; sources?: unknown }) {
   const source = normalizeEnrichmentSources(row.sources).includes("searchbug") ? "searchbug" : "provider_lookup";
 
+  const freshPhones = readSavedPhones(row.phones).flatMap((phone) =>
+    phone.stale ? [] : [{ number: phone.number, source }]
+  );
+
   return {
-    phone_numbers: readSavedPhones(row.phones).map((phone) => ({ number: phone.number, source })),
+    phone_numbers: freshPhones.slice(0, MAX_SAVED_CARD_PHONES),
     emails: readSavedEmails(row.emails).map((address) => ({ address, source })),
   };
 }

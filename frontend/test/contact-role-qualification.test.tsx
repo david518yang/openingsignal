@@ -64,7 +64,8 @@ test("explicit role verification and scope survive normalization and same-name m
 test("a verified owner remains identified and exported as owner", () => {
   const person = {name:"Maria Garcia",role:"Owner",role_verified:true,source_url:"https://city.gov/license/123",source:"business_license"};
   assert.equal(contactQuality({people:[person]}).ownerIdentified, true);
-  assert.match(render([person]), /Owner identified: Maria Garcia/);
+  // The owner's own card shows her as Owner; no lead-level line repeats it.
+  assert.match(render([person]), /Maria Garcia[\s\S]*>Owner</);
   assert.equal(contactCompanyPayload({restaurant_name:"Verified restaurant",people:[person]}).contacts[0].jobtitle,"Owner");
 });
 

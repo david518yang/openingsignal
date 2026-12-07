@@ -52,3 +52,30 @@ test("an unlock row without stored values shows no contact", () => {
   const html = render([{ person_name: "Sadie Newman", has_direct_contact: true }]);
   assert.doesNotMatch(html, /555-?0100/);
 });
+
+// Zim's Cafe (2026-12-07): 21 numbers listed, none marked as the best one.
+test("only the lookup's best phone shows, marked, with an arrow for the others", () => {
+  const phone = (number: string) => ({ number, type: "Mobile", carrier: null, carrier_type: null, last_seen: "2026-09-01", stale: false });
+
+  const html = render([{
+    person_name: "Sadie Newman", has_direct_contact: true,
+    phone: "+13105550101", email: null, sources: ["searchbug"], match_status: "verified",
+    retrieved_at: "2026-10-24T00:00:00.000Z",
+    phones: [phone("+13105550199"), phone("+13105550101"), phone("+13105550142")],
+  }]);
+
+  assert.equal(html.match(/data-best-phone="true"/g)?.length, 1);
+  assert.match(html, /555-0101/);
+  assert.doesNotMatch(html, /555-0199|555-0142/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /aria-label="Show 2 other numbers"/);
+});
+
+test("a single phone gets no best-number mark", () => {
+  const html = render([{
+    person_name: "Sadie Newman", has_direct_contact: true,
+    phone: "+13105550100", email: null, sources: ["searchbug"], match_status: "verified",
+  }]);
+
+  assert.doesNotMatch(html, /data-best-phone/);
+});

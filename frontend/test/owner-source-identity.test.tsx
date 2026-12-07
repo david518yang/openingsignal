@@ -24,8 +24,9 @@ test("actual Chistā rendered panel names the article host and keeps all six rol
     <DetailPanelContacts restaurant={actual as Restaurant} allPeople={collectNormalizedPersonContacts(actual)} userContactEnrichments={new Map()} contactEnrichmentTier="pro"/>
   </AppRouterContext.Provider>);
 
-  assert.ok(html.includes("Source: austinfoodmagazine.com"));
-  assert.ok(!html.includes("Source: Web search"));
+  const text = html.replace(/<[^>]+>/g, "");
+  assert.ok(text.includes("Source: austinfoodmagazine.com"));
+  assert.ok(!text.includes("Source: Web search"));
 
   for (const person of actual.people) assert.ok(html.includes(person.name), person.name);
 
