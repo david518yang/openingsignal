@@ -52,3 +52,29 @@ test("an unlock row without stored values shows no contact", () => {
   const html = render([{ person_name: "Sadie Newman", has_direct_contact: true }]);
   assert.doesNotMatch(html, /555-?0100/);
 });
+
+// Zim's Cafe (2026-12-07): the lookup's best number looked like every other one.
+test("the lookup's best phone is listed first with the best-number mark", () => {
+  const phone = (number: string) => ({ number, type: "Mobile", carrier: null, carrier_type: null, last_seen: "2026-09-01", stale: false });
+
+  const html = render([{
+    person_name: "Sadie Newman", has_direct_contact: true,
+    phone: "+13105550101", email: null, sources: ["searchbug"], match_status: "verified",
+    retrieved_at: "2026-10-24T00:00:00.000Z",
+    phones: [phone("+13105550199"), phone("+13105550101"), phone("+13105550142")],
+  }]);
+
+  assert.equal(html.match(/data-best-phone="true"/g)?.length, 1);
+  const marked = html.indexOf('data-best-phone="true"');
+  assert.ok(marked < html.indexOf("555-0199") && marked < html.indexOf("555-0142"));
+  assert.ok(html.indexOf("555-0101") < html.indexOf("555-0199"));
+});
+
+test("a single phone gets no best-number mark", () => {
+  const html = render([{
+    person_name: "Sadie Newman", has_direct_contact: true,
+    phone: "+13105550100", email: null, sources: ["searchbug"], match_status: "verified",
+  }]);
+
+  assert.doesNotMatch(html, /data-best-phone/);
+});

@@ -25,6 +25,7 @@ import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
 import { contactRolePresentation, contactSourceLabel, plainContactSource, sourceWord } from "@/lib/contact-presentation";
 import { attributeContacts, contactKey, type ContactSource } from "@/lib/contact-attribution";
+import { orderBestPhoneFirst } from "@/lib/best-phone";
 import { customerSourceUrl, linkableUrl, personDisplaySources } from "@/lib/customer-source-links";
 import { cardSourceLine, type CardSourceLine } from "@/lib/contact-card-facts";
 import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
@@ -349,9 +350,21 @@ function HeldPersonCard({ row }: { row: HeldPersonRow }) {
   );
 }
 
-/** A small phone or envelope mark before a contact value. */
-function ChannelIcon({ kind }: { kind: "phone" | "email" }) {
+/**
+ * A small phone or envelope mark before a contact value. The best phone of a
+ * lookup gets a filled emerald disc instead of the plain gray mark.
+ */
+function ChannelIcon({ kind, best = false }: { kind: "phone" | "email"; best?: boolean }) {
   const Icon = kind === "phone" ? Phone : Mail;
+
+  if (best) {
+    return (
+      <span className="inline-flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full bg-emerald-600"
+        role="img" aria-label="Best number" title="Best number" data-best-phone="true">
+        <Phone className="h-2.5 w-2.5 text-white" aria-hidden="true" />
+      </span>
+    );
+  }
 
   return <Icon className="h-3 w-3 flex-shrink-0 text-gray-400" aria-hidden="true" />;
 }
@@ -828,10 +841,13 @@ export function DetailPanelContacts({
           const primaryPhone = getPrimaryPhone(mergedPerson);
           const primaryEmail = getPrimaryEmail(mergedPerson);
 
-          const personContacts = attributeContacts({
-            phone_numbers: [...(mergedPerson.phone_numbers || []), ...(primaryPhone ? [{number: primaryPhone}] : [])],
-            emails: [...(mergedPerson.emails || []), ...(primaryEmail ? [{address: primaryEmail}] : [])],
-          });
+          const { contacts: personContacts, bestPhoneKey } = orderBestPhoneFirst(
+            attributeContacts({
+              phone_numbers: [...(mergedPerson.phone_numbers || []), ...(primaryPhone ? [{number: primaryPhone}] : [])],
+              emails: [...(mergedPerson.emails || []), ...(primaryEmail ? [{address: primaryEmail}] : [])],
+            }),
+            primaryPhone
+          );
 
           const personSources = personDisplaySources(
             (mergedPerson.attribution_sources || []).map(source => ({ label: contactSourceLabel(source), url: source.url })),
@@ -1019,7 +1035,8 @@ export function DetailPanelContacts({
                               <div key={`${contact.kind}-${contact.value}`} className="min-w-0">
                                 <a href={contact.kind === "phone" ? `tel:${formatPhoneForTel(contact.value)}` : `mailto:${contact.value}`}
                                   className="flex min-w-0 items-center gap-1 text-blue-600 hover:underline">
-                                  <ChannelIcon kind={contact.kind} />
+                                  <ChannelIcon kind={contact.kind}
+                                    best={contact.kind === "phone" && bestPhoneKey === contactKey("phone", contact.value)} />
                                   <span className="truncate">{contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}</span>
                                 </a>
                                 <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" showSource={ownOrigin}
