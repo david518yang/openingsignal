@@ -25,7 +25,7 @@ import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { faviconUrlForHost } from "@/lib/article-source";
 import { contactRolePresentation, contactSourceLabel, plainContactSource, sourceWord } from "@/lib/contact-presentation";
 import { attributeContacts, contactKey, type ContactSource } from "@/lib/contact-attribution";
-import { orderBestPhoneFirst } from "@/lib/best-phone";
+import { orderBestPhoneFirst, savedPhoneNotes } from "@/lib/best-phone";
 import { customerSourceUrl, linkableUrl, personDisplaySources } from "@/lib/customer-source-links";
 import { cardSourceLine, type CardSourceLine } from "@/lib/contact-card-facts";
 import { contactLineParts, type ContactLineParts } from "@/lib/contact-type";
@@ -58,7 +58,7 @@ import {
   type BusinessLine,
   type HeldPersonRow,
 } from "./contactPanelModel";
-import { Phone, Mail, Loader2, Users, Building2, Check, Minus, ShieldCheck, SearchX } from "lucide-react";
+import { Phone, Mail, Loader2, Users, Building2, Check, Minus, ShieldCheck, SearchX, ChevronDown } from "lucide-react";
 
 /* ── Provider progress indicator ── */
 
@@ -303,7 +303,7 @@ function ContactLineCaption({ parts, from, className, showSource = true }: {
       {parts.title}
       {showSource && (from || parts.source) && (
         <span className="font-normal text-gray-500">
-          {" · "}
+          {parts.title ? " · " : ""}
           {from ? <FromSource from={from} /> : `Source: ${sourceWord(String(parts.source), parts.sourceUrl)}`}
         </span>
       )}
@@ -367,6 +367,17 @@ function ChannelIcon({ kind, best = false }: { kind: "phone" | "email"; best?: b
   }
 
   return <Icon className="h-3 w-3 flex-shrink-0 text-gray-400" aria-hidden="true" />;
+}
+
+/** A phone or email as a tel:/mailto: link with its channel mark. */
+function ContactLink({ kind, value, best }: { kind: "phone" | "email"; value: string; best: boolean }) {
+  return (
+    <a href={kind === "phone" ? `tel:${formatPhoneForTel(value)}` : `mailto:${value}`}
+      className="flex min-w-0 items-center gap-1 text-blue-600 hover:underline">
+      <ChannelIcon kind={kind} best={best} />
+      <span className="truncate">{kind === "phone" ? formatPhoneForDisplay(value) : value}</span>
+    </a>
+  );
 }
 
 function BusinessLineRow({ line, website, ownerNames }: { line: BusinessLine; website?: string | string[] | null; ownerNames: string[] }) {
@@ -600,6 +611,8 @@ export function DetailPanelContacts({
 }: DetailPanelContactsProps) {
   const router = useRouter();
   const [showAllPeople, setShowAllPeople] = useState(false);
+  // People whose other phones are expanded under their best number.
+  const [expandedPhones, setExpandedPhones] = useState<Set<string>>(() => new Set());
   useEffect(() => setShowAllPeople(false), [restaurant.id]);
 
   const [searchingContacts, setSearchingContacts] = useState<Set<string>>(
@@ -641,7 +654,13 @@ export function DetailPanelContacts({
   // One line on what is known about the owner and how to reach the lead, even
   // when nothing is reachable yet, so an empty section never reads as a failure.
   // An empty status (a reachable lead with no settled contact type) takes no line.
-  const statusLine = status.text ? <p className={cn("mb-2 text-[11px] font-medium", status.tone)}>{status.text}</p> : null;
+
+  // The owner's own card below already names them and cites the source, so the
+  // "Owner listed: <name> · Source: …" line would say it twice.
+  const ownerCardShown = Boolean(quality.owner) && visiblePeople.some(person =>
+    normalizeEnrichmentName(person.name) === normalizeEnrichmentName(quality.owner?.name));
+
+  const statusLine = status.text && !ownerCardShown ? <p className={cn("mb-2 text-[11px] font-medium", status.tone)}>{status.text}</p> : null;
 
   const header = (
     <h3 className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-gray-700">
@@ -849,6 +868,9 @@ export function DetailPanelContacts({
             primaryPhone
           );
 
+          const phoneLines = personContacts.filter(contact => contact.kind === "phone");
+          const phoneNotes = savedPhoneNotes(savedAccess?.phones);
+
           const personSources = personDisplaySources(
             (mergedPerson.attribution_sources || []).map(source => ({ label: contactSourceLabel(source), url: source.url })),
             personContacts.map(contact => ({
@@ -876,6 +898,11 @@ export function DetailPanelContacts({
               ? [{ label: from.label, url: null, fields: [] }]
               : cited,
           );
+
+          const isLeadOwner = Boolean(quality.owner)
+            && normalizeEnrichmentName(person.name) === normalizeEnrichmentName(quality.owner?.name);
+
+          const ownerFallbackSource = isLeadOwner && !sourceLine.sources.length ? quality.owner?.source || null : null;
 
           // A bare number on the person record came with that record.
           const personOrigins = [...(mergedPerson.sources || []), ...(mergedPerson.contact_sources || [])];
@@ -1007,6 +1034,12 @@ export function DetailPanelContacts({
                       ) : (
                         <>
                           {personContacts.map(contact => {
+                            const isPhone = contact.kind === "phone";
+                            const phoneIndex = isPhone ? phoneLines.indexOf(contact) : -1;
+
+                            // Only the best phone shows; the others sit behind its arrow.
+                            if (phoneIndex > 0) return null;
+
                             const parts = contactLineParts({
                               kind: contact.kind,
                               value: contact.value,
@@ -1031,16 +1064,74 @@ export function DetailPanelContacts({
                               : !contact.sources.length && Boolean(contact.origins?.length)
                                 && parts.source !== plainContactSource([], personOrigins, website);
 
+                            const from = lineSourceUrl && parts.source ? { label: sourceWord(String(parts.source), lineSourceUrl), url: lineSourceUrl } : null;
+                            // "Owner phone" under an Owner card repeats the role line.
+                            const repeatsRole = Boolean(role.label) && parts.title.toLowerCase() === `${role.label} ${contact.kind}`.toLowerCase();
+                            const caption = repeatsRole ? { ...parts, title: "" } : parts;
+                            const showCaption = Boolean(caption.title) || (ownOrigin && Boolean(from || parts.source));
+                            const otherPhones = phoneIndex === 0 ? phoneLines.slice(1) : [];
+                            const expanded = expandedPhones.has(personKey);
+
                             return (
-                              <div key={`${contact.kind}-${contact.value}`} className="min-w-0">
-                                <a href={contact.kind === "phone" ? `tel:${formatPhoneForTel(contact.value)}` : `mailto:${contact.value}`}
-                                  className="flex min-w-0 items-center gap-1 text-blue-600 hover:underline">
-                                  <ChannelIcon kind={contact.kind}
-                                    best={contact.kind === "phone" && bestPhoneKey === contactKey("phone", contact.value)} />
-                                  <span className="truncate">{contact.kind === "phone" ? formatPhoneForDisplay(contact.value) : contact.value}</span>
-                                </a>
-                                <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" showSource={ownOrigin}
-                                  from={lineSourceUrl && parts.source ? { label: sourceWord(String(parts.source), lineSourceUrl), url: lineSourceUrl } : null} parts={parts} />
+                              <div key={`${contact.kind}-${contact.value}`} className={cn("min-w-0", otherPhones.length > 0 && "basis-full")}>
+                                <div className="flex min-w-0 items-center gap-1">
+                                  <ContactLink kind={contact.kind} value={contact.value}
+                                    best={isPhone && bestPhoneKey === contactKey("phone", contact.value)} />
+                                  {otherPhones.length > 0 && (
+                                    <button type="button"
+                                      onClick={() => setExpandedPhones(prev => {
+                                        const next = new Set(prev);
+
+                                        if (next.has(personKey)) next.delete(personKey);
+                                        else next.add(personKey);
+
+                                        return next;
+                                      })}
+                                      aria-expanded={expanded}
+                                      aria-label={expanded ? "Hide other numbers" : `Show ${otherPhones.length} other numbers`}
+                                      title={expanded ? "Hide other numbers" : `${otherPhones.length} other numbers`}
+                                      className="ml-auto flex-shrink-0 rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                                      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </div>
+                                {showCaption && (
+                                  <ContactLineCaption className="block text-[10.5px] font-medium text-gray-600" showSource={ownOrigin} from={from} parts={caption} />
+                                )}
+                                {expanded && otherPhones.length > 0 && phoneNotes.get(contactKey("phone", contact.value)) && (
+                                  <span className="block text-[10.5px] text-gray-500">{phoneNotes.get(contactKey("phone", contact.value))}</span>
+                                )}
+                                {expanded && otherPhones.length > 0 && (
+                                  <ul className="mt-1.5 space-y-1.5 border-t border-gray-100 pt-1.5" data-other-phones="true">
+                                    {otherPhones.map(other => {
+                                      const otherParts = contactLineParts({
+                                        kind: "phone",
+                                        value: other.value,
+                                        roles: [...(mergedPerson.roles || []), mergedPerson.role || "", ...other.roles].filter(Boolean),
+                                        contactTypes: [mergedPerson.contact_type || "", ...(other.contactTypes || [])].filter(Boolean),
+                                        contactRole: other.contactRole ?? lineRoles.get(`phone:${contactKey("phone", other.value)}`),
+                                        names: [person.name, ...other.names],
+                                        sources: other.sources,
+                                        origins: other.sources.length || other.origins?.length ? other.origins : personOrigins,
+                                        ownerNames: quality.ownerNames,
+                                        website,
+                                      });
+
+                                      const note = phoneNotes.get(contactKey("phone", other.value));
+                                      const otherRepeatsRole = Boolean(role.label) && otherParts.title.toLowerCase() === `${role.label} phone`.toLowerCase();
+
+                                      return (
+                                        <li key={other.value} className="min-w-0">
+                                          <ContactLink kind="phone" value={other.value} best={false} />
+                                          <span className="block text-[10.5px] text-gray-500">
+                                            <ContactLineCaption parts={otherRepeatsRole ? { ...otherParts, title: "" } : otherParts} />
+                                            {note ? ` · ${note}` : ""}
+                                          </span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                )}
                               </div>
                             );
                           })}
@@ -1062,6 +1153,11 @@ export function DetailPanelContacts({
                   )}
 
                   <SourceLine line={sourceLine} className="mt-1" />
+                  {/* The lead-level "Owner listed" line is dropped while this card shows, so
+                      the owner's card carries that source when it has none of its own. */}
+                  {ownerFallbackSource && (
+                    <p className="mt-1 min-w-0 text-[10.5px] text-gray-500">Source: {ownerFallbackSource}</p>
+                  )}
 
                   {/* Enriched but no contact. "Checked <date>" on its own read
                       as a bare fact with no verdict; say what the check

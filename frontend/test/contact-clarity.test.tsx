@@ -134,7 +134,10 @@ test("a filing owner without a record link is listed, never called missing", () 
     <DetailPanelContacts restaurant={restaurant} allPeople={[owner as Person]} userContactEnrichments={new Map()} contactEnrichmentTier="pro" />
   </AppRouterContext.Provider>);
 
-  assert.match(html, /Owner listed: Ruth Jang · Source: Business filing/);
+  // The owner's card names her; it carries the source the dropped "Owner listed" line had.
+  assert.doesNotMatch(html, /Owner listed:/);
+  assert.match(html, /RUTH JANG/);
+  assert.match(html, /Source: Business filing/);
   assert.doesNotMatch(html, /not found in filing/);
 });
 
@@ -142,10 +145,11 @@ test("an identified owner's phone reads as the owner's, with its source", () => 
   const phone = {number: "7145550123", person_name: "Maria Garcia", source: "ca_sos"};
   const owner = {name: "Maria Garcia", role: "owner", source: "ca_sos", source_url: "https://bizfileonline.sos.ca.gov/search/business/1", phone_numbers: [phone]};
   const html = render([phone], [owner as Person]);
-  assert.match(html, /Owner identified: Maria Garcia · Source: Secretary of State filing/);
-  // The phone row names the recipient; the card's one source line carries the filing.
-  assert.match(html, /Owner phone<\/span>/);
-  assert.doesNotMatch(html, /Owner phone<span[^>]*> · Source/);
+  // The owner card already names her and its role line says Owner, so neither the
+  // "Owner identified" line nor an "Owner phone" caption repeats it.
+  assert.doesNotMatch(html, /Owner identified:/);
+  assert.doesNotMatch(html, /Owner phone/);
+  assert.match(html, /555-0123/);
   assert.match(html, /Source: <span>CA Secretary of State<\/span>(?!<span[^>]*>\(no record link)/);
-  assert.equal((html.match(/Secretary of State/g) || []).length, 2, "status line and card cite the filing once each");
+  assert.equal((html.match(/Secretary of State/g) || []).length, 1, "the card cites the filing once");
 });

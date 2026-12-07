@@ -53,8 +53,8 @@ test("an unlock row without stored values shows no contact", () => {
   assert.doesNotMatch(html, /555-?0100/);
 });
 
-// Zim's Cafe (2026-12-07): the lookup's best number looked like every other one.
-test("the lookup's best phone is listed first with the best-number mark", () => {
+// Zim's Cafe (2026-12-07): 21 numbers listed, none marked as the best one.
+test("only the lookup's best phone shows, marked, with an arrow for the others", () => {
   const phone = (number: string) => ({ number, type: "Mobile", carrier: null, carrier_type: null, last_seen: "2026-09-01", stale: false });
 
   const html = render([{
@@ -65,9 +65,10 @@ test("the lookup's best phone is listed first with the best-number mark", () => 
   }]);
 
   assert.equal(html.match(/data-best-phone="true"/g)?.length, 1);
-  const marked = html.indexOf('data-best-phone="true"');
-  assert.ok(marked < html.indexOf("555-0199") && marked < html.indexOf("555-0142"));
-  assert.ok(html.indexOf("555-0101") < html.indexOf("555-0199"));
+  assert.match(html, /555-0101/);
+  assert.doesNotMatch(html, /555-0199|555-0142/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.match(html, /aria-label="Show 2 other numbers"/);
 });
 
 test("a single phone gets no best-number mark", () => {

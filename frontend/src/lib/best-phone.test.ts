@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { orderBestPhoneFirst } from "./best-phone";
+import { orderBestPhoneFirst, savedPhoneNotes } from "./best-phone";
 
 const line = (kind: "phone" | "email", value: string) => ({ kind, value });
 
@@ -38,4 +38,18 @@ test("orderBestPhoneFirst marks nothing when the main phone is not listed", () =
 
   assert.equal(orderBestPhoneFirst(contacts, null).bestPhoneKey, null);
   assert.equal(orderBestPhoneFirst(contacts, "+16615550100").bestPhoneKey, null);
+});
+
+test("savedPhoneNotes gives each lookup phone its type and last-seen month", () => {
+  const notes = savedPhoneNotes([
+    { number: "+17073325208", type: "Mobile", carrier: null, carrier_type: null, last_seen: "2026-09-01", stale: false },
+    { number: "+17072423084", type: "OtherPhone", carrier: null, carrier_type: null, last_seen: "2026-11-01", stale: false },
+    { number: "+17076648816", type: "Residential", carrier: null, carrier_type: null, last_seen: null, stale: false },
+    { number: "+17070000000", type: null, carrier: null, carrier_type: null, last_seen: null, stale: false },
+  ]);
+
+  assert.equal(notes.get("7073325208"), "Mobile · seen Sep 2026");
+  assert.equal(notes.get("7072423084"), "seen Nov 2026");
+  assert.equal(notes.get("7076648816"), "Landline");
+  assert.equal(notes.has("7070000000"), false);
 });
