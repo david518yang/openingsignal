@@ -83,6 +83,28 @@ function connectionInstanceUrl(
   return provider ? status?.providers[provider]?.connection?.instanceUrl : undefined;
 }
 
+/**
+ * Why export is unavailable, or "" when it is not. A teammate who cannot
+ * manage CRMs is sent to the team owner, not to a Settings switch they lack.
+ */
+export function exportUnavailableHint(status: CrmStatus): string {
+  const active = status.activeCrm;
+  const row = active ? status.providers[active] : null;
+  const owner = !status.canManage;
+
+  if (!active)
+    return owner
+      ? "Ask your team owner to enable a CRM before exporting leads."
+      : "Enable a CRM in Settings before exporting leads.";
+
+  if (row?.connected && !row.requiresReconnect) return "";
+  const action = row?.requiresReconnect ? "reconnect" : "connect";
+
+  return owner
+    ? `Ask your team owner to ${action} ${CRM_LABEL[active]} before exporting leads.`
+    : `${action === "reconnect" ? "Reconnect" : "Connect"} ${CRM_LABEL[active]} in Settings before exporting leads.`;
+}
+
 export function CrmExportView({
   status,
   loading,
@@ -147,11 +169,7 @@ export function CrmExportView({
 
   const receipt = receiptText(active, status?.export, Boolean(recordUrl));
 
-  const connectionHint = !loading && !active
-    ? "Enable a CRM in Settings before exporting leads."
-    : !loading && (!activeRow?.connected || activeRow.requiresReconnect)
-      ? `${activeRow?.requiresReconnect ? "Reconnect" : "Connect"} ${label} before exporting leads.`
-      : "";
+  const connectionHint = loading ? "" : exportUnavailableHint(status);
 
   const exportButton = (
     <Button
