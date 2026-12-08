@@ -57,10 +57,10 @@ const nextConfig = {
               "child-src 'self' blob:",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
               "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
-              "img-src 'self' data: blob: https://*.mapbox.com https://mapbox.com https://*.googleusercontent.com https://*.google.com https://*.gstatic.com https://*.google-analytics.com https://*.cdninstagram.com https://*.fbcdn.net https://*.supabase.co https://media.openingsignal.com https://*.loopnet.com https://images1.loopnet.com https://images2.loopnet.com https://images3.loopnet.com https://*.s3.amazonaws.com",
-              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://api-js.mixpanel.com https://*.mxpnl.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://www.google.com https://region1.analytics.google.com https://stats.g.doubleclick.net https://cloudflareinsights.com https://*.cloudflareinsights.com",
+              "img-src 'self' data: blob: https://*.mapbox.com https://mapbox.com https://*.googleusercontent.com https://*.google.com https://*.gstatic.com https://*.google-analytics.com https://*.cdninstagram.com https://*.fbcdn.net https://*.supabase.co https://media.openingsignal.com https://*.r2.dev https://*.loopnet.com https://images1.loopnet.com https://images2.loopnet.com https://images3.loopnet.com https://*.s3.amazonaws.com",
+              "connect-src 'self' ws: wss: http://localhost:* https://*.mapbox.com https://mapbox.com https://*.tiles.mapbox.com https://api.mapbox.com https://events.mapbox.com https://*.supabase.co wss://*.supabase.co https://media.openingsignal.com https://*.r2.dev https://*.sentry.io https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://api-js.mixpanel.com https://*.mxpnl.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://www.google.com https://region1.analytics.google.com https://stats.g.doubleclick.net https://cloudflareinsights.com https://*.cloudflareinsights.com",
               "font-src 'self' data: https://fonts.gstatic.com https://fonts.googleapis.com https://*.mapbox.com https://mapbox.com",
-              "frame-src 'self' blob:",
+              "frame-src 'self' blob: https://media.openingsignal.com",
             ].join('; ')
           },
         ],
