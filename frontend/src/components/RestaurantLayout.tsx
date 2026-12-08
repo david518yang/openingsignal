@@ -3,6 +3,10 @@
 import { contactQuality } from "@/lib/contact-quality";
 import { useSalesforceEligibility } from "@/components/integrations/useSalesforceEligibility";
 import { CsvExportButton } from "@/components/integrations/CsvExportButton";
+import {
+  observeMobileListSentinel,
+  resolveScrollObserverRoot,
+} from "@/lib/mobile-list-scroll";
 import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -174,7 +178,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const [searchTerm, setSearchTerm] = useState("");
   const [visibleCardCount, setVisibleCardCount] = useState(CARDS_PER_BATCH);
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const [sentinelEl, setSentinelEl] = useState<HTMLDivElement | null>(null);
+  const [mobileListScrollEl, setMobileListScrollEl] = useState<HTMLDivElement | null>(null);
   // Desktop list: the scroll area and the virtual list inside it.
   const desktopListScrollRef = useRef<HTMLDivElement | null>(null);
   const virtualListRef = useRef<VirtualLeadListHandle | null>(null);
@@ -1989,23 +1994,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   }, []);
 
   useEffect(() => {
-    const sentinel = sentinelRef.current;
-
-    if (!sentinel) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && hasMoreCards) {
-          loadMoreCards();
-        }
-      },
-      { rootMargin: "200px" }
-    );
-
-    observer.observe(sentinel);
-
-    return () => observer.disconnect();
-  }, [hasMoreCards, loadMoreCards]);
+    return observeMobileListSentinel(sentinelEl, {
+      hasMoreCards,
+      onLoadMore: loadMoreCards,
+      root: resolveScrollObserverRoot(mobileListScrollEl),
+    });
+  }, [sentinelEl, mobileListScrollEl, hasMoreCards, loadMoreCards]);
 
   const mobileMapPreviewRestaurants = sortedRestaurants.slice(0, 6);
 
@@ -2281,7 +2275,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               </div>
             </>
           ) : (
-            <div className="h-full overflow-y-auto">
+            <div ref={setMobileListScrollEl} className="h-full overflow-y-auto">
               {/* Results Header */}
               <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 z-10">
                 <div className="flex items-center justify-between">
@@ -2393,7 +2387,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                     })}
                     {/* Infinite scroll sentinel (mobile) */}
                     {(hasMoreCards || (hasMoreOnServer && !isLoadingMore)) && (
-                      <div ref={sentinelRef} className="h-4" />
+                      <div ref={setSentinelEl} className="h-4" />
                     )}
                     {isLoadingMore && (
                       <div className="flex items-center justify-center py-3">
