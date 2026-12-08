@@ -1,5 +1,5 @@
 import type { ContactEnrichmentResult } from "@/lib/api";
-import type { UnverifiedPossibleMatch } from "@/lib/people-search-match";
+import type { PeopleSearchMatchBasis, UnverifiedPossibleMatch } from "@/lib/people-search-match";
 
 export interface UserContactEnrichment {
   person_name: string;
@@ -155,6 +155,34 @@ export function contactEnrichmentFromResult(
   personName: string,
   result: ContactEnrichmentResult
 ): UserContactEnrichment {
+  const isUnverifiedPossible =
+    result.match_status === "unverified_possible_match" &&
+    !result.has_direct_contact &&
+    hasDirectContactValue(result);
+
+  if (isUnverifiedPossible) {
+    return {
+      person_name: personName,
+      phone: null,
+      email: null,
+      retrieved_at: result.retrieved_at,
+      match_status: "unverified_possible_match",
+      has_direct_contact: true,
+      unverified_possible_match: {
+        phone: result.phone ?? null,
+        email: result.email ?? null,
+        phone_type: result.phone_type ?? null,
+        carrier: result.carrier ?? null,
+        carrier_type: result.carrier_type ?? null,
+        provider: result.match_provider ?? "searchbug",
+        basis: (result.match_basis ?? []) as PeopleSearchMatchBasis[],
+        reasons: result.match_reasons ?? [],
+        candidate_count: 1,
+        retrieved_at: result.retrieved_at ?? "",
+      },
+    };
+  }
+
   return {
     person_name: personName,
     phone: result.phone,
@@ -167,8 +195,24 @@ export function contactEnrichmentFromResult(
     retrieved_at: result.retrieved_at,
     verification_grade: result.verification_grade ?? null,
     provider_agreement: result.provider_agreement ?? null,
+    match_status: result.match_status ?? null,
     phones: readSavedPhones(result.phones),
     emails: readSavedEmails(result.emails),
     has_direct_contact: Boolean(result.has_direct_contact ?? hasDirectContactValue(result)),
   };
+}
+
+export function mergeUserContactEnrichment(
+  current: Map<string, UserContactEnrichment>,
+  personName: string,
+  result: ContactEnrichmentResult
+): Map<string, UserContactEnrichment> {
+  const key = normalizeEnrichmentName(personName);
+
+  if (!key) return current;
+
+  const next = new Map(current);
+  next.set(key, contactEnrichmentFromResult(personName, result));
+
+  return next;
 }

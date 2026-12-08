@@ -824,11 +824,141 @@ function rawPersonName(value: JsonRecord): string {
     .filter((part): part is string => typeof part === "string" && Boolean(part.trim()))
     .join(" ");
 
-  for (const candidate of [value.name, value.person_name, value.full_name, firstLast, value.contact_name]) {
+  for (const candidate of [value.raw_name, value.name, value.person_name, value.full_name, firstLast, value.contact_name]) {
     if (typeof candidate === "string" && candidate.trim()) return candidate.trim();
   }
 
   return "";
+}
+
+const ABC_OFFICER_ROLE_RE = /\b(director|president|chief|officer|secretary|treasurer|stockholder|member|manager|trustee|partner)\b/i;
+
+function readPersonRoleText(record: JsonRecord): string {
+  const parts: string[] = [];
+
+  if (typeof record.role === "string") parts.push(record.role);
+
+  if (Array.isArray(record.roles)) {
+    for (const r of record.roles) {
+      if (typeof r === "string") parts.push(r);
+    }
+  }
+
+  return parts.join(" ");
+}
+
+function collectAbcRawEntries(restaurant: JsonRecord): Array<{ raw: string; isPrimaryOwner: boolean }> {
+  const entries: Array<{ raw: string; isPrimaryOwner: boolean }> = [];
+
+  const push = (value: unknown, isPrimaryOwner: boolean) => {
+    if (typeof value === "string" && value.trim()) {
+      entries.push({ raw: value.trim(), isPrimaryOwner });
+    }
+  };
+
+  for (const row of safeJsonArray(restaurant.people)) {
+    const raw = rawPersonName(row);
+    const roleText = readPersonRoleText(row);
+
+    const sourceText = [
+      typeof row.source === "string" ? row.source : "",
+      ...(Array.isArray(row.contact_sources) ? row.contact_sources.map(String) : []),
+    ].join(" ");
+
+    const isPrimary =
+      /\babc primary owner\b/i.test(roleText) ||
+      (/abc_licenses|liquor_license/i.test(sourceText) &&
+        /\bowner \(sole proprietor\)\b/i.test(roleText) &&
+        !ABC_OFFICER_ROLE_RE.test(roleText));
+
+    if (raw) entries.push({ raw, isPrimaryOwner: isPrimary });
+  }
+
+  const evidence =
+    restaurant.evidence && typeof restaurant.evidence === "object"
+      ? (restaurant.evidence as JsonRecord)
+      : null;
+
+  const abcSources: unknown[] = [evidence?.abc_licenses, (restaurant as JsonRecord).alcohol_license_details];
+
+  for (const sourceVal of abcSources) {
+    const containers = Array.isArray(sourceVal) ? sourceVal : sourceVal ? [sourceVal] : [];
+
+    for (const container of containers) {
+      if (!container || typeof container !== "object") continue;
+      const rec = container as JsonRecord;
+      push(rec.primary_owner, true);
+
+      const licenses = Array.isArray(rec.licenses) ? rec.licenses : [];
+
+      for (const lic of licenses) {
+        if (!lic || typeof lic !== "object") continue;
+        push((lic as JsonRecord).primary_owner, true);
+      }
+    }
+  }
+
+  for (const row of safeJsonArray(evidence?.abc_key_people)) {
+    push(rawPersonName(row), /\babc primary owner\b/i.test(readPersonRoleText(row)));
+  }
+
+  return entries;
+}
+
+function matchesRawPersonCandidate(raw: string, targets: string[]): boolean {
+  const rawNorm = normalizeNameForMatch(raw);
+
+  const flippedNorm = normalizeNameForMatch(
+    parsePersonNameForSearch(raw, { lastFirstAbcPrimary: true }).display
+  );
+
+  const doubleFlippedNorm = normalizeNameForMatch(parsePersonNameForSearch(raw).display);
+
+  return targets.some(
+    (target) => target === rawNorm || target === flippedNorm || target === doubleFlippedNorm
+  );
+}
+
+function resolvePersonSearchName(params: {
+  restaurant: JsonRecord;
+  person: JsonRecord;
+  personName: string;
+}): ReturnType<typeof parsePersonNameForSearch> {
+  const { restaurant, person, personName } = params;
+
+  const targets = Array.from(
+    new Set(
+      [
+        normalizeNameForMatch(personName),
+        normalizeNameForMatch(readName(person)),
+        normalizeNameForMatch(parsePersonNameForSearch(personName).display),
+      ].filter(Boolean)
+    )
+  );
+
+  const rawEntries = collectAbcRawEntries(restaurant);
+  const matching = rawEntries.filter((entry) => matchesRawPersonCandidate(entry.raw, targets));
+
+  const explicit = matching.find(
+    (entry) => /\s{2,}/.test(entry.raw) || /^([^,]+),\s*([^,]+)$/.test(entry.raw)
+  );
+
+  if (explicit) {
+    return parsePersonNameForSearch(explicit.raw);
+  }
+
+  const personRole = readPersonRoleText(person);
+  const isOfficer = ABC_OFFICER_ROLE_RE.test(personRole);
+
+  const primaryMatch = !isOfficer
+    ? matching.find((entry) => entry.isPrimaryOwner)
+    : undefined;
+
+  if (primaryMatch) {
+    return parsePersonNameForSearch(primaryMatch.raw, { lastFirstAbcPrimary: true });
+  }
+
+  return parsePersonNameForSearch(personName);
 }
 
 /**
@@ -1399,17 +1529,29 @@ export function createEnrichmentPostHandler(
 
     // A stored paid lookup fills the cached-reveal paths below, so a repeat
     // lookup on this person never calls the provider again.
+    const resolvedSearchName = resolvePersonSearchName({
+      restaurant: restaurant as JsonRecord,
+      person,
+      personName: String(personName),
+    });
+
     const personKey = normalizeNameForMatch(readName(person) || String(personName));
+    const searchKey = normalizeNameForMatch(resolvedSearchName.display);
     const serviceClient = serviceClientOrNull(routeCreateServiceRoleClient);
 
     // Source of truth for quota: count direct contact unlocks from
     // user_contact_enrichments. Provider matches without a phone/email are
     // logged for cost analytics, but do not consume the user's visible quota.
-    const [storedLookup, currentCount, priorAccess] = await Promise.all([
+    const [primaryStoredLookup, fallbackStoredLookup, currentCount, priorAccess] = await Promise.all([
       readStoredLookup(serviceClient, restaurantId, personKey),
+      searchKey && searchKey !== personKey
+        ? readStoredLookup(serviceClient, restaurantId, searchKey)
+        : Promise.resolve(null),
       routeGetMonthlyEnrichmentCount(supabase, user.id),
       getPriorContactAccess(supabase, user.id, restaurantId, String(personName)),
     ]);
+
+    const storedLookup = primaryStoredLookup || fallbackStoredLookup;
 
     if (storedLookup) Object.assign(person, storedLookup);
 
@@ -1676,7 +1818,7 @@ export function createEnrichmentPostHandler(
       restaurant.business_entity_name ||
       null;
 
-    const { fname, mname, lname } = parsePersonNameForSearch(String(personName));
+    const { fname, mname, lname } = resolvedSearchName;
     const city = String(restaurant.city || "");
     const state = String(restaurant.state || "");
 
@@ -1697,7 +1839,7 @@ export function createEnrichmentPostHandler(
     }
 
     const enrichmentParams = {
-      personName: readName(person) || String(personName),
+      personName: resolvedSearchName.display || readName(person) || String(personName),
       phone: existingPersonPhone,
       company,
       city: city || null,
@@ -1826,7 +1968,7 @@ export function createEnrichmentPostHandler(
         buildLeadIdentityContext({
           restaurant: restaurant as JsonRecord,
           person,
-          personName: searchName || String(personName),
+          personName: resolvedSearchName.display || searchName || String(personName),
           personOnLead: Boolean(found),
         })
       );

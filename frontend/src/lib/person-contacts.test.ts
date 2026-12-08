@@ -245,3 +245,15 @@ describe("organization contact classification", () => {
     assert.equal(people.filter(isOrganizationContact).length, 1);
     assert.equal(people.filter(person => !isOrganizationContact(person))[0].contact_name_quality, "person");
   });
+
+  it("preserves raw_name when an ABC name carries a double-space surname boundary", () => {
+    const people = collectNormalizedPersonContacts({
+      people: [
+        { name: "FAHEL  TAMER EMAD", role: "ABC primary owner", source: "abc_licenses" },
+        { name: "Maya Chen", role: "Owner", source: "ca_sos" },
+      ],
+    });
+
+    assert.equal(people[0].raw_name, "FAHEL  TAMER EMAD");
+    assert.equal(people[1].raw_name, null);
+  });

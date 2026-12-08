@@ -366,6 +366,24 @@ function readRawName(raw: Record<string, unknown>): string {
   );
 }
 
+function readUncollapsedRawName(raw: Record<string, unknown>): string {
+  if (
+    typeof raw.raw_name === "string" &&
+    raw.raw_name.trim() &&
+    raw.raw_name !== raw.source_name
+  ) {
+    return raw.raw_name.trim();
+  }
+
+  for (const key of ["name", "person_name", "full_name", "contact_name"]) {
+    const value = raw[key];
+
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+
+  return "";
+}
+
 function hasDirectContact(contact: Pick<NormalizedPersonContact, "phone" | "email">): boolean {
   return Boolean(contact.phone?.trim() || contact.email?.trim());
 }
@@ -426,6 +444,7 @@ export function normalizePersonContact(
   if (!raw) return null;
 
   const rawName = readRawName(raw);
+  const uncollapsedRawName = readUncollapsedRawName(raw);
   const explicitlyOrganization = raw.entity_type === "organization";
 
   const existingUnknownPerson =
@@ -557,7 +576,9 @@ export function normalizePersonContact(
           ? "unknown_person"
           : "person",
     ...(isOrganization ? { entity_type: "organization" as const } : {}),
-    raw_name: issue && rawName ? rawName : null,
+    raw_name: (issue || /\s{2,}/.test(uncollapsedRawName)) && uncollapsedRawName
+      ? uncollapsedRawName
+      : null,
     normalization_warnings: warnings,
     contact_normalized_at: normalizedAt,
     contact_updated_at: compactString(raw.contact_updated_at) || normalizedAt,

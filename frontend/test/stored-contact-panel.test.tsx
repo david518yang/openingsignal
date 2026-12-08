@@ -6,7 +6,10 @@ import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared
 import { DetailPanelContacts } from "../src/components/detail-panel/DetailPanelContacts";
 import type { Restaurant } from "../src/lib/api";
 import type { Person } from "../src/components/detail-panel/helpers";
-import type { UserContactEnrichment } from "../src/lib/contact-enrichment-access";
+import {
+  mergeUserContactEnrichment,
+  type UserContactEnrichment,
+} from "../src/lib/contact-enrichment-access";
 
 // FM-OS-241-B: paid contacts come back from /api/pdl/enrich/stored on a
 // normal lead load, not from restaurants_prod.people.
@@ -78,4 +81,48 @@ test("a single phone gets no best-number mark", () => {
   }]);
 
   assert.doesNotMatch(html, /data-best-phone/);
+});
+
+test("freshly enriched contacts remain visible after panel close and reopen without reload", () => {
+  const restaurant = { id: "lead-1", restaurant_name: "Ben's Bagels", people: [owner] } as Restaurant;
+
+  let persisted = new Map<string, UserContactEnrichment>();
+
+  persisted = mergeUserContactEnrichment(persisted, owner.name, {
+    cached: false,
+    matched: true,
+    has_direct_contact: true,
+    phone: "+13105550101",
+    email: "sadie@example.com",
+    phone_type: "Mobile",
+    carrier: null,
+    carrier_type: null,
+    sources: ["searchbug"],
+    confidence: 0.9,
+    retrieved_at: "2026-12-07T00:00:00.000Z",
+    lookupCount: 1,
+    lookupLimit: 30,
+    verified: true,
+    verification_grade: "B",
+    match_status: "verified",
+    phones: [{ number: "+13105550101", type: "Mobile", carrier: null, carrier_type: null, last_seen: "2026-09-01", stale: false }],
+    emails: ["sadie@example.com"],
+  });
+
+  // Simulates DetailPanelContacts unmounting when Sheet closes and remounting
+  // on reopen with empty local state, receiving RestaurantDetailPanel's map.
+  const html = renderToStaticMarkup(
+    <AppRouterContext.Provider value={{back(){},forward(){},refresh(){},push(){},replace(){},prefetch(){}}}>
+      <DetailPanelContacts
+        restaurant={restaurant}
+        allPeople={[owner]}
+        userContactEnrichments={persisted}
+        contactEnrichmentTier="pro"
+      />
+    </AppRouterContext.Provider>
+  );
+
+  assert.match(html, /555-0101/);
+  assert.match(html, /sadie@example\.com/);
+  assert.doesNotMatch(html, />Enrich</);
 });

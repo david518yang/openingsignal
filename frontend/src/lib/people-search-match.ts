@@ -42,8 +42,16 @@ export interface PeopleSearchAddress {
   zip: string | null;
 }
 
+export interface PeopleSearchCandidateName {
+  first: string | null;
+  middle: string | null;
+  last: string | null;
+  full: string;
+}
+
 export interface PeopleSearchCandidate {
   names: string[];
+  structuredNames?: PeopleSearchCandidateName[];
   addresses: PeopleSearchAddress[];
   phones: string[];
   emails: string[];
@@ -235,8 +243,12 @@ function readCandidateAddress(raw: unknown): PeopleSearchAddress | null {
     : null;
 }
 
-function readCandidateNames(person: JsonRecord): string[] {
+function readCandidateNames(person: JsonRecord): {
+  names: string[];
+  structuredNames: PeopleSearchCandidateName[];
+} {
   const names: string[] = [];
+  const structuredNames: PeopleSearchCandidateName[] = [];
 
   const rows = [
     ...wrappedList(person, "names", "name"),
@@ -248,20 +260,30 @@ function readCandidateNames(person: JsonRecord): string[] {
 
     if (!rec) continue;
 
+    const first = str(rec.firstName) || null;
+    const middle = str(rec.middleName) || null;
+    const last = str(rec.lastName) || null;
+
     const full =
       str(rec.fullName) ||
-      [rec.firstName, rec.middleName, rec.lastName].flatMap((value) => str(value) || []).join(" ");
+      [first, middle, last].flatMap((value) => value || []).join(" ");
 
-    if (full) names.push(full);
+    if (full) {
+      names.push(full);
+      structuredNames.push({ first, middle, last, full });
+    }
   }
 
   for (const key of ["fullName", "name"]) {
     const value = str(person[key]);
 
-    if (value) names.push(value);
+    if (value) {
+      names.push(value);
+      structuredNames.push({ first: null, middle: null, last: null, full: value });
+    }
   }
 
-  return Array.from(new Set(names));
+  return { names: Array.from(new Set(names)), structuredNames };
 }
 
 /**
@@ -308,7 +330,15 @@ export function parseSearchbugPeople(data: unknown): PeopleSearchCandidate[] {
       str(person.deceased).toLowerCase() === "yes" ||
       wrappedList(person, "deceasedRecords", "deceasedRecord").length > 0;
 
-    candidates.push({ names: readCandidateNames(person), addresses, phones, emails, deceased });
+    const candidateNames = readCandidateNames(person);
+    candidates.push({
+      names: candidateNames.names,
+      structuredNames: candidateNames.structuredNames,
+      addresses,
+      phones,
+      emails,
+      deceased,
+    });
   }
 
   return candidates;
@@ -332,6 +362,8 @@ export function readSearchbugError(data: unknown): string | null {
   return null;
 }
 
+const NAME_SUFFIX_RE = /^(jr|sr|ii|iii|iv|md|phd|esq)\.?$/i;
+
 function nameTokens(value: string): string[] {
   return value
     .toLowerCase()
@@ -340,22 +372,73 @@ function nameTokens(value: string): string[] {
     .filter(Boolean);
 }
 
+function stripTrailingNameSuffixes(tokens: string[]): string[] {
+  const out = [...tokens];
+
+  while (out.length > 2 && NAME_SUFFIX_RE.test(out[out.length - 1])) {
+    out.pop();
+  }
+
+  return out;
+}
+
+function firstTokenMatches(gotFirst: string, reqFirst: string): boolean {
+  if (!gotFirst || !reqFirst) return false;
+
+  if (gotFirst === reqFirst) return true;
+
+  // Initial-only matching is allowed only when at least one side is an initial.
+  return (gotFirst.length === 1 || reqFirst.length === 1) && gotFirst[0] === reqFirst[0];
+}
+
+function structuredCandidateNameMatches(
+  candidate: PeopleSearchCandidateName,
+  reqFirst: string,
+  reqLast: string
+): boolean {
+  if (candidate.first && candidate.last) {
+    const gotFirstTokens = nameTokens(candidate.first);
+    const gotLastTokens = stripTrailingNameSuffixes(nameTokens(candidate.last));
+
+    if (gotFirstTokens.length === 0 || gotLastTokens.length === 0) return false;
+
+    if (!reqLast) return firstTokenMatches(gotFirstTokens[0], reqFirst);
+
+    return (
+      gotLastTokens[gotLastTokens.length - 1] === reqLast &&
+      firstTokenMatches(gotFirstTokens[0], reqFirst)
+    );
+  }
+
+  const got = stripTrailingNameSuffixes(nameTokens(candidate.full));
+
+  if (got.length === 0) return false;
+
+  if (!reqLast) return firstTokenMatches(got[0], reqFirst);
+
+  if (got.length < 2) return false;
+
+  return got[got.length - 1] === reqLast && firstTokenMatches(got[0], reqFirst);
+}
+
 /** null when the candidate carries no name to compare. */
 function candidateNameMatches(candidate: PeopleSearchCandidate, requested: string): boolean | null {
-  if (candidate.names.length === 0) return null;
-  const want = nameTokens(requested);
+  const candidateEntries: PeopleSearchCandidateName[] = candidate.structuredNames?.length
+    ? candidate.structuredNames
+    : candidate.names.map((full) => ({ first: null, middle: null, last: null, full }));
 
-  if (want.length === 0) return null;
-  const first = want[0];
-  const last = want[want.length - 1];
+  if (candidateEntries.length === 0) return null;
 
-  return candidate.names.some((name) => {
-    const got = nameTokens(name);
+  const parsed = parsePersonNameForSearch(requested);
+  const reqFirst = nameTokens(parsed.fname)[0] || "";
+  const reqLastTokens = nameTokens(parsed.lname);
+  const reqLast = reqLastTokens[reqLastTokens.length - 1] || "";
 
-    if (got.length === 0) return false;
+  if (!reqFirst) return null;
 
-    return got.includes(last) && (got.includes(first) || got[0][0] === first[0]);
-  });
+  return candidateEntries.some((entry) =>
+    structuredCandidateNameMatches(entry, reqFirst, reqLast)
+  );
 }
 
 function sameStreet(a: string | null, b: string | null): boolean {
@@ -462,7 +545,8 @@ export function assessPeopleSearchMatch(
   const candidateCount = candidates.length;
 
   if (usable.length === 0) {
-    const allDeceased = candidateCount > 0 && candidates.every((c) => c.deceased);
+    const firstLivingIndex = candidates.findIndex((c) => !c.deceased);
+    const allDeceased = candidateCount > 0 && firstLivingIndex === -1;
 
     return {
       status: "unverified_possible_match",
@@ -476,7 +560,7 @@ export function assessPeopleSearchMatch(
       ],
       candidateCount,
       // A deceased person's phone is never offered, even as a possible match.
-      candidateIndex: candidateCount > 0 && !allDeceased ? 0 : null,
+      candidateIndex: firstLivingIndex !== -1 ? firstLivingIndex : null,
     };
   }
 
@@ -507,6 +591,7 @@ export function assessPeopleSearchMatch(
 
   if (
     located.length === 1 &&
+    located[0].nameMatch === true &&
     usable.length === 1 &&
     candidateCount === 1 &&
     ctx.personOnLead &&
@@ -531,6 +616,10 @@ export function assessPeopleSearchMatch(
         : "candidate_not_in_lead_city_state",
     );
   } else {
+    if (located.length === 1 && located[0].nameMatch !== true) {
+      reasons.push("candidate_name_missing");
+    }
+
     if (hasPersonAddress) reasons.push("person_address_on_lead_not_matched");
 
     if (candidateCount > 1 || usable.length > 1 || located.length > 1) {
@@ -622,21 +711,57 @@ export function readUnverifiedPossibleMatch(value: unknown): UnverifiedPossibleM
   };
 }
 
-/**
- * Turn the clicked contact name into first/middle/last for a people search.
- *
- * Lead records carry "Last, First" (county permit / ABC exports) and joint
- * names ("Brittany & Cesar Narciso"). Before this, "Chen, Liang" was sent to
- * SearchBug as FNAME="Chen," LNAME="Liang" — a paid search for a different
- * name (9 of the 130 historical SearchBug matches were reversed or joint).
- */
-export function parsePersonNameForSearch(fullName: string): {
+export interface ParsePersonNameOptions {
+  /** True for CA ABC primary_owner records where ALL-CAPS `LAST FIRST MIDDLE`
+   *  lost its double-space boundary upstream. */
+  lastFirstAbcPrimary?: boolean;
+}
+
+function parseFirstRestWithLast(firstRest: string, lname: string): {
   fname: string;
   mname: string;
   lname: string;
   display: string;
 } {
-  let text = String(fullName || "").replace(/\s+/g, " ").trim();
+  const firstTokens = firstRest.replace(/,/g, " ").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+
+  while (firstTokens.length > 1 && NAME_SUFFIX_RE.test(firstTokens[firstTokens.length - 1])) {
+    firstTokens.pop();
+  }
+
+  const cleanLast = lname.replace(/,/g, " ").replace(/\s+/g, " ").trim();
+
+  if (firstTokens.length === 0) {
+    return { fname: cleanLast, mname: "", lname: "", display: cleanLast };
+  }
+
+  const fname = firstTokens[0];
+  const mname = firstTokens.slice(1).join(" ");
+  const display = [fname, mname, cleanLast].filter(Boolean).join(" ");
+
+  return { fname, mname, lname: cleanLast, display };
+}
+
+/**
+ * Turn the clicked contact name into first/middle/last for a people search.
+ *
+ * Lead records carry "Last, First" (county permit / ABC exports),
+ * "LAST  FIRST MIDDLE" (raw CA ABC daily export sole-proprietor format),
+ * and joint names ("Brittany & Cesar Narciso"). Before this, "Chen, Liang"
+ * was sent to SearchBug as FNAME="Chen," LNAME="Liang" — a paid search for a
+ * different name (9 of the 130 historical SearchBug matches were reversed or joint).
+ */
+export function parsePersonNameForSearch(
+  fullName: string,
+  options: ParsePersonNameOptions = {}
+): {
+  fname: string;
+  mname: string;
+  lname: string;
+  display: string;
+} {
+  const rawTrimmed = String(fullName || "").trim();
+  let text = rawTrimmed.replace(/\s+/g, " ").trim();
 
   // Joint names: keep the first person. "A & B Last" -> "A Last";
   // "A Mid Last & B ..." -> "A Mid Last".
@@ -649,12 +774,26 @@ export function parsePersonNameForSearch(fullName: string): {
       first.includes(" ") || first.includes(",")
         ? first
         : `${first} ${lastSegmentTokens[lastSegmentTokens.length - 1]}`;
+  } else if (!rawTrimmed.includes(",")) {
+    // CA ABC daily export CSV writes sole proprietors as "LAST  FIRST MIDDLE"
+    // with 2+ spaces separating surname from given names.
+    const doubleSpaceParts = rawTrimmed
+      .split(/\s{2,}/)
+      .map((part) => part.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+
+    if (doubleSpaceParts.length >= 2) {
+      return parseFirstRestWithLast(
+        doubleSpaceParts.slice(1).join(" "),
+        doubleSpaceParts[0]
+      );
+    }
   }
 
   // "Last, First Middle" -> "First Middle Last" (but not "First Last, Jr").
   const comma = text.match(/^([^,]+),\s*([^,]+)$/);
 
-  if (comma && !/^(jr|sr|ii|iii|iv|md|phd|esq)\.?$/i.test(comma[2].trim())) {
+  if (comma && !NAME_SUFFIX_RE.test(comma[2].trim())) {
     text = `${comma[2].trim()} ${comma[1].trim()}`;
   }
 
@@ -663,8 +802,19 @@ export function parsePersonNameForSearch(fullName: string): {
   const parts = text.split(" ").filter(Boolean);
 
   // Generational / professional suffixes are not a last name.
-  while (parts.length > 2 && /^(jr|sr|ii|iii|iv|md|phd|esq)\.?$/i.test(parts[parts.length - 1])) {
+  while (parts.length > 2 && NAME_SUFFIX_RE.test(parts[parts.length - 1])) {
     parts.pop();
+  }
+
+  if (
+    options.lastFirstAbcPrimary &&
+    !rawTrimmed.includes(",") &&
+    joint.length === 1 &&
+    parts.length >= 3 &&
+    rawTrimmed === rawTrimmed.toUpperCase() &&
+    /[A-Z]/.test(rawTrimmed)
+  ) {
+    return parseFirstRestWithLast(parts.slice(1).join(" "), parts[0]);
   }
 
   text = parts.join(" ");

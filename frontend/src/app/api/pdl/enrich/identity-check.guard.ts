@@ -86,15 +86,22 @@ const atFilingAddress = {
   phones: { phone: { phoneNumber: "3105550100", phoneType: "Mobile" } },
 };
 
-async function enrich(searchbugPerson: Record<string, unknown>, t: { mock: { method: typeof import("node:test").mock.method } }) {
+async function enrich(
+  searchbugPerson: Record<string, unknown>,
+  t: { mock: { method: typeof import("node:test").mock.method } },
+  opts: { leadRecord?: Record<string, unknown>; personName?: string } = {}
+) {
   const calls: Call[] = [];
   const providerUrls: string[] = [];
-  t.mock.method(globalThis, "fetch", async (url: unknown) => {
+  const providerBodies: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: unknown, init?: RequestInit) => {
     providerUrls.push(String(url));
+    providerBodies.push(typeof init?.body === "string" ? init.body : "");
 
     return new Response(searchbugBody(searchbugPerson), { status: 200 });
   });
-  const client = recordingClient(lead, calls);
+  const targetLead = opts.leadRecord ?? lead;
+  const client = recordingClient(targetLead, calls);
 
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => client) as never,
@@ -105,7 +112,10 @@ async function enrich(searchbugPerson: Record<string, unknown>, t: { mock: { met
   const response = await handler(new NextRequest("http://localhost/api/pdl/enrich", {
     method: "POST",
     headers: { authorization: "Bearer test-token", "content-type": "application/json" },
-    body: JSON.stringify({ restaurantId: "lead-1", personName: "Sadie Newman" }),
+    body: JSON.stringify({
+      restaurantId: String(targetLead.id || "lead-1"),
+      personName: opts.personName ?? "Sadie Newman",
+    }),
   }));
 
   // restaurants_prod is read-only to users; the paid result goes to the
@@ -114,7 +124,7 @@ async function enrich(searchbugPerson: Record<string, unknown>, t: { mock: { met
   const store = calls.find((c) => c.table === "contact_enrichment_results" && c.method === "upsert");
   const stored = (store?.args[0] ?? {}) as Record<string, unknown>;
 
-  return { response, body: await response.json(), stored, providerUrls };
+  return { response, body: await response.json(), stored, providerUrls, providerBodies };
 }
 
 describe("POST /api/pdl/enrich people-search identity check", () => {
@@ -175,5 +185,109 @@ describe("POST /api/pdl/enrich people-search identity check", () => {
     assert.equal(match.status, "verified");
     assert.equal(match.provider, "searchbug");
     assert.ok(match.basis.includes("person_address_match"));
+  });
+
+  // Zim's Cafe (Bakersfield, 2026-12-07): CA ABC primary_owner uses
+  // "FAHEL  TAMER EMAD" while people[] collapsed spaces to "FAHEL TAMER EMAD"
+  // and the UI sent "Fahel Tamer Emad".
+  it("queries SearchBug with First/Middle/Last from raw ABC double-spaced primary_owner and rejects mismatched first-name relative", async (t) => {
+    const zimsCafe = {
+      id: "lead-zims",
+      restaurant_name: "Zim's Cafe",
+      address: "123 Main St, Bakersfield, CA 93309",
+      city: "Bakersfield",
+      state: "CA",
+      zip_code: "93309",
+      phone_numbers: [],
+      emails: [],
+      people: [
+        { name: "FAHEL TAMER EMAD", role: "ABC primary owner", source: "abc_licenses" },
+      ],
+      evidence: {
+        abc_licenses: [{ primary_owner: "FAHEL  TAMER EMAD", business_name: "ZIM'S CAFE" }],
+      },
+    };
+
+    const relativeHit = {
+      names: { name: { firstName: "EMAD", middleName: "TAMER", lastName: "FAHEL" } },
+      addresses: { address: { city: "Bakersfield", state: "CA", zip: "93309" } },
+      phones: { phone: { phoneNumber: "6615550199", phoneType: "Mobile" } },
+    };
+
+    const { body, stored, providerBodies } = await enrich(relativeHit, t as never, {
+      leadRecord: zimsCafe,
+      personName: "Fahel Tamer Emad",
+    });
+
+    const sbParams = new URLSearchParams(providerBodies[0]);
+    assert.equal(sbParams.get("FNAME"), "TAMER");
+    assert.equal(sbParams.get("MNAME"), "EMAD");
+    assert.equal(sbParams.get("LNAME"), "FAHEL");
+    assert.equal(body.match_status, "unverified_possible_match");
+    assert.equal(body.has_direct_contact, false);
+    assert.deepEqual(body.match_reasons, ["candidate_name_mismatch"]);
+    assert.equal(stored.match_status, "unverified_possible_match");
+  });
+
+  it("verifies an exact first/last SearchBug hit for an ABC primary owner without flipping corporate officers", async (t) => {
+    const zimsCafe = {
+      id: "lead-zims",
+      restaurant_name: "Zim's Cafe",
+      address: "123 Main St, Bakersfield, CA 93309",
+      city: "Bakersfield",
+      state: "CA",
+      zip_code: "93309",
+      phone_numbers: [],
+      emails: [],
+      people: [
+        { name: "FAHEL TAMER EMAD", role: "ABC primary owner", source: "abc_licenses" },
+      ],
+    };
+
+    const exactHit = {
+      names: { name: { firstName: "TAMER", middleName: "E", lastName: "FAHEL" } },
+      addresses: { address: { city: "Bakersfield", state: "CA", zip: "93309" } },
+      phones: { phone: { phoneNumber: "6615550142", phoneType: "Mobile" } },
+    };
+
+    const { body, providerBodies } = await enrich(exactHit, t as never, {
+      leadRecord: zimsCafe,
+      personName: "Fahel Tamer Emad",
+    });
+
+    const sbParams = new URLSearchParams(providerBodies[0]);
+    assert.equal(sbParams.get("FNAME"), "TAMER");
+    assert.equal(sbParams.get("LNAME"), "FAHEL");
+    assert.equal(body.match_status, "verified");
+    assert.equal(body.has_direct_contact, true);
+
+    const corpLead = {
+      id: "lead-corp",
+      restaurant_name: "Chipotle",
+      address: "100 Broadway, Los Angeles, CA 90012",
+      city: "Los Angeles",
+      state: "CA",
+      zip_code: "90012",
+      phone_numbers: [],
+      emails: [],
+      people: [
+        { name: "ADAM TAYLER RYMER", role: "CHIEF FINANCIAL OFFICER", source: "abc_licenses" },
+      ],
+    };
+
+    const corpResult = await enrich(
+      {
+        names: { name: { firstName: "ADAM", middleName: "TAYLER", lastName: "RYMER" } },
+        addresses: { address: { city: "Los Angeles", state: "CA", zip: "90012" } },
+        phones: { phone: { phoneNumber: "2135550142", phoneType: "Mobile" } },
+      },
+      t as never,
+      { leadRecord: corpLead, personName: "Adam Tayler Rymer" }
+    );
+
+    const corpSbParams = new URLSearchParams(corpResult.providerBodies[0]);
+    assert.equal(corpSbParams.get("FNAME"), "Adam");
+    assert.equal(corpSbParams.get("LNAME"), "Rymer");
+    assert.equal(corpResult.body.match_status, "verified");
   });
 });

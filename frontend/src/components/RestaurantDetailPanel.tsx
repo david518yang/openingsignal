@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
-import { Restaurant } from "@/lib/api";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { Restaurant, type ContactEnrichmentResult } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
+  mergeUserContactEnrichment,
   normalizeEnrichmentName,
   type UserContactEnrichment,
 } from "@/lib/contact-enrichment-access";
@@ -74,10 +75,15 @@ export function RestaurantDetailPanel({
   // joins the two for this user only and never charges a lookup. Keyed on
   // the id: a hydration merge replaces the object but not the lead.
   const restaurantId = restaurant ? String(restaurant.id) : null;
+  const activeRestaurantIdRef = useRef<string | null>(restaurantId);
+  activeRestaurantIdRef.current = restaurantId;
+
   useEffect(() => {
     setUserContactEnrichments(new Map());
+  }, [restaurantId]);
 
-    if (!restaurantId) return;
+  useEffect(() => {
+    if (!restaurantId || !isOpen) return;
     const supabase = getSupabaseClient();
 
     if (!supabase) return;
@@ -102,29 +108,41 @@ export function RestaurantDetailPanel({
 
         if (cancelled) return;
 
-        const next = new Map<string, UserContactEnrichment>();
+        setUserContactEnrichments((prev) => {
+          const next = new Map(prev);
 
-        for (const row of enrichments || []) {
-          const key = normalizeEnrichmentName(row.person_name);
+          for (const row of enrichments || []) {
+            const key = normalizeEnrichmentName(row.person_name);
 
-          if (key) next.set(key, row);
-        }
+            if (key) next.set(key, row);
+          }
 
-        setUserContactEnrichments(next);
+          return next;
+        });
       } catch (error) {
         if (cancelled) return;
         console.warn(
           "Failed to load user contact enrichments:",
           error instanceof Error ? error.message : error
         );
-        setUserContactEnrichments(new Map());
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [restaurantId]);
+  }, [restaurantId, isOpen]);
+
+  const handleEnrichmentResult = useCallback(
+    (personName: string, result: ContactEnrichmentResult) => {
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+
+      setUserContactEnrichments((prev) =>
+        mergeUserContactEnrichment(prev, personName, result)
+      );
+    },
+    [restaurantId]
+  );
 
   const allPeople = useMemo(
     () => (restaurant ? collectAllPeople(restaurant) : []),
@@ -215,6 +233,7 @@ export function RestaurantDetailPanel({
               allPeople={allPeople}
               lookupLimitReached={lookupLimitReached}
               onLookupComplete={onLookupComplete}
+              onEnrichmentResult={handleEnrichmentResult}
               userContactEnrichments={userContactEnrichments}
               contactEnrichmentTier={contactEnrichmentTier}
             />
