@@ -49,7 +49,7 @@ const KEY_FORM_COPY: Record<KeyCrmProvider, KeyFormCopy> = {
     urlLabel: "CRM URL",
     urlPlaceholder: "yourcompany.myfreshworks.com",
     urlHelp: "The address you use to open Freshworks.",
-    keyHelp: "Find it in Personal Settings > API Settings in Freshworks.",
+    keyHelp: "Find it in Personal Settings → API Settings in Freshworks.",
   },
   twenty: {
     idPrefix: "twenty",
@@ -289,6 +289,21 @@ function waitForTwentyPopup(popup: Window): Promise<string | null> {
   });
 }
 
+/**
+ * The one line under the CRM list for someone who cannot change it. A user
+ * with no team gets the team link; a teammate learns who manages the CRMs and
+ * where their exports go.
+ */
+export function crmAccessNote(status: CrmStatus): string | null {
+  if (!status.teamAvailable) return null;
+
+  if (status.canManage) return null;
+
+  return status.activeCrm
+    ? `Your team owner manages these connections. Leads export to ${CRM_LABEL[status.activeCrm]}.`
+    : "Your team owner manages these connections. No CRM is enabled for export yet.";
+}
+
 function statusPill(
   label: string,
   connected: boolean,
@@ -356,6 +371,10 @@ export function CrmIntegrationsView({
 }) {
   const [keyDialog, setKeyDialog] = useState<KeyCrmProvider | null>(null);
 
+  const reconnectDialog = keyDialog
+    ? Boolean(status?.providers[keyDialog].requiresReconnect)
+    : false;
+
   if (!status?.featureEnabled) {
     if (!error) return null;
 
@@ -368,6 +387,8 @@ export function CrmIntegrationsView({
       </div>
     );
   }
+
+  const accessNote = crmAccessNote(status);
 
   return (
     <section
@@ -470,7 +491,8 @@ export function CrmIntegrationsView({
         {/* Opens over the settings modal (z-[95]/z-[96]), so it sits above it. */}
         <DialogContent className="z-[98] max-w-md" overlayClassName="z-[97]">
           <DialogTitle>
-            Connect {keyDialog ? CRM_LABEL[keyDialog] : "CRM"}
+            {reconnectDialog ? "Reconnect" : "Connect"}{" "}
+            {keyDialog ? CRM_LABEL[keyDialog] : "CRM"}
           </DialogTitle>
           {keyDialog === "twenty" && (
             <TwentyConnect
@@ -509,14 +531,12 @@ export function CrmIntegrationsView({
       {!status.teamAvailable && (
         <p className="text-slate-500">
           <Link className="underline" href="/settings/team">
-            Manage your team
+            Set up your team
           </Link>{" "}
           to connect a CRM.
         </p>
       )}
-      {!status.canManage && (
-        <p className="text-slate-500">Your team owner manages these connections.</p>
-      )}
+      {accessNote && <p className="text-slate-500">{accessNote}</p>}
       {notice && (
         <p role="status" className="text-slate-500">
           {notice}

@@ -3,7 +3,7 @@
   "coordinateOrder": "[longitude, latitude]",
   "source": "U.S. Census Bureau TIGERweb",
   "sourceVintage": "current",
-  "generatedAt": "2026-11-30T23:36:28.609Z",
+  "generatedAt": "2026-12-07T16:06:07.055Z",
   "areas": {
     "ca-los-angeles-county": {
       "label": "Los Angeles County",
@@ -14965,6 +14965,583 @@
         "46303",
         "46341",
         "46311"
+      ]
+    },
+    "fl-ocala": {
+      "label": "Ocala",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -83.187906,
+        28.665671,
+        -81.638696,
+        29.521678
+      ],
+      "mapboxBounds": [
+        [
+          -83.187906,
+          28.665671
+        ],
+        [
+          -81.638696,
+          29.521678
+        ]
+      ],
+      "geoids": [
+        "12083",
+        "12017"
+      ]
+    },
+    "fl-panama-city": {
+      "label": "Panama City",
+      "state": "FL",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -86.00077,
+        29.497065,
+        -84.857921,
+        31.000968
+      ],
+      "mapboxBounds": [
+        [
+          -86.00077,
+          29.497065
+        ],
+        [
+          -84.857921,
+          31.000968
+        ]
+      ],
+      "geoids": [
+        "12005",
+        "12045",
+        "12133",
+        "12063"
+      ]
+    },
+    "fl-ocala--ocala": {
+      "label": "Ocala",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-ocala",
+      "bbox": [
+        -82.251884,
+        29.106534,
+        -82.061986,
+        29.233973
+      ],
+      "mapboxBounds": [
+        [
+          -82.251884,
+          29.106534
+        ],
+        [
+          -82.061986,
+          29.233973
+        ]
+      ],
+      "geoids": [
+        "1250750"
+      ]
+    },
+    "fl-ocala--belleview": {
+      "label": "Belleview",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-ocala",
+      "bbox": [
+        -82.090602,
+        29.025818,
+        -82.032237,
+        29.084325
+      ],
+      "mapboxBounds": [
+        [
+          -82.090602,
+          29.025818
+        ],
+        [
+          -82.032237,
+          29.084325
+        ]
+      ],
+      "geoids": [
+        "1205375"
+      ]
+    },
+    "fl-ocala--dunnellon": {
+      "label": "Dunnellon",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-ocala",
+      "bbox": [
+        -82.485112,
+        29.021087,
+        -82.385329,
+        29.082293
+      ],
+      "mapboxBounds": [
+        [
+          -82.485112,
+          29.021087
+        ],
+        [
+          -82.385329,
+          29.082293
+        ]
+      ],
+      "geoids": [
+        "1218675"
+      ]
+    },
+    "fl-ocala--inverness": {
+      "label": "Inverness",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-ocala",
+      "bbox": [
+        -82.370705,
+        28.818681,
+        -82.311355,
+        28.872621
+      ],
+      "mapboxBounds": [
+        [
+          -82.370705,
+          28.818681
+        ],
+        [
+          -82.311355,
+          28.872621
+        ]
+      ],
+      "geoids": [
+        "1233950"
+      ]
+    },
+    "fl-ocala--crystal-river": {
+      "label": "Crystal River",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-ocala",
+      "bbox": [
+        -82.655334,
+        28.854813,
+        -82.567101,
+        28.925862
+      ],
+      "mapboxBounds": [
+        [
+          -82.655334,
+          28.854813
+        ],
+        [
+          -82.567101,
+          28.925862
+        ]
+      ],
+      "geoids": [
+        "1215775"
+      ]
+    },
+    "fl-ocala--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-ocala",
+      "bbox": [
+        -82.6133,
+        28.6657,
+        -81.9044,
+        29.1863
+      ],
+      "mapboxBounds": [
+        [
+          -82.6133,
+          28.6657
+        ],
+        [
+          -81.9044,
+          29.1863
+        ]
+      ],
+      "geoids": [
+        "34446",
+        "34436",
+        "34442",
+        "34472",
+        "34487",
+        "34445",
+        "34473",
+        "34465",
+        "34461"
+      ]
+    },
+    "fl-panama-city--panama-city": {
+      "label": "Panama City",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-panama-city",
+      "bbox": [
+        -85.737271,
+        30.134141,
+        -85.460699,
+        30.280988
+      ],
+      "mapboxBounds": [
+        [
+          -85.737271,
+          30.134141
+        ],
+        [
+          -85.460699,
+          30.280988
+        ]
+      ],
+      "geoids": [
+        "1254700"
+      ]
+    },
+    "fl-panama-city--panama-city-beach": {
+      "label": "Panama City Beach",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-panama-city",
+      "bbox": [
+        -85.958015,
+        30.165088,
+        -85.786085,
+        30.296756
+      ],
+      "mapboxBounds": [
+        [
+          -85.958015,
+          30.165088
+        ],
+        [
+          -85.786085,
+          30.296756
+        ]
+      ],
+      "geoids": [
+        "1254725"
+      ]
+    },
+    "fl-panama-city--lynn-haven": {
+      "label": "Lynn Haven",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-panama-city",
+      "bbox": [
+        -85.680285,
+        30.199921,
+        -85.590286,
+        30.266053
+      ],
+      "mapboxBounds": [
+        [
+          -85.680285,
+          30.199921
+        ],
+        [
+          -85.590286,
+          30.266053
+        ]
+      ],
+      "geoids": [
+        "1241825"
+      ]
+    },
+    "fl-panama-city--port-st-joe": {
+      "label": "Port St. Joe",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-panama-city",
+      "bbox": [
+        -85.358968,
+        29.766157,
+        -85.263301,
+        29.895696
+      ],
+      "mapboxBounds": [
+        [
+          -85.358968,
+          29.766157
+        ],
+        [
+          -85.263301,
+          29.895696
+        ]
+      ],
+      "geoids": [
+        "1258675"
+      ]
+    },
+    "fl-panama-city--marianna": {
+      "label": "Marianna",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-panama-city",
+      "bbox": [
+        -85.284139,
+        30.733347,
+        -85.163965,
+        30.855852
+      ],
+      "mapboxBounds": [
+        [
+          -85.284139,
+          30.733347
+        ],
+        [
+          -85.163965,
+          30.855852
+        ]
+      ],
+      "geoids": [
+        "1243175"
+      ]
+    },
+    "fl-panama-city--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "FL",
+      "level": "territory",
+      "parentId": "fl-panama-city",
+      "bbox": [
+        -86.1334,
+        29.7689,
+        -84.8579,
+        31.0009
+      ],
+      "mapboxBounds": [
+        [
+          -86.1334,
+          29.7689
+        ],
+        [
+          -84.8579,
+          31.0009
+        ]
+      ],
+      "geoids": [
+        "32445",
+        "32428",
+        "32440",
+        "32427",
+        "32442",
+        "32438",
+        "32403",
+        "32410",
+        "32420",
+        "32437",
+        "32426",
+        "32432",
+        "32466",
+        "32460",
+        "32431",
+        "32423",
+        "32462",
+        "32465",
+        "32463"
+      ]
+    },
+    "ca-fresno": {
+      "label": "Fresno",
+      "state": "CA",
+      "level": "coverage",
+      "parentId": null,
+      "bbox": [
+        -120.918731,
+        35.906914,
+        -118.360586,
+        37.585837
+      ],
+      "mapboxBounds": [
+        [
+          -120.918731,
+          35.906914
+        ],
+        [
+          -118.360586,
+          37.585837
+        ]
+      ],
+      "geoids": [
+        "06019"
+      ]
+    },
+    "ca-fresno--fresno": {
+      "label": "Fresno",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-fresno",
+      "bbox": [
+        -119.934397,
+        36.66268,
+        -119.650509,
+        36.911172
+      ],
+      "mapboxBounds": [
+        [
+          -119.934397,
+          36.66268
+        ],
+        [
+          -119.650509,
+          36.911172
+        ]
+      ],
+      "geoids": [
+        "0627000"
+      ]
+    },
+    "ca-fresno--clovis": {
+      "label": "Clovis",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-fresno",
+      "bbox": [
+        -119.732676,
+        36.782489,
+        -119.612072,
+        36.948873
+      ],
+      "mapboxBounds": [
+        [
+          -119.732676,
+          36.782489
+        ],
+        [
+          -119.612072,
+          36.948873
+        ]
+      ],
+      "geoids": [
+        "0614218"
+      ]
+    },
+    "ca-fresno--sanger": {
+      "label": "Sanger",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-fresno",
+      "bbox": [
+        -119.583358,
+        36.6412,
+        -119.529283,
+        36.735934
+      ],
+      "mapboxBounds": [
+        [
+          -119.583358,
+          36.6412
+        ],
+        [
+          -119.529283,
+          36.735934
+        ]
+      ],
+      "geoids": [
+        "0667056"
+      ]
+    },
+    "ca-fresno--reedley": {
+      "label": "Reedley",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-fresno",
+      "bbox": [
+        -119.470177,
+        36.574522,
+        -119.416584,
+        36.676781
+      ],
+      "mapboxBounds": [
+        [
+          -119.470177,
+          36.574522
+        ],
+        [
+          -119.416584,
+          36.676781
+        ]
+      ],
+      "geoids": [
+        "0660242"
+      ]
+    },
+    "ca-fresno--selma": {
+      "label": "Selma",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-fresno",
+      "bbox": [
+        -119.646384,
+        36.537965,
+        -119.588444,
+        36.598124
+      ],
+      "mapboxBounds": [
+        [
+          -119.646384,
+          36.537965
+        ],
+        [
+          -119.588444,
+          36.598124
+        ]
+      ],
+      "geoids": [
+        "0670882"
+      ]
+    },
+    "ca-fresno--surrounding-zips": {
+      "label": "Surrounding ZIPs",
+      "state": "CA",
+      "level": "territory",
+      "parentId": "ca-fresno",
+      "bbox": [
+        -120.9164,
+        36.2605,
+        -118.5781,
+        37.5857
+      ],
+      "mapboxBounds": [
+        [
+          -120.9164,
+          36.2605
+        ],
+        [
+          -118.5781,
+          37.5857
+        ]
+      ],
+      "geoids": [
+        "93621",
+        "93641",
+        "93640",
+        "93627",
+        "93656",
+        "93606",
+        "93664",
+        "93675",
+        "93605",
+        "93667",
+        "93628",
+        "93624",
+        "93660",
+        "93630",
+        "93634",
+        "93652",
+        "93622",
+        "93651",
+        "93602",
+        "93668",
+        "93616",
+        "93609",
+        "93608"
       ]
     }
   }

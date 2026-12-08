@@ -4,11 +4,15 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   CrmIntegrationsView,
+  crmAccessNote,
   FreshsalesConnectForm,
   TwentyConnect,
   TwentyConnectForm,
 } from "../src/components/integrations/CrmIntegrations";
-import { CrmExportView } from "../src/components/integrations/CrmExportButton";
+import {
+  CrmExportView,
+  exportUnavailableHint,
+} from "../src/components/integrations/CrmExportButton";
 import {
   CRM_OAUTH_MESSAGE,
   parseCrmOAuthMessage,
@@ -286,7 +290,7 @@ test("Freshworks modal form asks for the URL and a masked API key", () => {
 
   assert.match(html, /<label[^>]*for="freshworks-url"[^>]*>CRM URL<\/label>/);
   assert.match(html, /id="freshworks-key" type="password"|type="password"[^>]*id="freshworks-key"/);
-  assert.match(html, /Personal Settings &gt; API Settings/);
+  assert.match(html, /Personal Settings → API Settings/);
   assert.match(html, /<button[^>]*type="submit"[^>]*disabled=""/);
 });
 
@@ -486,4 +490,51 @@ test("new tab opens a self-hosted Twenty record only for the connected workspace
   assert.equal(calls.length, 0);
   openCrmRecord(result, "twenty", open, "https://crm.acme.dev");
   assert.deepEqual(calls, [[recordUrl, "_blank", "noopener,noreferrer"]]);
+});
+
+test("a user with no team sees only the team link, not the owner line", () => {
+  const html = integration({ ...connected, teamAvailable: false, canManage: false });
+  assert.match(html, /href="\/settings\/team"[^>]*>Set up your team<\/a> to connect a CRM\./);
+  assert.doesNotMatch(html, /team owner manages/);
+  assert.equal(crmAccessNote({ ...connected, teamAvailable: false, canManage: false }), null);
+});
+
+test("a teammate sees who manages CRMs and where leads export, with no controls", () => {
+  const teammate = { ...connected, canManage: false };
+  const html = integration(teammate);
+  assert.match(html, /Your team owner manages these connections\. Leads export to Salesforce\./);
+  assert.doesNotMatch(html, /role="switch"|>Connect<|>Disconnect</);
+  assert.equal(
+    crmAccessNote({ ...none, canManage: false }),
+    "Your team owner manages these connections. No CRM is enabled for export yet.",
+  );
+  assert.equal(crmAccessNote(connected), null);
+});
+
+test("export hint sends a teammate to the owner, and an owner to Settings", () => {
+  const teammate = { ...none, canManage: false };
+  assert.equal(exportUnavailableHint(none), "Enable a CRM in Settings before exporting leads.");
+  assert.equal(exportUnavailableHint(teammate), "Ask your team owner to enable a CRM before exporting leads.");
+
+  const stale: CrmStatus = {
+    ...connected,
+    providers: {
+      ...connected.providers,
+      salesforce: { ...connected.providers.salesforce, requiresReconnect: true },
+    },
+  };
+
+  assert.equal(exportUnavailableHint(stale), "Reconnect Salesforce in Settings before exporting leads.");
+  assert.equal(
+    exportUnavailableHint({ ...stale, canManage: false }),
+    "Ask your team owner to reconnect Salesforce before exporting leads.",
+  );
+
+  const disconnected: CrmStatus = {
+    ...both,
+    providers: { ...both.providers, hubspot: { ...both.providers.hubspot, connected: false } },
+  };
+
+  assert.equal(exportUnavailableHint(disconnected), "Connect HubSpot in Settings before exporting leads.");
+  assert.equal(exportUnavailableHint(connected), "");
 });
