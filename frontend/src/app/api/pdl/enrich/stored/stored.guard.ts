@@ -176,6 +176,14 @@ describe("GET /api/pdl/enrich/stored (FM-OS-241-B)", () => {
     assert.equal(body.enrichments[0].phone, "+13105550100");
   });
 
+  it("matches a stored 'First Middle Last' key from a double-spaced ABC 'LAST  FIRST MIDDLE' unlock name", async () => {
+    const { db, get } = fakeDb();
+    db.unlocks.push({ user_id: "user-a", restaurant_id: "lead-1", person_name: "FAHEL  TAMER EMAD" });
+    db.results.push({ ...verifiedRow, person_key: "tamer emad fahel", person_name: "Tamer Emad Fahel" });
+    const { body } = await get();
+    assert.equal(body.enrichments[0].phone, "+13105550100");
+  });
+
   it("gives nothing to a user without an unlock and never queries the service client", async () => {
     const { db, get } = fakeDb();
     db.unlocks.push({ user_id: "user-b", restaurant_id: "lead-1", person_name: "Sadie Newman" });

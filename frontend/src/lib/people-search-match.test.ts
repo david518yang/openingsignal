@@ -163,6 +163,94 @@ describe("assessPeopleSearchMatch", () => {
     assert.equal(result.status, "unverified_possible_match");
     assert.deepEqual(result.reasons, ["candidate_has_no_address"]);
   });
+
+  // Zim's Cafe (Bakersfield, 2026-12-07): a relative sharing middle + last name
+  // ("Emad Tamer Fahel") or sharing only the first initial ("Thomas Fahel")
+  // must never be marked verified for "Tamer Emad Fahel".
+  it("never verifies a candidate whose first name disagrees even if middle and last names match", () => {
+    const result = assessPeopleSearchMatch(
+      parseSearchbugPeople(searchbugResponse([
+        {
+          names: { name: { firstName: "EMAD", middleName: "TAMER", lastName: "FAHEL" } },
+          addresses: { address: [{ city: "Bakersfield", state: "CA" }] },
+          phones: { phone: [{ phoneNumber: "6615550100", phoneType: "Mobile" }] },
+        },
+      ])),
+      {
+        ...bakersfieldPermitLead,
+        requestedName: "Tamer Emad Fahel",
+        knownEmails: [],
+      }
+    );
+
+    assert.equal(result.status, "unverified_possible_match");
+    assert.deepEqual(result.reasons, ["candidate_name_mismatch"]);
+  });
+
+  it("never verifies a candidate who shares only a full first name's initial", () => {
+    const result = assessPeopleSearchMatch(
+      parseSearchbugPeople(searchbugResponse([
+        sbPerson({ first: "Thomas", last: "Fahel", addresses: [{ city: "Bakersfield", state: "CA" }], phones: ["6615550100"] }),
+      ])),
+      {
+        ...bakersfieldPermitLead,
+        requestedName: "Tamer Fahel",
+        knownEmails: [],
+      }
+    );
+
+    assert.equal(result.status, "unverified_possible_match");
+    assert.deepEqual(result.reasons, ["candidate_name_mismatch"]);
+  });
+
+  it("never verifies a candidate with swapped first and last names", () => {
+    const result = assessPeopleSearchMatch(
+      parseSearchbugPeople(searchbugResponse([
+        sbPerson({ first: "Fahel", last: "Tamer", addresses: [{ city: "Bakersfield", state: "CA" }], phones: ["6615550100"] }),
+      ])),
+      {
+        ...bakersfieldPermitLead,
+        requestedName: "Tamer Fahel",
+        knownEmails: [],
+      }
+    );
+
+    assert.equal(result.status, "unverified_possible_match");
+    assert.deepEqual(result.reasons, ["candidate_name_mismatch"]);
+  });
+
+  it("never verifies a single in-city candidate with no name at all", () => {
+    const result = assessPeopleSearchMatch(
+      parseSearchbugPeople(searchbugResponse([
+        {
+          addresses: { address: [{ city: "Bakersfield", state: "CA" }] },
+          phones: { phone: [{ phoneNumber: "6615550100", phoneType: "Mobile" }] },
+        },
+      ])),
+      {
+        ...bakersfieldPermitLead,
+        requestedName: "Tamer Emad Fahel",
+        knownEmails: [],
+      }
+    );
+
+    assert.equal(result.status, "unverified_possible_match");
+  });
+
+  it("still verifies a single-letter initial match against a full first name", () => {
+    const result = assessPeopleSearchMatch(
+      parseSearchbugPeople(searchbugResponse([
+        sbPerson({ first: "T", last: "Fahel", addresses: [{ city: "Bakersfield", state: "CA" }], phones: ["6615550100"] }),
+      ])),
+      {
+        ...bakersfieldPermitLead,
+        requestedName: "Tamer Fahel",
+        knownEmails: [],
+      }
+    );
+
+    assert.equal(result.status, "verified");
+  });
 });
 
 describe("parsePersonNameForSearch", () => {
@@ -170,6 +258,31 @@ describe("parsePersonNameForSearch", () => {
     // Prod: "Chen, Liang" was searched 5 times as FNAME="Chen," LNAME="Liang".
     assert.deepEqual(parsePersonNameForSearch("Chen, Liang"), {
       fname: "Liang", mname: "", lname: "Chen", display: "Liang Chen",
+    });
+  });
+
+  it("un-reverses CA ABC double-spaced 'LAST  FIRST MIDDLE' names", () => {
+    assert.deepEqual(parsePersonNameForSearch("FAHEL  TAMER EMAD"), {
+      fname: "TAMER", mname: "EMAD", lname: "FAHEL", display: "TAMER EMAD FAHEL",
+    });
+    assert.deepEqual(parsePersonNameForSearch("MENA  JOSE ALBERTO"), {
+      fname: "JOSE", mname: "ALBERTO", lname: "MENA", display: "JOSE ALBERTO MENA",
+    });
+    assert.deepEqual(parsePersonNameForSearch("HERNANDEZ  RAFAEL"), {
+      fname: "RAFAEL", mname: "", lname: "HERNANDEZ", display: "RAFAEL HERNANDEZ",
+    });
+    assert.deepEqual(parsePersonNameForSearch("DE LA CRUZ  JOSE"), {
+      fname: "JOSE", mname: "", lname: "DE LA CRUZ", display: "JOSE DE LA CRUZ",
+    });
+  });
+
+  it("un-reverses single-spaced all-caps ABC primary owner 'LAST FIRST MIDDLE' when flagged, without flipping corporate officers", () => {
+    assert.deepEqual(
+      parsePersonNameForSearch("FAHEL TAMER EMAD", { lastFirstAbcPrimary: true }),
+      { fname: "TAMER", mname: "EMAD", lname: "FAHEL", display: "TAMER EMAD FAHEL" }
+    );
+    assert.deepEqual(parsePersonNameForSearch("ADAM TAYLER RYMER"), {
+      fname: "ADAM", mname: "TAYLER", lname: "RYMER", display: "ADAM TAYLER RYMER",
     });
   });
 

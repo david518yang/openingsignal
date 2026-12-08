@@ -425,6 +425,7 @@ interface DetailPanelContactsProps {
   allPeople: Person[];
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
+  onEnrichmentResult?: (personName: string, result: ContactEnrichmentResult) => void;
   userContactEnrichments: Map<string, UserContactEnrichment>;
   contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
 }
@@ -606,6 +607,7 @@ export function DetailPanelContacts({
   allPeople,
   lookupLimitReached,
   onLookupComplete,
+  onEnrichmentResult,
   userContactEnrichments,
   contactEnrichmentTier,
 }: DetailPanelContactsProps) {
@@ -757,6 +759,7 @@ export function DetailPanelContacts({
         return next;
       });
       onLookupComplete?.(result.lookupCount ?? 0);
+      onEnrichmentResult?.(person.name, result);
       trackEvent("Contact Lookup Completed", {
         restaurant_id: restaurant.id,
         restaurant_name: restaurant.dba_name || restaurant.llc_name || restaurant.restaurant_name,
