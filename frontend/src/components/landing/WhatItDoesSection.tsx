@@ -49,7 +49,7 @@ const features: Feature[] = [
     badge: { label: "CRM Sync", Icon: RefreshCw },
     title: "Send leads straight to your CRM",
     description:
-      "Export any lead from its detail panel in one click. The owner, phone, opening window, and sources land in Salesforce, HubSpot, Freshworks, or Twenty.",
+      "Export any lead in one click. OpeningSignal creates the deal and the owner contact in Salesforce, HubSpot, Freshworks, or Twenty.",
     visual: "crm",
   },
   {
