@@ -4,14 +4,9 @@ import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck,
   Clock,
-  FileText,
-  Globe,
   Hammer,
   Instagram,
   MapPin,
-  MessageCircle,
-  Newspaper,
-  Users,
 } from "lucide-react";
 import Image from "next/image";
 import type { ComponentType } from "react";
@@ -29,7 +24,7 @@ type EvidenceItem = {
 
 type NewsletterLead = {
   address: string;
-  evidence: EvidenceItem[];
+  evidence: EvidenceItem;
   id: string;
   name: string;
   timing: string;
@@ -39,34 +34,15 @@ type NewsletterLead = {
 const newsletterLeads: NewsletterLead[] = [
   {
     address: "11800 Santa Monica Blvd, Los Angeles, CA 90025",
-    evidence: [
-      {
-        date: "Nov 26",
-        detail: "New entity and storefront address now match the operator.",
-        Icon: FileText,
-        label: "Business registration",
-        meta: "owner resolved",
-        source: "CA Secretary of State",
-      },
-      {
-        brand: "instagram",
-        date: "Dec 3",
-        detail:
-          "Posts preview nigiri sets, chirashi bowls, and friends-and-family tasting trays at the Westside storefront.",
-        Icon: Instagram,
-        label: "Official Instagram Account",
-        meta: "12k",
-        source: "@kozo.la",
-      },
-      {
-        date: "Dec 6",
-        detail: "Neighborhood food account reshared the storefront build-out.",
-        Icon: Users,
-        label: "Community post",
-        meta: "@lafoodwatch",
-        source: "Influencer",
-      },
-    ],
+    evidence: {
+      brand: "instagram",
+      date: "Dec 3",
+      detail: "Posts preview nigiri sets and friends-and-family tastings at the storefront.",
+      Icon: Instagram,
+      label: "Official Instagram account",
+      meta: "12k",
+      source: "@kozo.la",
+    },
     id: "kozo-westside",
     name: "Kozo",
     timing: "Opening prep",
@@ -74,32 +50,13 @@ const newsletterLeads: NewsletterLead[] = [
   },
   {
     address: "7101 Santa Monica Blvd, West Hollywood, CA 90046",
-    evidence: [
-      {
-        date: "Nov 28",
-        detail: "Tenant-improvement permit refreshed with restaurant scope.",
-        Icon: Hammer,
-        label: "Build-out movement",
-        meta: "updated 2d ago",
-        source: "Building Permit",
-      },
-      {
-        date: "Dec 4",
-        detail:
-          "Hiring for full-time GM and shift lead as the opening team ramps up.",
-        Icon: Globe,
-        label: "Hiring detected",
-        source: "Culinary Agents",
-      },
-      {
-        date: "Dec 7",
-        detail: "Street photo shows branded window wrap and hiring QR.",
-        Icon: MessageCircle,
-        label: "Storefront post",
-        meta: "@wehoeats",
-        source: "Community",
-      },
-    ],
+    evidence: {
+      date: "Nov 28",
+      detail: "Tenant-improvement permit refreshed with restaurant scope.",
+      Icon: Hammer,
+      label: "Build-out movement",
+      source: "Building Permit",
+    },
     id: "prime-pizza-weho",
     name: "Prime Pizza",
     timing: "Final build-out",
@@ -107,72 +64,17 @@ const newsletterLeads: NewsletterLead[] = [
   },
   {
     address: "8436 W 3rd St, Los Angeles, CA 90048",
-    evidence: [
-      {
-        date: "Nov 27",
-        detail:
-          "Type 47 application filed for On-Sale General - Eating Place at the same W 3rd St address.",
-        Icon: BadgeCheck,
-        label: "Applied for alcohol license",
-        source: "ABC",
-      },
-      {
-        date: "Dec 2",
-        detail:
-          "Carla Cafe is preparing a Beverly Grove location on West 3rd Street, with filings and early address activity pointing to a pre-opening build-out.",
-        Icon: Newspaper,
-        label: "Carla Cafe heads to Beverly Grove",
-        meta: "opening report",
-        source: "What Now LA",
-      },
-      {
-        brand: "yelp",
-        date: "Dec 6",
-        detail:
-          "Yelp page is live at the full W 3rd St address before customer reviews.",
-        iconSrc: "/icons/yelp_icon.svg",
-        label: "Listing created",
-        meta: "no reviews yet",
-        source: "Yelp",
-      },
-    ],
+    evidence: {
+      date: "Nov 27",
+      detail: "Type 47 On-Sale General application filed at the same address.",
+      Icon: BadgeCheck,
+      label: "Applied for alcohol license",
+      source: "ABC",
+    },
     id: "carla-cafe",
     name: "Carla Cafe",
     timing: "Pre-opening",
     update: "Evidence added",
-  },
-  {
-    address: "1541 N Cahuenga Blvd, Los Angeles, CA 90028",
-    evidence: [
-      {
-        date: "Nov 25",
-        detail: "Dining press included the project in a winter openings roundup.",
-        Icon: Newspaper,
-        label: "Media roundup",
-        meta: "restaurant press",
-        source: "Article",
-      },
-      {
-        date: "Dec 1",
-        detail: "Chef repost and comment thread point to active launch prep.",
-        Icon: Instagram,
-        label: "@brokenspanish",
-        meta: "46.8k followers",
-        source: "Instagram",
-      },
-      {
-        date: "Dec 5",
-        detail: "Back-of-house roles posted with opening-team language.",
-        Icon: Users,
-        label: "Hiring signal",
-        meta: "chef + line cooks",
-        source: "Jobs",
-      },
-    ],
-    id: "broken-spanish-comedor",
-    name: "Broken Spanish Comedor",
-    timing: "Hiring signal",
-    update: "Development found",
   },
 ];
 
@@ -219,67 +121,53 @@ function updatePillClass(update: string) {
 }
 
 function EvidenceLine({ item }: { item: EvidenceItem }) {
-  const isInstagram = item.brand === "instagram";
   const isYelp = item.brand === "yelp";
   const sourceClass = evidenceBadgeClass(item);
   const Icon = item.Icon;
 
   return (
-    <div className="flex min-w-0 flex-col rounded-[0.68rem] bg-white/75 px-2 py-1.5 ring-1 ring-inset ring-black/[0.06]">
-      <div className="flex min-w-0 items-start justify-between gap-1.5">
-        <span className="flex min-w-0 items-center gap-1">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8.5px] font-semibold leading-none ${
-              isInstagram ? "shrink-0" : "min-w-0"
-            } ${sourceClass}`}
-          >
-            {item.iconSrc ? (
-              <Image
-                alt=""
-                aria-hidden="true"
-                className="h-3 w-3 shrink-0"
-                height={12}
-                src={item.iconSrc}
-                width={12}
-              />
-            ) : Icon ? (
-              <Icon className="h-3 w-3 shrink-0" />
-            ) : null}
-            <span className={isInstagram ? "whitespace-nowrap" : "truncate"}>
-              {item.source}
-            </span>
-          </span>
-          {isInstagram && item.meta ? (
-            <span className="shrink-0 whitespace-nowrap text-[8.5px] font-semibold leading-none text-[#8a867c]">
-              {item.meta}
-            </span>
-          ) : null}
-        </span>
-        <span className="shrink-0 rounded-full bg-[#eeeeea] px-1.5 py-0.5 text-[8.5px] font-semibold leading-none text-[#6e7169]">
-          {item.date}
-        </span>
-      </div>
-      <span className="mt-1 flex min-w-0 items-baseline gap-1">
+    <div className="min-w-0 rounded-[0.6rem] bg-white/75 px-2 py-1 ring-1 ring-inset ring-black/[0.06]">
+      <div className="flex min-w-0 items-center gap-1.5">
         <span
-          className={`truncate text-[10.5px] font-semibold leading-tight ${
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[8.5px] font-semibold leading-none ${sourceClass}`}
+        >
+          {item.iconSrc ? (
+            <Image
+              alt=""
+              aria-hidden="true"
+              className="h-3 w-3 shrink-0"
+              height={12}
+              src={item.iconSrc}
+              width={12}
+            />
+          ) : Icon ? (
+            <Icon className="h-3 w-3 shrink-0" />
+          ) : null}
+          <span className="whitespace-nowrap">{item.source}</span>
+        </span>
+        <span
+          className={`min-w-0 truncate text-[10.5px] font-semibold leading-tight ${
             isYelp ? "text-[#4a1717]" : "text-[#26332a]"
           }`}
         >
           {item.label}
         </span>
-        {!isInstagram && item.meta ? (
-          <span className="min-w-0 truncate text-[8.5px] font-semibold leading-none text-[#8a867c]">
+        {item.meta ? (
+          <span className="shrink-0 whitespace-nowrap text-[8.5px] font-semibold leading-none text-[#8a867c]">
             {item.meta}
           </span>
         ) : null}
-      </span>
-      <span
-        className={`mt-0.5 line-clamp-2 text-[9.5px] leading-snug ${
+        <span className="ml-auto shrink-0 rounded-full bg-[#eeeeea] px-1.5 py-0.5 text-[8.5px] font-semibold leading-none text-[#6e7169]">
+          {item.date}
+        </span>
+      </div>
+      <p
+        className={`mt-0.5 truncate text-[9.5px] leading-snug ${
           isYelp ? "text-[#7c4a4a]" : "text-[#667267]"
         }`}
       >
         {item.detail}
-      </span>
+      </p>
     </div>
   );
 }
@@ -287,23 +175,23 @@ function EvidenceLine({ item }: { item: EvidenceItem }) {
 export default function NewsletterAnimation() {
   return (
     <div className="w-full max-w-[42rem] overflow-hidden rounded-[1.2rem] border border-[#ded7ca] bg-[#fffdf8] shadow-[0_18px_46px_rgba(36,42,38,0.07)]">
-      <div className="border-b border-[#e8e1d5] bg-[#fbf8f2] px-4 py-3">
+      <div className="border-b border-[#e8e1d5] bg-[#fbf8f2] px-4 py-2.5">
         <div className="flex flex-col gap-2">
           <div className="min-w-0">
             <p className="text-base font-semibold text-[#1d271f]">
               Recently updated leads
             </p>
             <p className="mt-0.5 max-w-md text-xs leading-relaxed text-[#70786d]">
-              Three accounts with fresh evidence grouped by source.
+              Three accounts, each with its newest development.
             </p>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-2 p-3 sm:p-4">
-        {newsletterLeads.slice(0, 3).map((lead) => (
+      <div className="grid gap-1.5 p-2.5 sm:p-3">
+        {newsletterLeads.map((lead) => (
           <article
-            className="relative overflow-hidden rounded-[0.9rem] border border-[#dedbd3] bg-[#f6f5f1] px-3 py-2.5 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset]"
+            className="relative overflow-hidden rounded-[0.8rem] border border-[#dedbd3] bg-[#f6f5f1] px-3 py-2 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset]"
             key={lead.id}
           >
             <div className="flex min-w-0 items-start justify-between gap-2">
@@ -311,7 +199,7 @@ export default function NewsletterAnimation() {
                 <p className="truncate text-sm font-semibold leading-tight text-[#1f2c24]">
                   {lead.name}
                 </p>
-                <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-[#687167]">
+                <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-medium text-[#687167]">
                   <span className="inline-flex min-w-0 items-center gap-1">
                     <MapPin className="h-3 w-3 shrink-0" />
                     <span className="truncate">{lead.address}</span>
@@ -331,13 +219,8 @@ export default function NewsletterAnimation() {
               </span>
             </div>
 
-            <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-              {lead.evidence.map((item) => (
-                <EvidenceLine
-                  item={item}
-                  key={`${lead.id}-${item.source}-${item.label}`}
-                />
-              ))}
+            <div className="mt-1.5">
+              <EvidenceLine item={lead.evidence} />
             </div>
           </article>
         ))}
