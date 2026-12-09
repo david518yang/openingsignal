@@ -55,7 +55,7 @@ function ContactChip({ Icon, value }: { Icon: LucideIcon; value: string }) {
   );
 }
 
-function OwnerRow() {
+function OwnerRow({ showRole }: { showRole: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#233f34] text-[11px] font-semibold text-white">
@@ -63,7 +63,7 @@ function OwnerRow() {
       </span>
       <div className="min-w-0">
         <p className="truncate text-[12px] font-semibold text-[#1d271f]">Kenji Mori</p>
-        <p className="text-[10px] font-medium text-[#8a867c]">Owner</p>
+        {showRole ? <p className="text-[10px] font-medium text-[#8a867c]">Owner</p> : null}
       </div>
     </div>
   );
@@ -97,7 +97,7 @@ function LeadCard() {
         </div>
 
         <div className="mt-3.5">
-          <OwnerRow />
+          <OwnerRow showRole />
           <div className="mt-2 flex flex-wrap gap-1.5 pl-[2.875rem]">
             <ContactChip Icon={Phone} value="(310) 555-0182" />
             <ContactChip Icon={Mail} value="kenji@kozo.la" />
@@ -165,7 +165,7 @@ function CrmRecord() {
 
         <div className="mt-3.5 rounded-xl border border-dashed border-[#e3dccf] p-3">
           <p className="mb-2 text-[9.5px] font-semibold uppercase text-[#8a867c]">New contact</p>
-          <OwnerRow />
+          <OwnerRow showRole={false} />
           <div className="mt-2 flex flex-wrap gap-1.5">
             <ContactChip Icon={Phone} value="(310) 555-0182" />
             <ContactChip Icon={Mail} value="kenji@kozo.la" />
