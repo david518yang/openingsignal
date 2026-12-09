@@ -49,7 +49,7 @@ const features: Feature[] = [
     badge: { label: "CRM Sync", Icon: RefreshCw },
     title: "Send leads straight to your CRM",
     description:
-      "Push a lead with its contacts, opening window, and source links to Salesforce, HubSpot, Freshworks, or Twenty in one click.",
+      "Export any lead from its detail panel in one click. The owner, phone, opening window, and sources land in Salesforce, HubSpot, Freshworks, or Twenty.",
     visual: "crm",
   },
   {
@@ -73,7 +73,7 @@ function renderVisual(visual: FeatureVisual) {
       );
     case "crm":
       return (
-        <div className="w-full max-w-[620px]">
+        <div className="w-full max-w-[680px]">
           <CrmSyncAnimation />
         </div>
       );
