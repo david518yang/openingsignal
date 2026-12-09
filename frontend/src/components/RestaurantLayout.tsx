@@ -101,6 +101,9 @@ import { isRetailLead } from "@/lib/lead-kind";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
+/** CSV export is hidden for now (David, 2026-12-09). Set true to show it again. */
+const CSV_EXPORT_VISIBLE = false;
+
 /** Territory fields RestaurantMapGuard already read from `profiles`. */
 export type MapProfileFields = {
   zipcodes?: unknown;
@@ -2290,7 +2293,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                     <CsvExportButton
                       leads={sortedRestaurants}
                       leadVertical={leadVertical}
-                      canExport={isPaid || isAdmin}
+                      canExport={CSV_EXPORT_VISIBLE && (isPaid || isAdmin)}
                       partial={listIsPartial}
                       disabled={loading}
                     />
@@ -2644,7 +2647,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                     <CsvExportButton
                       leads={sortedRestaurants}
                       leadVertical={leadVertical}
-                      canExport={isPaid || isAdmin}
+                      canExport={CSV_EXPORT_VISIBLE && (isPaid || isAdmin)}
                       partial={listIsPartial}
                       disabled={loading}
                     />
