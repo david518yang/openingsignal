@@ -3,7 +3,6 @@ import {
   Dumbbell,
   FileText,
   Fuel,
-  MapPin,
   PawPrint,
   Scissors,
   Shirt,
@@ -49,7 +48,6 @@ const GAS_STATION: RetailKind = {
 };
 
 type RetailLead = {
-  city: string;
   kind: RetailKind;
   name: string;
   opening: string;
@@ -59,7 +57,6 @@ type RetailLead = {
 
 const retailLeads: RetailLead[] = [
   {
-    city: "Miami, FL",
     kind: GROCERY,
     name: "Luna Verde Market",
     opening: "Feb 2027",
@@ -67,7 +64,6 @@ const retailLeads: RetailLead[] = [
     signal: "Certificate of use filed",
   },
   {
-    city: "Austin, TX",
     kind: BOTTLE_SHOP,
     name: "Oak & Barrel Wine Co.",
     opening: "Mar 2027",
@@ -75,7 +71,6 @@ const retailLeads: RetailLead[] = [
     signal: "Liquor permit application",
   },
   {
-    city: "San Diego, CA",
     kind: GYM,
     name: "Ironside Strength Club",
     opening: "Spring 2027",
@@ -83,7 +78,6 @@ const retailLeads: RetailLead[] = [
     signal: "Tenant build-out permit",
   },
   {
-    city: "Houston, TX",
     kind: GAS_STATION,
     name: "Bayside Fuel Stop",
     opening: "Jan 2027",
@@ -150,10 +144,6 @@ export default function RetailLeadsAnimation() {
                 <span className="font-medium text-[#8a867c]"> · {lead.operator}</span>
               </p>
               <div className="mt-1.5 space-y-0.5 text-[10.5px] text-[#667267]">
-                <p className="flex items-center gap-1.5">
-                  <MapPin className="h-3 w-3 shrink-0 text-[#8a867c]" />
-                  {lead.city}
-                </p>
                 <p className="flex min-w-0 items-center gap-1.5">
                   <FileText className="h-3 w-3 shrink-0 text-[#8a867c]" />
                   <span className="truncate">{lead.signal}</span>
