@@ -41,9 +41,9 @@ const GYM: RetailKind = {
   text: "text-[#2d587d]",
 };
 
-const CONVENIENCE: RetailKind = {
+const GAS_STATION: RetailKind = {
   Icon: Fuel,
-  label: "Convenience store",
+  label: "Gas station",
   tile: "bg-[#fff2c6] text-[#7a5513]",
   text: "text-[#7a5513]",
 };
@@ -84,8 +84,8 @@ const retailLeads: RetailLead[] = [
   },
   {
     city: "Houston, TX",
-    kind: CONVENIENCE,
-    name: "Bayside Food Mart",
+    kind: GAS_STATION,
+    name: "Bayside Fuel Stop",
     opening: "Jan 2027",
     operator: "Independent",
     signal: "Fuel and retail permit",
@@ -100,7 +100,7 @@ type KindChip = {
 const kindChips: KindChip[] = [
   { Icon: ShoppingBasket, label: "Grocery" },
   { Icon: Wine, label: "Bottle shop" },
-  { Icon: Fuel, label: "Convenience" },
+  { Icon: Fuel, label: "Gas station" },
   { Icon: Dumbbell, label: "Fitness" },
   { Icon: Scissors, label: "Salon" },
   { Icon: Shirt, label: "Apparel" },
