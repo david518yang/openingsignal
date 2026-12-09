@@ -4,13 +4,17 @@ import { SalesforceLogo } from "@/components/integrations/SalesforceLogo";
 import { TwentyLogo } from "@/components/integrations/TwentyLogo";
 import {
   ArrowUpRight,
+  CalendarClock,
   Check,
+  Flag,
   Handshake,
+  Layers,
   Mail,
+  MapPin,
   MoveDown,
   MoveRight,
   Phone,
-  UserRound,
+  UtensilsCrossed,
 } from "lucide-react";
 import type { LucideIcon, LucideProps } from "lucide-react";
 import type { ReactNode } from "react";
@@ -27,84 +31,84 @@ const crmLogos: CrmLogoItem[] = [
   { logo: <TwentyLogo className="h-6 w-6" />, name: "Twenty" },
 ];
 
-type RecordField = {
-  label: string;
-  value: string;
-};
+const cardClass =
+  "w-full overflow-hidden rounded-2xl border border-[#e3dccf] bg-white shadow-[0_18px_44px_rgba(36,42,38,0.09)]";
 
-type RecordSection = {
-  fields: RecordField[];
-  Icon: LucideIcon;
-  title: string;
-};
+function Stat({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) {
+  return (
+    <div className="min-w-0 rounded-xl bg-[#f6f3ec] px-2.5 py-2">
+      <p className="flex items-center gap-1 text-[9px] font-semibold uppercase text-[#8a867c]">
+        <Icon className="h-3 w-3" />
+        {label}
+      </p>
+      <p className="mt-0.5 truncate text-[11.5px] font-semibold text-[#1d271f]">{value}</p>
+    </div>
+  );
+}
 
-const recordSections: RecordSection[] = [
-  {
-    fields: [
-      { label: "Deal name", value: "Kozo - Santa Monica Blvd" },
-      { label: "Stage", value: "Pre-opening" },
-      { label: "Est. opening", value: "Feb-Mar 2027" },
-    ],
-    Icon: Handshake,
-    title: "New deal",
-  },
-  {
-    fields: [
-      { label: "Name", value: "Kenji Mori" },
-      { label: "Title", value: "Owner" },
-      { label: "Phone", value: "(310) 555-0182" },
-    ],
-    Icon: UserRound,
-    title: "New contact",
-  },
-];
+function ContactChip({ Icon, value }: { Icon: LucideIcon; value: string }) {
+  return (
+    <span className="inline-flex min-w-0 items-center gap-1 rounded-full border border-[#e3dccf] bg-white px-2 py-0.5 text-[10px] font-medium text-[#3d4a40]">
+      <Icon className="h-3 w-3 shrink-0 text-[#315748]" />
+      <span className="truncate">{value}</span>
+    </span>
+  );
+}
+
+function OwnerRow() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#233f34] text-[11px] font-semibold text-white">
+        KM
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-[12px] font-semibold text-[#1d271f]">Kenji Mori</p>
+        <p className="text-[10px] font-medium text-[#8a867c]">Owner</p>
+      </div>
+    </div>
+  );
+}
 
 function LeadCard() {
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_14px_36px_rgba(36,42,38,0.08)]">
-      <div className="px-3.5 pb-3 pt-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900">Kozo</p>
-            <p className="truncate text-[10.5px] text-slate-500">
-              11800 Santa Monica Blvd, Los Angeles
+    <div className={cardClass}>
+      <div className="p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e3f6e9] text-[#246545]">
+            <UtensilsCrossed className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <p className="truncate text-[15px] font-semibold leading-tight text-[#1d271f]">Kozo</p>
+              <span className="shrink-0 rounded-full bg-[#e3f6e9] px-2 py-0.5 text-[9.5px] font-semibold text-[#246545]">
+                Pre-opening
+              </span>
+            </div>
+            <p className="mt-1 flex items-center gap-1 text-[10.5px] text-[#70786d]">
+              <MapPin className="h-3 w-3 shrink-0" />
+              <span className="truncate">Santa Monica Blvd, Los Angeles</span>
             </p>
           </div>
-          <span className="shrink-0 rounded-full border border-[#b8dfc8] bg-[#e3f6e9] px-2 py-0.5 text-[9.5px] font-semibold text-[#246545]">
-            Pre-opening
-          </span>
         </div>
-        <p className="mt-1.5 text-[10.5px] text-slate-600">
-          Est. opening <span className="font-semibold text-slate-900">Feb-Mar 2027</span>
-        </p>
-      </div>
 
-      <div className="border-t border-slate-100 px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[9.5px] font-semibold text-white">
-            KM
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-[11px] font-semibold text-slate-900">
-              Kenji Mori
-              <span className="font-normal text-slate-500"> · Owner</span>
-            </p>
-            <p className="flex items-center gap-1 text-[10px] text-slate-500">
-              <Phone className="h-2.5 w-2.5" />
-              (310) 555-0182
-            </p>
-            <p className="flex min-w-0 items-center gap-1 text-[10px] text-slate-500">
-              <Mail className="h-2.5 w-2.5 shrink-0" />
-              <span className="truncate">kenji@kozo.la</span>
-            </p>
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <Stat Icon={CalendarClock} label="Opening" value="Feb-Mar 2027" />
+          <Stat Icon={Layers} label="Evidence" value="3 sources" />
+        </div>
+
+        <div className="mt-3.5">
+          <OwnerRow />
+          <div className="mt-2 flex flex-wrap gap-1.5 pl-[2.875rem]">
+            <ContactChip Icon={Phone} value="(310) 555-0182" />
+            <ContactChip Icon={Mail} value="kenji@kozo.la" />
           </div>
         </div>
       </div>
 
-      <div className="border-t border-slate-100 px-3.5 py-2.5">
-        <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-[#17211c] px-3 text-[11px] font-semibold text-white">
+      <div className="px-4 pb-4">
+        <span className="flex h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-[#17211c] text-[12px] font-semibold text-white">
           Export to CRM
-          <ArrowUpRight className="h-3.5 w-3.5" />
+          <ArrowUpRight className="h-4 w-4" />
         </span>
       </div>
     </div>
@@ -113,7 +117,7 @@ function LeadCard() {
 
 function FlowArrow({ Arrow, className }: { Arrow: (props: LucideProps) => ReactNode; className: string }) {
   return (
-    <div className={`flex flex-col items-center gap-1.5 ${className}`}>
+    <div className={`flex-col items-center gap-1.5 ${className}`}>
       <div className="flex items-center -space-x-1.5">
         {crmLogos.map((crm) => (
           <span
@@ -132,33 +136,49 @@ function FlowArrow({ Arrow, className }: { Arrow: (props: LucideProps) => ReactN
 
 function CrmRecord() {
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_14px_36px_rgba(36,42,38,0.08)]">
-      {recordSections.map((section) => (
-        <div className="border-b border-slate-100 last:border-b-0" key={section.title}>
-          <div className="flex items-center gap-1.5 bg-slate-50 px-3.5 py-1.5">
-            <section.Icon className="h-3.5 w-3.5 text-[#315748]" />
-            <p className="text-[11px] font-semibold text-slate-900">{section.title}</p>
+    <div className={cardClass}>
+      <div className="flex items-center justify-between border-b border-[#efe9df] px-4 py-2.5">
+        <p className="text-[10px] font-semibold uppercase text-[#8a867c]">CRM record</p>
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#e3f6e9] px-2 py-0.5 text-[9.5px] font-semibold text-[#246545]">
+          <Check className="h-3 w-3" />
+          Created
+        </span>
+      </div>
+
+      <div className="p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e7f2fb] text-[#2d587d]">
+            <Handshake className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[9.5px] font-semibold uppercase text-[#2d587d]">New deal</p>
+            <p className="truncate text-[15px] font-semibold leading-tight text-[#1d271f]">
+              Kozo - Santa Monica Blvd
+            </p>
           </div>
-          <dl className="px-3.5 py-1">
-            {section.fields.map((field) => (
-              <div className="flex items-center justify-between gap-2 py-1" key={field.label}>
-                <dt className="shrink-0 text-[10px] text-slate-500">{field.label}</dt>
-                <dd className="flex min-w-0 items-center gap-1 text-[10.5px] font-medium text-slate-900">
-                  <span className="truncate">{field.value}</span>
-                  <Check className="h-3 w-3 shrink-0 text-emerald-600" />
-                </dd>
-              </div>
-            ))}
-          </dl>
         </div>
-      ))}
+
+        <div className="mt-3.5 grid grid-cols-2 gap-2">
+          <Stat Icon={Flag} label="Stage" value="Pre-opening" />
+          <Stat Icon={CalendarClock} label="Est. opening" value="Feb-Mar 2027" />
+        </div>
+
+        <div className="mt-3.5 rounded-xl border border-dashed border-[#e3dccf] p-3">
+          <p className="mb-2 text-[9.5px] font-semibold uppercase text-[#8a867c]">New contact</p>
+          <OwnerRow />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <ContactChip Icon={Phone} value="(310) 555-0182" />
+            <ContactChip Icon={Mail} value="kenji@kozo.la" />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
 export default function CrmSyncAnimation() {
   return (
-    <div className="grid w-full items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
+    <div className="grid w-full items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
       <LeadCard />
       <FlowArrow Arrow={MoveRight} className="hidden sm:flex" />
       <FlowArrow Arrow={MoveDown} className="flex sm:hidden" />
