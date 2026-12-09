@@ -2,16 +2,20 @@
 
 import MechanismDiagram from "@/components/MechanismDiagram";
 import { motion, useReducedMotion } from "framer-motion";
-import { GitMerge, Mail, UserSearch } from "lucide-react";
+import { GitMerge, UserSearch } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import EnrichmentAnimation from "./EnrichmentAnimation";
 import NewsletterAnimation from "./NewsletterAnimation";
 
 type FeatureVisual = "diagram" | "contacts" | "newsletter";
 
-interface Feature {
-  eyebrow: string;
+interface FeatureBadge {
+  label: string;
   Icon: LucideIcon;
+}
+
+interface Feature {
+  badge: FeatureBadge | null;
   title: string;
   description: string;
   visual: FeatureVisual;
@@ -19,27 +23,24 @@ interface Feature {
 
 const features: Feature[] = [
   {
-    eyebrow: "Prospect Finder",
-    Icon: GitMerge,
+    badge: { label: "Prospect Finder", Icon: GitMerge },
     title: "Every signal becomes one sales-ready lead",
     description:
       "OpeningSignal merges permits, inspections, licenses, web, and social activity into one lead with timing, confidence, contacts, and concept type.",
     visual: "diagram",
   },
   {
-    eyebrow: "Contact Hub",
-    Icon: UserSearch,
+    badge: { label: "Contact Hub", Icon: UserSearch },
     title: "Reach operators directly",
     description:
       "Owner and operator names come from filings, permits, and documents. Optional enrichment adds direct phones and emails when the first source is not enough.",
     visual: "contacts",
   },
   {
-    eyebrow: "Weekly Newsletter",
-    Icon: Mail,
+    badge: null,
     title: "Know which accounts moved this week",
     description:
-      "Every week, reps get a territory briefing of new openings, changed timelines, and fresh evidence worth acting on.",
+      "Reps get a territory briefing of new openings, changed timelines, and fresh evidence worth acting on.",
     visual: "newsletter",
   },
 ];
@@ -96,10 +97,12 @@ export default function WhatItDoesSection() {
                     isEven ? "lg:order-1" : "lg:order-2"
                   }`}
                 >
-                  <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ded7ca] bg-[#fffdf8]/70 px-3 py-1.5 text-xs font-semibold uppercase tracking-normal text-[#6f685d]">
-                    <feature.Icon className="h-3.5 w-3.5 text-[#315748]" />
-                    {feature.eyebrow}
-                  </div>
+                  {feature.badge === null ? null : (
+                    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#ded7ca] bg-[#fffdf8]/70 px-3 py-1.5 text-xs font-semibold uppercase tracking-normal text-[#6f685d]">
+                      <feature.badge.Icon className="h-3.5 w-3.5 text-[#315748]" />
+                      {feature.badge.label}
+                    </div>
+                  )}
                   <h2 className="max-w-lg text-3xl font-semibold leading-[1.06] tracking-normal text-[#17211c] sm:text-4xl lg:text-[2.6rem]">
                     {feature.title}
                   </h2>
