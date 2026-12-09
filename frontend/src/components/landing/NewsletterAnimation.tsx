@@ -8,7 +8,6 @@ import {
   Globe,
   Hammer,
   Instagram,
-  MailCheck,
   MapPin,
   MessageCircle,
   Newspaper,
@@ -291,11 +290,7 @@ export default function NewsletterAnimation() {
       <div className="border-b border-[#e8e1d5] bg-[#fbf8f2] px-4 py-3">
         <div className="flex flex-col gap-2">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#d9e0d4] bg-[#edf3ea] px-3 py-1 text-xs font-semibold text-[#315748]">
-              <MailCheck className="h-3.5 w-3.5" />
-              Weekly territory brief
-            </div>
-            <p className="mt-2 text-base font-semibold text-[#1d271f]">
+            <p className="text-base font-semibold text-[#1d271f]">
               Recently updated leads
             </p>
             <p className="mt-0.5 max-w-md text-xs leading-relaxed text-[#70786d]">

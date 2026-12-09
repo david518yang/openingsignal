@@ -2,12 +2,14 @@
 
 import MechanismDiagram from "@/components/MechanismDiagram";
 import { motion, useReducedMotion } from "framer-motion";
-import { GitMerge, UserSearch } from "lucide-react";
+import { GitMerge, RefreshCw, Store, UserSearch } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import CrmSyncAnimation from "./CrmSyncAnimation";
 import EnrichmentAnimation from "./EnrichmentAnimation";
 import NewsletterAnimation from "./NewsletterAnimation";
+import RetailLeadsAnimation from "./RetailLeadsAnimation";
 
-type FeatureVisual = "diagram" | "contacts" | "newsletter";
+type FeatureVisual = "diagram" | "retail" | "contacts" | "crm" | "newsletter";
 
 interface FeatureBadge {
   label: string;
@@ -30,11 +32,25 @@ const features: Feature[] = [
     visual: "diagram",
   },
   {
+    badge: { label: "Retail Leads", Icon: Store },
+    title: "Retail openings, not just restaurants",
+    description:
+      "Track new grocery stores, bottle shops, convenience stores, fitness studios, salons, and other storefronts before they open, with the same evidence and timing.",
+    visual: "retail",
+  },
+  {
     badge: { label: "Contact Hub", Icon: UserSearch },
     title: "Reach operators directly",
     description:
       "Owner and operator names come from filings, permits, and documents. Optional enrichment adds direct phones and emails when the first source is not enough.",
     visual: "contacts",
+  },
+  {
+    badge: { label: "CRM Sync", Icon: RefreshCw },
+    title: "Send leads straight to your CRM",
+    description:
+      "Push a lead with its contacts, opening window, and source links to Salesforce, HubSpot, Freshworks, or Twenty in one click.",
+    visual: "crm",
   },
   {
     badge: null,
@@ -49,6 +65,18 @@ function renderVisual(visual: FeatureVisual) {
   switch (visual) {
     case "diagram":
       return <MechanismDiagram className="max-w-[980px]" />;
+    case "retail":
+      return (
+        <div className="w-full max-w-[620px]">
+          <RetailLeadsAnimation />
+        </div>
+      );
+    case "crm":
+      return (
+        <div className="w-full max-w-[620px]">
+          <CrmSyncAnimation />
+        </div>
+      );
     case "contacts":
       return (
         <div className="w-full max-w-[680px]">
