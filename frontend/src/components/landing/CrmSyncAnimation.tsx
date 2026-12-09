@@ -44,7 +44,6 @@ const recordSections: RecordSection[] = [
       { label: "Deal name", value: "Kozo - Santa Monica Blvd" },
       { label: "Stage", value: "Pre-opening" },
       { label: "Est. opening", value: "Feb-Mar 2027" },
-      { label: "Source", value: "OpeningSignal" },
     ],
     Icon: Handshake,
     title: "New deal",
