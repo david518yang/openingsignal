@@ -42,7 +42,7 @@ const newsletterLeads: NewsletterLead[] = [
     address: "11800 Santa Monica Blvd, Los Angeles, CA 90025",
     evidence: [
       {
-        date: "Apr 16",
+        date: "Nov 26",
         detail: "New entity and storefront address now match the operator.",
         Icon: FileText,
         label: "Business registration",
@@ -51,7 +51,7 @@ const newsletterLeads: NewsletterLead[] = [
       },
       {
         brand: "instagram",
-        date: "Apr 23",
+        date: "Dec 3",
         detail:
           "Posts preview nigiri sets, chirashi bowls, and friends-and-family tasting trays at the Westside storefront.",
         Icon: Instagram,
@@ -60,7 +60,7 @@ const newsletterLeads: NewsletterLead[] = [
         source: "@kozo.la",
       },
       {
-        date: "Apr 26",
+        date: "Dec 6",
         detail: "Neighborhood food account reshared the storefront build-out.",
         Icon: Users,
         label: "Community post",
@@ -77,7 +77,7 @@ const newsletterLeads: NewsletterLead[] = [
     address: "7101 Santa Monica Blvd, West Hollywood, CA 90046",
     evidence: [
       {
-        date: "Apr 18",
+        date: "Nov 28",
         detail: "Tenant-improvement permit refreshed with restaurant scope.",
         Icon: Hammer,
         label: "Build-out movement",
@@ -85,7 +85,7 @@ const newsletterLeads: NewsletterLead[] = [
         source: "Building Permit",
       },
       {
-        date: "Apr 24",
+        date: "Dec 4",
         detail:
           "Hiring for full-time GM and shift lead as the opening team ramps up.",
         Icon: Globe,
@@ -93,7 +93,7 @@ const newsletterLeads: NewsletterLead[] = [
         source: "Culinary Agents",
       },
       {
-        date: "Apr 27",
+        date: "Dec 7",
         detail: "Street photo shows branded window wrap and hiring QR.",
         Icon: MessageCircle,
         label: "Storefront post",
@@ -110,7 +110,7 @@ const newsletterLeads: NewsletterLead[] = [
     address: "8436 W 3rd St, Los Angeles, CA 90048",
     evidence: [
       {
-        date: "Apr 17",
+        date: "Nov 27",
         detail:
           "Type 47 application filed for On-Sale General - Eating Place at the same W 3rd St address.",
         Icon: BadgeCheck,
@@ -118,7 +118,7 @@ const newsletterLeads: NewsletterLead[] = [
         source: "ABC",
       },
       {
-        date: "Apr 22",
+        date: "Dec 2",
         detail:
           "Carla Cafe is preparing a Beverly Grove location on West 3rd Street, with filings and early address activity pointing to a pre-opening build-out.",
         Icon: Newspaper,
@@ -128,7 +128,7 @@ const newsletterLeads: NewsletterLead[] = [
       },
       {
         brand: "yelp",
-        date: "Apr 26",
+        date: "Dec 6",
         detail:
           "Yelp page is live at the full W 3rd St address before customer reviews.",
         iconSrc: "/icons/yelp_icon.svg",
@@ -146,15 +146,15 @@ const newsletterLeads: NewsletterLead[] = [
     address: "1541 N Cahuenga Blvd, Los Angeles, CA 90028",
     evidence: [
       {
-        date: "Apr 15",
-        detail: "Dining press included the project in a spring openings roundup.",
+        date: "Nov 25",
+        detail: "Dining press included the project in a winter openings roundup.",
         Icon: Newspaper,
         label: "Media roundup",
         meta: "restaurant press",
         source: "Article",
       },
       {
-        date: "Apr 21",
+        date: "Dec 1",
         detail: "Chef repost and comment thread point to active launch prep.",
         Icon: Instagram,
         label: "@brokenspanish",
@@ -162,7 +162,7 @@ const newsletterLeads: NewsletterLead[] = [
         source: "Instagram",
       },
       {
-        date: "Apr 25",
+        date: "Dec 5",
         detail: "Back-of-house roles posted with opening-team language.",
         Icon: Users,
         label: "Hiring signal",
