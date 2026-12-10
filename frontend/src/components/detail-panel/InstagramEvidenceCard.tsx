@@ -5,6 +5,7 @@ import { ExternalLink, Instagram } from "lucide-react";
 import type {
   InstagramEvidence,
   InstagramImage,
+  InstagramPost,
 } from "@/lib/instagram-evidence";
 
 const formatDate = (value: string | null) =>
@@ -53,6 +54,75 @@ function Thumbnail({
   );
 }
 
+const CAPTION_CLAMP_CHARS = 280;
+
+/** A post caption: the first lines, with a toggle for the rest. */
+function Caption({ text, quoted }: { text: string; quoted: boolean }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > CAPTION_CLAMP_CHARS || text.split("\n").length > 4;
+
+  return (
+    <div className={quoted ? "mt-3 border-l-2 border-pink-100 pl-3" : "mt-3"}>
+      <p
+        className={`whitespace-pre-line break-words text-[13px] leading-[1.65] text-slate-700${long && !open ? " line-clamp-4" : ""}`}
+      >
+        {text}
+      </p>
+      {long && (
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="mt-1 text-xs font-medium text-pink-700 hover:underline"
+        >
+          {open ? "Show less" : "Show more"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Who posted it and when. The header icon and the image link the post. */
+function PostMeta({
+  post,
+  cardHandle,
+  mention,
+}: {
+  post: InstagramPost;
+  cardHandle: string | null;
+  mention: boolean;
+}) {
+  const otherAuthor = post.author && post.author !== cardHandle ? post.author : null;
+
+  if (!otherAuthor && !post.postedAt && !(post.ownPost && !mention)) return null;
+
+  return (
+    <p className="mt-2 text-[11px] text-slate-500">
+      {otherAuthor ? (
+        <>
+          Mentioned by{" "}
+          <a
+            href={`https://www.instagram.com/${otherAuthor}/`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:underline"
+          >
+            @{otherAuthor}
+          </a>
+          {post.postedAt && " · "}
+        </>
+      ) : (
+        post.ownPost && !mention && `Venue's own post${post.postedAt ? " · " : ""}`
+      )}
+      {post.postedAt && (
+        <>
+          Posted <time dateTime={post.postedAt}>{formatDate(post.postedAt)}</time>
+        </>
+      )}
+    </p>
+  );
+}
+
 export function InstagramEvidenceCard({
   evidence,
   mention = false,
@@ -73,10 +143,14 @@ export function InstagramEvidenceCard({
   const featuredText = featured?.summary || featured?.caption;
   const body = summary || featuredText || profile.bio;
 
+  const caption = featured?.caption || null;
+  const bodyIsCaption = Boolean(caption && body === caption);
+
+  // The featured caption shows on the card itself, so the details skip it.
   const additionalText = Array.from(new Set([
     ...analyses.map((item) => item.text), ...evidence.details,
-    featured?.summary, featured?.caption, profile.bio,
-  ].filter((text): text is string => Boolean(text) && text !== body)));
+    featured?.summary, profile.bio,
+  ].filter((text): text is string => Boolean(text) && text !== body && text !== caption)));
 
   const imagePost = featured?.images.length
     ? featured
@@ -134,33 +208,20 @@ export function InstagramEvidenceCard({
           </a>
         )}
       </header>
-      {(body || imagePost) && (
+      {(body || featured) && (
         <div className="px-4 pb-4 pt-1">
-          {body && (
+          {body && !bodyIsCaption && (
             <p className="mt-3 whitespace-pre-line break-words text-[13px] leading-[1.65] text-slate-700">
               {body}
             </p>
           )}
+          {caption && <Caption text={caption} quoted={!bodyIsCaption && Boolean(body)} />}
           {imagePost && (
             <figure className="mt-3">
               <Thumbnail images={imagePost.images} postUrl={imagePost.url} />
-              {imagePost.postedAt && (
-                <figcaption className="mt-2 text-[11px] text-slate-500">
-                  <time dateTime={imagePost.postedAt}>
-                    {formatDate(imagePost.postedAt)}
-                  </time>
-                </figcaption>
-              )}
             </figure>
           )}
-          {!imagePost && featured?.postedAt && (
-            <time
-              className="mt-2 block text-[11px] text-slate-500"
-              dateTime={featured.postedAt}
-            >
-              {formatDate(featured.postedAt)}
-            </time>
-          )}
+          {featured && <PostMeta post={featured} cardHandle={handle} mention={Boolean(mentionedBy)} />}
         </div>
       )}
       {(posts.length > 1 || additionalText.length > 0) && (
@@ -171,7 +232,7 @@ export function InstagramEvidenceCard({
             {posts.slice(1).map((post) => (
               <div key={post.url} className="space-y-2 border-t border-slate-100 pt-3">
                 <a href={post.url} target="_blank" rel="noopener noreferrer" className="font-medium text-pink-700 hover:underline">
-                  {post.postedAt ? `Instagram post · ${formatDate(post.postedAt)}` : "Instagram post"}
+                  {post.postedAt ? `Posted ${formatDate(post.postedAt)}` : "Instagram post"}
                 </a>
                 {post.summary && <p>{post.summary}</p>}
                 {post.caption && post.caption !== post.summary && <p>{post.caption}</p>}

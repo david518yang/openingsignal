@@ -297,3 +297,56 @@ test("different saved observations of the same post remain available", () => {
   assert.equal(result[0].posts.length, 1);
   assert.ok(result[0].analyses.some((item) => item.text === "Now opening in June"));
 });
+
+test("the normalized ig_post block gives the post date, caption, author and archived media", () => {
+  const [ig] = normalizeInstagramEvidence({
+    handle: "randysspammys",
+    source_type: "operator_account",
+    ig_post: {
+      version: 1,
+      shortcode: "Dgs0E7FEhWw",
+      url: "https://www.instagram.com/p/Dgs0E7FEhWw/",
+      account: { handle: "randysspammys", is_venue_account: true, full_name: "Randy's Spammys" },
+      taken_at: "2026-12-08T20:00:02+00:00",
+      caption: "IT'S OFFICIAL!!! RANDY'S SPAMMYS IS OPENING UP A SMALL BRICK AND MORTAR!!!",
+      media: [
+        { type: "image", archived_url: "https://media.openingsignal.com/lead-photos/a.jpg", original_url: "https://scontent.cdninstagram.com/a.jpg" },
+        { type: "video", archived_url: null, original_url: "https://scontent.cdninstagram.com/b.jpg" },
+      ],
+    },
+    posts: [{ post_url: "https://www.instagram.com/p/Dgs0E7FEhWw/", caption: "IT'S OFFICIAL!!! RANDY'S SPAMMYS IS OPENING UP A SMALL BRICK AND MORTAR!!!" }],
+  });
+
+  assert.equal(ig.posts.length, 1);
+  const [post] = ig.posts;
+  assert.equal(post.postedAt, "2026-12-08T20:00:02+00:00");
+  assert.match(post.caption ?? "", /BRICK AND MORTAR/);
+  assert.equal(post.author, "randysspammys");
+  assert.equal(post.ownPost, true);
+  assert.deepEqual(post.images.map((i) => [i.url, i.saved]), [
+    ["https://media.openingsignal.com/lead-photos/a.jpg", true],
+    ["https://scontent.cdninstagram.com/b.jpg", false],
+  ]);
+});
+
+test("an ig_post by another account is kept with its real author", () => {
+  const [ig] = normalizeInstagramEvidence({
+    handle: "barmemento",
+    ig_post: {
+      url: "https://www.instagram.com/p/DQauJQrErhX/",
+      account: { handle: "openmarket.la", is_venue_account: false },
+      taken_at: "2025-10-30T03:00:00+00:00",
+      caption: "@barmemento will be spinning vinyl",
+    },
+  });
+
+  assert.equal(ig.handle, "barmemento");
+  assert.equal(ig.posts[0].author, "openmarket.la");
+  assert.equal(ig.posts[0].ownPost, false);
+});
+
+test("a malformed ig_post block is ignored, not trusted", () => {
+  const [ig] = normalizeInstagramEvidence({ handle: "venue", ig_post: { url: 5, caption: "x" } });
+
+  assert.equal(ig.posts.length, 0);
+});

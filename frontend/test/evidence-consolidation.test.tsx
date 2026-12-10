@@ -108,7 +108,9 @@ test("three records for one Instagram account render one card with every post on
 
   for (const post of ["Newest", "Older", "Oldest"]) assert.ok(html.includes(`instagram.com/p/${post}/`), post);
   assert.ok(html.indexOf("instagram.com/p/Older/") < html.indexOf("instagram.com/p/Oldest/"));
-  assert.equal((html.match(/>Instagram post · /g) || []).length, 2);
+  // The featured post's line plus the two older posts in the details.
+  assert.equal((html.match(/>Posted </g) || []).length, 1);
+  assert.equal((html.match(/>Posted [A-Z][a-z]{2} \d/g) || []).length, 2);
 });
 
 test("a Web Presence chip and job link for the card's account are dropped so the account shows once", () => {

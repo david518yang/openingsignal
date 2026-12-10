@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { savedEvidenceRecords } from "./saved-evidence";
 import { normalizeInstagramHandle } from "./social-links";
 
@@ -13,6 +14,10 @@ export type InstagramPost = {
   summary: string | null;
   caption: string | null;
   images: InstagramImage[];
+  /** The account that posted it, when the saved post names one. */
+  author?: string;
+  /** True when the venue posted it; false when another account did. */
+  ownPost?: boolean;
 };
 
 export type InstagramEvidence = {
@@ -137,6 +142,37 @@ function isOtherLocation(value: unknown, city: string | null): boolean {
     !body.toLowerCase().includes(city.toLowerCase()),
   );
 }
+
+/** The backend's normalized post block (`raw_data.ig_post`, version 1). */
+const igPostSchema = z.object({
+  url: z.string(),
+  account: z
+    .object({
+      handle: z.string().nullish(),
+      is_venue_account: z.boolean().nullish(),
+    })
+    .nullish(),
+  taken_at: z.string().nullish(),
+  caption: z.string().nullish(),
+  media: z
+    .array(
+      z.object({
+        archived_url: z.string().nullish(),
+        original_url: z.string().nullish(),
+      }),
+    )
+    .nullish(),
+});
+
+type IgPost = z.infer<typeof igPostSchema>;
+
+function igPost(value: unknown): IgPost | null {
+  const parsed = igPostSchema.safeParse(value);
+
+  return parsed.success ? parsed.data : null;
+}
+
+const ARCHIVED_IMAGE = /\/storage\/v1\/object\/public\/|^https:\/\/media\.openingsignal\.com\//;
 
 function date(value: unknown): string | null {
   const s = text(value);
@@ -364,7 +400,7 @@ export function normalizeInstagramEvidence(
         img.saved === true ||
         img.photo_id ||
         img.storage_path ||
-        /\/storage\/v1\/object\/public\//.test(url),
+        ARCHIVED_IMAGE.test(url),
       );
 
       const priorImage = post.images.find((i) => i.url === url);
@@ -376,6 +412,27 @@ export function normalizeInstagramEvidence(
           alt: text(img.alt) || text(img.caption) || "Instagram post image",
           saved,
         });
+    }
+
+    // The normalized post block is the post's own record: read it first so its
+    // date, caption and archived media win over older shapes on the same row.
+    const ig = igPost(r.ig_post);
+
+    if (ig) {
+      const post = addPost({
+        post_url: ig.url,
+        posted_at: ig.taken_at,
+        caption: ig.caption,
+        images: (ig.media || []).flatMap((m) => m.archived_url || m.original_url || []),
+      });
+
+      const author = instagramHandle(ig.account?.handle);
+
+      if (post && author) post.author ||= author;
+
+      const own = ig.account?.is_venue_account;
+
+      if (post && own != null) post.ownPost ??= own;
     }
 
     addPost({ ...r, summary: text(r.summary) });
@@ -508,6 +565,8 @@ export function normalizeInstagramEvidence(
       prior.summary ||= post.summary;
       prior.caption ||= post.caption;
       prior.postedAt ||= post.postedAt;
+      prior.author ||= post.author;
+      prior.ownPost ??= post.ownPost;
 
       for (const image of post.images) {
         const duplicate = prior.images.find((i) => i.url === image.url);
