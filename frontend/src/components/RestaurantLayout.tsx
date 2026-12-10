@@ -425,9 +425,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const { isPaid, userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } =
     usePaidStatus({ includeTeamInfo: false });
 
-  // Non-admins always get the default food feed.
+  // Retail is live for every user (David, 2026-12-10).
   const leadVertical: string | undefined =
-    isAdmin && showRetailLeads ? (showRestaurantLeads ? "all" : "retail") : undefined;
+    showRetailLeads ? (showRestaurantLeads ? "all" : "retail") : undefined;
 
   const retailMode = leadVertical !== undefined;
   // Each lead type's pills apply only while that type is on (hidden pills never filter).
@@ -2346,7 +2346,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           totalZips={totalZips}
           excludeResidential={excludeResidential}
           onExcludeResidentialChange={setExcludeResidential}
-          showLeadTypeToggle={isAdmin}
+          showLeadTypeToggle
           showRestaurantLeads={showRestaurantLeads}
           onShowRestaurantLeadsChange={setShowRestaurantLeads}
           showRetailLeads={showRetailLeads}
@@ -2743,7 +2743,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                       totalZips={totalZips}
                       excludeResidential={excludeResidential}
                       onExcludeResidentialChange={setExcludeResidential}
-                      showLeadTypeToggle={isAdmin}
+                      showLeadTypeToggle
                       showRestaurantLeads={showRestaurantLeads}
                       onShowRestaurantLeadsChange={setShowRestaurantLeads}
                       showRetailLeads={showRetailLeads}
