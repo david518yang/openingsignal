@@ -1,7 +1,6 @@
 "use client";
 
 import { Settings, LogOut } from "lucide-react";
-import { getSupabaseClient } from "@/lib/supabase-client";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
@@ -11,18 +10,24 @@ function isPublicPath(pathname: string | null): boolean {
 
   return (
     pathname === "/" ||
-    pathname?.startsWith("/sign-in") ||
-    pathname?.startsWith("/sign-up") ||
+    pathname.startsWith("/sign-in") ||
+    pathname.startsWith("/sign-up") ||
     pathname === "/migrate" || pathname.startsWith("/migrate/") ||
     pathname.startsWith("/auth/callback") ||
     pathname === "/pricing" ||
     pathname === "/coverage" ||
-    pathname?.startsWith("/evidence-gallery") ||
-    pathname?.startsWith("/restaurantmap") ||
-    pathname?.startsWith("/status") ||
-    pathname?.startsWith("/industry/") ||
-    pathname?.startsWith("/onboarding") ||
-    pathname?.startsWith("/referrals")
+    pathname === "/demo" ||
+    pathname === "/faq" ||
+    pathname === "/privacy-policy" ||
+    pathname === "/welcome" ||
+    pathname === "/guides" || pathname.startsWith("/guides/") ||
+    pathname === "/compare" || pathname.startsWith("/compare/") ||
+    pathname === "/industry" || pathname.startsWith("/industry/") ||
+    pathname.startsWith("/evidence-gallery") ||
+    pathname.startsWith("/restaurantmap") ||
+    pathname.startsWith("/status") ||
+    pathname.startsWith("/onboarding") ||
+    pathname.startsWith("/referrals")
   );
 }
 
@@ -43,51 +48,58 @@ export default function BottomSidebar() {
   };
 
   useEffect(() => {
-    const isPublicPageNow = isPublicPath(pathname);
-
-    if (isPublicPageNow) {
+    if (isPublicPath(pathname)) {
       setIsLoaded(true);
 
       return;
     }
 
-    const supabase = getSupabaseClient();
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
 
-    if (!supabase) {
-      setIsLoaded(true);
+    void import("@/lib/supabase-client").then(({ getSupabaseClient }) => {
+      if (cancelled) return;
+      const supabase = getSupabaseClient();
 
-      return;
-    }
-
-    const checkAuth = async () => {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        setUser(session?.user || null);
-      } catch (error) {
-        console.error("Error checking auth:", error);
-      } finally {
+      if (!supabase) {
         setIsLoaded(true);
+
+        return;
       }
-    };
 
-    checkAuth();
+      const checkAuth = async () => {
+        try {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
 
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user || null);
+          if (!cancelled) setUser(session?.user || null);
+        } catch (error) {
+          console.error("Error checking auth:", error);
+        } finally {
+          if (!cancelled) setIsLoaded(true);
+        }
+      };
+
+      void checkAuth();
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!cancelled) setUser(session?.user || null);
+      });
+
+      unsubscribe = () => subscription?.unsubscribe();
     });
 
     return () => {
-      subscription?.unsubscribe();
+      cancelled = true;
+      unsubscribe?.();
     };
   }, [pathname]);
 
   const handleSignOut = async () => {
+    const { getSupabaseClient } = await import("@/lib/supabase-client");
     const supabase = getSupabaseClient();
 
     if (!supabase) return;
@@ -95,7 +107,7 @@ export default function BottomSidebar() {
     await supabase.auth.signOut();
   };
 
-  // Don't show sidebar on landing page, sign-in, sign-up pages, onboarding
+  // Don't show sidebar on landing page, marketing pages, sign-in, sign-up, onboarding
   const isPublicPage = isPublicPath(pathname);
 
   // Only show sidebar if user is signed in AND not on a public page

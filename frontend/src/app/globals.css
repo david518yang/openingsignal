@@ -86,7 +86,6 @@
   html {
     overflow-x: hidden;
     color-scheme: light;
-    text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -341,14 +340,18 @@
     animation: glow-pulse-blue 2s ease-in-out infinite;
   }
 
-  /* Card hover lift effect */
+  /* GPU-composited card hover & lead list containment */
   .card-hover-lift {
-    @apply transition-all duration-200 ease-out;
+    @apply transition-transform duration-200 ease-out;
   }
 
   .card-hover-lift:hover {
     transform: translateY(-2px);
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+  }
+
+  .lead-card-cv {
+    content-visibility: auto;
+    contain-intrinsic-size: 0 184px;
   }
 
   @media (prefers-reduced-motion: reduce) {

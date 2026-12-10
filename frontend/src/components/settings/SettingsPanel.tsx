@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Copy } from "lucide-react";
 import CrmIntegrations from "@/components/integrations/CrmIntegrations";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
+import { getSharedClientProfile } from "@/lib/client-profile-cache";
 import { isCrmCandidate } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
   void onClose;
 
   const { user, isPaid, isLoaded, userTier, teamInfo, subscriptionStatus } =
-    usePaidStatus();
+    usePaidStatus({ includeLookupCount: false });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -119,20 +120,13 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
       if (!supabase) return;
 
       try {
-        setDirectProfile(null);
+        const profile = await getSharedClientProfile(supabase, user.id);
 
-        const response = await supabase
-          .from("profiles")
-          .select("tier, team_id, subscription_status, subscription_cancel_at")
-          .eq("user_id", user.id)
-          .maybeSingle();
-
-        if (response.data) {
+        if (profile) {
           setDirectProfile({
-            tier: (response.data.tier as string | null) ?? null,
-            team_id: (response.data.team_id as string | null) ?? null,
-            subscription_status:
-              (response.data.subscription_status as string | null) ?? null,
+            tier: profile.tier ?? null,
+            team_id: profile.team_id ?? null,
+            subscription_status: profile.subscription_status ?? null,
           });
         } else {
           setDirectProfile(null);

@@ -2,7 +2,7 @@ import filingEchoHosts from "./filing-echo-hosts.json";
 
 /** The Comptroller's exact taxpayer + outlet query identifies one public record. */
 function isExactTexasOutletRecord(value: string, url: URL): boolean {
-  if (!/^https:\/\/data\.texas\.gov\/resource\/jrea-zgmq\.json\?/.test(value)
+  if (!value.startsWith('https://data.texas.gov/resource/jrea-zgmq.json?')
     || url.hash || url.pathname !== "/resource/jrea-zgmq.json") return false;
   const params = Array.from(url.searchParams);
 

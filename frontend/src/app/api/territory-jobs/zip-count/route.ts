@@ -3,6 +3,11 @@ import { createServerClient } from "@/lib/supabase-server";
 import { RETAIL_FORMAT_RESTAURANT_TYPE } from "@/lib/lead-kind";
 import { authenticateTerritoryRequest } from "../_lib";
 
+// Food RLS is `authenticated -> true`, so ZIP counts are identical across
+// verified users. Cache per ZIP for 60s to avoid redundant scans.
+const ZIP_COUNT_TTL_MS = 60_000;
+const zipCountCache = new Map<string, { count: number; at: number }>();
+
 export async function GET(request: NextRequest) {
   try {
     const auth = await authenticateTerritoryRequest(request);
@@ -15,28 +20,43 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "zip must be a 5-digit ZIP code" }, { status: 400 });
     }
 
+    const cached = zipCountCache.get(zip);
+
+    if (cached && Date.now() - cached.at < ZIP_COUNT_TTL_MS) {
+      return NextResponse.json(
+        { zip, count: cached.count },
+        { headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" } }
+      );
+    }
+
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
     const supabase = createServerClient(token);
 
     // The food map hides store-format rows (isRetailFormatRow), so the count
     // does too. Only restaurant_type is checked here; tag-only rows are rare.
-    // A plain neq would also drop NULL types, so keep them explicitly. The
-    // two or() params are ANDed by PostgREST.
+    // A plain neq would also drop NULL types, so keep them explicitly.
+    // Single `like.%${zip}%` covers exact equality AND comma-separated/ZIP+4
+    // values without triggering a BitmapOr double index scan.
     const { count, error } = await supabase
       .from("restaurants_prod")
-      .select("*", { count: "exact", head: true })
+      .select("id", { count: "exact", head: true })
       .eq("display_eligible", true)
-      .or(`zip_code.eq.${zip},zip_code.like.%${zip}%`)
+      .like("zip_code", `%${zip}%`)
       .or(`restaurant_type.is.null,restaurant_type.neq.${RETAIL_FORMAT_RESTAURANT_TYPE}`);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({
-      zip,
-      count: count ?? 0,
-    });
+    const value = count ?? 0;
+
+    if (zipCountCache.size > 2000) zipCountCache.clear();
+    zipCountCache.set(zip, { count: value, at: Date.now() });
+
+    return NextResponse.json(
+      { zip, count: value },
+      { headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" } }
+    );
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to fetch zip count" },

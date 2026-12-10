@@ -36,8 +36,13 @@ export async function POST(req: NextRequest) {
     const admin = createServiceRoleClient();
     const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
 
-    const attempts = await admin.from("account_migrations").select("token_hash", { count: "exact", head: true })
-      .eq("destination_user_id", user.id).gte("created_at", since);
+    const [attempts, { data: source, error: lookupError }] = await Promise.all([
+      admin.from("account_migrations").select("token_hash", { count: "exact", head: true })
+        .eq("destination_user_id", user.id).gte("created_at", since),
+      admin.from("profiles")
+        .select("user_id, tier, team_id, subscription_status, subscription_cancel_at, is_internal")
+        .ilike("email", escapeIlikeExact(email)).maybeSingle(),
+    ]);
 
     if (attempts.error) return unavailable();
 
@@ -45,21 +50,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Too many requests. Try again in an hour." }, { status: 429 });
     }
 
-    const { data: source, error: lookupError } = await admin.from("profiles")
-      .select("user_id, tier, team_id, subscription_status, subscription_cancel_at, is_internal")
-      .ilike("email", escapeIlikeExact(email)).maybeSingle();
-
     if (lookupError) return unavailable();
 
     if (!source || source.tier === "admin" || source.is_internal || !hasCurrentPlanAccess(source)) return sent();
+
     // Profile email is editable: only the verified Auth email establishes ownership.
-    const sourceAuth = await admin.auth.admin.getUserById(source.user_id);
+    const [sourceAuth, sourceAttempts] = await Promise.all([
+      admin.auth.admin.getUserById(source.user_id),
+      admin.from("account_migrations").select("token_hash", { count: "exact", head: true })
+        .eq("source_user_id", source.user_id).gte("created_at", since),
+    ]);
 
     if (sourceAuth.error || !sourceAuth.data.user.email_confirmed_at ||
         sourceAuth.data.user.email?.toLowerCase() !== email) return sent();
-
-    const sourceAttempts = await admin.from("account_migrations").select("token_hash", { count: "exact", head: true })
-      .eq("source_user_id", source.user_id).gte("created_at", since);
 
     if (sourceAttempts.error) return unavailable();
 

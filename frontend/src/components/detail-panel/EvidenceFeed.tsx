@@ -10,7 +10,7 @@ import Image from "next/image";
 import { instagramHandle, normalizeInstagramEvidence, instagramPostUrl, type InstagramEvidence } from "@/lib/instagram-evidence";
 import { InstagramEvidenceCard } from "./InstagramEvidenceCard";
 import { evidenceState } from "@/lib/evidence-jurisdiction";
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, memo, useContext, useRef, useState } from "react";
 import type {
   LeadPhoto,
   MediaFeedEvidence,
@@ -2799,9 +2799,9 @@ function getSocialDestinationKind(
     if (normalizedPlatform.includes("instagram")) {
       if (/^\/(reel|reels)\//.test(path)) return "reel";
 
-      if (/^\/p\//.test(path)) return "post";
+      if (path.startsWith('/p/')) return "post";
 
-      if (/^\/stories\//.test(path)) return "story";
+      if (path.startsWith('/stories/')) return "story";
     }
 
     if (normalizedPlatform.includes("tiktok") && /\/video\//.test(path)) {
@@ -6816,7 +6816,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const wpSocialWithInstagram: Record<string, { url?: string; handle?: string }> | null =
       !wpResolvedInstagram || wpSocialMedia?.instagram
         ? wpSocialMedia
-        : { ...(wpSocialMedia ?? {}), instagram: wpResolvedInstagram };
+        : { ...wpSocialMedia, instagram: wpResolvedInstagram };
 
     const showWebPresenceBasics = !hasWebResearchContent;
 
@@ -8330,7 +8330,7 @@ function EvidenceSourceGroup({ cards }: { cards: EvidenceCard[] }) {
 
 const filingTypes = new Set(["ca_sos", "abc_license", "gov_decision_letter", "business_entity"]);
 
-export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
+export const EvidenceFeed = memo(function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
   // A card that links to the same page as a timeline event is not repeated here.
   const onTimeline = timelineEventUrls(restaurant);
   const governmentRecordOnTimeline = timelineCoversGovernmentRecord(restaurant);
@@ -8394,4 +8394,4 @@ export function EvidenceFeed({ restaurant }: EvidenceFeedProps) {
     </LeadStateContext.Provider>
     </LeadAddressContext.Provider>
   );
-}
+});

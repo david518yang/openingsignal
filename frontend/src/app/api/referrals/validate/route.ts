@@ -24,14 +24,16 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ valid: false, reason: "Token already used" });
     }
 
-    // Visiting the signup link counts as an open.
-    await markReferralOpened(supabase, token);
-
-    const { data: referrerProfile } = await supabase
-      .from("profiles")
-      .select("email")
-      .eq("user_id", referral.referrer_user_id)
-      .maybeSingle();
+    // Visiting the signup link counts as an open; overlap with referrer lookup
+    // and reuse the already-fetched referral row instead of reading it twice.
+    const [, { data: referrerProfile }] = await Promise.all([
+      markReferralOpened(supabase, token, referral),
+      supabase
+        .from("profiles")
+        .select("email")
+        .eq("user_id", referral.referrer_user_id)
+        .maybeSingle(),
+    ]);
 
     return NextResponse.json({
       valid: true,

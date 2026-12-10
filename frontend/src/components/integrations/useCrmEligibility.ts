@@ -8,70 +8,115 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { isCrmCandidate } from "@/lib/crm-access";
-import { getSupabaseClient } from "@/lib/supabase-client";
-import { fetchCrmStatus } from "@/lib/crm-api";
-import { readSharedProfile } from "@/lib/shared-profile-read";
+import {
+  getSharedClientProfile,
+  hasStoredSupabaseSession,
+} from "@/lib/client-profile-cache";
 
 const CrmEligibility = createContext(false);
 export const useCrmEligibility = () => useContext(CrmEligibility);
 export const useSalesforceEligibility = useCrmEligibility;
 
+function routeUsesCrm(pathname: string | null): boolean {
+  if (!pathname) return false;
+
+  return (
+    pathname.startsWith("/restaurantmap") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/detail-panel-preview")
+  );
+}
+
 export function CrmSessionProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const [userId, setUserId] = useState<string | null>(null);
 
   const [result, setResult] = useState<{ userId: string; eligible: boolean } | null>(
     null,
   );
 
+  const activeRoute = routeUsesCrm(pathname);
+
   useEffect(() => {
-    const client = getSupabaseClient();
+    if (!activeRoute && !hasStoredSupabaseSession()) return;
 
-    if (!client) return;
+    if (!activeRoute) return;
 
-    const {
-      data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (!session) setResult(null);
-      setUserId(session?.user.id ?? null);
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-  useEffect(() => {
-    if (!userId) return;
-    const client = getSupabaseClient();
-
-    if (!client) return;
     let cancelled = false;
-    // Shared with the paid-status hook and Mixpanel (one read per page start).
-    void readSharedProfile(client, userId)
-      .then(async ({ data, error }) => {
+    let unsubscribe: (() => void) | null = null;
+
+    void import("@/lib/supabase-client").then(({ getSupabaseClient }) => {
+      if (cancelled) return;
+      const client = getSupabaseClient();
+
+      if (!client) return;
+
+      const {
+        data: { subscription },
+      } = client.auth.onAuthStateChange((_event, session) => {
         if (cancelled) return;
 
-        if (error || !isCrmCandidate(data)) {
+        if (!session) setResult(null);
+        setUserId(session?.user.id ?? null);
+      });
+
+      unsubscribe = () => subscription.unsubscribe();
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [activeRoute]);
+
+  useEffect(() => {
+    if (!activeRoute || !userId) return;
+
+    // Already resolved for this user in this session
+    if (result?.userId === userId) return;
+
+    let cancelled = false;
+
+    void Promise.all([
+      import("@/lib/supabase-client"),
+      import("@/lib/crm-api"),
+    ]).then(async ([{ getSupabaseClient }, { fetchCrmStatus }]) => {
+      if (cancelled) return;
+      const client = getSupabaseClient();
+
+      if (!client) return;
+
+      try {
+        const data = await getSharedClientProfile(client, userId);
+
+        if (cancelled) return;
+
+        if (!isCrmCandidate(data)) {
           setResult({ userId, eligible: false });
 
           return;
         }
 
-        try {
-          const status = await fetchCrmStatus();
+        const status = await fetchCrmStatus();
 
-          if (!cancelled)
-            setResult({
-              userId,
-              eligible: status.featureEnabled && status.teamAvailable,
-            });
-        } catch {
-          if (!cancelled) setResult({ userId, eligible: false });
+        if (!cancelled) {
+          setResult({
+            userId,
+            eligible: status.featureEnabled && status.teamAvailable,
+          });
         }
-      });
+      } catch {
+        if (!cancelled) setResult({ userId, eligible: false });
+      }
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [activeRoute, userId, result?.userId]);
+
   const eligible = Boolean(userId && result?.userId === userId && result.eligible);
 
   return createElement(CrmEligibility.Provider, { value: eligible }, children);

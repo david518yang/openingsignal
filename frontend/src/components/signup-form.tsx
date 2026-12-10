@@ -100,9 +100,7 @@ export function SignUpForm({
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          ...(emailRedirectTo ? { emailRedirectTo } : {}),
-        },
+        options: (emailRedirectTo ? { emailRedirectTo } : {}),
       });
 
       const continuation = resolveEmailSignupContinuation({

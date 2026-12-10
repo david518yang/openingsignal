@@ -1,8 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
 interface TransitionContextValue {
   navigateWithTransition: (url: string) => void;
@@ -20,8 +19,10 @@ const SAFETY_TIMEOUT = 3000;
 
 export function TransitionProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [isTransitioning, setIsTransitioning] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const navigateWithTransition = useCallback(
     (url: string) => {
@@ -35,10 +36,14 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
         return;
       }
 
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+
       setIsTransitioning(true);
 
       // After overlay fades in, fire navigation
-      const navTimer = setTimeout(() => {
+      navTimerRef.current = setTimeout(() => {
         router.push(url);
       }, 200);
 
@@ -46,47 +51,36 @@ export function TransitionProvider({ children }: { children: React.ReactNode }) 
       timeoutRef.current = setTimeout(() => {
         setIsTransitioning(false);
       }, SAFETY_TIMEOUT);
-
-      return () => {
-        clearTimeout(navTimer);
-
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      };
     },
     [router]
   );
 
-  // Dismiss overlay when the new page renders (detected by children changing)
-  // The new page mount will trigger a re-render, and we dismiss after a brief delay
-  // to let the new page paint before fading out
-  React.useEffect(() => {
-    if (isTransitioning) {
-      const dismissTimer = setTimeout(() => {
-        setIsTransitioning(false);
+  // Dismiss overlay promptly when the route finishes changing
+  useEffect(() => {
+    if (!isTransitioning) return;
+    setIsTransitioning(false);
 
-        if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      }, SAFETY_TIMEOUT);
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
 
-      return () => clearTimeout(dismissTimer);
-    }
-  }, [isTransitioning]);
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
 
   return (
     <TransitionContext.Provider value={{ navigateWithTransition }}>
       {children}
-      <AnimatePresence>
-        {isTransitioning && (
-          <motion.div
-            key="transition-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[9999] bg-background"
-            style={{ pointerEvents: "auto" }}
-          />
-        )}
-      </AnimatePresence>
+      <div
+        aria-hidden={!isTransitioning}
+        className={`fixed inset-0 z-[9999] bg-background transition-opacity duration-200 ${
+          isTransitioning ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
+      />
     </TransitionContext.Provider>
   );
 }

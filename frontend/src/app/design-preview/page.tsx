@@ -8,6 +8,7 @@
 
 import { notFound } from "next/navigation";
 import { RestaurantCardCompact } from "@/components/RestaurantCardCompact";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Restaurant } from "@/lib/api";
 
 const mockLeads = [
@@ -137,6 +138,7 @@ export default function DesignPreviewPage() {
   if (process.env.NODE_ENV === "production") notFound();
 
   return (
+    <TooltipProvider delayDuration={300}>
     <div className="min-h-screen bg-gray-100 px-6 py-10">
       <div className="mx-auto max-w-[460px]">
         <p className="mb-1 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-gray-400">
@@ -157,5 +159,6 @@ export default function DesignPreviewPage() {
         </div>
       </div>
     </div>
+    </TooltipProvider>
   );
 }

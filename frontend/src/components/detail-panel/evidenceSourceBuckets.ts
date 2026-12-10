@@ -601,7 +601,7 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
 };
 
 export function aliasesForBucket(bucket: EvidenceBucket): BucketFieldAliases {
-  return { ...BASE_ALIASES, ...(BUCKET_ALIASES[bucket] ?? {}) };
+  return { ...BASE_ALIASES, ...BUCKET_ALIASES[bucket] };
 }
 
 /* ─────────────────────────────────────────────────────────────────────

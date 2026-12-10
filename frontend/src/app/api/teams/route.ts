@@ -37,10 +37,13 @@ export async function GET(req: NextRequest) {
 
     const userId = user.id;
 
+    const TEAM_SELECT =
+      "id, name, owner_id, seat_count, owner_uses_seat, stripe_subscription_id";
+
     // Profile (for team_id) and owned team both key only on userId
     const [{ data: profile, error: profileError }, { data: ownedTeam }] = await Promise.all([
       supabase.from("profiles").select("team_id, tier").eq("user_id", userId).single(),
-      supabase.from("teams").select("*").eq("owner_id", userId).single(),
+      supabase.from("teams").select(TEAM_SELECT).eq("owner_id", userId).single(),
     ]);
 
     if (profileError || !profile) {
@@ -57,7 +60,7 @@ export async function GET(req: NextRequest) {
 
       const { data: memberTeam, error: teamError } = await supabase
         .from("teams")
-        .select("*")
+        .select(TEAM_SELECT)
         .eq("id", profile.team_id)
         .single();
 
@@ -70,23 +73,31 @@ export async function GET(req: NextRequest) {
 
     const isOwner = team.owner_id === userId;
 
-    // Count team members (excluding owner unless owner_uses_seat); member list only for owner
-    const [{ count: memberCount }, memberProfiles] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("*", { count: "exact", head: true })
-        .eq("team_id", team.id)
-        .neq("user_id", team.owner_id),
-      isOwner
-        ? supabase.from("profiles").select("user_id, email, created_at").eq("team_id", team.id)
-        : null,
-    ]);
+    // Owners already need the member list, so derive the non-owner count from it
+    // instead of issuing a second count query on profiles.
+    let membersCount = 0;
+    let members: TeamMember[] = [];
 
-    const membersCount = memberCount || 0;
+    if (isOwner) {
+      const { data: memberProfiles } = await supabase
+        .from("profiles")
+        .select("user_id, email, created_at")
+        .eq("team_id", team.id);
+
+      members = memberProfiles || [];
+      membersCount = members.filter((m) => m.user_id !== team.owner_id).length;
+    } else {
+      const { count: memberCount } = await supabase
+        .from("profiles")
+        .select("user_id", { count: "exact", head: true })
+        .eq("team_id", team.id)
+        .neq("user_id", team.owner_id);
+
+      membersCount = memberCount || 0;
+    }
+
     const seatsUsed = membersCount + (team.owner_uses_seat ? 1 : 0);
     const seatsAvailable = team.seat_count - seatsUsed;
-
-    const members: TeamMember[] = memberProfiles?.data || [];
 
     // Build invite URL using team ID
     const origin = process.env.NEXT_PUBLIC_APP_URL || req.headers.get("origin") || req.nextUrl.origin;

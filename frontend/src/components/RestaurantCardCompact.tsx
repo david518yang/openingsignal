@@ -44,7 +44,7 @@ import {
   Loader2,
   UserRound,
 } from "lucide-react";
-import { useState, useMemo, useEffect, type MouseEvent } from "react";
+import { memo, useState, useMemo, useEffect, type MouseEvent } from "react";
 
 interface RestaurantCardCompactProps {
   restaurant: Restaurant;
@@ -53,6 +53,7 @@ interface RestaurantCardCompactProps {
   isSaved?: boolean;
   isSavePending?: boolean;
   onClick?: () => void;
+  onSelect?: (restaurant: Restaurant) => void;
   onToggleSaved?: (restaurant: Restaurant) => void;
   onPipelineChange?: (restaurant: Restaurant, stage: PipelineStage) => void;
   className?: string;
@@ -251,6 +252,10 @@ function SignalIconsCompact({
               <img
                 src={config.iconSrc}
                 alt=""
+                width={14}
+                height={14}
+                loading="lazy"
+                decoding="async"
                 className="w-3.5 h-3.5"
                 style={{
                   filter: config.amberFilter
@@ -269,13 +274,14 @@ function SignalIconsCompact({
   );
 }
 
-export function RestaurantCardCompact({
+export const RestaurantCardCompact = memo(function RestaurantCardCompact({
   restaurant,
   showFilingDate = false,
   isSelected = false,
   isSaved = false,
   isSavePending = false,
   onClick,
+  onSelect,
   onToggleSaved,
   onPipelineChange,
   className,
@@ -288,30 +294,115 @@ export function RestaurantCardCompact({
     setLocalStage(restaurant.pipeline_stage);
   }, [restaurant.pipeline_stage]);
 
-  const signalBreakdown = useMemo(
-    () => calculateSignalStrength(restaurant),
-    [restaurant]
-  );
+  const derived = useMemo(() => {
+    const signalBreakdown = calculateSignalStrength(restaurant);
+    const peopleContacts = getNormalizedPeople(restaurant);
+    const phoneSnapshot = selectLeadPhone(restaurant, peopleContacts);
+    const phone = phoneSnapshot.phone;
+    const phoneDisplay = formatPhoneForDisplay(phone) || phone;
+    const personContact = getPersonContactSnapshot(peopleContacts);
+    const restaurantEmails = normalizeOutreachEmails(restaurant.emails);
 
-  const peopleContacts = getNormalizedPeople(restaurant);
-  const phoneSnapshot = selectLeadPhone(restaurant, peopleContacts);
-  const phone = phoneSnapshot.phone;
-  const phoneDisplay = formatPhoneForDisplay(phone) || phone;
-  const personContact = getPersonContactSnapshot(peopleContacts);
-  const restaurantEmails = normalizeOutreachEmails(restaurant.emails);
+    const fallbackEmail =
+      restaurantEmails.find((email) => email.address?.trim())?.address?.trim() ??
+      null;
 
-  const fallbackEmail = restaurantEmails.find((email) => email.address?.trim())
-    ?.address?.trim() ?? null;
+    const phoneConfidence =
+      typeof phoneSnapshot.confidence === "number"
+        ? Math.round(phoneSnapshot.confidence * 100)
+        : null;
 
-  const phoneConfidence =
-    typeof phoneSnapshot.confidence === "number"
-      ? Math.round(phoneSnapshot.confidence * 100)
-      : null;
+    const displayName = getDisplayName(restaurant);
+    const statusPill = getRestaurantOperationalStatusPill(restaurant);
+    const leadStatusTone = getLeadStatusTone(restaurant, statusPill.status);
+    const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
+    const truncatedAddress = truncateAddress(restaurant.address, restaurant);
+    const homeBasedBusiness = isHomeBased(restaurant);
+    const leadAnalysis = restaurant.lead_analysis_json ?? null;
 
-  const displayName = getDisplayName(restaurant);
-  const statusPill = getRestaurantOperationalStatusPill(restaurant);
-  const leadStatusTone = getLeadStatusTone(restaurant, statusPill.status);
-  const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
+    const cuisineLabel =
+      leadAnalysis?.establishment_type_label?.trim() ||
+      (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
+        ? restaurant.restaurant_type
+        : null) ||
+      (isRetailDisplay(restaurant) ? "Retail" : null);
+
+    const metaLine = [shortenLabel(cuisineLabel, 24), truncatedAddress]
+      .filter(Boolean)
+      .join(" · ");
+
+    const metaTitle = [
+      cuisineLabel,
+      restaurant.address ||
+        (homeBasedBusiness ? "Mobile / Home-Based" : "Address pending"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    const tags: Array<{ label: string; title: string; tone?: "retail" }> = [];
+
+    if (isRetailDisplay(restaurant)) {
+      const category = retailSubcategoryLabel(retailSubcategory(restaurant));
+      tags.push({
+        label: category ?? "Retail",
+        title: category ? `Retail · ${category}` : "Retail lead",
+        tone: "retail",
+      });
+      const operator = operatorLabel(restaurant);
+
+      if (operator) tags.push({ label: operator, title: `Operator: ${operator}` });
+    }
+
+    if (restaurant.has_alcohol_license) {
+      tags.push({ label: "Alcohol", title: "Alcohol" });
+    }
+
+    if (homeBasedBusiness) {
+      tags.push({ label: "Home-based", title: "Home-based" });
+    }
+
+    const fitTags = tags.slice(0, 3).map((tag) => ({
+      ...tag,
+      label: tag.label.length > 18 ? `${tag.label.slice(0, 17)}…` : tag.label,
+    }));
+
+    const presentSignalCount = signalBreakdown.signals.filter(
+      (s: { present?: boolean }) => s.present
+    ).length;
+
+    return {
+      signalBreakdown,
+      phoneDisplay,
+      personContact,
+      fallbackEmail,
+      phoneConfidence,
+      displayName,
+      statusPill,
+      leadStatusTone,
+      leadStatusAccent,
+      metaLine,
+      metaTitle,
+      fitTags,
+      presentSignalCount,
+    };
+  }, [restaurant]);
+
+  const {
+    signalBreakdown,
+    phoneDisplay,
+    personContact,
+    fallbackEmail,
+    phoneConfidence,
+    displayName,
+    statusPill,
+    leadStatusTone,
+    leadStatusAccent,
+    metaLine,
+    metaTitle,
+    fitTags,
+    presentSignalCount,
+  } = derived;
+
   const statusBadgeTooltip = statusPill.tooltip;
 
   const StatusBadgeIcon =
@@ -321,24 +412,28 @@ export function RestaurantCardCompact({
       ? CheckCircle2
       : Clock;
 
-  const truncatedAddress = truncateAddress(restaurant.address, restaurant);
-  const homeBasedBusiness = isHomeBased(restaurant);
-  const leadAnalysis = restaurant.lead_analysis_json ?? null;
-
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
-    setIsUpdating(true);
     const previousStage = localStage;
     setLocalStage(newStage);
 
+    // When a parent handler (`onPipelineChange`) owns persistence + optimistic
+    // state (e.g. RestaurantLayout), delegate to it so we never fire a duplicate
+    // PATCH /api/restaurants/[id]/pipeline request.
+    if (onPipelineChange) {
+      onPipelineChange(restaurant, newStage);
+
+      return;
+    }
+
+    setIsUpdating(true);
+
     try {
-      // Get session token for authenticated API call
       const supabase = getSupabaseClient();
       const { data: { session } } = await supabase?.auth.getSession() ?? { data: { session: null } };
 
       const api = new RestaurantAPI();
       await api.updatePipelineStage(restaurant.id, newStage, session?.access_token);
-      onPipelineChange?.(restaurant, newStage);
     } catch (error) {
       console.error("Failed to update pipeline stage:", error);
       setLocalStage(previousStage);
@@ -347,7 +442,13 @@ export function RestaurantCardCompact({
     }
   };
 
-  const handleCardClick = () => onClick?.();
+  const handleCardClick = () => {
+    if (onSelect) {
+      onSelect(restaurant);
+    } else {
+      onClick?.();
+    }
+  };
 
   const handleToggleSaved = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -368,58 +469,6 @@ export function RestaurantCardCompact({
     not_restaurant: "text-slate-600",
     neutral: "text-slate-500",
   }[leadStatusTone];
-
-  const cuisineLabel =
-    leadAnalysis?.establishment_type_label?.trim() ||
-    (restaurant.restaurant_type && restaurant.restaurant_type !== "unknown"
-      ? restaurant.restaurant_type
-      : null) ||
-    (isRetailDisplay(restaurant) ? "Retail" : null);
-
-  const metaLine = [shortenLabel(cuisineLabel, 24), truncatedAddress]
-    .filter(Boolean)
-    .join(" · ");
-
-  const metaTitle = [
-    cuisineLabel,
-    restaurant.address || (homeBasedBusiness ? "Mobile / Home-Based" : "Address pending"),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  // Curated chips only — from lead columns. Signal chips come from
-  // display_badges via LeadStageBadgeRow. development_stage is a second
-  // status vocabulary and must not sit next to the authoritative pill
-  // (Newly Operational + gray Pre Open).
-  const fitTags = (() => {
-    const tags: Array<{ label: string; title: string; tone?: "retail" }> = [];
-
-    if (isRetailDisplay(restaurant)) {
-      const category = retailSubcategoryLabel(retailSubcategory(restaurant));
-      tags.push({ label: category ?? "Retail", title: category ? `Retail · ${category}` : "Retail lead", tone: "retail" });
-      const operator = operatorLabel(restaurant);
-
-      if (operator) tags.push({ label: operator, title: `Operator: ${operator}` });
-    }
-
-    if (restaurant.has_alcohol_license) {
-      tags.push({ label: "Alcohol", title: "Alcohol" });
-    }
-
-    if (homeBasedBusiness) {
-      tags.push({ label: "Home-based", title: "Home-based" });
-    }
-
-    return tags.slice(0, 3).map((tag) => ({
-      ...tag,
-      label:
-        tag.label.length > 18 ? `${tag.label.slice(0, 17)}…` : tag.label,
-    }));
-  })();
-
-  const presentSignalCount = signalBreakdown.signals.filter(
-    (s: { present?: boolean }) => s.present
-  ).length;
 
   return (
     <div
@@ -613,4 +662,4 @@ export function RestaurantCardCompact({
       </div>
     </div>
   );
-}
+});

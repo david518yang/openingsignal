@@ -103,15 +103,21 @@ async function advanceReferral(
 
 export async function markReferralOpened(
   supabase: SupabaseClient,
-  token: string
+  token: string,
+  existingReferral?: ReferralRow | null
 ): Promise<ReferralRow | null> {
-  const referral = await getReferralByToken(supabase, token);
+  const referral = existingReferral ?? (await getReferralByToken(supabase, token));
 
   if (!referral) return null;
 
   const normalized = normalizeReferralStatus(referral.status);
 
   if (normalized !== "sent" && normalized !== "opened") {
+    return referral;
+  }
+
+  // Already opened with timestamp recorded: skip unconditional no-op UPDATE.
+  if (normalized === "opened" && Boolean(referral.opened_at)) {
     return referral;
   }
 

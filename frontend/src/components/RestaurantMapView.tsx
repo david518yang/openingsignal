@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo, useCallback } from "react";
+import { memo, useEffect, useRef, useState, useMemo, useCallback } from "react";
 import mapboxgl from "mapbox-gl";
 import { Restaurant, RestaurantPin } from "../lib/api";
 import {
@@ -179,6 +179,101 @@ const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
 // Street-level zoom for a selected or deep-linked lead.
 const SELECTED_ZOOM = 15;
 
+// Hoisted formatter: avoids constructing a locale DateTimeFormat per pin across 1,000+ pins.
+const OPENING_DATE_FMT = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+});
+
+function formatPinOpeningDate(r: Restaurant | RestaurantPin): string {
+  // Same rule as the detail panel: no window unless its timing is verified.
+  const timing = timingPresentation(r as Restaurant);
+
+  const date =
+    timing.start ||
+    timing.end ||
+    (r.estimated_opening_start || r.estimated_opening_end
+      ? null
+      : r.location_start_date);
+
+  if (!date) return "";
+
+  try {
+    const parsed = new Date(date);
+
+    if (!Number.isFinite(parsed.getTime())) return "";
+
+    return OPENING_DATE_FMT.format(parsed);
+  } catch {
+    return "";
+  }
+}
+
+function normalizePinAddress(address: string | null | undefined): string {
+  if (!address) return "";
+
+  return address
+    .replace(
+      /\s*,?\s*(#|unit|ste|suite|apt|apartment|space|bldg|building)\.?\s*[a-z0-9-]*/gi,
+      ""
+    )
+    .replace(/,\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function pinToFeature(r: Restaurant | RestaurantPin, selected: boolean) {
+  const statusPill = getRestaurantOperationalStatusPill(r);
+  const statusTone = getLeadStatusTone(r, statusPill.status);
+  const retailDisplay = isRetailDisplay(r);
+
+  return {
+    type: "Feature" as const,
+    properties: {
+      id: r.id,
+      name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
+      restaurantType: r.restaurant_type || (retailDisplay ? "Retail" : ""),
+      // Display only. Store-format food rows get the retail color too.
+      displayKind: retailDisplay ? "retail" : "food",
+      openingDate: formatPinOpeningDate(r),
+      statusTone,
+      statusLabel: statusPill.label,
+      statusColor: retailDisplay
+        ? RETAIL_PIN_COLOR
+        : LEAD_STATUS_MAP_COLORS[statusTone],
+      signalSos: hasSignal(r.signal_sos),
+      signalPermit: hasSignal(r.signal_building_permit),
+      signalBusinessLicense: hasSignal(r.signal_business_license),
+      signalAbc: hasSignal(r.signal_abc_license),
+      signalHealth: hasSignal(r.signal_health_inspection),
+      signalWeb: hasSignal(r.signal_web_presence) || hasSignal(r.signal_website),
+      signalSocial:
+        hasSignal(r.signal_instagram) ||
+        hasSignal(r.signal_facebook) ||
+        hasSignal(r.signal_yelp),
+      signalGrandOpening: hasSignal(r.signal_grand_opening),
+      phone:
+        (() => {
+          const p = (r as Restaurant).phone_numbers?.[0];
+
+          return typeof p === "string"
+            ? p
+            : p && typeof p === "object" && (p as any).number
+              ? String((p as any).number)
+              : "";
+        })() ||
+        ((r as Restaurant).people as any)?.[0]?.phone_number ||
+        "",
+      address: normalizePinAddress(r.address),
+      selected,
+    },
+    geometry: {
+      type: "Point" as const,
+      coordinates: [r.lon!, r.lat!],
+    },
+  };
+}
+
 function isMappable(r: Restaurant | RestaurantPin): boolean {
   return hasMappableLocation({
     lat: r.lat,
@@ -198,7 +293,7 @@ interface RestaurantMapProps {
   onRestaurantDeselect?: () => void;
 }
 
-export function RestaurantMapView({
+export const RestaurantMapView = memo(function RestaurantMapView({
   restaurants,
   selectedRestaurant,
   onRestaurantSelect,
@@ -237,10 +332,15 @@ export function RestaurantMapView({
     selectedRestaurantRef.current = selectedRestaurant;
   }, [selectedRestaurant]);
 
-  // Memoize valid restaurants
+  // Memoize valid restaurants & O(1) lookup map
   const validRestaurants = useMemo(() => {
     return restaurants.filter((restaurant) => isMappable(restaurant) && matchesRetailFilter(restaurant, []));
   }, [restaurants]);
+
+  const hasRetailLeads = useMemo(
+    () => restaurants.some((r) => isRetailDisplay(r)),
+    [restaurants]
+  );
 
   const hasDetectedPins = useMemo(
     () =>
@@ -252,99 +352,34 @@ export function RestaurantMapView({
     [validRestaurants]
   );
 
-  // Keep ref updated for event handlers
-  const validRestaurantsRef = useRef(validRestaurants);
-  useEffect(() => {
-    validRestaurantsRef.current = validRestaurants;
+  const validRestaurantsById = useMemo(() => {
+    const map = new Map<string, Restaurant | RestaurantPin>();
+
+    for (const r of validRestaurants) {
+      map.set(String(r.id), r);
+    }
+
+    return map;
   }, [validRestaurants]);
 
-  // Helper to format opening date for hover card
-  const formatOpeningDate = (r: Restaurant | RestaurantPin): string => {
-    // Same rule as the detail panel: no window unless its timing is verified.
-    const timing = timingPresentation(r as Restaurant);
+  // Keep refs updated for event handlers
+  const validRestaurantsRef = useRef(validRestaurants);
+  const validRestaurantsByIdRef = useRef(validRestaurantsById);
+  useEffect(() => {
+    validRestaurantsRef.current = validRestaurants;
+    validRestaurantsByIdRef.current = validRestaurantsById;
+  }, [validRestaurants, validRestaurantsById]);
 
-    const date = timing.start || timing.end
-      || (r.estimated_opening_start || r.estimated_opening_end ? null : r.location_start_date);
-
-    if (!date) return "";
-
-    try {
-      return new Date(date).toLocaleDateString("en-US", { month: "short", year: "numeric" });
-    } catch {
-      return "";
-    }
-  };
-
-  // Normalize address to remove unit/suite/apt numbers and words
-  const normalizeAddress = (address: string | null | undefined): string => {
-    if (!address) return "";
-
-    return address
-      // Remove patterns like "#123", "Unit A", "Ste 100", "Suite 5B", etc.
-      .replace(/\s*,?\s*(#|unit|ste|suite|apt|apartment|space|bldg|building)\.?\s*[a-z0-9-]*/gi, "")
-      // Remove trailing commas
-      .replace(/,\s*$/, "")
-      // Normalize whitespace
-      .replace(/\s+/g, " ")
-      .trim();
-  };
-
-  // One GeoJSON point per lead.
-  const toFeature = (r: Restaurant | RestaurantPin, selected: boolean) => {
-    const statusPill = getRestaurantOperationalStatusPill(r);
-    const statusTone = getLeadStatusTone(r, statusPill.status);
-
-    return {
-      type: "Feature" as const,
-      properties: {
-        id: r.id,
-        name: r.restaurant_name || r.dba_name || r.llc_name || "Unknown",
-        restaurantType: r.restaurant_type || (isRetailDisplay(r) ? "Retail" : ""),
-        // Display only. Store-format food rows get the retail color too.
-        displayKind: isRetailDisplay(r) ? "retail" : "food",
-        openingDate: formatOpeningDate(r),
-        statusTone,
-        statusLabel: statusPill.label,
-        statusColor: isRetailDisplay(r)
-          ? RETAIL_PIN_COLOR
-          : LEAD_STATUS_MAP_COLORS[statusTone],
-        signalSos: hasSignal(r.signal_sos),
-        signalPermit: hasSignal(r.signal_building_permit),
-        signalBusinessLicense: hasSignal(r.signal_business_license),
-        signalAbc: hasSignal(r.signal_abc_license),
-        signalHealth: hasSignal(r.signal_health_inspection),
-        signalWeb: hasSignal(r.signal_web_presence) || hasSignal(r.signal_website),
-        signalSocial:
-          hasSignal(r.signal_instagram) ||
-          hasSignal(r.signal_facebook) ||
-          hasSignal(r.signal_yelp),
-        signalGrandOpening: hasSignal(r.signal_grand_opening),
-        phone: (() => { const p = (r as Restaurant).phone_numbers?.[0];
-
- return typeof p === "string" ? p : (p && typeof p === "object" && (p as any).number ? String((p as any).number) : ""); })() || ((r as Restaurant).people as any)?.[0]?.phone_number || "",
-        address: normalizeAddress(r.address),
-        selected,
-      },
-      geometry: {
-        type: "Point" as const,
-        coordinates: [r.lon!, r.lat!],
-      },
-    };
-  };
-
-  // Clustered pins. The selected lead is left out: it draws from its own
-  // unclustered source, so a cluster never hides it.
+  // Clustered pins — NEVER depends on `selectedRestaurant?.id` so clicking or
+  // switching leads never rebuilds 1,000+ GeoJSON features or re-indexes clusters.
+  // Instead, `restaurants-unselected` hides the selected pin via a lightweight
+  // Mapbox layer filter while `restaurants-selected` renders it above clusters.
   const geojsonData = useMemo(() => {
-    const selectedId = selectedRestaurant?.id;
-
     return {
       type: "FeatureCollection" as const,
-      features: validRestaurants
-        .filter((r) => r.id !== selectedId)
-        .map((r) => toFeature(r, false)),
+      features: validRestaurants.map((r) => pinToFeature(r, false)),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [validRestaurants, selectedRestaurant?.id]);
+  }, [validRestaurants]);
 
   // The selected lead's pin. A deep-linked lead may be outside the loaded
   // pins (other territory, filtered out), so build it from the lead itself.
@@ -353,10 +388,9 @@ export function RestaurantMapView({
       type: "FeatureCollection" as const,
       features:
         selectedRestaurant && isMappable(selectedRestaurant) && matchesRetailFilter(selectedRestaurant, [])
-          ? [toFeature(selectedRestaurant, true)]
+          ? [pinToFeature(selectedRestaurant, true)]
           : [],
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedRestaurant]);
 
   // Memoize bounds
@@ -368,9 +402,9 @@ export function RestaurantMapView({
     return b;
   }, [validRestaurants]);
 
-  // Find restaurant by ID
+  // O(1) lookup by ID
   const findRestaurantById = useCallback(
-    (id: string) => validRestaurantsRef.current.find((r) => r.id === id),
+    (id: string | number) => validRestaurantsByIdRef.current.get(String(id)),
     []
   );
 
@@ -797,10 +831,8 @@ export function RestaurantMapView({
                   );
 
                   const restaurants = restaurantIds
-                    .map((id: string) =>
-                      validRestaurantsRef.current.find(
-                        (r) => String(r.id) === String(id)
-                      )
+                    .map((id: string | number) =>
+                      validRestaurantsByIdRef.current.get(String(id))
                     )
                     .filter(Boolean) as (Restaurant | RestaurantPin)[];
 
@@ -973,7 +1005,17 @@ export function RestaurantMapView({
     if (source) {
       source.setData(selectedGeojsonData);
     }
-  }, [selectedGeojsonData, mapReady]);
+
+    if (map.current.getLayer("restaurants-unselected")) {
+      const selectedId = selectedRestaurant?.id;
+      map.current.setFilter(
+        "restaurants-unselected",
+        selectedId != null
+          ? ["all", ["!", ["has", "point_count"]], ["!=", ["get", "id"], selectedId]]
+          : ["!", ["has", "point_count"]]
+      );
+    }
+  }, [selectedGeojsonData, selectedRestaurant?.id, mapReady]);
 
   // Fit bounds - only when no restaurant is selected
   useEffect(() => {
@@ -1263,7 +1305,7 @@ export function RestaurantMapView({
                 </span>
               </div>
             )])}
-          {restaurants.some((r) => isRetailDisplay(r)) && (
+          {hasRetailLeads && (
             <div className="flex items-center gap-2">
               <span
                 className="h-2.5 w-2.5 rounded-full ring-2 ring-white"
@@ -1301,9 +1343,9 @@ export function RestaurantMapView({
             {clusterHoverData.restaurants[0]?.address && (
               <div
                 className="text-xs text-gray-500 mb-1.5 truncate max-w-[320px]"
-                title={normalizeAddress(clusterHoverData.restaurants[0].address)}
+                title={normalizePinAddress(clusterHoverData.restaurants[0].address)}
               >
-                {normalizeAddress(clusterHoverData.restaurants[0].address)}
+                {normalizePinAddress(clusterHoverData.restaurants[0].address)}
               </div>
             )}
             {/* Restaurant cards in rows of 3 */}
@@ -1382,10 +1424,8 @@ export function RestaurantMapView({
                         const restaurantIds = leaves.map((f: any) => f.properties?.id);
 
                         const allRestaurants = restaurantIds
-                          .map((id: string) =>
-                            validRestaurantsRef.current.find(
-                              (r) => String(r.id) === String(id)
-                            )
+                          .map((id: string | number) =>
+                            validRestaurantsByIdRef.current.get(String(id))
                           )
                           .filter(Boolean) as (Restaurant | RestaurantPin)[];
 
@@ -1415,4 +1455,4 @@ export function RestaurantMapView({
 
     </div>
   );
-}
+});

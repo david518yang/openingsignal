@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import CoverageMarketingPage from "./CoverageMarketingPage";
-import { coverageMapData } from "./live-lead-counts";
+import { buildCoveragePageProps } from "./live-lead-counts";
 import { createPageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = createPageMetadata({
@@ -15,7 +15,7 @@ export const metadata: Metadata = createPageMetadata({
 export const revalidate = 86400;
 
 export default async function CoveragePage() {
-  const { leadCounts, stateTotals } = await coverageMapData();
+  const props = await buildCoveragePageProps(null);
 
-  return <CoverageMarketingPage leadCounts={leadCounts} stateTotals={stateTotals} />;
+  return <CoverageMarketingPage {...props} />;
 }

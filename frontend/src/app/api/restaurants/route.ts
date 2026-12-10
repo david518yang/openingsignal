@@ -4,8 +4,11 @@ import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-fil
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { isResidentialLead, type ZoningBearing } from "@/lib/residential-zoning";
 import {
+  COMPACT_LIST_JSON_PROJECTIONS,
   LIST_JSON_PROJECTIONS,
+  RESTAURANT_COMPACT_LIST_SELECT,
   RESTAURANT_LIST_SELECT,
+  isMissingColumnDbError,
   reassembleProjectedJson,
 } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
@@ -277,8 +280,13 @@ function filterRowsByAlcohol<T extends PinRow>(rows: T[], alcoholStatus: string[
   return rows.filter((row) => wanted.has(String(row.signal_abc_license ?? "")));
 }
 
+const compactListSupported: Record<"restaurants_prod" | "retail_leads_prod", boolean> = {
+  restaurants_prod: process.env.PIN_COMPACT_COLUMNS !== "0",
+  retail_leads_prod: process.env.PIN_COMPACT_COLUMNS !== "0",
+};
+
 async function fetchListRowsByIds(opts: {
-  token: string;
+  foodClient: ReturnType<typeof createServerClient>;
   foodIds: string[];
   retailIds: string[];
   latestFiling: boolean;
@@ -287,12 +295,15 @@ async function fetchListRowsByIds(opts: {
     ? `${RESTAURANT_LIST_SELECT}, latest_official_filing_date`
     : RESTAURANT_LIST_SELECT;
 
-  const foodClient = createServerClient(opts.token);
+  const compactFoodSelect = opts.latestFiling
+    ? `${RESTAURANT_COMPACT_LIST_SELECT}, latest_official_filing_date`
+    : RESTAURANT_COMPACT_LIST_SELECT;
 
   const load = async (
     client: ReturnType<typeof createServerClient>,
     table: "restaurants_prod" | "retail_leads_prod",
     select: string,
+    compactSelect: string,
     ids: string[]
   ) => {
     const chunks: string[][] = [];
@@ -301,30 +312,54 @@ async function fetchListRowsByIds(opts: {
       chunks.push(ids.slice(i, i + LIST_ID_CHUNK));
     }
 
-    // Chunks are independent; run them together instead of one after another.
-    const pages = await Promise.all(
-      chunks.map(async (chunk) => {
-        const { data, error } = await client
-          .from(table)
-          .select(select)
-          .in("id", chunk)
-          .eq("display_eligible", true);
+    const runChunks = async (activeSelect: string) => {
+      // Chunks are independent; run them together instead of one after another.
+      const pages = await Promise.all(
+        chunks.map(async (chunk) => {
+          const { data, error } = await client
+            .from(table)
+            .select(activeSelect)
+            .in("id", chunk)
+            .eq("display_eligible", true);
 
-        if (error) throw new Error(error.message);
+          if (error) throw error;
 
-        return ((data ?? []) as unknown) as Array<Record<string, unknown> & { id: string | number }>;
-      })
-    );
+          return ((data ?? []) as unknown) as Array<Record<string, unknown> & { id: string | number }>;
+        })
+      );
 
-    return pages.flat().map((row) => reassembleProjectedJson(row, LIST_JSON_PROJECTIONS));
+      return pages.flat();
+    };
+
+    if (compactListSupported[table]) {
+      try {
+        const flat = await runChunks(compactSelect);
+
+        return flat.map((row) => reassembleProjectedJson(row, COMPACT_LIST_JSON_PROJECTIONS));
+      } catch (error) {
+        if (!isMissingColumnDbError(error)) {
+          throw new Error(error instanceof Error ? error.message : String((error as { message?: string })?.message ?? error));
+        }
+
+        compactListSupported[table] = false;
+      }
+    }
+
+    try {
+      const flat = await runChunks(select);
+
+      return flat.map((row) => reassembleProjectedJson(row, LIST_JSON_PROJECTIONS));
+    } catch (error) {
+      throw new Error(error instanceof Error ? error.message : String((error as { message?: string })?.message ?? error));
+    }
   };
 
   const [food, retail] = await Promise.all([
     opts.foodIds.length
-      ? load(foodClient, "restaurants_prod", foodSelect, opts.foodIds)
+      ? load(opts.foodClient, "restaurants_prod", foodSelect, compactFoodSelect, opts.foodIds)
       : Promise.resolve([]),
     opts.retailIds.length
-      ? load(createServiceRoleClient(), "retail_leads_prod", RESTAURANT_LIST_SELECT, opts.retailIds)
+      ? load(createServiceRoleClient(), "retail_leads_prod", RESTAURANT_LIST_SELECT, RESTAURANT_COMPACT_LIST_SELECT, opts.retailIds)
       : Promise.resolve([]),
   ]);
 
@@ -352,6 +387,9 @@ export async function GET(request: NextRequest) {
       Math.max(1, parseInt(searchParams.get("per_page") || "50", 10))
     );
 
+    const sortBy = searchParams.get("sort_by")?.trim().toLowerCase() || null;
+    const includeUserState = searchParams.get("include_user_state") !== "false";
+
     return handleRestaurantsRequest(
       request,
       page,
@@ -361,8 +399,11 @@ export async function GET(request: NextRequest) {
       cuisine,
       alcoholStatus,
       zipCode,
-      isOfficialFilingSort(searchParams.get("sort_by")),
-      vertical
+      isOfficialFilingSort(sortBy),
+      vertical,
+      undefined,
+      sortBy,
+      includeUserState
     );
   } catch (e) {
     return NextResponse.json(
@@ -394,6 +435,9 @@ export async function POST(request: NextRequest) {
     // then 50-999 with offset 50, so the pair covers the same rows as page 1.
     const offset = Number.isInteger(body.offset) && body.offset >= 0 ? body.offset : undefined;
 
+    const sortBy = typeof body.sort_by === "string" ? body.sort_by.trim().toLowerCase() : null;
+    const includeUserState = body.include_user_state !== false;
+
     return handleRestaurantsRequest(
       request,
       page,
@@ -403,9 +447,11 @@ export async function POST(request: NextRequest) {
       cuisine,
       alcoholStatus,
       zipCode,
-      isOfficialFilingSort(body.sort_by),
+      isOfficialFilingSort(sortBy),
       vertical,
-      offset
+      offset,
+      sortBy,
+      includeUserState
     );
   } catch (e) {
     return NextResponse.json(
@@ -426,7 +472,9 @@ async function handleRestaurantsRequest(
   zipCode: string[],
   latestFiling: boolean,
   vertical?: string | null,
-  offset?: number
+  offset?: number,
+  sortBy?: string | null,
+  includeUserState = true
 ) {
   const from = offset ?? (page - 1) * perPage;
   const to = from + perPage - 1;
@@ -448,20 +496,22 @@ async function handleRestaurantsRequest(
   const token = access.token;
 
   // The user's saved/pipeline state does not depend on the lead rows; start
-  // it now so it overlaps the pin and row loads. The access check already
-  // resolved the user, so reuse it instead of calling auth.getUser again.
-  const supabaseAuth = createServerClient(token);
+  // it now so it overlaps the pin and row loads. Wave-2 pagination calls that
+  // already loaded user state on wave 1 can pass `include_user_state: false`.
+  const supabaseAuth = access.supabase ?? createServerClient(token);
 
-  const userStatePromise = Promise.all([
-    supabaseAuth
-      .from("user_restaurant_pipeline")
-      .select("restaurant_id, pipeline_stage, updated_at")
-      .eq("user_id", access.user.id),
-    supabaseAuth
-      .from("user_saved_restaurants")
-      .select("restaurant_id, created_at")
-      .eq("user_id", access.user.id),
-  ]);
+  const userStatePromise = includeUserState
+    ? Promise.all([
+        supabaseAuth
+          .from("user_restaurant_pipeline")
+          .select("restaurant_id, pipeline_stage, updated_at")
+          .eq("user_id", access.user.id),
+        supabaseAuth
+          .from("user_saved_restaurants")
+          .select("restaurant_id, created_at")
+          .eq("user_id", access.user.id),
+      ])
+    : Promise.resolve([{ data: null }, { data: null }]);
 
   let pinRows: PinRow[];
 
@@ -484,9 +534,22 @@ async function handleRestaurantsRequest(
     zipCode
   );
 
-  matched = latestFiling
-    ? [...matched].sort(compareOfficialFilings)
-    : sortNewestFirst(matched);
+  if (latestFiling) {
+    matched = [...matched].sort(compareOfficialFilings);
+  } else if (sortBy === "lead_priority") {
+    matched = [...matched].sort((a, b) => {
+      const pa = typeof a.display_priority === "number" ? a.display_priority : Number.POSITIVE_INFINITY;
+      const pb = typeof b.display_priority === "number" ? b.display_priority : Number.POSITIVE_INFINITY;
+
+      if (pa !== pb) return pa - pb;
+      const ta = a.created_at ? Date.parse(a.created_at) : 0;
+      const tb = b.created_at ? Date.parse(b.created_at) : 0;
+
+      return tb - ta;
+    });
+  } else {
+    matched = sortNewestFirst(matched);
+  }
 
   const total = matched.length;
 
@@ -511,7 +574,7 @@ async function handleRestaurantsRequest(
 
   try {
     const fetched = await fetchListRowsByIds({
-      token,
+      foodClient: supabaseAuth,
       foodIds,
       retailIds,
       latestFiling,
@@ -593,5 +656,13 @@ async function handleRestaurantsRequest(
     per_page: perPage,
     total_pages: totalPages,
     filters,
+    ...(includeUserState
+      ? {
+          user_state: {
+            pipeline: Object.fromEntries(pipelineMap),
+            saved: Object.fromEntries(savedMap),
+          },
+        }
+      : {}),
   });
 }

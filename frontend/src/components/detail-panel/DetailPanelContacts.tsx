@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { memo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Restaurant,
@@ -602,7 +602,7 @@ function findSavedAccessForPerson(
   return undefined;
 }
 
-export function DetailPanelContacts({
+export const DetailPanelContacts = memo(function DetailPanelContacts({
   restaurant,
   allPeople,
   lookupLimitReached,
@@ -1223,4 +1223,4 @@ export function DetailPanelContacts({
       {heldSection}
     </div>
   );
-}
+});

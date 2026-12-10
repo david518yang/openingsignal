@@ -225,36 +225,37 @@ function buildUserContactAccessRow(params: {
   };
 }
 
+type EnrichmentSchemaState = {
+  uceHasPayloadColumns: boolean;
+  hasContactEnrichmentApiCallsTable: boolean;
+  hasApiCallsTable: boolean;
+};
+
 async function getPriorContactAccess(
   supabase: SupabaseClient,
   userId: string,
   restaurantId: string | number,
-  personName: string
+  personName: string,
+  schemaState: EnrichmentSchemaState
 ): Promise<PriorContactAccess> {
-  const query = supabase
-    .from("user_contact_enrichments")
-    .select("person_name, has_direct_contact, phone, email")
-    .eq("user_id", userId)
-    .eq("restaurant_id", String(restaurantId))
-    .eq("person_name", String(personName))
-    .maybeSingle();
+  if (schemaState.uceHasPayloadColumns) {
+    // Single query on (user_id, restaurant_id) covers both exact and fuzzy matches.
+    const { data, error } = await supabase
+      .from("user_contact_enrichments")
+      .select("person_name, has_direct_contact, phone, email")
+      .eq("user_id", userId)
+      .eq("restaurant_id", String(restaurantId));
 
-  const { data, error } = await query;
+    if (!error) {
+      const rows = (data || []) as Array<Record<string, unknown>>;
+      const target = String(personName);
+      const exact = rows.find((r) => String(r.person_name || "") === target);
 
-  if (!error) {
-    const row = (data || null) as Record<string, unknown> | null;
-
-    if (!row) {
-      const nearby = await supabase
-        .from("user_contact_enrichments")
-        .select("person_name, has_direct_contact, phone, email")
-        .eq("user_id", userId)
-        .eq("restaurant_id", String(restaurantId));
-
-      const match = ((nearby.data || []) as Array<Record<string, unknown>>).find(
-        (candidate) =>
-          namesLikelyMatch(String(candidate.person_name || ""), String(personName))
-      );
+      const match =
+        exact ??
+        rows.find((candidate) =>
+          namesLikelyMatch(String(candidate.person_name || ""), target)
+        );
 
       if (match) {
         return {
@@ -266,19 +267,15 @@ async function getPriorContactAccess(
           personName: String(match.person_name || personName),
         };
       }
+
+      return { exists: false, hasDirectContact: false };
     }
 
-    return {
-      exists: Boolean(row),
-      hasDirectContact: Boolean(
-        row?.has_direct_contact === true || hasDirectContact(row?.phone, row?.email)
-      ),
-      personName: row ? String(row.person_name || personName) : undefined,
-    };
-  }
+    if (!isMissingColumnError(error)) {
+      return { exists: false, hasDirectContact: false };
+    }
 
-  if (!isMissingColumnError(error)) {
-    return { exists: false, hasDirectContact: false };
+    schemaState.uceHasPayloadColumns = false;
   }
 
   const fallback = await supabase
@@ -300,16 +297,21 @@ async function getPriorContactAccess(
 
 async function upsertUserContactAccess(
   supabase: SupabaseClient,
-  row: Record<string, unknown>
+  row: Record<string, unknown>,
+  schemaState: EnrichmentSchemaState
 ) {
-  const { error } = await supabase
-    .from("user_contact_enrichments")
-    .upsert(row, { onConflict: "user_id,restaurant_id,person_name" });
+  if (schemaState.uceHasPayloadColumns) {
+    const { error } = await supabase
+      .from("user_contact_enrichments")
+      .upsert(row, { onConflict: "user_id,restaurant_id,person_name" });
 
-  if (!error) return;
+    if (!error) return;
 
-  if (!isMissingColumnError(error)) {
-    throw new Error(`Failed to record enrichment access: ${error.message}`);
+    if (!isMissingColumnError(error)) {
+      throw new Error(`Failed to record enrichment access: ${error.message}`);
+    }
+
+    schemaState.uceHasPayloadColumns = false;
   }
 
   const fallback = {
@@ -1112,7 +1114,7 @@ async function readStoredLookup(
 
   const { data, error } = await client
     .from(LOOKUP_RESULTS_TABLE)
-    .select("person_patch")
+    .select("person_patch, retrieved_at")
     .eq("restaurant_id", String(restaurantId))
     .eq("person_key", personKey)
     .maybeSingle();
@@ -1123,9 +1125,17 @@ async function readStoredLookup(
     return null;
   }
 
-  const patch = (data as JsonRecord | null)?.person_patch;
+  const row = data as JsonRecord | null;
+  const patch = row?.person_patch;
 
-  return patch && typeof patch === "object" ? (patch as JsonRecord) : null;
+  if (!patch || typeof patch !== "object") return null;
+  const out = { ...(patch as JsonRecord) };
+
+  if (!out.retrieved_at && !out.pdl_lookup_at && typeof row?.retrieved_at === "string") {
+    out.retrieved_at = row.retrieved_at;
+  }
+
+  return out;
 }
 
 function findPersonInSources(
@@ -1368,34 +1378,70 @@ function toFeatureApiCallRows(rows: Array<Record<string, unknown>>) {
 async function insertUsageLogs(
   supabase: SupabaseClient,
   rows: Array<Record<string, unknown>>,
-  ledgerClient: SupabaseClient | null
+  ledgerClient: SupabaseClient | null,
+  schemaState: EnrichmentSchemaState
 ) {
   if (rows.length === 0) return;
-  await insertRowsBestEffort(
-    supabase,
-    "contact_enrichment_api_calls",
-    toContactEnrichmentApiCallRows(rows)
-  );
 
-  // api_calls is the shared cost ledger the backend agents write with the
-  // service role. In prod it has RLS on, no policies, and no grants for
-  // anon/authenticated, so a user-JWT insert fails with 42501 and enrichment
-  // spend never reached the ledger. Write it with the service role instead.
-  if (!ledgerClient) {
-    console.warn("[Lookup] Service client unavailable; skipping api_calls ledger rows.");
+  const writeContactUsage = async () => {
+    if (!schemaState.hasContactEnrichmentApiCallsTable) return;
 
-    return;
-  }
+    const { error } = await supabase
+      .from("contact_enrichment_api_calls")
+      .insert(toContactEnrichmentApiCallRows(rows));
 
-  const wroteAgentLedgerRows = await insertRowsBestEffort(
-    ledgerClient,
-    "api_calls",
-    toAgentLedgerApiCallRows(rows)
-  );
+    if (!error) return;
 
-  if (!wroteAgentLedgerRows) {
+    if (isMissingTableError(error, "contact_enrichment_api_calls")) {
+      schemaState.hasContactEnrichmentApiCallsTable = false;
+      console.warn(
+        "[Lookup] Usage table 'contact_enrichment_api_calls' is missing. Run the latest Supabase migrations."
+      );
+
+      return;
+    }
+
+    if (isMissingColumnError(error)) {
+      console.warn(
+        "[Lookup] Usage table 'contact_enrichment_api_calls' has an older schema. Run the latest Supabase migrations."
+      );
+
+      return;
+    }
+
+    console.error("Failed to insert contact_enrichment_api_calls logs:", error);
+  };
+
+  const writeLedgerUsage = async () => {
+    // api_calls is the shared cost ledger the backend agents write with the
+    // service role. In prod it has RLS on, no policies, and no grants for
+    // anon/authenticated, so a user-JWT insert fails with 42501 and enrichment
+    // spend never reached the ledger. Write it with the service role instead.
+    if (!ledgerClient) {
+      console.warn("[Lookup] Service client unavailable; skipping api_calls ledger rows.");
+
+      return;
+    }
+
+    if (!schemaState.hasApiCallsTable) return;
+
+    const { error } = await ledgerClient
+      .from("api_calls")
+      .insert(toAgentLedgerApiCallRows(rows));
+
+    if (!error) return;
+
+    if (isMissingTableError(error, "api_calls")) {
+      schemaState.hasApiCallsTable = false;
+      console.warn("[Lookup] Usage table 'api_calls' is missing. Run the latest Supabase migrations.");
+
+      return;
+    }
+
     await insertRowsBestEffort(ledgerClient, "api_calls", toFeatureApiCallRows(rows));
-  }
+  };
+
+  await Promise.all([writeContactUsage(), writeLedgerUsage()]);
 }
 
 export interface EnrichmentRouteDependencies {
@@ -1416,6 +1462,12 @@ export function createEnrichmentPostHandler(
   const routeGetMonthlyEnrichmentCount =
     dependencies.getMonthlyEnrichmentCount || getMonthlyEnrichmentCount;
 
+  const schemaState: EnrichmentSchemaState = {
+    uceHasPayloadColumns: true,
+    hasContactEnrichmentApiCallsTable: true,
+    hasApiCallsTable: true,
+  };
+
   return async function POST(request: NextRequest) {
     try {
     const token = request.headers.get("authorization")?.replace("Bearer ", "");
@@ -1426,19 +1478,49 @@ export function createEnrichmentPostHandler(
 
     const supabase = routeCreateServerClient(token);
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser(token);
+    const [{ data: { user } }, parsedBody] = await Promise.all([
+      supabase.auth.getUser(token),
+      request.json().catch(() => null),
+    ]);
 
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("tier, team_id, subscription_status, subscription_cancel_at, enrichment_tier")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const body =
+      parsedBody && typeof parsedBody === "object"
+        ? (parsedBody as Record<string, unknown>)
+        : {};
+
+    const rawRestaurantId = body.restaurantId;
+    const rawPersonName = body.personName;
+
+    const restaurantId =
+      typeof rawRestaurantId === "string" || typeof rawRestaurantId === "number"
+        ? String(rawRestaurantId)
+        : "";
+
+    const personName = typeof rawPersonName === "string" ? rawPersonName : "";
+    const requestedLeadKind = readLeadKind(body.leadKind);
+    const hasLeadRequest = Boolean(restaurantId && personName);
+
+    // Speculatively read user-scoped food lead alongside profile to save a round trip;
+    // retail leads (service-role) are only read after plan access is confirmed below.
+    const [{ data: profile }, foodLookup] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("tier, team_id, subscription_status, subscription_cancel_at, enrichment_tier")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+      hasLeadRequest && requestedLeadKind !== "retail"
+        ? supabase
+            .from("restaurants_prod")
+            .select(LEAD_SELECT)
+            .eq("id", String(restaurantId))
+            .eq("display_eligible", true)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
 
     if (!hasContactEnrichmentAccess(profile as EnrichmentAccessProfile)) {
       return NextResponse.json(
@@ -1450,11 +1532,7 @@ export function createEnrichmentPostHandler(
       );
     }
 
-    const body = await request.json();
-    const { restaurantId, personName } = body;
-    const requestedLeadKind = readLeadKind(body.leadKind);
-
-    if (!restaurantId || !personName) {
+    if (!hasLeadRequest) {
       return NextResponse.json(
         { error: "restaurantId and personName are required" },
         { status: 400 }
@@ -1463,12 +1541,18 @@ export function createEnrichmentPostHandler(
 
     // Food leads are in restaurants_prod; retail leads are in retail_leads_prod,
     // which (like the lead list) is read with the service role.
-    const loaded = await loadLead(
-      supabase,
-      routeCreateServiceRoleClient,
-      String(restaurantId),
-      requestedLeadKind
-    );
+    let loaded: { lead: LeadRow; kind: LeadKind } | null = foodLookup.data
+      ? { lead: foodLookup.data as LeadRow, kind: "food" }
+      : null;
+
+    if (!loaded && requestedLeadKind !== "food") {
+      loaded = await loadLead(
+        supabase,
+        routeCreateServiceRoleClient,
+        String(restaurantId),
+        "retail"
+      );
+    }
 
     const restaurant = loaded?.lead ?? null;
     const leadKind = loaded?.kind ?? null;
@@ -1548,7 +1632,7 @@ export function createEnrichmentPostHandler(
         ? readStoredLookup(serviceClient, restaurantId, searchKey)
         : Promise.resolve(null),
       routeGetMonthlyEnrichmentCount(supabase, user.id),
-      getPriorContactAccess(supabase, user.id, restaurantId, String(personName)),
+      getPriorContactAccess(supabase, user.id, restaurantId, String(personName), schemaState),
     ]);
 
     const storedLookup = primaryStoredLookup || fallbackStoredLookup;
@@ -1634,11 +1718,12 @@ export function createEnrichmentPostHandler(
             verificationGrade: cachedVerificationGrade,
             providerAgreement: cachedProviderAgreement,
             unlockedAt: new Date().toISOString(),
-          })
+          }),
+          schemaState
         );
         nextLookupCount = currentCount + 1;
         await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
-      } else if (priorAccess.exists) {
+      } else if (priorAccess.exists && schemaState.uceHasPayloadColumns) {
         await upsertUserContactAccess(
           supabase,
           buildUserContactAccessRow({
@@ -1656,7 +1741,8 @@ export function createEnrichmentPostHandler(
             retrievedAt: cachedRetrievedAt,
             verificationGrade: cachedVerificationGrade,
             providerAgreement: cachedProviderAgreement,
-          })
+          }),
+          schemaState
         );
       }
 
@@ -1707,25 +1793,28 @@ export function createEnrichmentPostHandler(
         );
       }
 
-      await upsertUserContactAccess(
-        supabase,
-        buildUserContactAccessRow({
-          userId: user.id,
-          restaurantId,
-          personName: accessPersonName,
-          phone: cachedPossibleMatch.phone,
-          email: cachedPossibleMatch.email,
-          phoneType: cachedPossibleMatch.phone_type,
-          carrier: cachedPossibleMatch.carrier,
-          carrierType: cachedPossibleMatch.carrier_type,
-          sources: ["searchbug_unverified"],
-          confidence: 0,
-          retrievedAt: cachedPossibleMatch.retrieved_at || String(person.retrieved_at),
-          verificationGrade: null,
-          providerAgreement: null,
-          ...(shouldBill ? { unlockedAt: new Date().toISOString() } : {}),
-        })
-      );
+      if (shouldBill || schemaState.uceHasPayloadColumns) {
+        await upsertUserContactAccess(
+          supabase,
+          buildUserContactAccessRow({
+            userId: user.id,
+            restaurantId: String(restaurantId),
+            personName: accessPersonName,
+            phone: cachedPossibleMatch.phone,
+            email: cachedPossibleMatch.email,
+            phoneType: cachedPossibleMatch.phone_type,
+            carrier: cachedPossibleMatch.carrier,
+            carrierType: cachedPossibleMatch.carrier_type,
+            sources: ["searchbug_unverified"],
+            confidence: 0,
+            retrievedAt: cachedPossibleMatch.retrieved_at || String(person.retrieved_at),
+            verificationGrade: null,
+            providerAgreement: null,
+            ...(shouldBill ? { unlockedAt: new Date().toISOString() } : {}),
+          }),
+          schemaState
+        );
+      }
 
       if (shouldBill) {
         nextLookupCount = currentCount + 1;
@@ -2403,7 +2492,7 @@ export function createEnrichmentPostHandler(
       row.response_summary = { ...summary, lead_kind: leadKind };
     }
 
-    await insertUsageLogs(supabase, usageRows, serviceClient);
+    await insertUsageLogs(supabase, usageRows, serviceClient, schemaState);
 
     // A failed provider call is not "no contact found". Say so, so the user
     // is not told the owner has no phone when the lookup never ran.
@@ -2631,7 +2720,8 @@ export function createEnrichmentPostHandler(
             foundDirectContact && verificationGrade !== "unknown" ? verificationGrade : null,
           providerAgreement: foundDirectContact ? providerAgreement : null,
           unlockedAt: shouldCountDirectUnlock ? lookedUpAt : undefined,
-        })
+        }),
+        schemaState
       );
 
       if (shouldCountDirectUnlock) {

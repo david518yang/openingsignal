@@ -12,6 +12,7 @@
 
 import { notFound } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Restaurant } from "@/lib/api";
 import { collectAllPeople } from "@/components/detail-panel/helpers";
 import { DetailPanelHeader } from "@/components/detail-panel/DetailPanelHeader";
@@ -174,6 +175,7 @@ export default function DetailPanelPreviewPage() {
       : [LOCO_BRAND_OWNER_FIXTURE, CHISTA_PRESS_TEAM_FIXTURE, KAEN_PRESS_FIXTURE, ...fixtures];
 
   return (
+    <TooltipProvider delayDuration={300}>
     <main className="min-h-screen bg-gray-50 px-8 py-10">
       <div className="mb-8">
         <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-gray-400">
@@ -216,5 +218,6 @@ export default function DetailPanelPreviewPage() {
         ))}
       </div>
     </main>
+    </TooltipProvider>
   );
 }

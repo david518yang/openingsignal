@@ -5,6 +5,37 @@ import { CrmError } from "./core";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Lightweight existence/eligibility check for status endpoints that do not
+ *  need the full lead JSON (`lead_analysis_json`, `people`, `emails`). */
+export async function verifyCanonicalLeadExists(
+  request: Request,
+  id: string,
+  requireAccess: (
+    request: Request,
+  ) => Promise<
+    { ok: true; supabase: SupabaseClient } | { ok: false; response: Response }
+  >,
+): Promise<{ ok: true } | { ok: false; response: Response }> {
+  if (!UUID.test(id)) throw new CrmError("not_found", "Lead not found.", 404);
+  const access = await requireAccess(request);
+
+  if (!access.ok) return { ok: false, response: access.response };
+
+  const { data, error } = await access.supabase
+    .from("restaurants_prod")
+    .select("id")
+    .eq("id", id)
+    .eq("display_eligible", true)
+    .maybeSingle();
+
+  if (error)
+    throw new CrmError("lead_unavailable", "Could not load this lead.", 503);
+
+  if (!data) throw new CrmError("not_found", "Lead not found.", 404);
+
+  return { ok: true };
+}
+
 export async function canonicalLead(
   request: Request,
   id: string,

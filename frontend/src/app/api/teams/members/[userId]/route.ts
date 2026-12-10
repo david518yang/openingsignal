@@ -60,27 +60,14 @@ export async function DELETE(
     // RLS shows only the caller's own profile; ownership is proven above.
     const serviceClient = createServiceRoleClient();
 
-    // Check if member belongs to this team
-    const { data: memberProfile } = await serviceClient
-      .from("profiles")
-      .select("user_id, team_id")
-      .eq("user_id", memberUserId)
-      .eq("team_id", team.id)
-      .single();
-
-    if (!memberProfile) {
-      return NextResponse.json(
-        { error: "User is not a member of your team" },
-        { status: 404 }
-      );
-    }
-
-    // Remove member from team
-    const { error: updateError } = await serviceClient
+    // Single atomic UPDATE ... RETURNING replaces separate SELECT + UPDATE.
+    const { data: removed, error: updateError } = await serviceClient
       .from("profiles")
       .update({ team_id: null })
       .eq("user_id", memberUserId)
-      .eq("team_id", team.id);
+      .eq("team_id", team.id)
+      .select("user_id")
+      .maybeSingle();
 
     if (updateError) {
       console.error("Error removing team member:", updateError);
@@ -88,6 +75,13 @@ export async function DELETE(
       return NextResponse.json(
         { error: "Failed to remove team member" },
         { status: 500 }
+      );
+    }
+
+    if (!removed) {
+      return NextResponse.json(
+        { error: "User is not a member of your team" },
+        { status: 404 }
       );
     }
 

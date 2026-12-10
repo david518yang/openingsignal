@@ -40,12 +40,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if user already has a team or is a team owner
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("team_id, tier, subscription_status, subscription_cancel_at")
-      .eq("user_id", userId)
-      .single();
+    // Check profile, owned team, and target team in parallel (all independent).
+    const serviceClient = createServiceRoleClient();
+
+    const [{ data: profile }, { data: ownedTeam }, { data: team, error: teamError }] =
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .select("user_id, team_id, tier, subscription_status, subscription_cancel_at")
+          .eq("user_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("teams")
+          .select("id")
+          .eq("owner_id", userId)
+          .maybeSingle(),
+        serviceClient
+          .from("teams")
+          .select("id, name, owner_id, seat_count, owner_uses_seat")
+          .eq("id", teamId)
+          .single(),
+      ]);
 
     if (profile?.team_id) {
       return NextResponse.json(
@@ -61,30 +76,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // The joiner is not a member yet, so RLS hides the team; team_id is a
-    // billing column only the service role can set.
-    const serviceClient = createServiceRoleClient();
-
-    // Check if user owns a team
-    const { data: ownedTeam } = await supabase
-      .from("teams")
-      .select("id")
-      .eq("owner_id", userId)
-      .single();
-
     if (ownedTeam) {
       return NextResponse.json(
         { error: "You cannot join a team as you own one" },
         { status: 400 }
       );
     }
-
-    // Find team by ID
-    const { data: team, error: teamError } = await serviceClient
-      .from("teams")
-      .select("*")
-      .eq("id", teamId)
-      .single();
 
     if (teamError || !team) {
       return NextResponse.json(
@@ -96,7 +93,7 @@ export async function POST(req: NextRequest) {
     // Count current members (excluding owner unless owner_uses_seat)
     const { count: memberCount } = await serviceClient
       .from("profiles")
-      .select("*", { count: "exact", head: true })
+      .select("user_id", { count: "exact", head: true })
       .eq("team_id", team.id)
       .neq("user_id", team.owner_id);
 
@@ -111,14 +108,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Join the team - update or insert profile
-    const { data: existingProfile } = await supabase
-      .from("profiles")
-      .select("user_id")
-      .eq("user_id", userId)
-      .single();
-
-    if (existingProfile) {
+    // Join the team - reuse the profile fetched above instead of re-querying.
+    if (profile) {
       const { error: updateError } = await serviceClient
         .from("profiles")
         .update({ team_id: team.id })
@@ -191,10 +182,10 @@ export async function GET(req: NextRequest) {
     // expose non-sensitive fields needed to render the join screen.
     const supabase = createServiceRoleClient();
 
-    // Find team by ID
+    // Find team by ID (including owner_id so we don't re-query teams)
     const { data: team, error: teamError } = await supabase
       .from("teams")
-      .select("id, name, seat_count, owner_uses_seat")
+      .select("id, name, owner_id, seat_count, owner_uses_seat")
       .eq("id", teamId)
       .single();
 
@@ -205,37 +196,11 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Count current members
-    const { count: memberCount } = await supabase
-      .from("profiles")
-      .select("*", { count: "exact", head: true })
-      .eq("team_id", team.id);
-
-    // Subtract 1 if owner is counted (owner's profile has team_id set)
-    const { data: ownerProfile } = await supabase
-      .from("profiles")
-      .select("team_id")
-      .eq("team_id", team.id)
-      .limit(1);
-
-    // Count members excluding owner
-    const { count: membersExcludingOwner } = await supabase
-      .from("profiles")
-      .select("*", { count: "exact", head: true })
-      .eq("team_id", team.id);
-
-    // Get team owner to exclude from member count
-    const { data: teamWithOwner } = await supabase
-      .from("teams")
-      .select("owner_id")
-      .eq("id", team.id)
-      .single();
-
     const { count: nonOwnerMembers } = await supabase
       .from("profiles")
-      .select("*", { count: "exact", head: true })
+      .select("user_id", { count: "exact", head: true })
       .eq("team_id", team.id)
-      .neq("user_id", teamWithOwner?.owner_id || "");
+      .neq("user_id", team.owner_id || "");
 
     const membersCount = nonOwnerMembers || 0;
     const seatsUsed = membersCount + (team.owner_uses_seat ? 1 : 0);

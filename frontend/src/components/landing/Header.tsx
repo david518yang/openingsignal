@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { Calendar, Menu, X } from "lucide-react";
 import IndustriesDropdown from "./IndustriesDropdown";
@@ -8,13 +9,11 @@ import type { Session } from "@supabase/supabase-js";
 import { Button } from "@/components/ui/button";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+
+const HeaderMobileSheet = dynamic(() => import("./HeaderMobileSheet"), {
+  ssr: false,
+  loading: () => null,
+});
 
 interface HeaderProps {
   session?: Session | null;
@@ -164,76 +163,13 @@ export default function Header({
           </Button>
         </div>
 
-        <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-          <SheetContent
-            side="top"
-            className="rounded-b-2xl border-x-0 border-t-0 bg-white/95 px-6 pb-6 pt-16 backdrop-blur-md lg:hidden"
-          >
-            <SheetHeader className="sr-only">
-              <SheetTitle>Navigation</SheetTitle>
-              <SheetDescription>Browse OpeningSignal pages</SheetDescription>
-            </SheetHeader>
-            <div className="flex flex-col gap-4">
-              <IndustriesDropdown variant="inline" onNavigate={() => setMobileMenuOpen(false)} />
-              <Link
-                href="/coverage"
-                prefetch={false}
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Coverage
-              </Link>
-              <Link
-                href="/pricing"
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Pricing
-              </Link>
-              {session ? (
-                <Link
-                  href="/referrals"
-                  className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
-                  onClick={() => setMobileMenuOpen(false)}
-                >
-                  Referrals
-                </Link>
-              ) : null}
-              <Link
-                href={session ? "/restaurantmap" : "/sign-in"}
-                className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-900"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                {session ? "RestaurantMap" : "Sign In"}
-              </Link>
-              <Button
-                asChild
-                className="h-11 w-full rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-700/25 hover:bg-emerald-800"
-              >
-                <a
-                  href={CALENDLY_DEMO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-
-                    if (session?.user?.email) {
-                      captureWarmLeadEvent({
-                        eventType: "demo.intent",
-                        source: "mobile_header",
-                        email: session.user.email,
-                        intent: "demo",
-                      });
-                    }
-                  }}
-                >
-                  <Calendar size={16} />
-                  Book Demo
-                </a>
-              </Button>
-            </div>
-          </SheetContent>
-        </Sheet>
+        {mobileMenuOpen ? (
+          <HeaderMobileSheet
+            open={mobileMenuOpen}
+            onOpenChange={setMobileMenuOpen}
+            session={session}
+          />
+        ) : null}
       </div>
     </header>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { timingPresentation } from "@/lib/timing-presentation";
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { isRetailDisplay } from "@/lib/lead-kind";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -140,7 +140,7 @@ function getZoningMeta(restaurant: Restaurant): {
   };
 }
 
-export function DetailPanelHeader({
+export const DetailPanelHeader = memo(function DetailPanelHeader({
   restaurant,
   onPipelineChange,
   isSaved,
@@ -220,6 +220,13 @@ export function DetailPanelHeader({
 
   const handlePipelineChange = async (newStage: PipelineStage) => {
     if (isUpdating) return;
+
+    if (onPipelineChange) {
+      onPipelineChange(restaurant, newStage);
+
+      return;
+    }
+
     setIsUpdating(true);
 
     try {
@@ -237,7 +244,6 @@ export function DetailPanelHeader({
         newStage,
         session?.access_token
       );
-      onPipelineChange?.(restaurant, newStage);
     } catch (error) {
       console.error("Failed to update pipeline stage:", error);
     } finally {
@@ -376,6 +382,10 @@ export function DetailPanelHeader({
               <img
                 src="/google-maps-icon.png"
                 alt="Google Maps"
+                width={16}
+                height={16}
+                loading="lazy"
+                decoding="async"
                 className="w-4 h-4 object-contain"
               />
             </a>
@@ -429,7 +439,7 @@ export function DetailPanelHeader({
             aria-label={isSaved ? "Unsave location" : "Save location"}
             aria-pressed={isSaved}
             className={cn(
-              "inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-all duration-200",
+              "inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] font-medium transition-colors duration-200",
               isSaved
                 ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                 : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50",
@@ -484,4 +494,4 @@ export function DetailPanelHeader({
       )}
     </div>
   );
-}
+});

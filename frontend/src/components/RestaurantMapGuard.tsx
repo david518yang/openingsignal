@@ -2,9 +2,10 @@
 
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
-  getPostAuthRedirectResult,
-  ONBOARDING_PROFILE_SELECT,
-} from "@/lib/onboarding-routing";
+  getSharedClientProfile,
+  seedSharedClientProfile,
+} from "@/lib/client-profile-cache";
+import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -146,21 +147,30 @@ export default function RestaurantMapGuard() {
           // Download Mapbox while the profile check runs, before the layout mounts.
           void import("./RestaurantMapView").catch(() => undefined);
 
-          // Get user data from profiles table. The territory columns are
-          // handed to RestaurantLayout so it does not read the row again.
-          const { data: profile, error } = await supabase
-            .from("profiles")
-            .select(`${ONBOARDING_PROFILE_SELECT}, unlimited_zipcodes, total_zips`)
-            .eq("user_id", session.user.id)
-            .single();
+          // Reuse single-flight shared client profile read so RestaurantMapGuard,
+          // MixpanelProvider, usePaidStatus, and CrmSessionProvider share 1 DB read.
+          let profile;
 
-          if (error) {
+          try {
+            profile = await getSharedClientProfile(supabase, session.user.id);
+          } catch (error) {
             console.error("Error fetching profile:", error);
 
             // Only a missing row means no plan; a failed read must not bounce a payer.
-            if (error.code === "PGRST116") return { action: "redirect", to: "/pricing" };
+            if (
+              error &&
+              typeof error === "object" &&
+              "code" in error &&
+              error.code === "PGRST116"
+            ) {
+              return { action: "redirect", to: "/pricing" };
+            }
 
             return { action: "error", message: "Could not load your account. Please try again." };
+          }
+
+          if (!profile) {
+            return { action: "redirect", to: "/pricing" };
           }
 
           const redirect = getPostAuthRedirectResult(profile).destination;
@@ -254,6 +264,18 @@ export default function RestaurantMapGuard() {
         },
         (payload: ProfileRealtimePayload) => {
           if (!mountedRef.current) return;
+
+          if (payload.new) {
+            seedSharedClientProfile(userId, {
+              tier: payload.new.tier ?? null,
+              team_id: payload.new.team_id ?? null,
+              industry: typeof payload.new.industry === "string" ? payload.new.industry : null,
+              zipcodes: Array.isArray(payload.new.zipcodes) ? (payload.new.zipcodes as string[]) : null,
+              subscription_status: payload.new.subscription_status ?? null,
+              map_access_granted_at: payload.new.map_access_granted_at ?? null,
+              utm_source: payload.new.utm_source ?? null,
+            });
+          }
 
           const redirect = getPostAuthRedirectResult({
             tier: payload.new?.tier,

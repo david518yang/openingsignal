@@ -146,6 +146,12 @@ export async function POST(request: NextRequest) {
   }
 }
 
+// Memoize serialized JSON payloads per cached `rows` array identity.
+// Keyed by WeakMap<rows> so whenever the underlying pin cache refreshes or
+// resets, old payloads are GC'd automatically. Always checked AFTER
+// `requireRestaurantMapAccess` succeeds so denied sessions never see cached data.
+const serializedPinsCache = new WeakMap<object, Map<string, string>>();
+
 async function handlePinsRequest(
   zipCode: string[],
   conceptType: string[],
@@ -169,6 +175,19 @@ async function handlePinsRequest(
   }
 
   const leadKind = resolveVisibleLeadKind(vertical);
+  const filterKey = JSON.stringify({ leadKind, zipCode, conceptType, cuisine });
+  let byFilter = serializedPinsCache.get(rows);
+  const cachedJson = byFilter?.get(filterKey);
+
+  if (cachedJson) {
+    return new NextResponse(cachedJson, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
+      },
+    });
+  }
 
   const matched = filterRowsByZip(
     filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
@@ -197,10 +216,27 @@ async function handlePinsRequest(
     )
   ).sort() as string[];
 
-  return NextResponse.json({
+  const payload = JSON.stringify({
     pins,
     total: normalizedRows.length,
     zip_code_options,
     recently_added: computeRecentlyAdded(matched),
+  });
+
+  if (!byFilter) {
+    byFilter = new Map<string, string>();
+    serializedPinsCache.set(rows, byFilter);
+  }
+
+  if (byFilter.size < 32) {
+    byFilter.set(filterKey, payload);
+  }
+
+  return new NextResponse(payload, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
+    },
   });
 }

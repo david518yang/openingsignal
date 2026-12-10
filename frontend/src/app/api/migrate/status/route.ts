@@ -24,12 +24,13 @@ export async function GET(req: NextRequest) {
     if (lookupError) throw lookupError;
 
     if (!transfer) return response({ completed: false });
-    const destination = await admin.auth.admin.getUserById(transfer.destination_user_id);
+
+    const [destination, { data: profile, error: profileError }] = await Promise.all([
+      admin.auth.admin.getUserById(transfer.destination_user_id),
+      admin.from("profiles").select("user_id").eq("user_id", transfer.destination_user_id).maybeSingle(),
+    ]);
 
     if (destination.error && destination.error.status !== 404) throw destination.error;
-
-    const { data: profile, error: profileError } = await admin.from("profiles")
-      .select("user_id").eq("user_id", transfer.destination_user_id).maybeSingle();
 
     if (profileError) throw profileError;
 

@@ -65,6 +65,23 @@ export async function rejectMintedOAuthUser(options: {
   unlock?: unknown;
   admin: SupabaseClient;
 }): Promise<OAuthGuardResult> {
+  const nonOAuthIdentity = hasNonOAuthIdentity(options.user);
+
+  // Short-circuit in memory before touching `profiles`: if the user isn't a
+  // brand-new OAuth-only signup without an unlock, no profile check can turn
+  // an allow into a reject.
+  const preliminary = shouldRejectMintedOAuthUser({
+    provider: options.user.app_metadata?.provider,
+    unlock: options.unlock,
+    createdAt: options.user.created_at,
+    hasNonOAuthIdentity: nonOAuthIdentity,
+    hasPaidAccess: false,
+  });
+
+  if (!preliminary.reject) {
+    return { blocked: false };
+  }
+
   const { hasPaidAccess, isMigration } = await loadSignupAccess(options.admin, options.user.id);
 
   const decision = shouldRejectMintedOAuthUser({
@@ -73,7 +90,7 @@ export async function rejectMintedOAuthUser(options: {
     // This preserves signup only; transfer still verifies the old email.
     unlock: isMigration ? "migration" : options.unlock,
     createdAt: options.user.created_at,
-    hasNonOAuthIdentity: hasNonOAuthIdentity(options.user),
+    hasNonOAuthIdentity: nonOAuthIdentity,
     hasPaidAccess,
   });
 

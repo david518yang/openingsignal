@@ -1,8 +1,6 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import { useEffect, useRef, useState } from "react";
-import { readSharedProfile } from "@/lib/shared-profile-read";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -10,7 +8,11 @@ import {
   attachOutboundLinkTracking,
   setAnalyticsAuthToken,
 } from "@/lib/analytics";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  getSharedClientProfile,
+  hasStoredSupabaseSession,
+  invalidateSharedClientProfile,
+} from "@/lib/client-profile-cache";
 import {
   extractAttributionFromSearch,
   isNewsletterLanding,
@@ -28,6 +30,46 @@ import {
 } from "@/lib/mixpanel";
 import { isInternalUser } from "@/lib/internal-users";
 
+function setSentryUserLazy(user: { id: string; email?: string } | null) {
+  if (!process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()) return;
+  void import("@sentry/nextjs")
+    .then((Sentry) => Sentry.setUser(user))
+    .catch(() => undefined);
+}
+
+function stopSentryReplayLazy() {
+  if (!process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()) return;
+  void import("@sentry/nextjs")
+    .then((Sentry) => {
+      Sentry.getReplay()?.stop();
+      Sentry.setUser(null);
+    })
+    .catch(() => undefined);
+}
+
+function scheduleIdle(cb: () => void, timeoutMs = 2500): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  const ric = (
+    window as Window & {
+      requestIdleCallback?: (fn: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    }
+  ).requestIdleCallback;
+
+  if (ric) {
+    const id = ric(cb, { timeout: timeoutMs });
+
+    return () => {
+      (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    };
+  }
+
+  const timer = window.setTimeout(cb, 1000);
+
+  return () => window.clearTimeout(timer);
+}
+
 export default function MixpanelProvider() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -35,9 +77,11 @@ export default function MixpanelProvider() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
   useEffect(() => {
-    initMixpanel();
     attachOutboundLinkTracking(trackEvent);
     captureSource();
+
+    // Defer downloading mixpanel-browser until idle so it doesn't compete with hydration/LCP.
+    return scheduleIdle(() => initMixpanel(), 2500);
   }, []);
 
   const landingTracked = useRef(false);
@@ -90,82 +134,137 @@ export default function MixpanelProvider() {
     }
   }, [isAuthenticated]);
 
+  const authBoundRef = useRef(false);
   useEffect(() => {
-    const supabase = getSupabaseClient();
+    if (authBoundRef.current) return;
 
-    if (!supabase) {
+    // Avoid pulling @supabase/supabase-js on cold anonymous marketing visits.
+    const needsAuthCheck =
+      hasStoredSupabaseSession() ||
+      Boolean(
+        pathname &&
+          (pathname.startsWith("/restaurantmap") ||
+            pathname.startsWith("/settings") ||
+            pathname.startsWith("/onboarding") ||
+            pathname.startsWith("/sign-in") ||
+            pathname.startsWith("/sign-up") ||
+            pathname.startsWith("/auth") ||
+            pathname.startsWith("/checkout") ||
+            pathname.startsWith("/referrals") ||
+            pathname.startsWith("/migrate") ||
+            pathname.startsWith("/team"))
+      );
+
+    if (!needsAuthCheck) {
       setIsAuthenticated(false);
-      setAnalyticsAuthToken(null);
-      resetMixpanelIdentity();
-      Sentry.setUser(null);
 
       return;
     }
 
+    authBoundRef.current = true;
     let isMounted = true;
     let latestIdentity: string | null = null;
+    let unsubscribe: (() => void) | null = null;
 
-    const syncIdentity = (session: Session | null) => {
+    void import("@/lib/supabase-client").then(({ getSupabaseClient }) => {
       if (!isMounted) return;
+      const supabase = getSupabaseClient();
 
-      if (!session?.user) {
-        latestIdentity = null;
+      if (!supabase) {
         setIsAuthenticated(false);
         setAnalyticsAuthToken(null);
         resetMixpanelIdentity();
-        Sentry.setUser(null);
 
         return;
       }
 
-      latestIdentity = session.user.id;
-      setAnalyticsAuthToken(session.access_token, session.user.id);
+      const syncIdentity = (session: Session | null) => {
+        if (!isMounted) return;
 
-      if (isInternalUser(session.user.id)) {
-        // Staff (e.g. Matt previewing newsletter links): no profile, events, or replays.
-        stopInternalTracking();
-        Sentry.getReplay()?.stop();
-        Sentry.setUser(null);
-        setIsAuthenticated(true);
+        if (!session?.user) {
+          if (latestIdentity) {
+            invalidateSharedClientProfile(latestIdentity);
+            setSentryUserLazy(null);
+          }
 
-        return;
-      }
+          latestIdentity = null;
+          setIsAuthenticated(false);
+          setAnalyticsAuthToken(null);
+          resetMixpanelIdentity();
 
-      identifyUser(session.user.id, session.user.email ? { $email: session.user.email } : undefined);
-      // Shared with the paid-status hook and the CRM check (one read per page start).
-      void readSharedProfile(supabase, session.user.id)
-        .then(({ data }) => {
-          if (!isMounted || latestIdentity !== session.user.id) return;
+          return;
+        }
 
-          if (isInternalUser(session.user.id, data?.tier)) {
-            stopInternalTracking();
-            Sentry.getReplay()?.stop();
-          } else if (data) identifyUser(session.user.id, { tier: data.tier, subscription_status: data.subscription_status });
+        const alreadySyncedSameUser = latestIdentity === session.user.id;
+        latestIdentity = session.user.id;
+        setAnalyticsAuthToken(session.access_token, session.user.id);
+
+        if (alreadySyncedSameUser) return;
+
+        if (isInternalUser(session.user.id)) {
+          // Staff (e.g. Matt previewing newsletter links): no profile, events, or replays.
+          stopInternalTracking();
+          stopSentryReplayLazy();
           setIsAuthenticated(true);
-        }, () => { if (isMounted && latestIdentity === session.user.id) setIsAuthenticated(true); });
-      Sentry.setUser({
-        id: session.user.id,
-        email: session.user.email ?? undefined,
+
+          return;
+        }
+
+        identifyUser(
+          session.user.id,
+          session.user.email ? { $email: session.user.email } : undefined
+        );
+        void getSharedClientProfile(supabase, session.user.id).then(
+          (data) => {
+            if (!isMounted || latestIdentity !== session.user.id) return;
+
+            if (isInternalUser(session.user.id, data?.tier)) {
+              stopInternalTracking();
+              stopSentryReplayLazy();
+            } else if (data) {
+              identifyUser(session.user.id, {
+                tier: data.tier,
+                subscription_status: data.subscription_status,
+              });
+            }
+
+            setIsAuthenticated(true);
+          },
+          () => {
+            if (isMounted && latestIdentity === session.user.id) setIsAuthenticated(true);
+          }
+        );
+        setSentryUserLazy({
+          id: session.user.id,
+          email: session.user.email ?? undefined,
+        });
+      };
+
+      let authEventReceived = false;
+      supabase.auth
+        .getSession()
+        .then(({ data: { session } }) => {
+          if (!authEventReceived) syncIdentity(session);
+        })
+        .catch(() => {
+          if (!authEventReceived) syncIdentity(null);
+        });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        authEventReceived = true;
+        syncIdentity(session);
       });
-    };
 
-    let authEventReceived = false;
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!authEventReceived) syncIdentity(session);
-    }).catch(() => { if (!authEventReceived) syncIdentity(null); });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      authEventReceived = true;
-      syncIdentity(session);
+      unsubscribe = () => subscription?.unsubscribe();
     });
 
     return () => {
       isMounted = false;
-      subscription?.unsubscribe();
+      unsubscribe?.();
     };
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!pathname || isAuthenticated === null) return;

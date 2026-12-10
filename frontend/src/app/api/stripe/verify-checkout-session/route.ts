@@ -8,6 +8,7 @@ import {
 } from "@/lib/stripe-checkout-sync";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 /**
  * Public endpoint used by /checkout/activate to confirm a Stripe Payment Link
@@ -26,15 +27,16 @@ export async function GET(req: NextRequest) {
 
     const stripe = getStripe();
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId, {
-      expand: ["line_items.data.price"],
-    });
+    const [session, pending] = await Promise.all([
+      stripe.checkout.sessions.retrieve(sessionId, {
+        expand: ["line_items.data.price", "subscription"],
+      }),
+      getPendingCheckout(sessionId),
+    ]);
 
     const snapshot = await buildCheckoutSessionSnapshot(session, {
       expandLineItems: false,
     });
-
-    const pending = await getPendingCheckout(sessionId);
 
     let claimedByUserId: string | null = pending?.claimed_by_user_id ?? null;
 
