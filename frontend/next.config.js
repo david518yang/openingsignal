@@ -8,8 +8,22 @@ const nextConfig = {
     // We still keep `npm run lint` available for local linting, but don't block production builds.
     ignoreDuringBuilds: true,
   },
+  images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2592000,
+  },
   experimental: {
-    optimizePackageImports: ["lucide-react"],
+    optimizePackageImports: [
+      "lucide-react",
+      "framer-motion",
+      "react-icons",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-popover",
+      "@radix-ui/react-select",
+      "@radix-ui/react-tooltip",
+      "@radix-ui/react-tabs",
+      "@radix-ui/react-accordion",
+    ],
   },
   webpack: (config) => {
     config.resolve.alias = {
@@ -21,6 +35,24 @@ const nextConfig = {
   },
   async headers() {
     return [
+      {
+        source: '/(icons|logos|images|assets)/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=2592000, stale-while-revalidate=86400',
+          },
+        ],
+      },
+      {
+        source: '/data/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
       {
         // Hero map loop and posters; file names carry a version, so a new
         // recording must use a new name.

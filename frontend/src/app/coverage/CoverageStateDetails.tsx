@@ -1,13 +1,12 @@
 import Link from "next/link";
 import {
-  areaCities,
+  clientAreaCities,
   coverageMetroPath,
   coverageStatePath,
-  coverageStates,
-  metrosForState,
-  type CoverageState,
+  stateSlug,
+  type ClientCoverageArea,
   type StateLeadTotals,
-} from "./coverage-states";
+} from "./coverage-ui-helpers";
 
 const MAX_CITIES = 5;
 
@@ -15,12 +14,33 @@ function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
 
+export type CoverageDetailsState = {
+  id: string;
+  label: string;
+  slug: string;
+  areas: readonly ClientCoverageArea[];
+};
+
+export type CoverageStateLinkItem = {
+  id: string;
+  label: string;
+  slug: string;
+};
+
 /**
  * Compact state summary below the coverage map: areas, their main cities and
  * lead counts. It follows the selected state tab.
  */
-export default function CoverageStateDetails({ state, totals }: { state: CoverageState; totals: StateLeadTotals }) {
-  const metroSlugs = new Map(metrosForState(state).map((metro) => [metro.area.id, metro.slug]));
+export default function CoverageStateDetails({
+  state,
+  totals,
+  allStates,
+}: {
+  state: CoverageDetailsState;
+  totals: StateLeadTotals;
+  allStates: readonly CoverageStateLinkItem[];
+}) {
+  const hasMultipleAreas = state.areas.length >= 2;
 
   return (
     <section
@@ -41,8 +61,8 @@ export default function CoverageStateDetails({ state, totals }: { state: Coverag
 
         <ul className="mt-6 divide-y divide-slate-100 border-y border-slate-200">
           {state.areas.map((area) => {
-            const metroSlug = metroSlugs.get(area.id);
-            const cities = areaCities(area).slice(0, MAX_CITIES).join(", ");
+            const metroSlug = hasMultipleAreas ? stateSlug(area.name) : null;
+            const cities = clientAreaCities(area, MAX_CITIES).join(", ");
 
             return (
               <li className="flex items-start justify-between gap-4 py-3" key={area.id}>
@@ -72,7 +92,7 @@ export default function CoverageStateDetails({ state, totals }: { state: Coverag
 
         <nav aria-label="Other states" className="mt-8 text-sm">
           <span className="text-slate-500">Other states: </span>
-          {coverageStates().flatMap((other) =>
+          {allStates.flatMap((other) =>
             other.id === state.id
               ? []
               : [

@@ -4,12 +4,11 @@ import Footer from "@/components/landing/Footer";
 import Header from "@/components/landing/Header";
 import HeroMapVideo from "@/components/landing/HeroMapVideo";
 import TextPrism from "@/components/landing/TextPrism";
-import WhatItDoesSection from "@/components/landing/WhatItDoesSection";
 import { Button } from "@/components/ui/button";
+import { hasStoredSupabaseSession } from "@/lib/client-profile-cache";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import { trackEvent } from "@/lib/mixpanel";
-import { getSupabaseClient } from "@/lib/supabase-client";
 import {
   ArrowRight,
   Brain,
@@ -20,6 +19,7 @@ import {
   Radio,
 } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -27,6 +27,14 @@ import {
   useRef,
   useState,
 } from "react";
+
+// Below-the-fold interactive section pulls framer-motion + MechanismDiagram + showcaseLeads.
+const WhatItDoesSection = dynamic(
+  () => import("@/components/landing/WhatItDoesSection"),
+  {
+    loading: () => <div className="min-h-[42rem]" aria-hidden="true" />,
+  },
+);
 
 // Heights are normalized by visual area so wide wordmarks do not dwarf compact ones.
 const customerLogos = [
@@ -361,25 +369,42 @@ export default function LandingPage() {
       return;
     }
 
-    const supabase = getSupabaseClient();
-
-    if (!supabase) {
+    if (!hasStoredSupabaseSession()) {
       setSession(null);
 
       return;
     }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+
+    void import("@/lib/supabase-client").then(({ getSupabaseClient }) => {
+      if (cancelled) return;
+      const supabase = getSupabaseClient();
+
+      if (!supabase) {
+        setSession(null);
+
+        return;
+      }
+
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!cancelled) setSession(session);
+      });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!cancelled) setSession(session);
+      });
+
+      unsubscribe = () => subscription.unsubscribe();
     });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-    });
-
-    return () => subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [router]);
 
 

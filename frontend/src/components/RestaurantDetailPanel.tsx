@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { memo, useCallback, useState, useMemo, useEffect, useRef } from "react";
 import { Restaurant, type ContactEnrichmentResult } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
@@ -44,7 +44,11 @@ interface RestaurantDetailPanelProps {
   contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
 }
 
-export function RestaurantDetailPanel({
+// Session cache of stored contact enrichments keyed by `${userId}:${restaurantId}`
+// so toggling between leads doesn't re-fetch `/api/pdl/enrich/stored`.
+const storedEnrichmentsCache = new Map<string, Map<string, UserContactEnrichment>>();
+
+export const RestaurantDetailPanel = memo(function RestaurantDetailPanel({
   restaurant,
   salesforceEligible = false,
   crmEligible = salesforceEligible,
@@ -67,14 +71,17 @@ export function RestaurantDetailPanel({
     Map<string, UserContactEnrichment>
   >(new Map());
 
+  const allPeople = useMemo(
+    () => (restaurant ? collectAllPeople(restaurant) : []),
+    [restaurant]
+  );
+
   // Fetch the contacts this user already unlocked on this restaurant.
-  //
-  // In production `user_contact_enrichments` only logs the unlock
-  // (id/user_id/restaurant_id/person_name/created_at), and paid values live
-  // in the service-role contact_enrichment_results table. The stored route
-  // joins the two for this user only and never charges a lookup. Keyed on
-  // the id: a hydration merge replaces the object but not the lead.
+  // Skip when the lead has no people (no unlock can exist), and reuse cached
+  // results when re-opening a previously viewed lead in the same session.
   const restaurantId = restaurant ? String(restaurant.id) : null;
+  const hasPeople = allPeople.length > 0;
+  const activeCacheKeyRef = useRef<string | null>(null);
   const activeRestaurantIdRef = useRef<string | null>(restaurantId);
   activeRestaurantIdRef.current = restaurantId;
 
@@ -83,17 +90,41 @@ export function RestaurantDetailPanel({
   }, [restaurantId]);
 
   useEffect(() => {
-    if (!restaurantId || !isOpen) return;
+    activeCacheKeyRef.current = null;
+
+    if (!restaurantId || !isOpen || !hasPeople) {
+      setUserContactEnrichments(new Map());
+
+      return;
+    }
+
     const supabase = getSupabaseClient();
 
-    if (!supabase) return;
+    if (!supabase) {
+      setUserContactEnrichments(new Map());
+
+      return;
+    }
+
     let cancelled = false;
 
     (async () => {
       try {
-        const token = (await supabase.auth.getSession()).data.session?.access_token;
+        const session = (await supabase.auth.getSession()).data.session;
+        const token = session?.access_token;
+        const userId = session?.user?.id;
 
-        if (!token || cancelled) return;
+        if (!token || !userId || cancelled) return;
+
+        const cacheKey = `${userId}:${restaurantId}`;
+        activeCacheKeyRef.current = cacheKey;
+        const cached = storedEnrichmentsCache.get(cacheKey);
+
+        if (cached) {
+          setUserContactEnrichments(cached);
+
+          return;
+        }
 
         const response = await fetch(
           `/api/pdl/enrich/stored?restaurantId=${encodeURIComponent(restaurantId)}`,
@@ -117,6 +148,8 @@ export function RestaurantDetailPanel({
             if (key) next.set(key, row);
           }
 
+          storedEnrichmentsCache.set(cacheKey, next);
+
           return next;
         });
       } catch (error) {
@@ -131,22 +164,34 @@ export function RestaurantDetailPanel({
     return () => {
       cancelled = true;
     };
-  }, [restaurantId, isOpen]);
+  }, [restaurantId, isOpen, hasPeople]);
 
   const handleEnrichmentResult = useCallback(
     (personName: string, result: ContactEnrichmentResult) => {
       if (activeRestaurantIdRef.current !== restaurantId) return;
 
-      setUserContactEnrichments((prev) =>
-        mergeUserContactEnrichment(prev, personName, result)
-      );
+      setUserContactEnrichments((prev) => {
+        const next = mergeUserContactEnrichment(prev, personName, result);
+
+        if (activeCacheKeyRef.current) {
+          storedEnrichmentsCache.set(activeCacheKeyRef.current, next);
+        }
+
+        return next;
+      });
     },
     [restaurantId]
   );
 
-  const allPeople = useMemo(
-    () => (restaurant ? collectAllPeople(restaurant) : []),
-    [restaurant]
+  const handleLookupComplete = useCallback(
+    (count: number) => {
+      if (activeCacheKeyRef.current) {
+        storedEnrichmentsCache.delete(activeCacheKeyRef.current);
+      }
+
+      onLookupComplete?.(count);
+    },
+    [onLookupComplete]
   );
 
   // Reset scroll position when restaurant changes
@@ -232,7 +277,7 @@ export function RestaurantDetailPanel({
               restaurant={restaurant}
               allPeople={allPeople}
               lookupLimitReached={lookupLimitReached}
-              onLookupComplete={onLookupComplete}
+              onLookupComplete={handleLookupComplete}
               onEnrichmentResult={handleEnrichmentResult}
               userContactEnrichments={userContactEnrichments}
               contactEnrichmentTier={contactEnrichmentTier}
@@ -248,4 +293,4 @@ export function RestaurantDetailPanel({
       </SheetContent>
     </Sheet>
   );
-}
+});

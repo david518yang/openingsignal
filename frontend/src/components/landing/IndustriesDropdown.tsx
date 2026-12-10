@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
-import { INDUSTRIES, industryIcon, industryPath } from "@/lib/industries";
+import { INDUSTRY_NAV_ITEMS, industryIcon, industryPath } from "@/lib/industries-nav";
 
 interface IndustriesDropdownProps {
   /** "popover" for the desktop nav, "inline" for the mobile sheet. */
@@ -79,7 +79,7 @@ export default function IndustriesDropdown({
           >
             {/* Two columns, icon left of the label. */}
             <div className="grid grid-cols-2 gap-0.5">
-              {INDUSTRIES.map((industry) => (
+              {INDUSTRY_NAV_ITEMS.map((industry) => (
                 <Link
                   key={industry.slug}
                   href={industryPath(industry.slug)}

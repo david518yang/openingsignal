@@ -195,22 +195,24 @@ export async function applyDemoCompletedToProfile(options: {
 
   const now = new Date().toISOString();
 
-  const { error } = await options.serviceClient
-    .from("profiles")
-    .update({
-      demo_completed: true,
-      demo_completed_at: now,
-    })
-    .eq("user_id", options.userId);
+  const [{ error }] = await Promise.all([
+    options.serviceClient
+      .from("profiles")
+      .update({
+        demo_completed: true,
+        demo_completed_at: now,
+      })
+      .eq("user_id", options.userId),
+    options.serviceClient
+      .from("demo_completions")
+      .update({ user_id: options.userId })
+      .eq("email", normalizeEmail(options.email) ?? "")
+      .is("user_id", null),
+  ]);
 
   if (error) {
     console.error("Failed to stamp profile.demo_completed:", error);
   }
-
-  await options.serviceClient
-    .from("demo_completions")
-    .update({ user_id: options.userId })
-    .eq("email", normalizeEmail(options.email) ?? "");
 
   return true;
 }

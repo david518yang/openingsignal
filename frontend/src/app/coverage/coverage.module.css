@@ -57,7 +57,6 @@
   overflow-x: auto;
   padding: 4px 2px 8px;
   overscroll-behavior-inline: contain;
-  scroll-behavior: smooth;
   scroll-padding-inline: 2px;
   scrollbar-width: none;
 }
@@ -157,8 +156,6 @@
 }
 
 .stateTabActive {
-  flex-basis: 168px;
-  width: 168px;
   padding-right: 10px;
 }
 

@@ -90,23 +90,31 @@ export async function POST(req: NextRequest) {
     }
 
     const serviceClient = createServiceRoleClient();
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-    const { data: existing } = await serviceClient
-      .from("referrals")
-      .select("id")
-      .eq("referrer_user_id", user.id)
-      .eq("referred_email", referredEmail)
-      .in("status", [
-        "sent",
-        "opened",
-        "account_created",
-        "free_trial",
-        "active_subscription",
-        "pending",
-        "completed",
-        "rewarded",
-      ])
-      .limit(1);
+    const [{ data: existing }, { count }] = await Promise.all([
+      serviceClient
+        .from("referrals")
+        .select("id")
+        .eq("referrer_user_id", user.id)
+        .eq("referred_email", referredEmail)
+        .in("status", [
+          "sent",
+          "opened",
+          "account_created",
+          "free_trial",
+          "active_subscription",
+          "pending",
+          "completed",
+          "rewarded",
+        ])
+        .limit(1),
+      serviceClient
+        .from("referrals")
+        .select("id", { count: "exact", head: true })
+        .eq("referrer_user_id", user.id)
+        .gte("created_at", oneDayAgo),
+    ]);
 
     if (existing && existing.length > 0) {
       return NextResponse.json(
@@ -114,14 +122,6 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
-
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-    const { count } = await serviceClient
-      .from("referrals")
-      .select("id", { count: "exact", head: true })
-      .eq("referrer_user_id", user.id)
-      .gte("created_at", oneDayAgo);
 
     if ((count ?? 0) >= 10) {
       return NextResponse.json(

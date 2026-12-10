@@ -70,6 +70,13 @@ export async function guardOAuthSession(
     hasPaidAccess: false,
   });
 
+  // `local` uses `hasPaidAccess: false` (the strictest possible policy). If it
+  // already allows this session (email/password user, existing account >15 min
+  // old, or valid unlock), the server guard cannot reject — skip the network hop.
+  if (!local.reject) {
+    return { blocked: false };
+  }
+
   try {
     const remote = await postOAuthGuard(session.access_token, unlock);
 
@@ -77,11 +84,7 @@ export async function guardOAuthSession(
       return remote;
     }
 
-    if (local.reject) {
-      // Server kept the user (paid/trialing). Honor that.
-      return { blocked: false };
-    }
-
+    // Server kept the user (paid/trialing/migration). Honor that.
     return { blocked: false };
   } catch (error) {
     console.error("OAuth guard failed:", error);

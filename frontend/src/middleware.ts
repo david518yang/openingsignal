@@ -95,7 +95,7 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    // Match everything except static files and Next.js internals
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    // Match routes only; skip Next internals and static files in /public.
+    "/((?!_next/static|_next/image|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|geojson|json|txt|xml|woff2?)$).*)",
   ],
 };

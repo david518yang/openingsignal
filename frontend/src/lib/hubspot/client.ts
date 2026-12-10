@@ -133,7 +133,7 @@ export class HubSpotClient {
           headers: {
             Authorization: `Bearer ${current.accessToken}`,
             "Content-Type": "application/json",
-            ...(init.headers || {}),
+            ...init.headers,
           },
         });
       } catch {

@@ -1,47 +1,42 @@
 "use client";
 
 import {
+  memo,
   type CSSProperties,
   type FormEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import dynamic from "next/dynamic";
 import type { Session } from "@supabase/supabase-js";
 import { ArrowDown, ArrowRight, X } from "lucide-react";
-import mapboxgl from "mapbox-gl";
-import "mapbox-gl/dist/mapbox-gl.css";
 import Header from "@/components/landing/Header";
+import { hasStoredSupabaseSession } from "@/lib/client-profile-cache";
+import type { AreaLeadCounts } from "@/lib/coverage-live-counts";
 import {
-  type CoverageArea,
-  type CoverageTerritory,
-} from "@/components/landing/coverage-data";
-import {
-  areaForName,
-  areasForState,
-  comingSoonByState,
   coverageStatusCopy,
   leadCountLine,
-  metroLine,
-  resolvedStateGroups,
-  territoryLabelPoints,
+  type ClientCoverageArea,
   type ComingSoonState,
-  type StateGroup,
-} from "./coverage-groups";
-import CoverageStateDetails from "./CoverageStateDetails";
-import {
+  clientStateLeadTotals,
   coverageStatePath,
-  coverageStates,
   stateH1,
-  stateLeadTotals,
   stateMetaTitle,
   stateSlug,
+  type CoverageTerritory,
   type StateLeadTotals,
-} from "./coverage-states";
-import type { AreaLeadCounts } from "@/lib/coverage-live-counts";
-import { getSupabaseClient } from "@/lib/supabase-client";
+  type StateTabItem,
+} from "./coverage-ui-helpers";
+import CoverageStateDetails from "./CoverageStateDetails";
 import styles from "./coverage.module.css";
+
+const CoverageMap = dynamic(() => import("./CoverageMap"), {
+  ssr: false,
+  loading: () => <div className={styles.mapCanvas} aria-hidden="true" />,
+});
 
 type BBox = [number, number, number, number];
 
@@ -53,20 +48,41 @@ type CoverageRequestStep = "area" | "email";
 
 const coverageRequestDismissedKey = "coverage-request-dismissed";
 
-const MAPBOX_TOKEN =
-  process.env.NEXT_PUBLIC_MAPBOX_TOKEN ||
-  "pk.eyJ1IjoiZGF2aWR5YW5nNSIsImEiOiJjbWZ5bm5seWowb3FzMmtwcGdzZ3dzMTBuIn0.yWY31IXxOBJKZSY6lFrvCQ";
+// Module-level cache of fetched per-state JSON bundles (/data/coverage/states/<STATE>.json)
+const stateAreasFetchCache = new Map<string, Promise<ClientCoverageArea[]>>();
 
-// Only states whose areas exist in coverage-data.ts get a tab (including
-// expansion metros the generator promoted onto the map).
-const stateGroups: StateGroup[] = resolvedStateGroups();
+function fetchStateAreasJson(stateId: string): Promise<ClientCoverageArea[]> {
+  const existing = stateAreasFetchCache.get(stateId);
 
-// Expansion metros still under the listing threshold: named only, no map.
-const comingSoonStates: ComingSoonState[] = comingSoonByState();
+  if (existing) return existing;
 
-const comingSoonMetroLine = comingSoonStates
-  .flatMap((group) => group.metros.map((metro) => metro.name))
-  .join(", ");
+  const req = fetch(`/data/coverage/states/${stateId}.json`)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      return res.json() as Promise<ClientCoverageArea[]>;
+    })
+    .catch(() => {
+      stateAreasFetchCache.delete(stateId);
+
+      return [] as ClientCoverageArea[];
+    });
+
+  stateAreasFetchCache.set(stateId, req);
+
+  return req;
+}
+
+function applyLiveLeadCounts(
+  areas: ClientCoverageArea[],
+  leadCounts?: AreaLeadCounts,
+): ClientCoverageArea[] {
+  if (!leadCounts) return areas;
+
+  return areas.map((area) =>
+    leadCounts[area.id] ? { ...area, leads: leadCounts[area.id] } : area,
+  );
+}
 
 // public/icons/states/outline-<state>.svg (scripts/generate-state-outlines.mjs);
 // the unit test checks one exists for every state tab.
@@ -341,7 +357,7 @@ const citySizeOrder: Record<string, string[]> = {
 
 const PREVIEW_TERRITORY_COUNT = 4;
 
-function territoriesForDisplay(area: CoverageArea) {
+function territoriesForDisplay(area: ClientCoverageArea) {
   const order = citySizeOrder[area.name];
 
   if (!order) return area.territories;
@@ -356,41 +372,22 @@ function territoriesForDisplay(area: CoverageArea) {
   });
 }
 
-function areaTruncatesCities(area: CoverageArea) {
+function areaTruncatesCities(area: ClientCoverageArea) {
   return area.id.startsWith("ca-");
 }
 
-function previewTerritoriesForArea(area: CoverageArea, expanded: boolean) {
-  const territories = territoriesForDisplay(area);
-
-  if (
-    !areaTruncatesCities(area) ||
-    expanded ||
-    territories.length <= PREVIEW_TERRITORY_COUNT
-  ) {
-    return territories;
-  }
-
-  return territories.slice(0, PREVIEW_TERRITORY_COUNT);
+function areaHasOverflowCities(area: ClientCoverageArea) {
+  return areaTruncatesCities(area) && area.territories.length > PREVIEW_TERRITORY_COUNT;
 }
 
-function areaHasOverflowCities(area: CoverageArea) {
-  return (
-    areaTruncatesCities(area) &&
-    territoriesForDisplay(area).length > PREVIEW_TERRITORY_COUNT
-  );
-}
-
-function areaDescription(area: CoverageArea) {
+function areaDescription(area: ClientCoverageArea, orderedTerritories: CoverageTerritory[]) {
   if (area.id === "nd-north-dakota" || area.id === "sd-south-dakota") {
     return "Statewide discovery · Early city coverage";
   }
 
   return (
     countyNames[area.name] ??
-    territoriesForDisplay(area)
-      .map((territory) => territory.name)
-      .join(", ")
+    orderedTerritories.map((territory) => territory.name).join(", ")
   );
 }
 
@@ -398,103 +395,51 @@ function centerOfBBox(bbox: BBox): Point {
   return [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2];
 }
 
-function zipsForTerritory(area: CoverageArea, territory: CoverageTerritory) {
+function zipsForTerritory(area: ClientCoverageArea, territory: CoverageTerritory) {
   const available = new Set(area.zipPoints.map((point) => point.zip));
 
   return territory.zips.filter((zip) => available.has(zip));
 }
 
-function previewZipsForTerritory(
-  area: CoverageArea,
-  territory: CoverageTerritory,
-) {
-  const territoryZips = new Set(territory.zips);
-  const [centerLon, centerLat] = centerOfBBox(territory.bbox);
+function computeZipPreviewsForArea(area: ClientCoverageArea): Map<string, string> {
+  const pointByZip = new Map(area.zipPoints.map((pt) => [pt.zip, pt]));
+  const result = new Map<string, string>();
 
-  const zips = area.zipPoints
-    .filter((point) => territoryZips.has(point.zip))
-    .sort((a, b) => {
-      const aDistance = (a.lon - centerLon) ** 2 + (a.lat - centerLat) ** 2;
-      const bDistance = (b.lon - centerLon) ** 2 + (b.lat - centerLat) ** 2;
+  for (const territory of area.territories) {
+    const [centerLon, centerLat] = centerOfBBox(territory.bbox);
+    const matched: { zip: string; dist: number }[] = [];
 
-      return aDistance - bDistance || a.zip.localeCompare(b.zip);
-    })
-    .map((point) => point.zip);
+    for (const zip of territory.zips) {
+      const pt = pointByZip.get(zip);
 
-  const visibleZips = zips.slice(0, 3);
-  const remainingCount = Math.max(0, territory.zips.length - visibleZips.length);
+      if (pt) {
+        matched.push({
+          zip,
+          dist: (pt.lon - centerLon) ** 2 + (pt.lat - centerLat) ** 2,
+        });
+      }
+    }
 
-  if (visibleZips.length === 0) return "ZIP coverage pending";
+    matched.sort((a, b) => a.dist - b.dist || a.zip.localeCompare(b.zip));
+    const visibleZips = matched.slice(0, 3).map((m) => m.zip);
+    const remainingCount = Math.max(0, territory.zips.length - visibleZips.length);
 
-  return remainingCount > 0
-    ? `${visibleZips.join(" · ")} · +${remainingCount}`
-    : visibleZips.join(" · ");
-}
-
-function makePointFeatures(area: CoverageArea, activeZips: Set<string>) {
-  const hasActive = activeZips.size > 0;
-
-  return {
-    type: "FeatureCollection" as const,
-    features: area.zipPoints.map((point) => ({
-      type: "Feature" as const,
-      properties: {
-        zip: point.zip,
-        active: activeZips.has(point.zip),
-        dimmed: hasActive && !activeZips.has(point.zip),
-      },
-      geometry: {
-        type: "Point" as const,
-        coordinates: [point.lon, point.lat],
-      },
-    })),
-  };
-}
-
-function makeTerritoryLabelFeatures(
-  area: CoverageArea,
-  activeTerritoryId: string | null,
-) {
-  return {
-    type: "FeatureCollection" as const,
-    features: territoryLabelPoints(area, activeTerritoryId).map((point) => ({
-      type: "Feature" as const,
-      properties: { id: point.id, label: point.name, rank: point.rank },
-      geometry: {
-        type: "Point" as const,
-        coordinates: [point.lon, point.lat],
-      },
-    })),
-  };
-}
-
-// The only text on this map is ours: one label per major city and the state.
-function hideBaseMapLabels(map: mapboxgl.Map) {
-  for (const layer of map.getStyle().layers ?? []) {
-    if (layer.type === "symbol") {
-      map.setLayoutProperty(layer.id, "visibility", "none");
+    if (visibleZips.length === 0) {
+      result.set(territory.id, "ZIP coverage pending");
+    } else {
+      result.set(
+        territory.id,
+        remainingCount > 0
+          ? `${visibleZips.join(" · ")} · +${remainingCount}`
+          : visibleZips.join(" · "),
+      );
     }
   }
+
+  return result;
 }
 
-const requiredCoverageMapLayers = [
-  "coverage-fill",
-  "coverage-line",
-  "territory-fill",
-  "territory-line",
-  "zip-points",
-  "territory-label",
-];
-
-function isCoverageMapReady(map: mapboxgl.Map) {
-  return (
-    map.isStyleLoaded() &&
-    Boolean(map.getSource("zip-centroids")) &&
-    requiredCoverageMapLayers.every((layerId) => Boolean(map.getLayer(layerId)))
-  );
-}
-
-function StateOutlineIcon({ stateId }: { stateId: string }) {
+const StateOutlineIcon = memo(function StateOutlineIcon({ stateId }: { stateId: string }) {
   const iconPath = stateOutlineIconPath(stateId);
 
   return (
@@ -504,122 +449,181 @@ function StateOutlineIcon({ stateId }: { stateId: string }) {
       style={{ "--state-mask": `url("${iconPath}")` } as CSSProperties}
     />
   );
-}
+});
 
 const GENERIC_HEADING = "Coverage across major metros and emerging markets";
 
 const COVERAGE_TITLE = "Coverage | OpeningSignal";
 
 /** State id for /coverage/<slug>, or null for /coverage and anything else. */
-function stateIdForPath(pathname: string): string | null {
+function stateIdForPath(pathname: string, stateTabs: readonly StateTabItem[]): string | null {
   const match = /^\/coverage\/([^/]+)\/?$/.exec(pathname);
 
   if (!match) return null;
 
-  return coverageStates().find((state) => state.slug === match[1])?.id ?? null;
+  return stateTabs.find((state) => state.slug === match[1])?.id ?? null;
 }
 
 export default function CoverageMarketingPage({
-  leadCounts,
-  stateTotals,
+  comingSoonStates,
+  initialAreas,
   initialStateId,
+  routeStateId: initialRouteStateId = null,
+  leadCounts,
+  stateTabs,
+  stateTotals,
 }: {
+  comingSoonStates: ComingSoonState[];
+  initialAreas: ClientCoverageArea[];
+  initialStateId: string;
+  /** Set on /coverage/<state>: heading names the state and the URL tracks the tab. */
+  routeStateId?: string | null;
   /** Live per-area counts from page.tsx; static coverage-data counts when absent. */
   leadCounts?: AreaLeadCounts;
+  stateTabs: StateTabItem[];
   /** Per-state totals computed on the server, where each lead counts once. */
   stateTotals?: Record<string, StateLeadTotals>;
-  /** Set on /coverage/<state>: that tab starts selected and the URL tracks the tab. */
-  initialStateId?: string;
 }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [selectedStateId, setSelectedStateId] = useState(initialStateId ?? stateGroups[0].id);
+  const [selectedStateId, setSelectedStateId] = useState(initialStateId);
   /** Non-null once the URL names a state, so the heading names it too. */
-  const [routeStateId, setRouteStateId] = useState<string | null>(initialStateId ?? null);
+  const [routeStateId, setRouteStateId] = useState<string | null>(initialRouteStateId);
   const [showComingSoon, setShowComingSoon] = useState(false);
-
-  const [collapsedAreaIds, setCollapsedAreaIds] = useState<
-    Record<string, boolean>
-  >({});
-
+  const [collapsedAreaIds, setCollapsedAreaIds] = useState<Record<string, boolean>>({});
   const [expandedAreaId, setExpandedAreaId] = useState<string | null>(null);
+  const [stateAreas, setStateAreas] = useState<ClientCoverageArea[]>(initialAreas);
+  const [selectedAreaName, setSelectedAreaName] = useState(initialAreas[0]?.name ?? "");
+  const [activeTerritoryName, setActiveTerritoryName] = useState<string | null>(null);
+  const [zoomTerritoryId, setZoomTerritoryId] = useState<string | null>(null);
+
   const territoryCardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  const selectedState =
-    stateGroups.find((group) => group.id === selectedStateId) ?? stateGroups[0];
+  const areasByStateRef = useRef<Record<string, ClientCoverageArea[]>>({
+    [initialStateId]: initialAreas,
+  });
 
-  const stateAreas = useMemo(
+  const selectedStateIdRef = useRef(selectedStateId);
+  selectedStateIdRef.current = selectedStateId;
+
+  const comingSoonMetroLine = useMemo(
     () =>
-      areasForState(selectedState).map((area) =>
-        leadCounts?.[area.id] ? { ...area, leads: leadCounts[area.id] } : area,
-      ),
-    [selectedState, leadCounts],
+      comingSoonStates
+        .flatMap((group) => group.metros.map((metro) => metro.name))
+        .join(", "),
+    [comingSoonStates],
   );
 
-  const [selectedAreaName, setSelectedAreaName] = useState(stateAreas[0].name);
+  const selectedState = useMemo(
+    () => stateTabs.find((group) => group.id === selectedStateId) ?? stateTabs[0],
+    [stateTabs, selectedStateId],
+  );
 
-  const selectedArea =
-    (stateAreas.some((area) => area.name === selectedAreaName)
-      ? areaForName(selectedAreaName)
-      : undefined) ?? stateAreas[0];
+  const selectedArea = useMemo(
+    () =>
+      stateAreas.find((area) => area.name === selectedAreaName) ??
+      stateAreas[0] ??
+      initialAreas[0],
+    [stateAreas, selectedAreaName, initialAreas],
+  );
 
-  const [activeTerritoryName, setActiveTerritoryName] = useState<string | null>(null);
+  const selectedAreaRef = useRef(selectedArea);
+  selectedAreaRef.current = selectedArea;
 
-  const activeTerritory = selectedArea.territories.find(
-    (territory) => territory.name === activeTerritoryName,
+  const activeTerritory = useMemo(
+    () =>
+      activeTerritoryName
+        ? selectedArea.territories.find(
+            (territory) => territory.name === activeTerritoryName,
+          )
+        : undefined,
+    [selectedArea, activeTerritoryName],
   );
 
   const activeZips = useMemo(() => {
     if (activeTerritory) {
-      return new Set(zipsForTerritory(selectedArea, activeTerritory));
+      return zipsForTerritory(selectedArea, activeTerritory);
     }
 
-    return new Set<string>();
+    return [] as string[];
   }, [activeTerritory, selectedArea]);
 
   useEffect(() => {
-    const checkSession = async () => {
+    if (!hasStoredSupabaseSession()) return;
+    let active = true;
+    void (async () => {
+      const { getSupabaseClient } = await import("@/lib/supabase-client");
       const supabase = getSupabaseClient();
 
-      if (!supabase) return;
+      if (!supabase || !active) return;
 
       const {
-        data: { session },
+        data: { session: nextSession },
       } = await supabase.auth.getSession();
 
-      setSession(session);
-    };
+      if (active) setSession(nextSession);
+    })();
 
-    checkSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function applyState(group: StateGroup) {
-    const nextAreas = areasForState(group);
-    const nextArea = nextAreas[0];
+  const prefetchState = useCallback((stateId: string) => {
+    if (areasByStateRef.current[stateId]) return;
+    void fetchStateAreasJson(stateId);
+  }, []);
 
-    setShowComingSoon(false);
-    setSelectedStateId(group.id);
-    setSelectedAreaName(nextArea.name);
-    setActiveTerritoryName(null);
-    setExpandedAreaId(null);
-  }
+  const applyState = useCallback(
+    (group: StateTabItem) => {
+      setShowComingSoon(false);
+      setSelectedStateId(group.id);
+      setActiveTerritoryName(null);
+      setZoomTerritoryId(null);
+      setExpandedAreaId(null);
+
+      const cached = areasByStateRef.current[group.id];
+
+      if (cached && cached.length > 0) {
+        setStateAreas(cached);
+        setSelectedAreaName(cached[0].name);
+
+        return;
+      }
+
+      void fetchStateAreasJson(group.id).then((rawAreas) => {
+        if (rawAreas.length === 0) return;
+        const enriched = applyLiveLeadCounts(rawAreas, leadCounts);
+        areasByStateRef.current[group.id] = enriched;
+
+        if (selectedStateIdRef.current === group.id) {
+          setStateAreas(enriched);
+          setSelectedAreaName(enriched[0].name);
+        }
+      });
+    },
+    [leadCounts],
+  );
 
   /** Tab click: select the state and move the URL to its page, without a reload. */
-  function selectState(group: StateGroup) {
-    applyState(group);
-    setRouteStateId(group.id);
+  const selectState = useCallback(
+    (group: StateTabItem) => {
+      applyState(group);
+      setRouteStateId(group.id);
 
-    const path = coverageStatePath(stateSlug(group.label));
+      const path = coverageStatePath(stateSlug(group.label));
 
-    if (window.location.pathname !== path) window.history.pushState(null, "", path);
+      if (window.location.pathname !== path) window.history.pushState(null, "", path);
 
-    document.title = stateMetaTitle(group);
-  }
+      document.title = stateMetaTitle(group);
+    },
+    [applyState],
+  );
 
   // Back and forward between state URLs re-select the matching tab.
   useEffect(() => {
     function onPopState() {
-      const id = stateIdForPath(window.location.pathname);
-      const group = stateGroups.find((candidate) => candidate.id === id) ?? stateGroups[0];
+      const id = stateIdForPath(window.location.pathname, stateTabs);
+      const group = stateTabs.find((candidate) => candidate.id === id) ?? stateTabs[0];
 
       applyState(group);
       setRouteStateId(id);
@@ -629,37 +633,61 @@ export default function CoverageMarketingPage({
     window.addEventListener("popstate", onPopState);
 
     return () => window.removeEventListener("popstate", onPopState);
+  }, [applyState, stateTabs]);
+
+  const toggleAreaCities = useCallback((area: ClientCoverageArea) => {
+    setSelectedAreaName((prev) => {
+      if (prev !== area.name) {
+        setActiveTerritoryName(null);
+        setZoomTerritoryId(null);
+      }
+
+      return area.name;
+    });
+    setExpandedAreaId((current) => (current === area.id ? null : area.id));
   }, []);
 
-  function toggleAreaCities(area: CoverageArea) {
-    setSelectedAreaName(area.name);
-
-    if (area.name !== selectedAreaName) {
-      setActiveTerritoryName(null);
-    }
-
-    setExpandedAreaId((current) => (current === area.id ? null : area.id));
-  }
-
-  function toggleCoverageArea(area: CoverageArea) {
+  const toggleCoverageArea = useCallback((area: ClientCoverageArea) => {
     setSelectedAreaName(area.name);
     setActiveTerritoryName(null);
+    setZoomTerritoryId(null);
     setCollapsedAreaIds((current) => ({
       ...current,
       [area.id]: !current[area.id],
     }));
-  }
+  }, []);
 
-  function previewCoverageArea(area: CoverageArea) {
+  const previewCoverageArea = useCallback((area: ClientCoverageArea) => {
     setSelectedAreaName(area.name);
     setActiveTerritoryName(null);
-  }
+    setZoomTerritoryId(null);
+  }, []);
 
-  function focusTerritory(territory: CoverageTerritory) {
-    setActiveTerritoryName(territory.name);
-  }
+  const previewTerritoryCard = useCallback(
+    (area: ClientCoverageArea, territory: CoverageTerritory) => {
+      setSelectedAreaName(area.name);
+      setActiveTerritoryName(territory.name);
+    },
+    [],
+  );
 
-  function revealTerritoryCard(territoryId: string) {
+  const focusTerritoryCard = useCallback(
+    (area: ClientCoverageArea, territory: CoverageTerritory) => {
+      setSelectedAreaName(area.name);
+      setActiveTerritoryName(territory.name);
+      setZoomTerritoryId(territory.id);
+    },
+    [],
+  );
+
+  const registerTerritoryCard = useCallback(
+    (territoryId: string, node: HTMLButtonElement | null) => {
+      territoryCardRefs.current[territoryId] = node;
+    },
+    [],
+  );
+
+  const revealTerritoryCard = useCallback((territoryId: string) => {
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         territoryCardRefs.current[territoryId]?.scrollIntoView({
@@ -669,47 +697,51 @@ export default function CoverageMarketingPage({
         });
       });
     });
-  }
+  }, []);
 
-  function focusTerritoryById(territoryId: string) {
-    focusTerritoryByIdWithOptions(territoryId, { revealCard: true });
-  }
+  const focusTerritoryById = useCallback(
+    (territoryId: string) => {
+      const area = selectedAreaRef.current;
 
-  function previewTerritoryById(territoryId: string) {
-    focusTerritoryByIdWithOptions(territoryId, { revealCard: false });
-  }
+      const territory = area.territories.find(
+        (candidate) => candidate.id === territoryId,
+      );
 
-  function focusTerritoryByIdWithOptions(
-    territoryId: string,
-    options: { revealCard: boolean },
-  ) {
-    const territory = selectedArea.territories.find(
-      (candidate) => candidate.id === territoryId,
-    );
+      if (!territory) return;
 
-    if (!territory) return;
+      setActiveTerritoryName(territory.name);
+      setZoomTerritoryId(territory.id);
 
-    focusTerritory(territory);
-
-    if (options.revealCard) {
-      const previewIndex = territoriesForDisplay(selectedArea).findIndex(
+      const previewIndex = territoriesForDisplay(area).findIndex(
         (candidate) => candidate.id === territoryId,
       );
 
       if (
-        areaHasOverflowCities(selectedArea) &&
+        areaHasOverflowCities(area) &&
         previewIndex >= PREVIEW_TERRITORY_COUNT
       ) {
-        setExpandedAreaId(selectedArea.id);
+        setExpandedAreaId(area.id);
       }
 
       setCollapsedAreaIds((current) => ({
         ...current,
-        [selectedArea.id]: false,
+        [area.id]: false,
       }));
       revealTerritoryCard(territoryId);
-    }
-  }
+    },
+    [revealTerritoryCard],
+  );
+
+  const previewTerritoryById = useCallback((territoryId: string) => {
+    const area = selectedAreaRef.current;
+
+    const territory = area.territories.find(
+      (candidate) => candidate.id === territoryId,
+    );
+
+    if (!territory) return;
+    setActiveTerritoryName(territory.name);
+  }, []);
 
   const detailsState = {
     id: selectedState.id,
@@ -728,104 +760,106 @@ export default function CoverageMarketingPage({
           <h1>{routeStateId ? stateH1(selectedState) : GENERIC_HEADING}</h1>
         </section>
 
-      <section className={styles.explorer} aria-label="Coverage explorer">
-        <div className={styles.mapDesk}>
-          <div className={styles.mapCanvasWrap}>
-            <CoverageMap
-              activeTerritoryId={activeTerritory?.id ?? null}
-              activeZips={activeZips}
-              area={selectedArea}
-              onTerritoryClick={focusTerritoryById}
-              onTerritoryHover={previewTerritoryById}
-            />
-            <span aria-hidden="true" className={styles.mapStateLabel}>
-              {selectedState.label}
-            </span>
-          </div>
+        <section className={styles.explorer} aria-label="Coverage explorer">
+          <div className={styles.mapDesk}>
+            <div className={styles.mapCanvasWrap}>
+              <CoverageMap
+                activeTerritoryId={activeTerritory?.id ?? null}
+                activeZips={activeZips}
+                area={selectedArea}
+                zoomTerritoryId={zoomTerritoryId}
+                onTerritoryClick={focusTerritoryById}
+                onTerritoryHover={previewTerritoryById}
+              />
+              <span aria-hidden="true" className={styles.mapStateLabel}>
+                {selectedState.label}
+              </span>
+            </div>
 
-          <aside className={styles.controlPanel}>
-            <div className={styles.stateTabs} aria-label="State coverage">
-              {stateGroups.map((group) => {
-                const isSelected = !showComingSoon && selectedState.id === group.id;
-                const metros = metroLine(group);
+            <aside className={styles.controlPanel}>
+              <div className={styles.stateTabs} aria-label="State coverage">
+                {stateTabs.map((group) => {
+                  const isSelected = !showComingSoon && selectedState.id === group.id;
+                  const metros = group.metroLine;
 
-                return (
+                  return (
+                    <button
+                      aria-label={`${group.label}: ${metros}`}
+                      className={`${styles.stateTab} ${
+                        isSelected ? styles.stateTabActive : ""
+                      }`}
+                      data-state-id={group.id}
+                      key={group.id}
+                      onClick={() => selectState(group)}
+                      onFocus={() => prefetchState(group.id)}
+                      onPointerEnter={() => prefetchState(group.id)}
+                      type="button"
+                    >
+                      <StateOutlineIcon stateId={group.id} />
+                      <span className={styles.stateText}>
+                        <span>{group.label}</span>
+                        <strong title={metros}>{metros}</strong>
+                      </span>
+                    </button>
+                  );
+                })}
+                {comingSoonStates.length > 0 ? (
                   <button
-                    aria-label={`${group.label}: ${metros}`}
-                    className={`${styles.stateTab} ${
-                      isSelected ? styles.stateTabActive : ""
+                    aria-label={`New coverage zones: ${comingSoonMetroLine}`}
+                    aria-pressed={showComingSoon}
+                    className={`${styles.stateTab} ${styles.comingSoonTab} ${
+                      showComingSoon ? styles.stateTabActive : ""
                     }`}
-                    data-state-id={group.id}
-                    key={group.id}
-                    onClick={() => selectState(group)}
+                    data-state-id="coming-soon"
+                    onClick={() => setShowComingSoon(true)}
                     type="button"
                   >
-                    <StateOutlineIcon stateId={group.id} />
                     <span className={styles.stateText}>
-                      <span>{group.label}</span>
-                      <strong title={metros}>{metros}</strong>
+                      <span>New coverage zones</span>
+                      <strong title={comingSoonMetroLine}>{comingSoonMetroLine}</strong>
                     </span>
                   </button>
-                );
-              })}
-              {comingSoonStates.length > 0 ? (
-                <button
-                  aria-label={`New coverage zones: ${comingSoonMetroLine}`}
-                  aria-pressed={showComingSoon}
-                  className={`${styles.stateTab} ${styles.comingSoonTab} ${
-                    showComingSoon ? styles.stateTabActive : ""
-                  }`}
-                  data-state-id="coming-soon"
-                  onClick={() => setShowComingSoon(true)}
-                  type="button"
-                >
-                  <span className={styles.stateText}>
-                    <span>New coverage zones</span>
-                    <strong title={comingSoonMetroLine}>{comingSoonMetroLine}</strong>
-                  </span>
-                </button>
-              ) : null}
-            </div>
+                ) : null}
+              </div>
 
-            {showComingSoon ? (
-              <ComingSoonList states={comingSoonStates} />
-            ) : (
-            <div className={styles.localeStack} aria-label="City coverage">
-              <a className={styles.stateLink} href="#state-details">
-                About {selectedState.label} coverage
-                <ArrowDown aria-hidden="true" size={14} />
-              </a>
-              {stateAreas.map((area) => (
-                <CoverageAreaGrid
-                  activeTerritoryName={activeTerritoryName}
-                  area={area}
-                  isCitiesExpanded={expandedAreaId === area.id}
-                  isCollapsed={Boolean(collapsedAreaIds[area.id])}
-                  key={area.name}
-                  onAreaPreview={() => previewCoverageArea(area)}
-                  onTerritoryFocus={(territory) => {
-                    setSelectedAreaName(area.name);
-                    focusTerritory(territory);
-                  }}
-                  onToggleArea={() => toggleCoverageArea(area)}
-                  onToggleCities={() => toggleAreaCities(area)}
-                  registerTerritoryCard={(territoryId, node) => {
-                    territoryCardRefs.current[territoryId] = node;
-                  }}
-                />
-              ))}
-            </div>
-            )}
-          </aside>
-        </div>
-      </section>
+              {showComingSoon ? (
+                <ComingSoonList states={comingSoonStates} />
+              ) : (
+                <div className={styles.localeStack} aria-label="City coverage">
+                  <a className={styles.stateLink} href="#state-details">
+                    About {selectedState.label} coverage
+                    <ArrowDown aria-hidden="true" size={14} />
+                  </a>
+                  {stateAreas.map((area) => (
+                    <CoverageAreaGrid
+                      activeTerritoryName={
+                        selectedArea.id === area.id ? activeTerritoryName : null
+                      }
+                      area={area}
+                      isCitiesExpanded={expandedAreaId === area.id}
+                      isCollapsed={Boolean(collapsedAreaIds[area.id])}
+                      key={area.id}
+                      onAreaPreview={previewCoverageArea}
+                      onTerritoryFocus={focusTerritoryCard}
+                      onTerritoryPreview={previewTerritoryCard}
+                      onToggleArea={toggleCoverageArea}
+                      onToggleCities={toggleAreaCities}
+                      registerTerritoryCard={registerTerritoryCard}
+                    />
+                  ))}
+                </div>
+              )}
+            </aside>
+          </div>
+        </section>
 
         <CoverageRequestForm userEmail={session?.user?.email ?? ""} />
       </main>
     </div>
     <CoverageStateDetails
+      allStates={stateTabs}
       state={detailsState}
-      totals={stateTotals?.[selectedState.id] ?? stateLeadTotals(stateAreas)}
+      totals={stateTotals?.[selectedState.id] ?? clientStateLeadTotals(stateAreas)}
     />
     </>
   );
@@ -836,7 +870,11 @@ export default function CoverageMarketingPage({
  * leads, so no map tile, ZIPs or status badge yet. The generator moves a
  * market onto the map at 10+ (scripts/coverage-expansion-metros.mjs).
  */
-function ComingSoonList({ states }: { states: ComingSoonState[] }) {
+const ComingSoonList = memo(function ComingSoonList({
+  states,
+}: {
+  states: ComingSoonState[];
+}) {
   return (
     <div
       aria-labelledby="coming-soon-title"
@@ -859,7 +897,11 @@ function ComingSoonList({ states }: { states: ComingSoonState[] }) {
           </h3>
           <ul className={styles.comingSoonGrid}>
             {group.metros.map((metro) => (
-              <li className={styles.comingSoonCard} data-coming-soon-id={metro.id} key={metro.id}>
+              <li
+                className={styles.comingSoonCard}
+                data-coming-soon-id={metro.id}
+                key={metro.id}
+              >
                 <span className={styles.areaTitle}>{metro.name}</span>
                 <span className={styles.comingSoonMarket}>{metro.market}</span>
               </li>
@@ -869,7 +911,7 @@ function ComingSoonList({ states }: { states: ComingSoonState[] }) {
       ))}
     </div>
   );
-}
+});
 
 function CoverageRequestForm({ userEmail }: { userEmail: string }) {
   const [areaRequest, setAreaRequest] = useState("");
@@ -1121,39 +1163,68 @@ function CoverageRequestForm({ userEmail }: { userEmail: string }) {
   );
 }
 
-function CoverageAreaGrid({
+const CoverageAreaGrid = memo(function CoverageAreaGrid({
   activeTerritoryName,
   area,
   isCitiesExpanded,
   isCollapsed,
   onAreaPreview,
   onTerritoryFocus,
+  onTerritoryPreview,
   onToggleArea,
   onToggleCities,
   registerTerritoryCard,
 }: {
   activeTerritoryName: string | null;
-  area: CoverageArea;
+  area: ClientCoverageArea;
   isCitiesExpanded: boolean;
   isCollapsed: boolean;
-  onAreaPreview: () => void;
-  onTerritoryFocus: (territory: CoverageTerritory) => void;
-  onToggleArea: () => void;
-  onToggleCities: () => void;
+  onAreaPreview: (area: ClientCoverageArea) => void;
+  onTerritoryFocus: (area: ClientCoverageArea, territory: CoverageTerritory) => void;
+  onTerritoryPreview: (area: ClientCoverageArea, territory: CoverageTerritory) => void;
+  onToggleArea: (area: ClientCoverageArea) => void;
+  onToggleCities: (area: ClientCoverageArea) => void;
   registerTerritoryCard: (
     territoryId: string,
     node: HTMLButtonElement | null,
   ) => void;
 }) {
+  const orderedTerritories = useMemo(() => territoriesForDisplay(area), [area]);
+
+  const zipPreviewByTerritoryId = useMemo(
+    () => computeZipPreviewsForArea(area),
+    [area],
+  );
+
   const leadCounts = leadCountLine(area);
 
-  const description = leadCounts
-    ? `${leadCounts} · ${areaDescription(area)}`
-    : areaDescription(area);
+  const description = useMemo(() => {
+    const desc = areaDescription(area, orderedTerritories);
 
-  const hasOverflow = areaHasOverflowCities(area);
-  const visibleTerritories = previewTerritoriesForArea(area, isCitiesExpanded);
+    return leadCounts ? `${leadCounts} · ${desc}` : desc;
+  }, [area, orderedTerritories, leadCounts]);
+
+  const hasOverflow =
+    areaTruncatesCities(area) && orderedTerritories.length > PREVIEW_TERRITORY_COUNT;
+
+  const visibleTerritories = useMemo(() => {
+    if (!hasOverflow || isCitiesExpanded) return orderedTerritories;
+
+    return orderedTerritories.slice(0, PREVIEW_TERRITORY_COUNT);
+  }, [hasOverflow, isCitiesExpanded, orderedTerritories]);
+
   const isTruncated = hasOverflow && !isCitiesExpanded;
+
+  const handlePreview = useCallback(() => onAreaPreview(area), [onAreaPreview, area]);
+  const handleToggle = useCallback(() => onToggleArea(area), [onToggleArea, area]);
+
+  const handleToggleCities = useCallback(
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      onToggleCities(area);
+    },
+    [onToggleCities, area],
+  );
 
   return (
     <section
@@ -1168,9 +1239,9 @@ function CoverageAreaGrid({
         aria-expanded={!isCollapsed}
         className={styles.localeGroupToggle}
         data-area-toggle-id={area.id}
-        onFocus={onAreaPreview}
-        onClick={onToggleArea}
-        onPointerEnter={onAreaPreview}
+        onFocus={handlePreview}
+        onClick={handleToggle}
+        onPointerEnter={handlePreview}
         type="button"
       >
         <span className={styles.localeGroupHeaderText}>
@@ -1204,13 +1275,17 @@ function CoverageAreaGrid({
           <div className={styles.localeGrid}>
             {visibleTerritories.map((territory) => (
               <LocaleCoverageCard
-                activeTerritoryName={activeTerritoryName}
                 area={area}
-                cardRef={(node) => registerTerritoryCard(territory.id, node)}
+                isActive={activeTerritoryName === territory.name}
                 isHidden={isCollapsed}
-                key={territory.name}
-                onTerritoryFocus={() => onTerritoryFocus(territory)}
+                key={territory.id}
+                onTerritoryFocus={onTerritoryFocus}
+                onTerritoryPreview={onTerritoryPreview}
+                registerTerritoryCard={registerTerritoryCard}
                 territory={territory}
+                zipPreview={
+                  zipPreviewByTerritoryId.get(territory.id) ?? "ZIP coverage pending"
+                }
               />
             ))}
           </div>
@@ -1228,10 +1303,7 @@ function CoverageAreaGrid({
                 className={`${styles.localeGroupMore} ${
                   isCitiesExpanded ? styles.localeGroupMoreExpanded : ""
                 }`}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onToggleCities();
-                }}
+                onClick={handleToggleCities}
                 tabIndex={isCollapsed ? -1 : 0}
                 type="button"
               >
@@ -1251,25 +1323,44 @@ function CoverageAreaGrid({
       </div>
     </section>
   );
-}
+});
 
-function LocaleCoverageCard({
-  activeTerritoryName,
+const LocaleCoverageCard = memo(function LocaleCoverageCard({
   area,
-  cardRef,
+  isActive,
   isHidden,
   onTerritoryFocus,
+  onTerritoryPreview,
+  registerTerritoryCard,
   territory,
+  zipPreview,
 }: {
-  activeTerritoryName: string | null;
-  area: CoverageArea;
-  cardRef: (node: HTMLButtonElement | null) => void;
+  area: ClientCoverageArea;
+  isActive: boolean;
   isHidden: boolean;
-  onTerritoryFocus: () => void;
+  onTerritoryFocus: (area: ClientCoverageArea, territory: CoverageTerritory) => void;
+  onTerritoryPreview: (area: ClientCoverageArea, territory: CoverageTerritory) => void;
+  registerTerritoryCard: (
+    territoryId: string,
+    node: HTMLButtonElement | null,
+  ) => void;
   territory: CoverageTerritory;
+  zipPreview: string;
 }) {
-  const isActive = activeTerritoryName === territory.name;
-  const zipPreview = previewZipsForTerritory(area, territory);
+  const handleClick = useCallback(
+    () => onTerritoryFocus(area, territory),
+    [onTerritoryFocus, area, territory],
+  );
+
+  const handlePreview = useCallback(
+    () => onTerritoryPreview(area, territory),
+    [onTerritoryPreview, area, territory],
+  );
+
+  const handleRef = useCallback(
+    (node: HTMLButtonElement | null) => registerTerritoryCard(territory.id, node),
+    [registerTerritoryCard, territory.id],
+  );
 
   return (
     <button
@@ -1277,10 +1368,10 @@ function LocaleCoverageCard({
       className={`${styles.localeCard} ${isActive ? styles.localeCardActive : ""}`}
       data-area-id={area.id}
       data-territory-id={territory.id}
-      onClick={onTerritoryFocus}
-      onFocus={onTerritoryFocus}
-      onPointerEnter={onTerritoryFocus}
-      ref={cardRef}
+      onClick={handleClick}
+      onFocus={handleClick}
+      onPointerEnter={handlePreview}
+      ref={handleRef}
       tabIndex={isHidden ? -1 : 0}
       type="button"
     >
@@ -1294,470 +1385,4 @@ function LocaleCoverageCard({
       </span>
     </button>
   );
-}
-
-function coverageFitPadding(map: mapboxgl.Map, tight: boolean) {
-  const { width, height } = map.getContainer().getBoundingClientRect();
-  const minSide = Math.min(width, height);
-
-  if (minSide < 2) return 0;
-  const cap = tight ? 48 : 36;
-
-  return Math.round(Math.max(16, Math.min(cap, minSide * (tight ? 0.12 : 0.09))));
-}
-
-function fitCoverageMap(
-  map: mapboxgl.Map,
-  bbox: BBox,
-  options: { duration: number; tight?: boolean },
-) {
-  map.resize();
-  const { width, height } = map.getContainer().getBoundingClientRect();
-
-  if (width < 2 || height < 2) return false;
-
-  map.fitBounds(bbox, {
-    duration: options.duration,
-    easing: (time) => 1 - (1 - time) ** 3,
-    essential: true,
-    padding: coverageFitPadding(map, Boolean(options.tight)),
-  });
-
-  return true;
-}
-
-function CoverageMap({
-  activeTerritoryId,
-  activeZips,
-  area,
-  onTerritoryClick,
-  onTerritoryHover,
-}: {
-  activeTerritoryId: string | null;
-  activeZips: Set<string>;
-  area: CoverageArea;
-  onTerritoryClick: (territoryId: string) => void;
-  onTerritoryHover: (territoryId: string) => void;
-}) {
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<mapboxgl.Map | null>(null);
-  const hoveredTerritoryIdRef = useRef<string | null>(null);
-
-  const pendingFitRef = useRef<{
-    bbox: BBox;
-    duration: number;
-    tight: boolean;
-  } | null>(null);
-
-  const onTerritoryClickRef = useRef(onTerritoryClick);
-  const onTerritoryHoverRef = useRef(onTerritoryHover);
-  const [mapReadyTick, setMapReadyTick] = useState(0);
-  const [mapUnavailable, setMapUnavailable] = useState(false);
-
-  useEffect(() => {
-    onTerritoryClickRef.current = onTerritoryClick;
-  }, [onTerritoryClick]);
-
-  useEffect(() => {
-    onTerritoryHoverRef.current = onTerritoryHover;
-  }, [onTerritoryHover]);
-
-  useEffect(() => {
-    const container = mapContainerRef.current;
-
-    if (!container) return;
-
-    let cancelled = false;
-    let map: mapboxgl.Map | null = null;
-    let lastWidth = 0;
-    let lastHeight = 0;
-
-    const observer = new ResizeObserver((entries) => {
-      const current = mapRef.current;
-
-      if (!current) return;
-      const size = entries[0]?.contentRect;
-      const width = size?.width ?? 0;
-      const height = size?.height ?? 0;
-      const wasInvalid = lastWidth < 2 || lastHeight < 2;
-
-      const sizeChanged =
-        Math.abs(width - lastWidth) > 8 || Math.abs(height - lastHeight) > 8;
-
-      lastWidth = width;
-      lastHeight = height;
-      current.resize();
-
-      if (
-        (wasInvalid || sizeChanged) &&
-        width >= 2 &&
-        height >= 2 &&
-        pendingFitRef.current
-      ) {
-        const pending = pendingFitRef.current;
-        fitCoverageMap(current, pending.bbox, {
-          duration: 0,
-          tight: pending.tight,
-        });
-      }
-    });
-
-    observer.observe(container);
-
-    const frame = window.requestAnimationFrame(() => {
-      if (cancelled || !mapContainerRef.current) return;
-
-      mapboxgl.accessToken = MAPBOX_TOKEN;
-      const [lon, lat] = centerOfBBox(area.bbox);
-
-      try {
-        if (!mapboxgl.supported()) {
-          setMapUnavailable(true);
-
-          return;
-        }
-
-        map = new mapboxgl.Map({
-          attributionControl: false,
-          boxZoom: false,
-          center: [lon, lat],
-          container: mapContainerRef.current,
-          doubleClickZoom: false,
-          dragPan: false,
-          dragRotate: false,
-          failIfMajorPerformanceCaveat: false,
-          keyboard: false,
-          pitchWithRotate: false,
-          scrollZoom: false,
-          style: "mapbox://styles/mapbox/light-v11",
-          touchPitch: false,
-          touchZoomRotate: false,
-          zoom: 8,
-        });
-      } catch {
-        setMapUnavailable(true);
-
-        return;
-      }
-
-      if (!map) return;
-
-      const created = map;
-      mapRef.current = created;
-      setMapReadyTick((tick) => tick + 1);
-
-      created.on("load", () => {
-        hideBaseMapLabels(created);
-        created.resize();
-
-        created.addSource("coverage-boundaries", {
-          type: "geojson",
-          data: "/data/coverage-areas.geojson",
-          promoteId: "id",
-        });
-        created.addSource("territory-boundaries", {
-          type: "geojson",
-          data: "/data/city-areas.geojson",
-          promoteId: "id",
-        });
-        created.addSource("zip-centroids", {
-          type: "geojson",
-          data: makePointFeatures(area, activeZips),
-        });
-        created.addSource("territory-label-points", {
-          type: "geojson",
-          data: makeTerritoryLabelFeatures(area, activeTerritoryId),
-        });
-
-      created.addLayer({
-        id: "coverage-fill",
-        type: "fill",
-        source: "coverage-boundaries",
-        filter: ["==", ["get", "id"], area.id],
-        paint: {
-          "fill-color": "#d8ead8",
-          "fill-opacity": 0.32,
-        },
-      });
-
-      created.addLayer({
-        id: "coverage-line",
-        type: "line",
-        source: "coverage-boundaries",
-        filter: ["==", ["get", "id"], area.id],
-        paint: {
-          "line-color": "#157a45",
-          "line-opacity": 0.72,
-          "line-width": 1.6,
-        },
-      });
-
-      created.addLayer({
-        id: "territory-fill",
-        type: "fill",
-        source: "territory-boundaries",
-        filter: ["==", ["get", "parentId"], area.id],
-        paint: {
-          "fill-color": "#1f9d57",
-          "fill-opacity": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            0.34,
-            0.08,
-          ],
-        },
-      });
-
-      created.addLayer({
-        id: "territory-line",
-        type: "line",
-        source: "territory-boundaries",
-        filter: ["==", ["get", "parentId"], area.id],
-        paint: {
-          "line-color": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            "#157a45",
-            "#6f9575",
-          ],
-          "line-opacity": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            1,
-            0.45,
-          ],
-          "line-width": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            2.4,
-            1,
-          ],
-        },
-      });
-
-      created.addLayer({
-        id: "zip-points",
-        type: "circle",
-        source: "zip-centroids",
-        paint: {
-          "circle-color": "#16281d",
-          "circle-opacity": [
-            "case",
-            ["==", ["get", "dimmed"], true],
-            0.14,
-            0.42,
-          ],
-          "circle-radius": 2.2,
-          "circle-stroke-color": "#ffffff",
-          "circle-stroke-opacity": 0.72,
-          "circle-stroke-width": 0.6,
-        },
-      });
-
-      created.addLayer({
-        id: "territory-label",
-        type: "symbol",
-        // One point per city. A polygon source would label every polygon part.
-        source: "territory-label-points",
-        layout: {
-          "text-field": ["get", "label"],
-          "text-font": ["Open Sans Semibold", "Arial Unicode MS Bold"],
-          "text-size": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            12,
-            10.5,
-          ],
-          // Labels collide and drop instead of stacking. The active city
-          // places first, then the largest cities.
-          "text-allow-overlap": false,
-          "text-ignore-placement": false,
-          "text-padding": 2,
-          "symbol-sort-key": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            0,
-            ["get", "rank"],
-          ],
-          "text-offset": [0, 0.1],
-        },
-        paint: {
-          "text-color": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            "#16281d",
-            "#496052",
-          ],
-          "text-halo-color": "#ffffff",
-          "text-halo-width": 1.6,
-          "text-opacity": [
-            "case",
-            ["==", ["get", "id"], activeTerritoryId ?? ""],
-            1,
-            0.84,
-          ],
-        },
-      });
-
-        pendingFitRef.current = {
-          bbox: area.bbox,
-          duration: 0,
-          tight: false,
-        };
-        fitCoverageMap(created, area.bbox, { duration: 0 });
-      });
-
-      created.on("mousemove", "territory-fill", (event) => {
-        const territoryId = event.features?.[0]?.properties?.id;
-
-        if (typeof territoryId === "string") {
-          created.getCanvas().style.cursor = "pointer";
-
-          if (hoveredTerritoryIdRef.current !== territoryId) {
-            hoveredTerritoryIdRef.current = territoryId;
-            onTerritoryHoverRef.current(territoryId);
-          }
-        }
-      });
-
-      created.on("mouseleave", "territory-fill", () => {
-        hoveredTerritoryIdRef.current = null;
-        created.getCanvas().style.cursor = "default";
-      });
-
-      created.on("click", "territory-fill", (event) => {
-        const territoryId = event.features?.[0]?.properties?.id;
-
-        if (typeof territoryId === "string") {
-          onTerritoryClickRef.current(territoryId);
-        }
-      });
-    });
-
-    return () => {
-      cancelled = true;
-      window.cancelAnimationFrame(frame);
-      observer.disconnect();
-      map?.remove();
-      mapRef.current = null;
-      container.replaceChildren();
-    };
-    // The map instance is created once; source data is updated below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const map = mapRef.current;
-
-    if (!map) return;
-
-    const activeTerritory = area.territories.find(
-      (territory) => territory.id === activeTerritoryId,
-    );
-
-    const sync = () => {
-      const pointSource = map.getSource("zip-centroids") as
-        | mapboxgl.GeoJSONSource
-        | undefined;
-
-      const labelSource = map.getSource("territory-label-points") as
-        | mapboxgl.GeoJSONSource
-        | undefined;
-
-      map.setFilter("coverage-fill", ["==", ["get", "id"], area.id]);
-      map.setFilter("coverage-line", ["==", ["get", "id"], area.id]);
-      map.setFilter("territory-fill", ["==", ["get", "parentId"], area.id]);
-      map.setFilter("territory-line", ["==", ["get", "parentId"], area.id]);
-      map.setLayoutProperty("territory-label", "text-size", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        12,
-        10.5,
-      ]);
-      map.setLayoutProperty("territory-label", "symbol-sort-key", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        0,
-        ["get", "rank"],
-      ]);
-      map.setPaintProperty("territory-label", "text-color", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        "#16281d",
-        "#496052",
-      ]);
-      map.setPaintProperty("territory-label", "text-opacity", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        1,
-        0.84,
-      ]);
-      map.setPaintProperty("territory-fill", "fill-opacity", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        0.34,
-        0.08,
-      ]);
-      map.setPaintProperty("territory-line", "line-color", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        "#157a45",
-        "#6f9575",
-      ]);
-      map.setPaintProperty("territory-line", "line-opacity", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        1,
-        0.45,
-      ]);
-      map.setPaintProperty("territory-line", "line-width", [
-        "case",
-        ["==", ["get", "id"], activeTerritoryId ?? ""],
-        2.4,
-        1,
-      ]);
-      pointSource?.setData(makePointFeatures(area, activeZips));
-      labelSource?.setData(makeTerritoryLabelFeatures(area, activeTerritoryId));
-      map.stop();
-      const nextBounds = activeTerritory?.bbox ?? area.bbox;
-      pendingFitRef.current = {
-        bbox: nextBounds,
-        duration: activeTerritory ? 760 : 520,
-        tight: Boolean(activeTerritory),
-      };
-      fitCoverageMap(map, nextBounds, {
-        duration: activeTerritory ? 760 : 520,
-        tight: Boolean(activeTerritory),
-      });
-    };
-
-    if (isCoverageMapReady(map)) {
-      sync();
-    } else {
-      const syncWhenReady = () => {
-        if (!isCoverageMapReady(map)) return;
-        map.off("load", syncWhenReady);
-        map.off("idle", syncWhenReady);
-        map.off("styledata", syncWhenReady);
-        sync();
-      };
-
-      map.on("load", syncWhenReady);
-      map.on("idle", syncWhenReady);
-      map.on("styledata", syncWhenReady);
-      syncWhenReady();
-
-      return () => {
-        map.off("load", syncWhenReady);
-        map.off("idle", syncWhenReady);
-        map.off("styledata", syncWhenReady);
-      };
-    }
-  }, [activeTerritoryId, activeZips, area, mapReadyTick]);
-
-  if (mapUnavailable) {
-    return <div className={styles.mapFallback}>Map preview unavailable</div>;
-  }
-
-  return <div className={styles.mapCanvas} ref={mapContainerRef} />;
-}
+});

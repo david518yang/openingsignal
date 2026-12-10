@@ -103,8 +103,11 @@ export async function handleHubSpot(
     const store = new SupabaseStore(createCrmClient());
 
     if (action === "status") {
-      const connection = await store.providerConnection(context.teamId, "hubspot");
-      const settings = await store.settings(context.teamId);
+      const [connection, settings] = await Promise.all([
+        store.providerConnection(context.teamId, "hubspot"),
+        store.settings(context.teamId),
+      ]);
+
       const leadId = request.nextUrl.searchParams.get("leadId");
       let leadExport = null;
 

@@ -45,21 +45,38 @@ async function applySignupUnlockToProfile(options: {
   userId: string;
   email: string | null;
   signupUnlock: SignUpUnlockReason | null;
+  alreadyDemoCompleted?: boolean;
+  existingUtmSource?: string | null;
 }) {
   if (options.signupUnlock === "demo") {
-    await stampDemoCompletedOnProfile({
-      serviceClient: options.profileClient,
-      userId: options.userId,
-    });
-    await stampDemoSignupAttributionIfEmpty({
-      serviceClient: options.profileClient,
-      userId: options.userId,
-    });
+    const tasks: Promise<unknown>[] = [];
+
+    if (!options.alreadyDemoCompleted) {
+      tasks.push(
+        stampDemoCompletedOnProfile({
+          serviceClient: options.profileClient,
+          userId: options.userId,
+        })
+      );
+    }
+
+    if (!options.existingUtmSource) {
+      tasks.push(
+        stampDemoSignupAttributionIfEmpty({
+          serviceClient: options.profileClient,
+          userId: options.userId,
+        })
+      );
+    }
+
+    if (tasks.length > 0) await Promise.all(tasks);
 
     return;
   }
 
   if (options.signupUnlock === "migration") {
+    if (options.existingUtmSource === MIGRATION_SIGNUP_UTM_SOURCE) return;
+
     const { error } = await options.profileClient
       .from("profiles")
       .update({
@@ -75,6 +92,10 @@ async function applySignupUnlockToProfile(options: {
 
     return;
   }
+
+  // Already marked demo_completed on profile — skip redundant demo_completions
+  // read and two unconditional UPDATE writes on every page load.
+  if (options.alreadyDemoCompleted) return;
 
   await applyDemoCompletedToProfile({
     serviceClient: options.profileClient,
@@ -210,7 +231,7 @@ export async function POST(req: NextRequest) {
 
     const { data: existingProfile, error: lookupError } = await profileClient
       .from("profiles")
-      .select("email, tier, subscription_status")
+      .select("email, tier, subscription_status, demo_completed, utm_source")
       .eq("user_id", userId)
       .maybeSingle();
 
@@ -311,6 +332,12 @@ export async function POST(req: NextRequest) {
         userId,
         email: profileEmail,
         signupUnlock,
+        alreadyDemoCompleted: Boolean(existingProfile.demo_completed),
+        existingUtmSource:
+          typeof existingProfile.utm_source === "string" &&
+          existingProfile.utm_source.trim().length > 0
+            ? existingProfile.utm_source
+            : null,
       });
     } catch (demoError) {
       console.warn("Profile init could not stamp signup unlock:", demoError);

@@ -319,6 +319,10 @@ export interface RestaurantsResponse {
   /** Leads left after the default residential filter (same scope as total). */
   non_residential_total?: number;
   filters: FilterOptions;
+  user_state?: {
+    pipeline: Record<string, { pipeline_stage: string; updated_at: string }>;
+    saved: Record<string, string>;
+  };
 }
 
 // Lightweight pin data for map markers (no evidence, no heavy fields)
@@ -412,7 +416,8 @@ export class RestaurantAPI {
     offset?: number;
     /** Unset returns food; "all" includes retail; "retail" returns only retail. */
     vertical?: string;
-    sort_by?: "recently_updated" | "latest_permit_date";
+    sort_by?: "lead_priority" | "recently_updated" | "latest_permit_date";
+    include_user_state?: boolean;
   }, accessToken?: string): Promise<RestaurantsResponse> {
     const url = `${this.baseUrl}/api/restaurants`;
     console.log("Fetching restaurants from:", url, "with params:", params);

@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { timingPresentation } from "@/lib/timing-presentation";
 import { evidenceUrlKey } from "./detail-panel/evidenceConsolidation";
 import { customerSourceUrl } from "@/lib/customer-source-links";
@@ -1832,7 +1833,7 @@ function withBrand(event: TimelineEvent, leadState: string | null | undefined): 
   return isSquareBrand(brand) ? { ...event, brand: brand! } : event;
 }
 
-export function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
+export const RestaurantTimeline = memo(function RestaurantTimeline({ restaurant, className }: RestaurantTimelineProps) {
   const events = getTimelineEvents(restaurant);
 
   if (events.length === 0) {
@@ -1982,7 +1983,7 @@ export function RestaurantTimeline({ restaurant, className }: RestaurantTimeline
       </div>
     </div>
   );
-}
+});
 
 // Compact horizontal timeline for cards
 interface RestaurantTimelineCompactProps {

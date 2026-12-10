@@ -316,12 +316,12 @@ export default function CrmExportButton({
   const locked = useRef(false);
   const generation = useRef(0);
 
-  const check = useCallback(async () => {
+  const check = useCallback(async (force = false) => {
     const current = ++generation.current;
     setLoading(true);
 
     try {
-      const result = await fetchCrmStatus(leadId);
+      const result = await fetchCrmStatus(leadId, { force });
 
       if (generation.current === current) {
         setStatus(result);
@@ -426,7 +426,7 @@ export default function CrmExportButton({
         description: err.message,
         duration: 8000,
         actionLabel: "Check export status",
-        onAction: () => void check(),
+        onAction: () => void check(true),
       });
 
       if (
@@ -467,7 +467,7 @@ export default function CrmExportButton({
       exporting={exporting}
       blocked={blocked}
       onExport={() => void exportLead()}
-      onCheck={() => void check()}
+      onCheck={() => void check(true)}
     />
   );
 }

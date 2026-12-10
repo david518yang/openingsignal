@@ -10,9 +10,51 @@ export interface VisibleLeadRow {
   first_display_eligible_at: string | null;
 }
 
+export interface ZipLeadTotalRow {
+  zip5: string | null;
+  visible: number | string;
+  new30: number | string;
+}
+
 export type AreaLeadCounts = Record<string, { visible: number; new30: number; asOf: string }>;
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function countLeadsByAreaFromZipTotals(
+  areas: readonly { id: string; zipPoints: readonly { zip: string }[] }[],
+  zipTotals: readonly ZipLeadTotalRow[],
+  now: Date,
+): AreaLeadCounts {
+  const asOf = now.toISOString().slice(0, 10);
+  const counts: AreaLeadCounts = {};
+  const areaIdsByZip = new Map<string, string[]>();
+
+  for (const area of areas) {
+    counts[area.id] = { visible: 0, new30: 0, asOf };
+
+    for (const { zip } of area.zipPoints) {
+      const ids = areaIdsByZip.get(zip) ?? [];
+
+      if (!ids.includes(area.id)) ids.push(area.id);
+      areaIdsByZip.set(zip, ids);
+    }
+  }
+
+  for (const row of zipTotals) {
+    const zip = (row.zip5 ?? "").replace(/\D/g, "").slice(0, 5);
+
+    if (zip.length !== 5) continue;
+    const vis = Number(row.visible) || 0;
+    const n30 = Number(row.new30) || 0;
+
+    for (const id of areaIdsByZip.get(zip) ?? []) {
+      counts[id].visible += vis;
+      counts[id].new30 += n30;
+    }
+  }
+
+  return counts;
+}
 
 export function countLeadsByArea(
   areas: readonly { id: string; zipPoints: readonly { zip: string }[] }[],

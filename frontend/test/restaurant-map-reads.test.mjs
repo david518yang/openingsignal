@@ -16,6 +16,9 @@ let selections = [];
 
 // False until the zip5s migration runs; then `overlaps` errors like PostgREST.
 let zipIndexReady = true;
+
+// False until the pin_zoning / list_analysis migration runs; then compact select errors 42703.
+let compactColumnsReady = true;
 let zipFilters = [];
 
 function client() {
@@ -25,9 +28,15 @@ function client() {
     let error = null;
 
     const query = {
-      select(columns) { selections.push({ table, columns });
+      select(columns) {
+        selections.push({ table, columns });
 
- return query; },
+        if (!compactColumnsReady && (columns.includes(':pin_zoning') || columns.includes(':list_analysis'))) {
+          error = { code: '42703', message: `column ${table}.list_analysis does not exist` };
+        }
+
+        return query;
+      },
       eq(key, value) { rows = rows.filter(row => row[key] === value);
 
  return query; },
@@ -92,7 +101,7 @@ const { GET: pins } = await import('../src/app/api/restaurants/pins/route.ts');
 const { GET: cards } = await import('../src/app/api/restaurants/route.ts');
 const { resetPinRowCache, getEligiblePinRows } = await import('../src/lib/restaurant-pins.ts');
 
-function reset() { resetPinRowCache(); allowed = true; serviceCalls = 0; foodTokens = []; selections = []; zipIndexReady = true; zipFilters = []; }
+function reset() { resetPinRowCache(); allowed = true; serviceCalls = 0; foodTokens = []; selections = []; zipIndexReady = true; compactColumnsReady = true; zipFilters = []; }
 
 test('food pins and cards use verified user access; recent IDs include unmappable leads', async () => {
   reset();
@@ -171,13 +180,30 @@ test('default retail pins use the card classifier without collapsing to a loaded
     assert.deepEqual(body.pins.map(row => row.id).sort(), [retail[0].id, actual[1].id, 'childcare', 'clinic'].sort());
     assert.equal(body.total, 4);
     assert.equal(body.pins.find(row => row.id === 'childcare').lead_analysis_json.establishment_type_label, 'Childcare center');
-    assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
-    assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('lead_analysis_json__retail_subcategory')));
-    // Food pins read only the Type/Operator pill keys (#320), never retail keys or the whole object.
+    // Compact columns (pin_zoning + list_analysis) avoid repeated TOAST detoasts when deployed.
+    assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('lead_analysis_json:list_analysis')));
+    assert.ok(selections.filter(s => s.table === 'retail_leads_prod').every(s => s.columns.includes('address_details:pin_zoning')));
     const foodSelects = selections.filter(s => s.table === 'restaurants_prod');
-    assert.ok(foodSelects.every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
-    assert.ok(foodSelects.every(s => !s.columns.includes('lead_analysis_json__retail_category')));
+    assert.ok(foodSelects.every(s => s.columns.includes('lead_analysis_json:list_analysis')));
     assert.ok(foodSelects.every(s => !/(^|, )lead_analysis_json(,|$)/.test(s.columns)));
+
+    // Before the compact-column migration runs, pins fall back to path projections.
+    reset();
+    compactColumnsReady = false;
+    const fallbackResponse = await pins(new NextRequest('https://example.test/api/restaurants/pins?vertical=retail'));
+    assert.equal(fallbackResponse.status, 200);
+    const fallbackBody = await fallbackResponse.json();
+    assert.deepEqual(fallbackBody.pins.map(row => row.id).sort(), [retail[0].id, actual[1].id, 'childcare', 'clinic'].sort());
+    assert.equal(fallbackBody.pins.find(row => row.id === 'childcare').lead_analysis_json.establishment_type_label, 'Childcare center');
+    const retailFallback = selections.filter(s => s.table === 'retail_leads_prod' && !s.columns.includes(':list_analysis'));
+    assert.ok(retailFallback.length > 0);
+    assert.ok(retailFallback.every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
+    assert.ok(retailFallback.every(s => s.columns.includes('lead_analysis_json__retail_subcategory')));
+    const foodFallback = selections.filter(s => s.table === 'restaurants_prod' && !s.columns.includes(':list_analysis'));
+    assert.ok(foodFallback.length > 0);
+    assert.ok(foodFallback.every(s => s.columns.includes('lead_analysis_json__establishment_type_label')));
+    assert.ok(foodFallback.every(s => !s.columns.includes('lead_analysis_json__retail_category')));
+    assert.ok(foodFallback.every(s => !/(^|, )lead_analysis_json(,|$)/.test(s.columns)));
   } finally {
     retail.splice(1);
     reset();

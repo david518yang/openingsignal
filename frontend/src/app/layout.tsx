@@ -8,7 +8,6 @@ import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
 import { TransitionProvider } from "../components/TransitionProvider";
 import SettingsModalHost from "../components/settings/SettingsModalHost";
-import { TooltipProvider } from "../components/ui/tooltip";
 import { Toaster } from "../components/ui/sonner";
 import { SalesforceSessionProvider } from "../components/integrations/useSalesforceEligibility";
 import {
@@ -46,6 +45,7 @@ const jetbrainsMono = localFont({
   src: "./fonts/jetbrains-mono-latin-var.woff2",
   weight: "400 600",
   display: "swap",
+  preload: false,
   variable: "--font-mono",
 });
 
@@ -118,9 +118,8 @@ export default function RootLayout({
           <MixpanelProvider />
         </Suspense>
         <TransitionProvider>
-          <TooltipProvider delayDuration={300}>
-            <ProfileInitializer>
-              <SalesforceSessionProvider>
+          <ProfileInitializer>
+            <SalesforceSessionProvider>
               <Suspense fallback={null}>
                 <SettingsModalHost />
               </Suspense>
@@ -129,9 +128,8 @@ export default function RootLayout({
               </Suspense>
               <Toaster />
               {children}
-              </SalesforceSessionProvider>
-            </ProfileInitializer>
-          </TooltipProvider>
+            </SalesforceSessionProvider>
+          </ProfileInitializer>
         </TransitionProvider>
         <Analytics />
         {/* Only ship GA in production so localhost/dev traffic never lands in the property. */}

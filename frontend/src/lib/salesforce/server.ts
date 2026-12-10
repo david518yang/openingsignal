@@ -5,7 +5,11 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
-import { canonicalLead, leadAccessForContext } from "./lead";
+import {
+  canonicalLead,
+  leadAccessForContext,
+  verifyCanonicalLeadExists,
+} from "./lead";
 import { config, CrmError, exportLeadId } from "./core";
 import { SalesforceService, connectionMetadata } from "./service";
 import { SupabaseStore } from "./store";
@@ -112,13 +116,14 @@ export async function handleSalesforce(
     if (action === "status") {
       const leadId = request.nextUrl.searchParams.get("leadId");
 
-      if (leadId) {
-        const loaded = await canonicalLead(request, leadId, requireLeadAccess);
+      const [leadCheck, connection] = await Promise.all([
+        leadId
+          ? verifyCanonicalLeadExists(request, leadId, requireLeadAccess)
+          : Promise.resolve(null),
+        store.connection(context.teamId),
+      ]);
 
-        if (loaded.response) return loaded.response;
-      }
-
-      const connection = await store.connection(context.teamId);
+      if (leadCheck && !leadCheck.ok) return leadCheck.response;
 
       const row =
         connection && leadId

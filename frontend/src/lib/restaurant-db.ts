@@ -266,6 +266,49 @@ export const RETAIL_PIN_CATEGORY_PROJECTION: JsonProjection = {
   paths: keyPaths([...CATEGORY_ANALYSIS_KEYS, "retail_category", "retail_subcategory"]),
 };
 
+/** Compact materialized counterparts (`pin_zoning`, `list_analysis`) created by
+ *  migration `20261210120000_performance_indexes_and_rpc.sql`. Reading each
+ *  compact column once avoids 10x TOAST detoasts of `lead_analysis_json` and
+ *  3x detoasts of `address_details`. Routes try these first and fall back to
+ *  the path-projected selects if a database hasn't applied the migration yet. */
+export const COMPACT_ADDRESS_FILTER_PROJECTION: JsonProjection = {
+  ...ADDRESS_FILTER_PROJECTION,
+  source: "pin_zoning",
+  readWhole: true,
+};
+
+export const COMPACT_LEAD_ANALYSIS_PROJECTION: JsonProjection = {
+  column: "lead_analysis_json",
+  paths: keyPaths(LIST_LEAD_ANALYSIS_KEYS),
+  source: "list_analysis",
+  readWhole: true,
+};
+
+export const COMPACT_FOOD_PIN_CATEGORY_PROJECTION: JsonProjection = {
+  column: "lead_analysis_json",
+  paths: keyPaths(CATEGORY_ANALYSIS_KEYS),
+  source: "list_analysis",
+  readWhole: true,
+};
+
+export const COMPACT_RETAIL_PIN_CATEGORY_PROJECTION: JsonProjection = {
+  column: "lead_analysis_json",
+  paths: keyPaths([...CATEGORY_ANALYSIS_KEYS, "retail_category", "retail_subcategory"]),
+  source: "list_analysis",
+  readWhole: true,
+};
+
+export const COMPACT_LIST_JSON_PROJECTIONS: readonly JsonProjection[] = [
+  COMPACT_LEAD_ANALYSIS_PROJECTION,
+  OPENING_ESTIMATE_PROJECTION,
+  COMPACT_ADDRESS_FILTER_PROJECTION,
+];
+
+export const COMPACT_PIN_JSON_PROJECTIONS: readonly JsonProjection[] = [
+  OPENING_ESTIMATE_PROJECTION,
+  COMPACT_ADDRESS_FILTER_PROJECTION,
+];
+
 const PROJECTED_LIST_COLUMNS = new Set(LIST_JSON_PROJECTIONS.map((p) => p.column));
 
 export const RESTAURANT_LIST_SELECT = [
@@ -273,7 +316,12 @@ export const RESTAURANT_LIST_SELECT = [
   ...LIST_JSON_PROJECTIONS.map(projectedJsonSelect),
 ].join(", ");
 
-export const RESTAURANT_PIN_SELECT = [
+export const RESTAURANT_COMPACT_LIST_SELECT = [
+  ...RESTAURANT_LIST_COLUMNS.filter((column) => !PROJECTED_LIST_COLUMNS.has(column)),
+  ...COMPACT_LIST_JSON_PROJECTIONS.map(projectedJsonSelect),
+].join(", ");
+
+const PIN_BASE_COLUMNS = [
   "id",
   "restaurant_name",
   "business_entity_name",
@@ -298,11 +346,32 @@ export const RESTAURANT_PIN_SELECT = [
   "signal_facebook",
   "signal_yelp",
   "signal_website",
+  "display_priority",
+] as const;
+
+export const RESTAURANT_PIN_SELECT = [
+  ...PIN_BASE_COLUMNS,
   // Needed by the residential filter, which is on by default. Without it a
   // pin carries no zoning and every residential lead stays on the map even
   // when the list has correctly hidden it. `address_details` and
   // `opening_estimate_json` arrive projected; see PIN_JSON_PROJECTIONS.
   ...PIN_JSON_PROJECTIONS.map(projectedJsonSelect),
 ].join(", ");
+
+export const RESTAURANT_COMPACT_PIN_SELECT = [
+  ...PIN_BASE_COLUMNS,
+  ...COMPACT_PIN_JSON_PROJECTIONS.map(projectedJsonSelect),
+].join(", ");
+
+export function isMissingColumnDbError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { code, message } = error as { code?: string; message?: string };
+
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    /column .* does not exist/i.test(message ?? "")
+  );
+}
 
 export const RESTAURANT_DETAIL_SELECT = RESTAURANT_DETAIL_COLUMNS.join(", ");

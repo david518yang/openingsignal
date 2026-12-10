@@ -106,9 +106,7 @@ export function CheckoutActivateForm({
       const { data, error: signUpError } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          ...(emailRedirectTo ? { emailRedirectTo } : {}),
-        },
+        options: (emailRedirectTo ? { emailRedirectTo } : {}),
       });
 
       if (signUpError) {

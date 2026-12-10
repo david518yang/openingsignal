@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Restaurant } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { getRestaurantOperationalStatusPill } from "@/lib/opening-estimate";
@@ -298,7 +298,7 @@ function InlineMarkdown({ text }: { text: string }) {
   );
 }
 
-export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
+export const AiAnalysisSection = memo(function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
   const openingEstimate = asRecord(restaurant.opening_estimate_json);
   const leadAnalysis = asRecord(restaurant.lead_analysis_json);
   const industryOpportunities = asRecord(restaurant.industry_opportunities_json);
@@ -460,4 +460,4 @@ export function AiAnalysisSection({ restaurant }: AiAnalysisSectionProps) {
       </section>
     </div>
   );
-}
+});

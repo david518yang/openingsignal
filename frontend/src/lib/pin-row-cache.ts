@@ -6,7 +6,7 @@ export const PIN_CACHE_STALE_MAX_MS = 15 * 60_000;
 
 type Table = "restaurants_prod" | "retail_leads_prod";
 
-type Entry = { rows: PinRow[]; fetchedAt: number };
+type Entry = { rows: PinRow[]; fetchedAt: number; mergedFoodOnly?: PinRow[] };
 
 /** Cache each complete table and territory independently. A cold retail failure cannot
  * break food-only requests or overwrite a last-good food snapshot.
@@ -77,9 +77,21 @@ export function createPinRowCache<Context = undefined>(
       // precedence, so it still reads food. Keep table reads sequential.
       const food = await getTable("restaurants_prod", now, context);
 
-      const retail = resolveVisibleLeadKind(vertical) === "food"
-        ? []
-        : await getTable("retail_leads_prod", now, context);
+      if (resolveVisibleLeadKind(vertical) === "food") {
+        const entry = entries.get(cacheKey("restaurants_prod", context));
+
+        if (entry && entry.rows === food) {
+          if (!entry.mergedFoodOnly) {
+            entry.mergedFoodOnly = mergeNewestLeadRows(food, [], sortNewestFirst);
+          }
+
+          return entry.mergedFoodOnly;
+        }
+
+        return mergeNewestLeadRows(food, [], sortNewestFirst);
+      }
+
+      const retail = await getTable("retail_leads_prod", now, context);
 
       return mergeNewestLeadRows(food, retail, sortNewestFirst);
     },

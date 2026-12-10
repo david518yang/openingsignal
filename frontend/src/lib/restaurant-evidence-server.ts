@@ -1434,32 +1434,65 @@ export async function hydrateRestaurantsByIds(options: {
 
   const isRetail = options.isRetail === true;
   const retailClient = options.retailSupabase ?? (isRetail ? options.supabase : null);
+  const photoClient = retailClient ?? options.supabase;
 
   let restaurants: Array<Record<string, unknown> & { id: string | number; lead_kind?: LeadKind }> = [];
+  let foodEvidence: { data: unknown; error: unknown } = { data: [], error: null };
+  let retailEvidence: { data: unknown; error: unknown } = { data: [], error: null };
+  let photosByRestaurant = new Map<string, LeadPhotoRow[]>();
 
   if (isRetail) {
-    const { data: restaurantRows, error: restaurantError } = await options.supabase
-      .from("retail_leads_prod")
-      .select(RESTAURANT_DETAIL_SELECT)
-      .in("id", ids)
-      .eq("display_eligible", true);
+    // All 3 queries key only on `ids` — run in a single parallel wave instead of 2 sequential RTTs.
+    const [restaurantResult, retailEvResult, photos] = await Promise.all([
+      options.supabase
+        .from("retail_leads_prod")
+        .select(RESTAURANT_DETAIL_SELECT)
+        .in("id", ids)
+        .eq("display_eligible", true),
+      retailClient
+        ? retailClient
+            .from("retail_evidence_prod")
+            .select(RETAIL_EVIDENCE_DETAIL_SELECT)
+            .in("restaurant_id", ids)
+            .is("raw_data->>revoked_at", null)
+            .order("collected_at", { ascending: false, nullsFirst: false })
+            .range(0, 4999)
+        : Promise.resolve({ data: [] as RestaurantEvidenceRow[], error: null }),
+      loadLeadPhotosByRestaurantIds(photoClient, ids),
+    ]);
 
-    if (restaurantError) throw restaurantError;
-    restaurants = ((restaurantRows ?? []) as unknown as Array<
+    if (restaurantResult.error) throw restaurantResult.error;
+    restaurants = ((restaurantResult.data ?? []) as unknown as Array<
       Record<string, unknown> & { id: string | number }
     >).map((row) => tagLeadSource(row, "retail"));
+    retailEvidence = retailEvResult;
+    photosByRestaurant = photos;
   } else {
-    const { data: foodRows, error: foodError } = await options.supabase
-      .from("restaurants_prod")
-      .select(RESTAURANT_DETAIL_SELECT)
-      .in("id", ids)
-      .eq("display_eligible", true);
+    // Overlap food rows, food evidence, and photos in a single parallel wave.
+    const [foodResult, foodEvResult, photos] = await Promise.all([
+      options.supabase
+        .from("restaurants_prod")
+        .select(RESTAURANT_DETAIL_SELECT)
+        .in("id", ids)
+        .eq("display_eligible", true),
+      options.supabase
+        .from("restaurant_evidence_prod")
+        .select(EVIDENCE_DETAIL_SELECT)
+        .in("restaurant_id", ids)
+        .is("raw_data->>revoked_at", null)
+        .order("collected_at", { ascending: false, nullsFirst: false })
+        .range(0, 4999),
+      loadLeadPhotosByRestaurantIds(photoClient, ids),
+    ]);
 
-    if (foodError) throw foodError;
+    if (foodResult.error) throw foodResult.error;
 
-    const food = ((foodRows ?? []) as unknown as Array<
+    const food = ((foodResult.data ?? []) as unknown as Array<
       Record<string, unknown> & { id: string | number }
     >).map((row) => tagLeadSource(row, "food"));
+
+    foodEvidence = foodEvResult;
+    photosByRestaurant = photos;
 
     const foundFood = new Set(food.map((row) => String(row.id)));
     const missing = ids.filter((id) => !foundFood.has(id));
@@ -1467,55 +1500,32 @@ export async function hydrateRestaurantsByIds(options: {
     let retail: typeof food = [];
 
     if (missing.length && retailClient) {
-      const { data: retailRows, error: retailError } = await retailClient
-        .from("retail_leads_prod")
-        .select(RESTAURANT_DETAIL_SELECT)
-        .in("id", missing)
-        .eq("display_eligible", true);
+      const [retailResult, retailEvResult] = await Promise.all([
+        retailClient
+          .from("retail_leads_prod")
+          .select(RESTAURANT_DETAIL_SELECT)
+          .in("id", missing)
+          .eq("display_eligible", true),
+        retailClient
+          .from("retail_evidence_prod")
+          .select(RETAIL_EVIDENCE_DETAIL_SELECT)
+          .in("restaurant_id", missing)
+          .is("raw_data->>revoked_at", null)
+          .order("collected_at", { ascending: false, nullsFirst: false })
+          .range(0, 4999),
+      ]);
 
-      if (retailError) throw retailError;
-      retail = ((retailRows ?? []) as unknown as Array<
+      if (retailResult.error) throw retailResult.error;
+      retail = ((retailResult.data ?? []) as unknown as Array<
         Record<string, unknown> & { id: string | number }
       >).map((row) => tagLeadSource(row, "retail"));
+      retailEvidence = retailEvResult;
     }
 
     restaurants = [...food, ...retail];
   }
 
   if (!restaurants.length) return [];
-
-  const foodIds = restaurants
-    .filter((row) => row.lead_kind !== "retail")
-    .map((row) => String(row.id));
-
-  const retailIds = restaurants
-    .filter((row) => row.lead_kind === "retail")
-    .map((row) => String(row.id));
-
-  const foundIds = restaurants.map((row) => String(row.id));
-  const photoClient = retailClient ?? options.supabase;
-
-  const [foodEvidence, retailEvidence, photosByRestaurant] = await Promise.all([
-    foodIds.length
-      ? options.supabase
-          .from("restaurant_evidence_prod")
-          .select(EVIDENCE_DETAIL_SELECT)
-          .in("restaurant_id", foodIds)
-          .is("raw_data->>revoked_at", null)
-          .order("collected_at", { ascending: false, nullsFirst: false })
-          .range(0, 4999)
-      : Promise.resolve({ data: [] as RestaurantEvidenceRow[], error: null }),
-    retailIds.length && retailClient
-      ? retailClient
-          .from("retail_evidence_prod")
-          .select(RETAIL_EVIDENCE_DETAIL_SELECT)
-          .in("restaurant_id", retailIds)
-          .is("raw_data->>revoked_at", null)
-          .order("collected_at", { ascending: false, nullsFirst: false })
-          .range(0, 4999)
-      : Promise.resolve({ data: [] as RestaurantEvidenceRow[], error: null }),
-    loadLeadPhotosByRestaurantIds(photoClient, foundIds),
-  ]);
 
   if (foodEvidence.error) {
     console.warn(

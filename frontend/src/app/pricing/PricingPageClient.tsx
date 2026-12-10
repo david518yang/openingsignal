@@ -1,23 +1,21 @@
 "use client";
 
 import { Suspense, useState, useEffect, useRef } from "react";
+import dynamic from "next/dynamic";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import { hasStoredSupabaseSession } from "@/lib/client-profile-cache";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import BillingToggle from "@/components/landing/BillingToggle";
 import PricingCard from "@/components/landing/PricingCard";
 import FAQSection from "@/components/landing/FAQSection";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { LogOut, Settings } from "lucide-react";
 import { trackEvent } from "@/lib/mixpanel";
+
+const PricingAccountMenu = dynamic(() => import("./PricingAccountMenu"), {
+  ssr: false,
+  loading: () => null,
+});
+
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
@@ -29,8 +27,12 @@ import {
 import { isReferralToken } from "@/lib/referrals";
 
 function PricingContent() {
-  const { isPaid, userTier, billingCycle, subscriptionStatus } =
-    usePaidStatus();
+  const { isPaid, userTier, billingCycle, subscriptionStatus } = usePaidStatus({
+    subscribeRealtime: false,
+    includeBillingCycle: true,
+    includeTeamInfo: false,
+    includeLookupCount: false,
+  });
 
   const [loading, setLoading] = useState(false);
   const [checkoutTier, setCheckoutTier] = useState<"pro" | "max" | null>(null);
@@ -123,6 +125,13 @@ function PricingContent() {
     };
 
     const checkSession = async () => {
+      if (!hasStoredSupabaseSession()) {
+        setIsLoggedIn(false);
+
+        return;
+      }
+
+      const { getSupabaseClient } = await import("@/lib/supabase-client");
       const supabase = getSupabaseClient();
 
       if (!supabase) {
@@ -178,6 +187,7 @@ function PricingContent() {
     setError("");
 
     try {
+      const { getSupabaseClient } = await import("@/lib/supabase-client");
       const supabase = getSupabaseClient();
 
       if (!supabase) {
@@ -232,6 +242,7 @@ function PricingContent() {
     setError("");
 
     try {
+      const { getSupabaseClient } = await import("@/lib/supabase-client");
       const supabase = getSupabaseClient();
 
       if (!supabase) {
@@ -435,61 +446,15 @@ function PricingContent() {
 
       <Footer />
 
-      {/* User menu (bottom-right) - only show when logged in */}
-      {isLoggedIn && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="fixed bottom-6 right-6 z-[60] h-12 w-12 overflow-hidden rounded-full border-slate-200 bg-white p-0 shadow-lg hover:bg-slate-50"
-              title="Account"
-            >
-              <Avatar className="h-full w-full border-0">
-                {userAvatarUrl ? (
-                  <AvatarImage
-                    src={userAvatarUrl}
-                    alt="User avatar"
-                    referrerPolicy="no-referrer"
-                    onError={() => setUserAvatarUrl(null)}
-                  />
-                ) : null}
-                <AvatarFallback className="bg-white text-sm font-semibold text-slate-700">
-                  {(userEmail?.[0] || "U").toUpperCase()}
-                </AvatarFallback>
-              </Avatar>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" side="top" className="z-[80] w-44">
-            <DropdownMenuItem onSelect={openSettings}>
-              <Settings className="h-4 w-4" />
-              Settings
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                void (async () => {
-                  try {
-                    localStorage.removeItem("os_ref");
-                    const supabase = getSupabaseClient();
-
-                    if (supabase) {
-                      await supabase.auth.signOut({ scope: "local" });
-                    }
-                  } catch {
-                    // ignore
-                  } finally {
-                    window.location.assign("/");
-                  }
-                })();
-              }}
-            >
-              <LogOut className="h-4 w-4" />
-              Log out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+      {/* User menu (bottom-right) - only load & show when logged in */}
+      {isLoggedIn ? (
+        <PricingAccountMenu
+          userAvatarUrl={userAvatarUrl}
+          userEmail={userEmail}
+          onClearAvatar={() => setUserAvatarUrl(null)}
+          onOpenSettings={openSettings}
+        />
+      ) : null}
     </div>
   );
 }

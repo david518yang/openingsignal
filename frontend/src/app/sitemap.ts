@@ -1,6 +1,23 @@
 import type { MetadataRoute } from "next";
 import { coveragePagePaths } from "@/app/coverage/coverage-states";
-import { absoluteUrl, PUBLIC_STATIC_PATHS } from "@/lib/site-metadata";
+import { COMPETITORS, comparePath } from "@/lib/competitors";
+import { GUIDES, guidePath } from "@/lib/guides";
+import { INDUSTRIES, industryPath } from "@/lib/industries";
+import { absoluteUrl } from "@/lib/site-metadata";
+
+const PUBLIC_STATIC_PATHS: readonly string[] = [
+  "/",
+  "/coverage",
+  "/pricing",
+  "/privacy-policy",
+  "/industry",
+  ...INDUSTRIES.map((industry) => industryPath(industry.slug)),
+  "/faq",
+  "/guides",
+  ...GUIDES.map((guide) => guidePath(guide.slug)),
+  "/compare",
+  ...COMPETITORS.map((competitor) => comparePath(competitor.slug)),
+];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();

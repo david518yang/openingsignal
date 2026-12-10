@@ -1,9 +1,7 @@
-"use client";
-
 import Link from "next/link";
-import { INDUSTRIES, industryPath } from "@/lib/industries";
+import { INDUSTRY_NAV_ITEMS, industryPath } from "@/lib/industries-nav";
 
-const industries = INDUSTRIES.map((industry) => ({
+const industries = INDUSTRY_NAV_ITEMS.map((industry) => ({
   label: industry.label,
   route: industryPath(industry.slug),
 }));

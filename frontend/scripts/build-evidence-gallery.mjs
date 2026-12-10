@@ -128,7 +128,7 @@ async function scanAll(table, columns, apply) {
 /** A payload is worth showing when it carries something a card can print. */
 function payloadScore(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return 0;
-  const flat = { ...raw, ...(raw.record ?? {}) };
+  const flat = { ...raw, ...raw.record };
 
   const filled = Object.values(flat).filter(
     (value) => value !== null && value !== undefined && value !== ""

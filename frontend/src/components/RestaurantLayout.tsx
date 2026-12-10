@@ -7,7 +7,7 @@ import {
   observeMobileListSentinel,
   resolveScrollObserverRoot,
 } from "@/lib/mobile-list-scroll";
-import { useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
+import { memo, useState, useEffect, useRef, useCallback, useMemo, useDeferredValue } from "react";
 import { Restaurant, RestaurantPin } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -47,7 +47,12 @@ const RestaurantDetailPanel = dynamic(
   }
 );
 
-import { motion } from "framer-motion";
+const JobProgressIndicator = dynamic(
+  () =>
+    import("./JobProgressIndicator").then((mod) => mod.JobProgressIndicator),
+  { ssr: false }
+);
+
 import { ControlPanel } from "./ControlPanel";
 import { Button } from "./ui/button";
 import {
@@ -79,7 +84,6 @@ import {
 import { calculateSignalStrength } from "@/lib/signal-strength";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { getSupabaseClient } from "../lib/supabase-client";
-import { JobProgressIndicator } from "./JobProgressIndicator";
 import { LookupUsageToast } from "./LookupUsageBanner";
 import { toast } from "@/components/ui/sonner";
 import { InactiveLeadError, inactiveLeadHeadline } from "@/lib/inactive-lead";
@@ -154,6 +158,69 @@ function normalizeZipcodes(input: unknown): string[] {
   return zips.sort();
 }
 
+const LeadListRow = memo(function LeadListRow({
+  restaurant,
+  showFilingDate,
+  isSelected,
+  isSaved,
+  isSavePending,
+  onSelect,
+  onToggleSaved,
+  onPipelineChange,
+  onHoverStart,
+  onHoverCancel,
+  registerCardRef,
+  wrapperClassName,
+}: {
+  restaurant: Restaurant;
+  showFilingDate: boolean;
+  isSelected: boolean;
+  isSaved: boolean;
+  isSavePending: boolean;
+  onSelect: (restaurant: Restaurant) => void;
+  onToggleSaved: (restaurant: Restaurant) => void;
+  onPipelineChange: (restaurant: Restaurant, stage: PipelineStage) => void;
+  onHoverStart?: (id: string) => void;
+  onHoverCancel?: () => void;
+  registerCardRef?: (id: string, el: HTMLDivElement | null) => void;
+  wrapperClassName?: string;
+}) {
+  const id = String(restaurant.id);
+
+  const handleHoverStart = useCallback(() => {
+    onHoverStart?.(id);
+  }, [onHoverStart, id]);
+
+  const handleRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      registerCardRef?.(id, el);
+    },
+    [registerCardRef, id]
+  );
+
+  return (
+    <div
+      ref={registerCardRef ? handleRef : undefined}
+      onMouseEnter={onHoverStart ? handleHoverStart : undefined}
+      onFocus={onHoverStart ? handleHoverStart : undefined}
+      onMouseLeave={onHoverCancel}
+      onBlur={onHoverCancel}
+      className={wrapperClassName}
+    >
+      <RestaurantCardCompact
+        restaurant={restaurant}
+        showFilingDate={showFilingDate}
+        isSaved={isSaved}
+        isSavePending={isSavePending}
+        onSelect={onSelect}
+        onToggleSaved={onToggleSaved}
+        onPipelineChange={onPipelineChange}
+        isSelected={isSelected}
+      />
+    </div>
+  );
+});
+
 const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayoutProps = {}) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -209,19 +276,25 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const detailHydrationRequestRef = useRef(0);
   const deepLinkHandledRef = useRef(false);
 
+  const initialProfileZips = useMemo(
+    () => normalizeZipcodes(initialProfile?.zipcodes),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   const [selectedFilters, setSelectedFilters] = useState<{
     zip_code: string[];
     concept_type: string[];
     cuisine: string[];
     operator: string[];
     retail_subcategory: string[];
-  }>({
-    zip_code: [],
+  }>(() => ({
+    zip_code: initialProfileZips,
     concept_type: [],
     cuisine: [],
     operator: [],
     retail_subcategory: [],
-  });
+  }));
 
   const [filterOptions, setFilterOptions] = useState<{
     zip_code_options: string[];
@@ -253,10 +326,16 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const usesOfficialFilingSort =
     isOfficialFilingSort(sortBy);
 
-  // "Filed this week" also asks the server for newest-filing-first rows, so
-  // this week's filings arrive in the first pages with their filing dates.
-  const serverSort =
-    usesOfficialFilingSort || sortBy === "added_this_week" ? "recently_updated" : undefined;
+  // "Filed this week" asks the server for newest-filing-first rows; default
+  // "lead_priority" asks the server for display_priority-first rows so wave 1
+  // returns the exact top 50 priority leads (no list reshuffle or 2nd hydrate
+  // when wave 2 arrives).
+  const serverSort: "lead_priority" | "recently_updated" | undefined =
+    usesOfficialFilingSort || sortBy === "added_this_week"
+      ? "recently_updated"
+      : sortBy === "lead_priority"
+        ? "lead_priority"
+        : undefined;
 
   const requestGeneration = useRef(0);
   const loadedPinsScope = useRef<string | null>(null);
@@ -317,20 +396,34 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
 
-  const [isInitialZipcodesResolved, setIsInitialZipcodesResolved] =
-    useState(false);
+  const [isInitialZipcodesResolved, setIsInitialZipcodesResolved] = useState(
+    () => Boolean(initialProfile)
+  );
 
   // Store profile zip codes separately so they're always available in filter options
-  const [profileZipCodes, setProfileZipCodes] = useState<string[]>([]);
+  const [profileZipCodes, setProfileZipCodes] = useState<string[]>(
+    () => initialProfileZips
+  );
+
   // Lifetime set of unique ZIPs the user has ever added (profiles.total_zips)
-  const [totalZips, setTotalZips] = useState<string[]>([]);
-  const [unlimitedZipcodes, setUnlimitedZipcodes] = useState(false);
-  const lastSavedZipcodesRef = useRef<string>("[]");
+  const [totalZips, setTotalZips] = useState<string[]>(() =>
+    normalizeZipcodes(initialProfile?.total_zips)
+  );
+
+  const [unlimitedZipcodes, setUnlimitedZipcodes] = useState(
+    () => initialProfile?.unlimited_zipcodes === true
+  );
+
+  const lastSavedZipcodesRef = useRef<string>(
+    JSON.stringify(initialProfileZips)
+  );
+
   const zipcodeSaveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const zipcodeSaveRequestVersionRef = useRef(0);
 
-  // Plan/tier info for zip code limits
-  const { isPaid, userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } = usePaidStatus();
+  // Plan/tier info for zip code limits (RestaurantLayout never reads teamInfo)
+  const { isPaid, userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } =
+    usePaidStatus({ includeTeamInfo: false });
 
   // Non-admins always get the default food feed.
   const leadVertical: string | undefined =
@@ -505,11 +598,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     };
 
     const loadProfileZipcodes = async () => {
-      // The guard already read this row; skip a second profiles read.
+      // The guard already read this row and state initialized synchronously above.
       if (initialProfile) {
-        applyProfile(initialProfile);
-        setIsInitialZipcodesResolved(true);
-
         return;
       }
 
@@ -861,6 +951,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           accessToken
         );
 
+        // Wave 1 returns the user's full pipeline/saved maps, so Wave 2 skips
+        // those 2 DB reads and merges them client-side once Wave 1 resolves.
         const restRequest = api.getRestaurants(
           {
             offset: FIRST_PAINT_LEADS,
@@ -868,6 +960,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
             zip_code: zipFilters,
             vertical,
             sort_by: serverSort,
+            include_user_state: false,
           },
           accessToken
         );
@@ -880,12 +973,37 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
         if (isCancelled) return;
 
+        const wave1UserState = cardsData.user_state;
+
+        const applyWave1State = (row: Restaurant): Restaurant => {
+          if (!wave1UserState) return row;
+          const id = String(row.id);
+          const pipe = wave1UserState.pipeline[id];
+          const savedAt = wave1UserState.saved[id] ?? null;
+
+          if (!pipe && !savedAt) return row;
+
+          return {
+            ...row,
+            ...(pipe
+              ? {
+                  pipeline_stage: pipe.pipeline_stage as Restaurant["pipeline_stage"],
+                  pipeline_stage_updated_at: pipe.updated_at,
+                }
+              : {}),
+            ...(savedAt ? { is_saved: true, saved_at: savedAt } : {}),
+          };
+        };
+
         const appendRest = (
           first: Restaurant[],
           rest: Restaurant[]
         ): Restaurant[] => {
           const seen = new Set(first.map((r) => String(r.id)));
-          const added = rest.filter((r) => !seen.has(String(r.id)));
+
+          const added = rest.flatMap((r) =>
+            seen.has(String(r.id)) ? [] : [applyWave1State(r)]
+          );
 
           return added.length ? [...first, ...added] : first;
         };
@@ -1333,24 +1451,48 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // same deduped, cached path as the visible-card prefetch.
   const hoverPrefetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const cancelHoverPrefetch = () => {
+  const cancelHoverPrefetch = useCallback(() => {
     if (hoverPrefetchTimerRef.current) clearTimeout(hoverPrefetchTimerRef.current);
     hoverPrefetchTimerRef.current = null;
-  };
+  }, []);
 
-  const hoverPrefetchProps = (id: string) => {
-    const start = () => {
+  const startHoverPrefetch = useCallback(
+    (id: string) => {
       cancelHoverPrefetch();
       hoverPrefetchTimerRef.current = setTimeout(() => {
         hoverPrefetchTimerRef.current = null;
         void prefetchRestaurantEvidence([id]);
       }, 150);
-    };
+    },
+    [cancelHoverPrefetch, prefetchRestaurantEvidence]
+  );
 
-    return { onMouseEnter: start, onFocus: start, onMouseLeave: cancelHoverPrefetch, onBlur: cancelHoverPrefetch };
-  };
+  const hoverPrefetchProps = useCallback(
+    (id: string) => {
+      const start = () => startHoverPrefetch(id);
 
-  useEffect(() => cancelHoverPrefetch, []);
+      return {
+        onMouseEnter: start,
+        onFocus: start,
+        onMouseLeave: cancelHoverPrefetch,
+        onBlur: cancelHoverPrefetch,
+      };
+    },
+    [startHoverPrefetch, cancelHoverPrefetch]
+  );
+
+  const registerCardRef = useCallback(
+    (id: string, el: HTMLDivElement | null) => {
+      if (el) {
+        cardRefs.current.set(id, el);
+      } else {
+        cardRefs.current.delete(id);
+      }
+    },
+    []
+  );
+
+  useEffect(() => cancelHoverPrefetch, [cancelHoverPrefetch]);
 
   const openDetailPanel = (restaurant: Restaurant) => {
     const id = String(restaurant.id);
@@ -1399,7 +1541,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     void hydrateDetailPanelRestaurant(restaurant);
   };
 
-  const handleRestaurantSelect = (
+  const restaurantsRef = useRef(restaurants);
+  restaurantsRef.current = restaurants;
+  const savingRestaurantIdsRef = useRef(savingRestaurantIds);
+  savingRestaurantIdsRef.current = savingRestaurantIds;
+
+  const handleRestaurantSelect = useCallback((
     restaurant: Restaurant | RestaurantPin,
     source: "list" | "map" | "deep_link" = "list"
   ) => {
@@ -1408,7 +1555,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     // If we already have full detail data for this restaurant, use it;
     // otherwise use the pin data as a stub (detail panel will hydrate).
     const fullRestaurant =
-      restaurants.find((r) => String(r.id) === String(restaurant.id)) ||
+      restaurantsRef.current.find((r) => String(r.id) === String(restaurant.id)) ||
       (restaurant as Restaurant);
 
     setSelectedRestaurant(fullRestaurant);
@@ -1426,9 +1573,28 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         });
       }
     }, 100);
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const updateSavedState = (
+  const handleListRestaurantSelect = useCallback(
+    (restaurant: Restaurant) => {
+      handleRestaurantSelect(restaurant, "list");
+    },
+    [handleRestaurantSelect]
+  );
+
+  const handleMapRestaurantSelect = useCallback(
+    (restaurant: Restaurant | RestaurantPin) => {
+      handleRestaurantSelect(restaurant, "map");
+    },
+    [handleRestaurantSelect]
+  );
+
+  const handleMapRestaurantDeselect = useCallback(() => {
+    setSelectedRestaurant(null);
+  }, []);
+
+  const updateSavedState = useCallback((
     restaurantId: string | number,
     saved: boolean,
     savedAt: string | null
@@ -1450,12 +1616,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         ? { ...prev, is_saved: saved, saved_at: savedAt }
         : prev
     );
-  };
+  }, []);
 
-  const handleToggleSaved = async (restaurant: Restaurant) => {
+  const handleToggleSaved = useCallback(async (restaurant: Restaurant) => {
     const restaurantId = String(restaurant.id);
 
-    if (savingRestaurantIds.has(restaurantId)) return;
+    if (savingRestaurantIdsRef.current.has(restaurantId)) return;
 
     const currentlySaved = Boolean(restaurant.is_saved);
     const originalSavedAt = restaurant.saved_at ?? null;
@@ -1472,7 +1638,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       return next;
     });
 
-      updateSavedState(restaurant.id, nextSaved, optimisticSavedAt);
+    updateSavedState(restaurant.id, nextSaved, optimisticSavedAt);
 
     try {
       const supabase = getSupabaseClient();
@@ -1509,9 +1675,9 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         return next;
       });
     }
-  };
+  }, [updateSavedState]);
 
-  const handlePipelineChange = async (restaurant: Restaurant, newStage: PipelineStage) => {
+  const handlePipelineChange = useCallback(async (restaurant: Restaurant, newStage: PipelineStage) => {
     const updatedAt = new Date().toISOString();
 
     // Optimistically update the restaurant in our local state
@@ -1524,18 +1690,17 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     );
 
     // Also update the detail panel restaurant if it's the same one
-    if (detailPanelRestaurant?.id === restaurant.id) {
-      setDetailPanelRestaurant((prev) =>
-        prev ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt } : null
-      );
-    }
-
+    setDetailPanelRestaurant((prev) =>
+      prev && prev.id === restaurant.id
+        ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt }
+        : prev
+    );
     // Update selected restaurant if it's the same one
-    if (selectedRestaurant?.id === restaurant.id) {
-      setSelectedRestaurant((prev) =>
-        prev ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt } : null
-      );
-    }
+    setSelectedRestaurant((prev) =>
+      prev && prev.id === restaurant.id
+        ? { ...prev, pipeline_stage: newStage, pipeline_stage_updated_at: updatedAt }
+        : prev
+    );
 
     // Persist to API with authentication
     try {
@@ -1562,7 +1727,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         description: `${restaurantLabel(restaurant)} is back to its previous stage. Try again.`,
       });
     }
-  };
+  }, []);
 
   // Helper function to check if restaurant has a phone number
   const hasPhoneNumber = (restaurant: Restaurant): boolean => {
@@ -1898,28 +2063,33 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const getLeadId = useCallback((restaurant: Restaurant) => String(restaurant.id), []);
 
   // Phone list: show cards in batches as the user scrolls.
-  const visibleRestaurants = sortedRestaurants.slice(
-    0,
-    Math.min(visibleCardCount, sortedRestaurants.length)
+  const visibleRestaurants = useMemo(
+    () =>
+      sortedRestaurants.slice(
+        0,
+        Math.min(visibleCardCount, sortedRestaurants.length)
+      ),
+    [sortedRestaurants, visibleCardCount]
   );
 
   const hasMoreCards = visibleCardCount < sortedRestaurants.length;
   const hasMoreOnServer = restaurants.length < totalRestaurants;
 
-  const visibleRestaurantIds = visibleRestaurants.map((restaurant) =>
-    String(restaurant.id)
-  );
+  // Phone list: prefetch evidence for the top 10 revealed cards eagerly;
+  // desktop list reports visible cards itself via VirtualLeadList.
+  const eagerMobilePrefetchIdsKey = visibleRestaurants
+    .slice(0, 10)
+    .map((restaurant) => String(restaurant.id))
+    .join(",");
 
-  // Phone list: prefetch evidence for the revealed cards. The desktop list
-  // reports the cards on screen itself (prefetchVisibleDesktopEvidence).
   useEffect(() => {
-    if (!isMobile || loading || visibleRestaurantIds.length === 0) return;
-    void prefetchRestaurantEvidence(visibleRestaurantIds);
-  }, [isMobile, loading, prefetchRestaurantEvidence, visibleRestaurantIds.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!isMobile || loading || !eagerMobilePrefetchIdsKey) return;
+    void prefetchRestaurantEvidence(eagerMobilePrefetchIdsKey.split(","));
+  }, [isMobile, loading, prefetchRestaurantEvidence, eagerMobilePrefetchIdsKey]);
 
   const prefetchVisibleDesktopEvidence = useCallback(
     (ids: string[]) => {
-      if (!isMobile) void prefetchRestaurantEvidence(ids);
+      if (!isMobile) void prefetchRestaurantEvidence(ids.slice(0, 10));
     },
     [isMobile, prefetchRestaurantEvidence]
   );
@@ -1937,47 +2107,62 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   // paginated and the pins are not, so intersecting would collapse the map to
   // whatever page is loaded — and this filter is ON BY DEFAULT, so that would
   // shrink the default map for every user.
-  const zoningFilteredPins = excludeResidential
-    ? pins.filter((pin) => !isResidentialLead(pin))
-    : pins;
+  const zoningFilteredPins = useMemo(
+    () => (excludeResidential ? pins.filter((pin) => !isResidentialLead(pin)) : pins),
+    [excludeResidential, pins]
+  );
 
   // Category pills judge each pin on its own `category_keys` (the list's
   // predicate, computed server-side), like the residential filter above. The
   // list is paginated and the pins are not, so intersecting with the loaded
   // list would drop every matching lead past the first page from the map.
-  const pinsJudgedOnOwnCategory =
-    hasCategoryFilters && zoningFilteredPins.every((pin) => Array.isArray(pin.category_keys));
+  const pinsJudgedOnOwnCategory = useMemo(
+    () =>
+      hasCategoryFilters &&
+      zoningFilteredPins.every((pin) => Array.isArray(pin.category_keys)),
+    [hasCategoryFilters, zoningFilteredPins]
+  );
 
-  const categoryFilteredPins = pinsJudgedOnOwnCategory
-    ? zoningFilteredPins.filter(
-        (pin) =>
-          matchesCategoryKeys(
-            pin.category_keys ?? [],
-            conceptFilter,
-            cuisineFilter,
-            selectedFilters.operator
-          ) && matchesRetailFilter(pin, retailFilter)
-      )
-    : zoningFilteredPins;
+  const categoryFilteredPins = useMemo(
+    () =>
+      pinsJudgedOnOwnCategory
+        ? zoningFilteredPins.filter(
+            (pin) =>
+              matchesCategoryKeys(
+                pin.category_keys ?? [],
+                conceptFilter,
+                cuisineFilter,
+                selectedFilters.operator
+              ) && matchesRetailFilter(pin, retailFilter)
+          )
+        : zoningFilteredPins,
+    [
+      pinsJudgedOnOwnCategory,
+      zoningFilteredPins,
+      conceptFilter,
+      cuisineFilter,
+      selectedFilters.operator,
+      retailFilter,
+    ]
+  );
 
   // Other client-side filters still sync map pins with the filtered list.
-  const hasActiveClientFilters =
-    searchTerm ||
-    hasActiveQuickFilters ||
-    (hasCategoryFilters && !pinsJudgedOnOwnCategory) ||
-    showRecentlyAdded ||
-    sortBy === "opening_soonest" ||
-    sortBy === "added_this_week";
+  // Use deferredSearchTerm so typing in the search box never blocks the keystroke frame.
+  const hasActiveClientFilters = Boolean(
+    deferredSearchTerm ||
+      hasActiveQuickFilters ||
+      (hasCategoryFilters && !pinsJudgedOnOwnCategory) ||
+      showRecentlyAdded ||
+      sortBy === "opening_soonest" ||
+      sortBy === "added_this_week"
+  );
 
-  const mapPins = hasActiveClientFilters
-    ? (() => {
-        const filteredIds = new Set(
-          filteredRestaurants.map((r) => String(r.id))
-        );
+  const mapPins = useMemo(() => {
+    if (!hasActiveClientFilters) return categoryFilteredPins;
+    const filteredIds = new Set(filteredRestaurants.map((r) => String(r.id)));
 
-        return categoryFilteredPins.filter((p) => filteredIds.has(String(p.id)));
-      })()
-    : categoryFilteredPins;
+    return categoryFilteredPins.filter((p) => filteredIds.has(String(p.id)));
+  }, [hasActiveClientFilters, filteredRestaurants, categoryFilteredPins]);
 
   // Reset visible card count when filters/sort/search change
   useEffect(() => {
@@ -2004,15 +2189,45 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     });
   }, [sentinelEl, mobileListScrollEl, hasMoreCards, loadMoreCards]);
 
-  const mobileMapPreviewRestaurants = sortedRestaurants.slice(0, 6);
+  const mobileMapPreviewRestaurants = useMemo(
+    () => sortedRestaurants.slice(0, 6),
+    [sortedRestaurants]
+  );
 
-  // Use CSS classes for responsive design instead of JS detection
+  const handleCloseDetailPanel = useCallback(() => {
+    endLeadView();
+    detailHydrationRequestRef.current += 1;
+    detailPanelIdRef.current = null;
+    setIsDetailHydrating(false);
+    setDetailHydrationError(null);
+    setIsDetailPanelOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const detailPanelRestaurantRef = useRef(detailPanelRestaurant);
+  detailPanelRestaurantRef.current = detailPanelRestaurant;
+  const lookupCountRef = useRef(lookupCount);
+  lookupCountRef.current = lookupCount;
+
+  const handleRetryDetailHydration = useCallback(() => {
+    if (detailPanelRestaurantRef.current) {
+      void hydrateDetailPanelRestaurant(detailPanelRestaurantRef.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleDetailLookupComplete = useCallback(
+    (count: number) => {
+      if (count > lookupCountRef.current) setShowLookupBanner(true);
+      setLookupCount(count);
+    },
+    [setLookupCount]
+  );
+
+  // Mount only the active responsive tree so desktop never mounts a hidden
+  // second Mapbox WebGL instance or duplicate lead list DOM.
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
-    >
+    <div>
       {/* Job Progress Indicator - Shows when a job is active */}
       {jobId && <JobProgressIndicator jobId={jobId} />}
 
@@ -2024,8 +2239,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         onDismiss={() => setShowLookupBanner(false)}
       />
 
-      {/* Mobile Layout - Hidden on desktop via CSS */}
-      <div className="flex flex-col h-screen bg-gray-50 md:hidden">
+      {isMobile ? (
+      <div className="flex flex-col h-screen bg-gray-50">
         {/* Mobile Header */}
         <div className="border-b border-gray-200 bg-white px-3 pb-3 pt-2 shadow-sm">
           <div className="mb-2 flex items-center justify-between">
@@ -2186,10 +2401,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
               <RestaurantMap
                 restaurants={mapPins}
                 selectedRestaurant={selectedRestaurant}
-                onRestaurantSelect={(restaurant) =>
-                  handleRestaurantSelect(restaurant, "map")
-                }
-                onRestaurantDeselect={() => setSelectedRestaurant(null)}
+                onRestaurantSelect={handleMapRestaurantSelect}
+                onRestaurantDeselect={handleMapRestaurantDeselect}
               />
 
               {/* Mobile Map Lead Sheet */}
@@ -2241,23 +2454,18 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                       ) : (
                         <>
                           {mobileMapPreviewRestaurants.map((restaurant) => (
-                            <div
+                            <LeadListRow
                               key={restaurant.id}
-                              className="transform transition-transform duration-150 active:scale-[0.99]"
-                            >
-                              <RestaurantCardCompact
-                                restaurant={restaurant}
-                                showFilingDate={usesOfficialFilingSort}
-                                isSaved={Boolean(restaurant.is_saved)}
-                                isSavePending={savingRestaurantIds.has(String(restaurant.id))}
-                                onClick={() => {
-                                  handleRestaurantSelect(restaurant);
-                                }}
-                                onToggleSaved={handleToggleSaved}
-                                onPipelineChange={handlePipelineChange}
-                                isSelected={selectedRestaurant?.id === restaurant.id}
-                              />
-                            </div>
+                              restaurant={restaurant}
+                              showFilingDate={usesOfficialFilingSort}
+                              isSaved={Boolean(restaurant.is_saved)}
+                              isSavePending={savingRestaurantIds.has(String(restaurant.id))}
+                              onSelect={handleListRestaurantSelect}
+                              onToggleSaved={handleToggleSaved}
+                              onPipelineChange={handlePipelineChange}
+                              isSelected={selectedRestaurant?.id === restaurant.id}
+                              wrapperClassName="lead-card-cv transform transition-transform duration-150 active:scale-[0.99]"
+                            />
                           ))}
                           {sortedRestaurants.length >
                             mobileMapPreviewRestaurants.length && (
@@ -2357,37 +2565,23 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                   </div>
                 ) : (
                   <>
-                    {visibleRestaurants.map((restaurant) => {
-                      return (
-                        <div
-                          key={restaurant.id}
-                          {...hoverPrefetchProps(String(restaurant.id))}
-                          ref={(el) => {
-                            if (el) {
-                              cardRefs.current.set(String(restaurant.id), el);
-                            } else {
-                              cardRefs.current.delete(String(restaurant.id));
-                            }
-                          }}
-                          className="transform transition-transform duration-150 active:scale-95"
-                        >
-                          <RestaurantCardCompact
-                            restaurant={restaurant}
-                            showFilingDate={usesOfficialFilingSort}
-                            isSaved={Boolean(restaurant.is_saved)}
-                            isSavePending={savingRestaurantIds.has(String(restaurant.id))}
-                            onClick={() => {
-                              handleRestaurantSelect(restaurant);
-                            }}
-                            onToggleSaved={handleToggleSaved}
-                            onPipelineChange={handlePipelineChange}
-                            isSelected={
-                              selectedRestaurant?.id === restaurant.id
-                            }
-                          />
-                        </div>
-                      );
-                    })}
+                    {visibleRestaurants.map((restaurant) => (
+                      <LeadListRow
+                        key={restaurant.id}
+                        restaurant={restaurant}
+                        showFilingDate={usesOfficialFilingSort}
+                        isSaved={Boolean(restaurant.is_saved)}
+                        isSavePending={savingRestaurantIds.has(String(restaurant.id))}
+                        onSelect={handleListRestaurantSelect}
+                        onToggleSaved={handleToggleSaved}
+                        onPipelineChange={handlePipelineChange}
+                        onHoverStart={startHoverPrefetch}
+                        onHoverCancel={cancelHoverPrefetch}
+                        registerCardRef={registerCardRef}
+                        isSelected={selectedRestaurant?.id === restaurant.id}
+                        wrapperClassName="lead-card-cv transform transition-transform duration-150 active:scale-95"
+                      />
+                    ))}
                     {/* Infinite scroll sentinel (mobile) */}
                     {(hasMoreCards || (hasMoreOnServer && !isLoadingMore)) && (
                       <div ref={setSentinelEl} className="h-4" />
@@ -2404,9 +2598,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           )}
         </div>
       </div>
-
-      {/* Desktop Layout - Hidden on mobile via CSS */}
-      <div className="hidden md:flex h-screen bg-gray-50">
+      ) : (
+      <div className="flex h-screen bg-gray-50">
         <div className="flex flex-col w-[380px] min-w-[340px] max-w-[420px] bg-white border-r border-gray-200 overflow-y-auto">
           {/* Header Section with App Name, Search, and Controls */}
           <div className="sticky top-0 bg-white z-10 border-b border-gray-200">
@@ -2669,9 +2862,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                           showFilingDate={usesOfficialFilingSort}
                           isSaved={Boolean(restaurant.is_saved)}
                           isSavePending={savingRestaurantIds.has(String(restaurant.id))}
-                          onClick={() => {
-                            handleRestaurantSelect(restaurant);
-                          }}
+                          onSelect={handleListRestaurantSelect}
                           onToggleSaved={handleToggleSaved}
                           onPipelineChange={handlePipelineChange}
                           isSelected={selectedRestaurant?.id === restaurant.id}
@@ -2693,13 +2884,12 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           <RestaurantMap
             restaurants={mapPins}
             selectedRestaurant={selectedRestaurant}
-            onRestaurantSelect={(restaurant) =>
-              handleRestaurantSelect(restaurant, "map")
-            }
-            onRestaurantDeselect={() => setSelectedRestaurant(null)}
+            onRestaurantSelect={handleMapRestaurantSelect}
+            onRestaurantDeselect={handleMapRestaurantDeselect}
           />
         </div>
       </div>
+      )}
 
       {/* Restaurant Detail Panel */}
       {detailPanelRestaurant ? (
@@ -2708,14 +2898,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           crmEligible={salesforceEligible}
           restaurant={detailPanelRestaurant}
           isOpen={isDetailPanelOpen}
-          onClose={() => {
-            endLeadView();
-            detailHydrationRequestRef.current += 1;
-            detailPanelIdRef.current = null;
-            setIsDetailHydrating(false);
-            setDetailHydrationError(null);
-            setIsDetailPanelOpen(false);
-          }}
+          onClose={handleCloseDetailPanel}
           isSaved={Boolean(detailPanelRestaurant.is_saved)}
           isSavePending={savingRestaurantIds.has(
             String(detailPanelRestaurant.id)
@@ -2723,18 +2906,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           onToggleSaved={handleToggleSaved}
           isHydrating={isDetailHydrating}
           hydrationError={detailHydrationError}
-          onRetryHydration={() => {
-            void hydrateDetailPanelRestaurant(detailPanelRestaurant);
-          }}
+          onRetryHydration={handleRetryDetailHydration}
           onPipelineChange={handlePipelineChange}
           lookupLimitReached={lookupLimitReached}
-          onLookupComplete={(count) => {
-            // A lookup that found nothing does not consume a credit, so the
-            // count comes back unchanged. Surfacing the usage banner then reads
-            // as "you just spent one" when the user spent nothing.
-            if (count > lookupCount) setShowLookupBanner(true);
-            setLookupCount(count);
-          }}
+          onLookupComplete={handleDetailLookupComplete}
           contactEnrichmentTier={userTier}
         />
       ) : null}
@@ -2821,7 +2996,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
           ]}
         />
       </div>
-    </motion.div>
+    </div>
   );
 };
 

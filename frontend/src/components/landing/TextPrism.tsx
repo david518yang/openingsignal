@@ -56,39 +56,34 @@ export default function TextPrism({
   const [faces, setFaces] = useState(leadExamples);
   const [position, setPosition] = useState(0);
   const [shouldAnimate, setShouldAnimate] = useState(true);
-  const [faceWidths, setFaceWidths] = useState<number[]>([]);
-  // One ref on the wrapper, read positionally at measure time. Per-node refs
-  // into an index-keyed array go stale when the shuffle reorders the list:
-  // React detaches the old ref (writing null) after attaching the new one at
-  // the same slot, leaving a hole. A hole measures 0, which silently drops the
-  // widest phrase out of the max and under-scales the headline until it clips.
+  const [widthByText, setWidthByText] = useState<Record<string, number>>({});
   const measureWrapRef = useRef<HTMLSpanElement | null>(null);
   const faceCount = faces.length;
   const alignClass = align === "left" ? "text-left" : "text-center";
   const activeFaceIndex = position % faceCount;
-  const activeWidth = faceWidths[activeFaceIndex];
+  const activeWidth = widthByText[faces[activeFaceIndex]];
 
+  // Measure the canonical `leadExamples` order once; shuffling indices 1..n
+  // never re-measures or triggers a second synchronous layout reflow.
   const measureFaces = useCallback(() => {
     const wrap = measureWrapRef.current;
 
     if (!wrap) return;
 
-    // offsetWidth, not getBoundingClientRect: these nodes sit inside the
-    // element the caller applies a scale transform to, so rect widths come
-    // back already scaled — and that scale is derived from these very
-    // measurements, so the two feed each other and drift.
-    const nextWidths = faces.map((_, index) => {
+    const nextMap: Record<string, number> = {};
+    let allMeasured = true;
+    leadExamples.forEach((text, index) => {
       const node = wrap.children[index] as HTMLElement | undefined;
+      const w = node ? node.offsetWidth : 0;
 
-      return node ? node.offsetWidth : 0;
+      if (!w) allMeasured = false;
+      nextMap[text] = w;
     });
 
-    // every, not some: committing a partial pass is what lets a single missed
-    // node poison the max.
-    if (nextWidths.every(Boolean)) {
-      setFaceWidths(nextWidths);
+    if (allMeasured) {
+      setWidthByText(nextMap);
     }
-  }, [faces]);
+  }, []);
 
   useLayoutEffect(() => {
     measureFaces();
@@ -132,7 +127,8 @@ export default function TextPrism({
     return () => window.clearTimeout(id);
   }, [faceCount, position]);
 
-  const maxFaceWidth = faceWidths.length ? Math.max(...faceWidths) : 0;
+  const measuredValues = Object.values(widthByText);
+  const maxFaceWidth = measuredValues.length ? Math.max(...measuredValues) : 0;
 
   useEffect(() => {
     onMaxFaceWidthChange?.(maxFaceWidth);
@@ -169,7 +165,7 @@ export default function TextPrism({
         aria-hidden="true"
         ref={measureWrapRef}
       >
-        {faces.map((text) => (
+        {leadExamples.map((text) => (
           <span
             className="inline-block whitespace-nowrap leading-[1.18]"
             key={`measure-${text}`}

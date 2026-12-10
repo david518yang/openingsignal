@@ -11,7 +11,7 @@ import {
   stateMetaDescription,
   stateMetaTitle,
 } from "../coverage-states";
-import { coverageMapData } from "../live-lead-counts";
+import { buildCoveragePageProps } from "../live-lead-counts";
 
 export const dynamicParams = false;
 
@@ -43,7 +43,7 @@ export default async function CoverageStatePage({ params }: Params) {
 
   if (!state) notFound();
 
-  const { leadCounts, stateTotals } = await coverageMapData();
+  const props = await buildCoveragePageProps(state.id);
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -58,10 +58,8 @@ export default async function CoverageStatePage({ params }: Params) {
     <>
       <JsonLd data={structuredData} />
       <CoverageMarketingPage
-        initialStateId={state.id}
         key={state.id}
-        leadCounts={leadCounts}
-        stateTotals={stateTotals}
+        {...props}
       />
     </>
   );

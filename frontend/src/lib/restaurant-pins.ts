@@ -27,11 +27,16 @@
  */
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import {
+  COMPACT_FOOD_PIN_CATEGORY_PROJECTION,
+  COMPACT_PIN_JSON_PROJECTIONS,
+  COMPACT_RETAIL_PIN_CATEGORY_PROJECTION,
   FOOD_PIN_CATEGORY_PROJECTION,
   PIN_JSON_PROJECTIONS,
+  RESTAURANT_COMPACT_PIN_SELECT,
   RETAIL_PIN_CATEGORY_PROJECTION,
   projectedJsonSelect,
   RESTAURANT_PIN_SELECT,
+  isMissingColumnDbError,
   reassembleProjectedJson,
 } from "@/lib/restaurant-db";
 import { createPinRowCache } from "@/lib/pin-row-cache";
@@ -67,6 +72,9 @@ export { PIN_CACHE_TTL_MS, PIN_CACHE_STALE_MAX_MS } from "@/lib/pin-row-cache";
 export const PIN_CACHE_SELECT = `${RESTAURANT_PIN_SELECT}, tags`;
 export const FOOD_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, latest_official_filing_date, ${projectedJsonSelect(FOOD_PIN_CATEGORY_PROJECTION)}`;
 export const RETAIL_PIN_CACHE_SELECT = `${PIN_CACHE_SELECT}, retail_category, ${projectedJsonSelect(RETAIL_PIN_CATEGORY_PROJECTION)}`;
+const COMPACT_PIN_CACHE_SELECT = `${RESTAURANT_COMPACT_PIN_SELECT}, tags`;
+const COMPACT_FOOD_PIN_CACHE_SELECT = `${COMPACT_PIN_CACHE_SELECT}, latest_official_filing_date, ${projectedJsonSelect(COMPACT_FOOD_PIN_CATEGORY_PROJECTION)}`;
+const COMPACT_RETAIL_PIN_CACHE_SELECT = `${COMPACT_PIN_CACHE_SELECT}, retail_category, ${projectedJsonSelect(COMPACT_RETAIL_PIN_CATEGORY_PROJECTION)}`;
 
 type PinReadContext = { accessToken: string; zips: string[] };
 
@@ -74,12 +82,20 @@ type PinReadContext = { accessToken: string; zips: string[] };
 const zipIndexMissing = new Set<string>();
 
 function isMissingZipIndex(error: { code?: string; message?: string }): boolean {
-  return /zip5s/.test(error.message ?? "") || error.code === "42703" || error.code === "42883";
+  return /zip5s/.test(error.message ?? "") || error.code === "42883";
 }
+
+// Process-wide probe: try compact `pin_zoning`/`list_analysis` first; if a database
+// hasn't applied the migration yet (42703), fall back cleanly to path projection.
+const compactPinSupported: Record<"restaurants_prod" | "retail_leads_prod", boolean> = {
+  restaurants_prod: process.env.PIN_COMPACT_COLUMNS !== "0",
+  retail_leads_prod: process.env.PIN_COMPACT_COLUMNS !== "0",
+};
 
 async function fetchEligibleRowsFrom(
   table: "restaurants_prod" | "retail_leads_prod",
   select: string,
+  compactSelect: string,
   context: PinReadContext | undefined,
 ): Promise<PinRow[]> {
   if (!context?.accessToken) throw new Error("A verified map session is required");
@@ -90,53 +106,73 @@ async function fetchEligibleRowsFrom(
     ? createServerClient(context.accessToken)
     : createServiceRoleClient();
 
-  const fetchPage = async (
-    afterId: string | null,
-    limit: number,
-    range: { gte: string | null; lt: string | null } = { gte: null, lt: null },
-  ): Promise<PinRow[]> => {
-    let query = supabase
-      .from(table)
-      .select(select)
-      .eq("display_eligible", true)
-      .order("id", { ascending: true })
-      .limit(limit);
+  const retail = table === "retail_leads_prod";
 
-    if (afterId !== null) query = query.gt("id", afterId);
-    else if (range.gte !== null) query = query.gte("id", range.gte);
+  const runScan = async (activeSelect: string) => {
+    const fetchPage = async (
+      afterId: string | null,
+      limit: number,
+      range: { gte: string | null; lt: string | null } = { gte: null, lt: null },
+    ): Promise<PinRow[]> => {
+      let query = supabase
+        .from(table)
+        .select(activeSelect)
+        .eq("display_eligible", true)
+        .order("id", { ascending: true })
+        .limit(limit);
 
-    if (range.lt !== null) query = query.lt("id", range.lt);
-    const useZipIndex = context.zips.length > 0 && !zipIndexMissing.has(table);
+      if (afterId !== null) query = query.gt("id", afterId);
+      else if (range.gte !== null) query = query.gte("id", range.gte);
 
-    if (useZipIndex) {
-      // `zip5s` is a computed field over a GIN index (migration
-      // 20261125120000_lead_zip_index.sql): reads only the territory's rows.
-      query = query.overlaps("zip5s", context.zips);
-    } else if (context.zips.length) {
-      // Same substring rule as filterRowsByZip, including comma-separated and
-      // ZIP+4 values. No count or created_at sort: only matching JSON is read.
-      query = query.or(context.zips.map(zip => `zip_code.like.*${zip}*`).join(","));
-    }
+      if (range.lt !== null) query = query.lt("id", range.lt);
+      const useZipIndex = context.zips.length > 0 && !zipIndexMissing.has(table);
 
-    const { data, error } = await query;
+      if (useZipIndex) {
+        // `zip5s` is a computed field over a GIN index (migration
+        // 20261125120000_lead_zip_index.sql): reads only the territory's rows.
+        query = query.overlaps("zip5s", context.zips);
+      } else if (context.zips.length) {
+        // Same substring rule as filterRowsByZip, including comma-separated and
+        // ZIP+4 values. No count or created_at sort: only matching JSON is read.
+        query = query.or(context.zips.map(zip => `zip_code.like.*${zip}*`).join(","));
+      }
 
-    if (error && useZipIndex && isMissingZipIndex(error)) {
-      // The migration has not run on this database yet: use the LIKE filter.
-      zipIndexMissing.add(table);
+      const { data, error } = await query;
 
-      return fetchPage(afterId, limit, range);
-    }
+      if (error && useZipIndex && isMissingZipIndex(error)) {
+        // The migration has not run on this database yet: use the LIKE filter.
+        zipIndexMissing.add(table);
 
-    if (error) throw error;
+        return fetchPage(afterId, limit, range);
+      }
 
-    return (data ?? []) as unknown as PinRow[];
+      if (error) throw error;
+
+      return (data ?? []) as unknown as PinRow[];
+    };
+
+    return context.zips.length
+      ? await collectPinPages(fetchPage)
+      : await collectPinPagesByIdRange(fetchPage);
   };
 
-  const rows = context.zips.length
-    ? await collectPinPages(fetchPage)
-    : await collectPinPagesByIdRange(fetchPage);
+  if (compactPinSupported[table]) {
+    try {
+      const rows = await runScan(compactSelect);
 
-  const retail = table === "retail_leads_prod";
+      const compactProjections = [
+        ...COMPACT_PIN_JSON_PROJECTIONS,
+        retail ? COMPACT_RETAIL_PIN_CATEGORY_PROJECTION : COMPACT_FOOD_PIN_CATEGORY_PROJECTION,
+      ];
+
+      return rows.map((row) => withCategoryKeys(reassembleProjectedJson(row, compactProjections), retail));
+    } catch (error) {
+      if (!isMissingColumnDbError(error)) throw error;
+      compactPinSupported[table] = false;
+    }
+  }
+
+  const rows = await runScan(select);
 
   const projections = [
     ...PIN_JSON_PROJECTIONS,
@@ -150,6 +186,7 @@ async function fetchEligibleRowsFrom(
 const cache = createPinRowCache<PinReadContext>((table, context) => fetchEligibleRowsFrom(
   table,
   table === "restaurants_prod" ? FOOD_PIN_CACHE_SELECT : RETAIL_PIN_CACHE_SELECT,
+  table === "restaurants_prod" ? COMPACT_FOOD_PIN_CACHE_SELECT : COMPACT_RETAIL_PIN_CACHE_SELECT,
   context,
 ), Date.now, context => JSON.stringify(context?.zips ?? []));
 
@@ -165,4 +202,6 @@ export async function getEligiblePinRows(accessToken: string, now = Date.now(), 
 export function resetPinRowCache(): void {
   cache.reset();
   zipIndexMissing.clear();
+  compactPinSupported.restaurants_prod = process.env.PIN_COMPACT_COLUMNS !== "0";
+  compactPinSupported.retail_leads_prod = process.env.PIN_COMPACT_COLUMNS !== "0";
 }

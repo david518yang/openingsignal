@@ -551,13 +551,65 @@ export function composeCrmStatus(
   };
 }
 
-export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
+const CRM_TEAM_CACHE_TTL_MS = 30_000;
+const CRM_LEAD_CACHE_TTL_MS = 30_000;
+let cachedTeamCrm: { raw: unknown; at: number } | null = null;
+let inflightTeamCrm: Promise<unknown> | null = null;
+const cachedLeadStatus = new Map<string, { status: CrmStatus; at: number }>();
+
+export function invalidateCrmStatusCache(leadId?: string): void {
+  if (leadId) {
+    cachedLeadStatus.delete(leadId);
+
+    return;
+  }
+
+  cachedTeamCrm = null;
+  cachedLeadStatus.clear();
+}
+
+async function fetchTeamCrmRaw(force = false): Promise<unknown> {
+  if (!force && cachedTeamCrm && Date.now() - cachedTeamCrm.at < CRM_TEAM_CACHE_TTL_MS) {
+    return cachedTeamCrm.raw;
+  }
+
+  if (!force && inflightTeamCrm) return inflightTeamCrm;
+
+  const req = crmRequest<unknown>("crm")
+    .then((raw) => {
+      cachedTeamCrm = { raw, at: Date.now() };
+
+      return raw;
+    })
+    .finally(() => {
+      inflightTeamCrm = null;
+    });
+
+  inflightTeamCrm = req;
+
+  return req;
+}
+
+export async function fetchCrmStatus(
+  leadId?: string,
+  options?: { force?: boolean },
+): Promise<CrmStatus> {
+  const force = Boolean(options?.force);
+
+  if (leadId && !force) {
+    const cached = cachedLeadStatus.get(leadId);
+
+    if (cached && Date.now() - cached.at < CRM_LEAD_CACHE_TTL_MS) {
+      return cached.status;
+    }
+  }
+
   const salesforcePath = leadId
     ? `status?leadId=${encodeURIComponent(leadId)}`
     : "status";
 
   try {
-    const raw = await crmRequest<unknown>("crm");
+    const raw = await fetchTeamCrmRaw(force);
     const unified = normalizeCrmStatus(raw);
 
     const record =
@@ -574,21 +626,31 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
       !hasExplicitFeatureGate ||
       Boolean(leadId && unified.activeCrm === "salesforce");
 
-    if (!needsSalesforce) return unified;
+    if (!needsSalesforce) {
+      if (leadId) cachedLeadStatus.set(leadId, { status: unified, at: Date.now() });
+
+      return unified;
+    }
 
     try {
-      return overlaySalesforceStatus(
+      const overlaid = overlaySalesforceStatus(
         unified,
         normalizeSalesforceStatus(
           await salesforceRequest<unknown>(salesforcePath),
         ),
       );
+
+      if (leadId) cachedLeadStatus.set(leadId, { status: overlaid, at: Date.now() });
+
+      return overlaid;
     } catch {
       // A slim CRM status must never widen the pilot when the explicit
       // Salesforce gate cannot be verified.
-      return hasExplicitFeatureGate
+      const fallback = hasExplicitFeatureGate
         ? unified
         : { ...unified, featureEnabled: false };
+
+      return fallback;
     }
   } catch (error) {
     if (
@@ -604,11 +666,15 @@ export async function fetchCrmStatus(leadId?: string): Promise<CrmStatus> {
     await salesforceRequest<unknown>(salesforcePath),
   );
 
-  return composeCrmStatus(
+  const composed = composeCrmStatus(
     salesforce,
     emptyProvider(),
     salesforce.connected ? "salesforce" : null,
   );
+
+  if (leadId) cachedLeadStatus.set(leadId, { status: composed, at: Date.now() });
+
+  return composed;
 }
 
 export async function connectCrm(
@@ -644,6 +710,7 @@ export function normalizeCrmAuthorization(
 
 export async function disconnectCrm(provider: CrmProvider): Promise<void> {
   await crmRequest(`${provider}/disconnect`, {});
+  invalidateCrmStatusCache();
 }
 
 /**
@@ -655,12 +722,16 @@ export async function connectFreshsales(
   bundleUrl: string,
   apiKey: string,
 ): Promise<CrmStatus> {
-  return normalizeCrmStatus(
+  const result = normalizeCrmStatus(
     await crmRequest<unknown>("freshsales/connect", {
       bundleUrl: bundleUrl.trim(),
       apiKey: apiKey.trim(),
     }),
   );
+
+  invalidateCrmStatusCache();
+
+  return result;
 }
 
 /**
@@ -672,12 +743,16 @@ export async function connectTwenty(
   baseUrl: string,
   apiKey: string,
 ): Promise<CrmStatus> {
-  return normalizeCrmStatus(
+  const result = normalizeCrmStatus(
     await crmRequest<unknown>("twenty/connect", {
       baseUrl: baseUrl.trim(),
       apiKey: apiKey.trim(),
     }),
   );
+
+  invalidateCrmStatusCache();
+
+  return result;
 }
 
 /** Where the Twenty sign-in popup lands; it reports back and closes. */
@@ -735,9 +810,13 @@ export function twentyOAuthErrorMessage(code: string): string {
 export async function setActiveCrm(
   provider: CrmProvider | "none" | null,
 ): Promise<CrmStatus> {
-  return normalizeCrmStatus(
+  const result = normalizeCrmStatus(
     await crmRequest<unknown>("crm/active", activeCrmBody(provider)),
   );
+
+  invalidateCrmStatusCache();
+
+  return result;
 }
 
 export async function exportCrmLead(
@@ -761,11 +840,15 @@ export async function exportCrmLead(
       "no_active_crm",
     );
 
-  return normalizeCrmExport(
+  const exported = normalizeCrmExport(
     await crmRequest<unknown>(target, crmExportBody(leadId, options?.leadKind)),
     options?.portalId,
     active ?? "hubspot",
   );
+
+  invalidateCrmStatusCache(leadId);
+
+  return exported;
 }
 
 export function safeCrmRecordUrl(

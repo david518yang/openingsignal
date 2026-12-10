@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import type { User } from "@supabase/supabase-js";
-import { getSupabaseClient } from "@/lib/supabase-client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  readSharedMonthlyEnrichmentCount,
-  readSharedProfile,
-} from "@/lib/shared-profile-read";
+  getSharedClientProfile,
+  getSharedMonthlyLookupCount,
+  hasStoredSupabaseSession,
+  invalidateSharedClientProfile,
+  seedSharedClientProfile,
+} from "@/lib/client-profile-cache";
 import {
   hasCurrentPlanAccess,
   hasUnlimitedEnrichmentTier,
@@ -30,15 +33,6 @@ export interface TeamInfo {
 }
 
 type Tier = "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
-
-type ProfilePlanOnly = {
-  tier: Tier;
-  team_id: string | null;
-  billing_cycle: "monthly" | "annual" | null;
-  subscription_status: string | null;
-  subscription_cancel_at: string | null;
-  enrichment_tier: string | null;
-};
 
 function normalizeTier(value: unknown): Tier {
   const normalized = normalizePlanValue(value);
@@ -64,41 +58,16 @@ function resolveEffectiveTier(tier: Tier, hasTeam: boolean): Tier {
   return tier;
 }
 
-async function fetchProfilePlanOnly(
-  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
-  userId: string
-): Promise<ProfilePlanOnly | null> {
-  // Shared with Mixpanel and the CRM check, which start at the same time.
-  const response = await readSharedProfile(supabase, userId);
-
-  if (!response.error && response.data) {
-    return {
-      tier: normalizeTier(response.data.tier),
-      team_id: response.data.team_id ?? null,
-      billing_cycle: (response.data.billing_cycle as "monthly" | "annual" | null) ?? null,
-      subscription_status: response.data.subscription_status ?? null,
-      subscription_cancel_at: response.data.subscription_cancel_at ?? null,
-      enrichment_tier: response.data.enrichment_tier ?? null,
-    };
-  }
-
-  return null;
-}
-
-/**
- * Get the current month's enrichment count from user_contact_enrichments (source of truth).
- * Uses a Postgres RPC that counts rows created in the current UTC month.
- * `fresh` skips the startup share (after a lookup, the count must be new).
- */
-function fetchLookupCount(
-  supabase: NonNullable<ReturnType<typeof getSupabaseClient>>,
-  userId: string,
-  fresh = false
-): Promise<number> {
-  return readSharedMonthlyEnrichmentCount(supabase, userId, { fresh });
-}
-
-export function usePaidStatus() {
+export function usePaidStatus(options?: {
+  subscribeRealtime?: boolean;
+  includeBillingCycle?: boolean;
+  includeTeamInfo?: boolean;
+  includeLookupCount?: boolean;
+}) {
+  const subscribeRealtime = options?.subscribeRealtime ?? true;
+  const includeBillingCycle = options?.includeBillingCycle ?? false;
+  const includeTeamInfo = options?.includeTeamInfo ?? true;
+  const includeLookupCount = options?.includeLookupCount ?? true;
   const [isPaid, setIsPaid] = useState(false);
   const [userTier, setUserTier] = useState<Tier>(null);
   // From the profile tier itself: team membership overrides userTier to "team".
@@ -118,6 +87,7 @@ export function usePaidStatus() {
 
   const [lookupCount, setLookupCount] = useState(0);
   const [unlimitedEnrichments, setUnlimitedEnrichments] = useState(false);
+  const lastCheckedUserRef = useRef<string | null>(null);
 
   const lookupLimit = unlimitedEnrichments
     ? Infinity
@@ -154,33 +124,68 @@ export function usePaidStatus() {
   }, []);
 
   useEffect(() => {
-    const checkPaidStatus = async () => {
+    // Avoid loading @supabase/supabase-js on cold anonymous marketing visits (e.g. /pricing).
+    if (!hasStoredSupabaseSession()) {
+      setIsLoaded(true);
+
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribe: (() => void) | null = null;
+
+    const resetSignedOut = () => {
+      lastCheckedUserRef.current = null;
+      setUser(null);
+      setUserId(null);
+      setIsPaid(false);
+      setUserTier(null);
+      setIsAdmin(false);
+      setTeamInfo(null);
+      setBillingCycle(null);
+      setSubscriptionStatus(null);
+      setLookupCount(0);
+      setUnlimitedEnrichments(false);
+      setIsLoaded(true);
+    };
+
+    const loadForSession = async (
+      supabase: SupabaseClient,
+      session: { user: User; access_token: string } | null,
+      force = false
+    ) => {
+      if (cancelled) return;
+
+      if (!session) {
+        resetSignedOut();
+
+        return;
+      }
+
+      // Deduplicate mount `getSession()` + immediate `INITIAL_SESSION` event.
+      if (!force && lastCheckedUserRef.current === session.user.id) {
+        setIsLoaded(true);
+
+        return;
+      }
+
+      lastCheckedUserRef.current = session.user.id;
+
       try {
-        const supabase = getSupabaseClient();
-
-        if (!supabase) {
-          setIsLoaded(true);
-
-          return;
-        }
-
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-
-        if (!session) {
-          setIsLoaded(true);
-
-          return;
-        }
-
         setUser(session.user);
         setUserId(session.user.id);
 
         const [profile, lookupCount_] = await Promise.all([
-          fetchProfilePlanOnly(supabase, session.user.id),
-          fetchLookupCount(supabase, session.user.id),
+          getSharedClientProfile(supabase, session.user.id, {
+            force,
+            includeBillingCycle,
+          }),
+          includeLookupCount
+            ? getSharedMonthlyLookupCount(supabase, session.user.id, { force })
+            : Promise.resolve(0),
         ]);
+
+        if (cancelled) return;
 
         if (!profile) {
           setUserTier(null);
@@ -195,19 +200,22 @@ export function usePaidStatus() {
           return;
         }
 
-        const tier = normalizeTier(profile?.tier);
-        const hasTeam = !!profile?.team_id;
+        const tier = normalizeTier(profile.tier);
+        const hasTeam = !!profile.team_id;
         const effectiveTier = resolveEffectiveTier(tier, hasTeam);
         setUserTier(effectiveTier);
         setIsAdmin(tier === "admin");
-        setBillingCycle(profile?.billing_cycle ?? null);
-        setSubscriptionStatus(profile?.subscription_status ?? null);
-        setLookupCount(lookupCount_);
-        setUnlimitedEnrichments(hasUnlimitedEnrichmentTier(profile.enrichment_tier));
+        setBillingCycle(profile.billing_cycle ?? null);
+        setSubscriptionStatus(profile.subscription_status ?? null);
 
+        if (includeLookupCount) {
+          setLookupCount(lookupCount_);
+        }
+
+        setUnlimitedEnrichments(hasUnlimitedEnrichmentTier(profile.enrichment_tier));
         setIsPaid(hasCurrentPlanAccess(profile));
 
-        if (effectiveTier === "team") {
+        if (includeTeamInfo && effectiveTier === "team") {
           await fetchTeamInfo(session.access_token);
         } else {
           setTeamInfo(null);
@@ -215,108 +223,143 @@ export function usePaidStatus() {
       } catch (error) {
         console.error("Error checking paid status:", error);
       } finally {
-        setIsLoaded(true);
+        if (!cancelled) setIsLoaded(true);
       }
     };
 
-    checkPaidStatus();
+    void import("@/lib/supabase-client").then(({ getSupabaseClient }) => {
+      if (cancelled) return;
+      const supabase = getSupabaseClient();
 
-    const supabase = getSupabaseClient();
-
-    if (!supabase) return;
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) {
-        setUser(session.user);
-        setUserId(session.user.id);
-        checkPaidStatus();
-      } else {
-        setUser(null);
-        setUserId(null);
-        setIsPaid(false);
-        setUserTier(null);
-        setIsAdmin(false);
-        setTeamInfo(null);
-        setBillingCycle(null);
-        setSubscriptionStatus(null);
-        setUnlimitedEnrichments(false);
+      if (!supabase) {
         setIsLoaded(true);
+
+        return;
       }
+
+      void supabase.auth.getSession().then(({ data: { session } }) => {
+        void loadForSession(supabase, session, false);
+      });
+
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "INITIAL_SESSION") {
+          void loadForSession(supabase, session, false);
+
+          return;
+        }
+
+        if (event === "SIGNED_OUT") {
+          invalidateSharedClientProfile();
+          resetSignedOut();
+
+          return;
+        }
+
+        if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+          void loadForSession(supabase, session, false);
+        }
+      });
+
+      unsubscribe = () => subscription?.unsubscribe();
     });
 
     return () => {
-      subscription?.unsubscribe();
+      cancelled = true;
+      unsubscribe?.();
     };
-  }, [fetchTeamInfo]);
+  }, [fetchTeamInfo, includeBillingCycle, includeTeamInfo, includeLookupCount]);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!subscribeRealtime || !userId) return;
 
-    const supabase = getSupabaseClient();
+    let cancelled = false;
+    let cleanupChannel: (() => void) | null = null;
 
-    if (!supabase) return;
+    void import("@/lib/supabase-client").then(({ getSupabaseClient }) => {
+      if (cancelled) return;
+      const supabase = getSupabaseClient();
 
-    const channel = supabase
-      .channel(`profiles:${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "profiles",
-          filter: `user_id=eq.${userId}`,
-        },
-        async (payload: { new?: Record<string, unknown> }) => {
-          const tier = normalizeTier(payload.new?.tier);
-          const hasTeam = !!payload.new?.team_id;
-          const effectiveTier = resolveEffectiveTier(tier, hasTeam);
-          setUserTier(effectiveTier);
-          setIsAdmin(tier === "admin");
-          setBillingCycle(
-            (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null
-          );
-          setSubscriptionStatus(
-            (payload.new?.subscription_status as string | null) ?? null
-          );
-          setUnlimitedEnrichments(
-            hasUnlimitedEnrichmentTier(payload.new?.enrichment_tier)
-          );
-          setIsPaid(
-            hasCurrentPlanAccess({
+      if (!supabase) return;
+
+      // Distinct channel name so we never collide with RestaurantMapGuard's `profiles:${userId}` channel.
+      const channel = supabase
+        .channel(`profiles:paid-status:${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "profiles",
+            filter: `user_id=eq.${userId}`,
+          },
+          async (payload: { new?: Record<string, unknown> }) => {
+            const tier = normalizeTier(payload.new?.tier);
+            const hasTeam = !!payload.new?.team_id;
+            const effectiveTier = resolveEffectiveTier(tier, hasTeam);
+            seedSharedClientProfile(userId, {
               tier,
               team_id: (payload.new?.team_id as string | null) ?? null,
+              billing_cycle:
+                (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null,
               subscription_status:
                 (payload.new?.subscription_status as string | null) ?? null,
-            })
-          );
+              enrichment_tier:
+                (payload.new?.enrichment_tier as string | null) ?? null,
+            });
+            setUserTier(effectiveTier);
+            setIsAdmin(tier === "admin");
+            setBillingCycle(
+              (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null
+            );
+            setSubscriptionStatus(
+              (payload.new?.subscription_status as string | null) ?? null
+            );
+            setUnlimitedEnrichments(
+              hasUnlimitedEnrichmentTier(payload.new?.enrichment_tier)
+            );
+            setIsPaid(
+              hasCurrentPlanAccess({
+                tier,
+                team_id: (payload.new?.team_id as string | null) ?? null,
+                subscription_status:
+                  (payload.new?.subscription_status as string | null) ?? null,
+              })
+            );
 
-          // Read the cache column for optimistic display; source of truth is the RPC
-          const rawCount =
-            Number(payload.new?.monthly_enrichment_count ?? 0) || 0;
+            // Read the cache column for optimistic display; source of truth is the RPC
+            const rawCount =
+              Number(payload.new?.monthly_enrichment_count ?? 0) || 0;
 
-          setLookupCount(rawCount);
+            setLookupCount(rawCount);
 
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
+            const {
+              data: { session },
+            } = await supabase.auth.getSession();
 
-          if (session && effectiveTier === "team") {
-            await fetchTeamInfo(session.access_token);
-          } else {
-            setTeamInfo(null);
+            if (includeTeamInfo && session && effectiveTier === "team") {
+              await fetchTeamInfo(session.access_token);
+            } else {
+              setTeamInfo(null);
+            }
           }
-        }
-      )
-      .subscribe();
+        )
+        .subscribe();
+
+      cleanupChannel = () => {
+        void channel.unsubscribe();
+      };
+    });
 
     return () => {
-      channel.unsubscribe();
+      cancelled = true;
+      cleanupChannel?.();
     };
-  }, [userId, fetchTeamInfo]);
+  }, [subscribeRealtime, userId, fetchTeamInfo, includeTeamInfo]);
 
   const refreshTeamInfo = useCallback(async () => {
+    const { getSupabaseClient } = await import("@/lib/supabase-client");
     const supabase = getSupabaseClient();
 
     if (!supabase) return;
@@ -332,11 +375,12 @@ export function usePaidStatus() {
 
   const refreshLookupCount = useCallback(async () => {
     if (!userId) return;
+    const { getSupabaseClient } = await import("@/lib/supabase-client");
     const supabase = getSupabaseClient();
 
     if (!supabase) return;
 
-    const count = await fetchLookupCount(supabase, userId, true);
+    const count = await getSharedMonthlyLookupCount(supabase, userId, { force: true });
     setLookupCount(count);
   }, [userId]);
 
