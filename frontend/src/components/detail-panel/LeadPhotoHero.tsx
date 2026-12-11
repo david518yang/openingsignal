@@ -9,6 +9,7 @@ import {
   Camera,
   Instagram,
   Building2,
+  Globe,
   MapPin,
   Image as ImageIcon,
   Newspaper,
@@ -31,6 +32,12 @@ const SOURCE_LABELS: Record<string, { label: string; Icon: React.ComponentType<{
   street_view: { label: "Street View", Icon: MapPin },
   yelp_listing: { label: "Yelp", Icon: ImageIcon },
   press_coverage: { label: "Press", Icon: Newspaper },
+  whatnow_press: { label: "Press", Icon: Newspaper },
+  media_feed: { label: "Press", Icon: Newspaper },
+  web_presence: { label: "Website", Icon: Globe },
+  web_research: { label: "Web", Icon: Globe },
+  google_maps: { label: "Google Maps", Icon: MapPin },
+  mall_tenant_directory: { label: "Mall directory", Icon: Building2 },
   manual: { label: "Photo", Icon: Camera },
 };
 
@@ -41,6 +48,7 @@ const PHOTO_TYPE_LABELS: Record<string, string> = {
   construction: "Buildout",
   exterior: "Exterior",
   interior: "Interior",
+  product: "Product",
   street_view: "Street View",
   food: "Food",
   rendering: "Rendering",

@@ -86,6 +86,11 @@ export function instagramHandle(value: unknown): string | null {
     : null;
 }
 
+/** Saved retail photos load from our own origin (see retail-photo-proxy.ts). */
+function isRetailPhotoPath(value: unknown): value is string {
+  return typeof value === "string" && /^\/api\/retail-photos\/[0-9a-f-]{36}$/i.test(value);
+}
+
 function safeUrl(value: unknown): string | null {
   try {
     const url = new URL(text(value) || "");
@@ -373,11 +378,12 @@ export function normalizeInstagramEvidence(
     function addImage(value: unknown, fallbackPost?: string) {
       const img = record(value);
 
-      const url = safeUrl(
+      const rawUrl =
         typeof value === "string"
           ? value
-          : img.public_url || img.src || img.url || img.image_url,
-      );
+          : img.public_url || img.src || img.url || img.image_url;
+
+      const url = isRetailPhotoPath(rawUrl) ? rawUrl : safeUrl(rawUrl);
 
       const postUrl =
         instagramPostUrl(img.post_url || img.source_url) || fallbackPost;

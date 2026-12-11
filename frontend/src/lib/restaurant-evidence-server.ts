@@ -29,6 +29,7 @@ import {
 } from "@/lib/evidence-revocation";
 import { MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 import { tagLeadSource, type LeadKind } from "@/lib/lead-kind";
+import { retailPhotoDisplayUrl } from "@/lib/retail-photo-proxy";
 
 export interface RestaurantEvidenceRow extends EvidenceRecordMetadata {
   id: string;
@@ -952,16 +953,20 @@ export async function loadLeadPhotos(
   return photosByRestaurant.get(restaurantId) ?? [];
 }
 
+type PhotoTable = "lead_photos_prod" | "retail_photos_prod";
+
+/** One bounded read per table. Both tables share the same columns and order. */
 async function loadLeadPhotosByRestaurantIds(
   supabaseServer: SupabaseClient,
-  restaurantIds: string[]
+  restaurantIds: string[],
+  table: PhotoTable = "lead_photos_prod"
 ): Promise<Map<string, LeadPhotoRow[]>> {
   const photosByRestaurant = new Map<string, LeadPhotoRow[]>();
 
   if (restaurantIds.length === 0) return photosByRestaurant;
 
-  const { data } = await supabaseServer
-    .from("lead_photos_prod")
+  const { data, error } = await supabaseServer
+    .from(table)
     .select(
       "id, restaurant_id, source, storage_path, public_url, photo_type, is_primary, width, height, caption, taken_at, source_url, source_url_expires_at, collected_at"
     )
@@ -970,6 +975,8 @@ async function loadLeadPhotosByRestaurantIds(
     .order("is_primary", { ascending: false })
     .order("collected_at", { ascending: false })
     .range(0, 4999);
+
+  if (error) console.warn(`[hydrateRestaurantsByIds] Failed to load ${table}`, error);
 
   for (const row of (data as LeadPhotoRow[] | null) ?? []) {
     const restaurantId = String(row.restaurant_id ?? "");
@@ -1439,7 +1446,8 @@ export async function hydrateRestaurantsByIds(options: {
   let restaurants: Array<Record<string, unknown> & { id: string | number; lead_kind?: LeadKind }> = [];
   let foodEvidence: { data: unknown; error: unknown } = { data: [], error: null };
   let retailEvidence: { data: unknown; error: unknown } = { data: [], error: null };
-  let photosByRestaurant = new Map<string, LeadPhotoRow[]>();
+  let foodPhotos = new Map<string, LeadPhotoRow[]>();
+  let retailPhotos = new Map<string, LeadPhotoRow[]>();
 
   if (isRetail) {
     // All 3 queries key only on `ids` — run in a single parallel wave instead of 2 sequential RTTs.
@@ -1458,7 +1466,7 @@ export async function hydrateRestaurantsByIds(options: {
             .order("collected_at", { ascending: false, nullsFirst: false })
             .range(0, 4999)
         : Promise.resolve({ data: [] as RestaurantEvidenceRow[], error: null }),
-      loadLeadPhotosByRestaurantIds(photoClient, ids),
+      loadLeadPhotosByRestaurantIds(photoClient, ids, "retail_photos_prod"),
     ]);
 
     if (restaurantResult.error) throw restaurantResult.error;
@@ -1466,7 +1474,7 @@ export async function hydrateRestaurantsByIds(options: {
       Record<string, unknown> & { id: string | number }
     >).map((row) => tagLeadSource(row, "retail"));
     retailEvidence = retailEvResult;
-    photosByRestaurant = photos;
+    retailPhotos = photos;
   } else {
     // Overlap food rows, food evidence, and photos in a single parallel wave.
     const [foodResult, foodEvResult, photos] = await Promise.all([
@@ -1492,7 +1500,7 @@ export async function hydrateRestaurantsByIds(options: {
     >).map((row) => tagLeadSource(row, "food"));
 
     foodEvidence = foodEvResult;
-    photosByRestaurant = photos;
+    foodPhotos = photos;
 
     const foundFood = new Set(food.map((row) => String(row.id)));
     const missing = ids.filter((id) => !foundFood.has(id));
@@ -1500,7 +1508,7 @@ export async function hydrateRestaurantsByIds(options: {
     let retail: typeof food = [];
 
     if (missing.length && retailClient) {
-      const [retailResult, retailEvResult] = await Promise.all([
+      const [retailResult, retailEvResult, photos] = await Promise.all([
         retailClient
           .from("retail_leads_prod")
           .select(RESTAURANT_DETAIL_SELECT)
@@ -1513,6 +1521,7 @@ export async function hydrateRestaurantsByIds(options: {
           .is("raw_data->>revoked_at", null)
           .order("collected_at", { ascending: false, nullsFirst: false })
           .range(0, 4999),
+        loadLeadPhotosByRestaurantIds(retailClient, missing, "retail_photos_prod"),
       ]);
 
       if (retailResult.error) throw retailResult.error;
@@ -1520,6 +1529,7 @@ export async function hydrateRestaurantsByIds(options: {
         Record<string, unknown> & { id: string | number }
       >).map((row) => tagLeadSource(row, "retail"));
       retailEvidence = retailEvResult;
+      retailPhotos = photos;
     }
 
     restaurants = [...food, ...retail];
@@ -1571,14 +1581,17 @@ export async function hydrateRestaurantsByIds(options: {
         evidenceByRestaurant.get(restaurantId) ?? []
       );
 
+      const isRetailRow = row.lead_kind === "retail";
+
+      // Rewrite public_url last: source matching above compares the raw URL.
       const photoRows = enrichLeadPhotoSourceUrls(
-        photosByRestaurant.get(restaurantId) ?? [],
+        (isRetailRow ? retailPhotos : foodPhotos).get(restaurantId) ?? [],
         mergedEvidence
-      ).map((photo) =>
-        isPrivatePressUrl(photo.source_url)
-          ? { ...photo, source_url: null }
-          : photo
-      );
+      ).map((photo) => ({
+        ...photo,
+        source_url: isPrivatePressUrl(photo.source_url) ? null : photo.source_url,
+        public_url: isRetailRow ? retailPhotoDisplayUrl(photo) : photo.public_url,
+      }));
 
       return {
         ...normalizeRestaurantRow(row, mergedEvidence ?? undefined),
