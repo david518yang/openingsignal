@@ -13,6 +13,7 @@ const publicRoutes = [
   "/sign-in",
   "/sign-up",
   "/reset-password",
+  "/move-account",
   "/migrate",
   "/auth/callback",
   "/pricing",
