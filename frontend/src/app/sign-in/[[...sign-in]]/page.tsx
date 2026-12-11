@@ -7,6 +7,7 @@ import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoginForm } from "@/components/login-form";
+import { ForgotPasswordForm } from "@/components/forgot-password-form";
 import { AuthLoading, AuthShell } from "@/components/auth-shell";
 
 export default function SignInPage() {
@@ -114,6 +115,14 @@ export default function SignInPage() {
 
   if (isChecking) {
     return <AuthLoading />;
+  }
+
+  if (searchParams.get("reset") === "1") {
+    return (
+      <AuthShell>
+        <ForgotPasswordForm />
+      </AuthShell>
+    );
   }
 
   return (
