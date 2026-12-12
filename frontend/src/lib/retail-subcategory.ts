@@ -85,11 +85,11 @@ const HIDDEN_RULES: Rule[] = [
   R("art_dealer", "Art dealers", /\b(art gallery|fine art|art dealer|galler(y|ies))\b/),
   R("home_center", "Home centers", /\b(home cent(er|re)|home depot|lowe'?s|home improvement)\b/),
   R("financial", "Financial services", /\b(financial (services?|advis[eo]rs?|planning)|bank branch|bank of|banking|credit union|mortgage|wealth management|insurance (agency|broker))\b|^banks?$/),
+  // Childcare stays in staging and is not promoted to prod (David, 2026-12-12).
+  R("childcare", "Childcare", /\b(daycare|day care|child ?care|preschool|pre-school|learning cent(er|re)|montessori|early learning|nursery school|infants?|toddlers?)\b/),
 ];
 
-// Childcare stays visible without adding a new filter pill.
-const CHILDCARE_RULE: Rule = R("childcare", "Childcare", /\b(daycare|day care|child ?care|preschool|pre-school|learning cent(er|re)|montessori|early learning|nursery school|infants?|toddlers?)\b/);
-const RULES: Rule[] = [...HIDDEN_RULES, CHILDCARE_RULE, ...GROUPS.flatMap((group) => group.rules)];
+const RULES: Rule[] = [...HIDDEN_RULES, ...GROUPS.flatMap((group) => group.rules)];
 const GAS_RE = GROUPS[0].rules[0].re;
 const HIDDEN = new Set(HIDDEN_RULES.map((rule) => rule.value));
 
