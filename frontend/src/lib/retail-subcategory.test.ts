@@ -94,18 +94,18 @@ test("Article furniture stays hidden; unknown fine home-goods type stays visible
   assert.equal(matchesRetailFilter(lead("Home decor"), ["home_decor"]), true);
 });
 
-test("childcare and clinics remain visible while financial services stay excluded", () => {
-  for (const label of ["Childcare center", "Daycare", "Preschool", "Montessori", "Medical clinic", "Dental clinic", "Physical therapy", "Blood bank clinic"]) {
+test("clinics and classes remain visible while childcare and financial services stay excluded", () => {
+  for (const label of ["Medical clinic", "Dental clinic", "Physical therapy", "Blood bank clinic", "Dance academy", "Martial arts studio"]) {
     assert.equal(matchesRetailFilter(lead(label), []), true, label);
   }
 
-  for (const label of ["Financial services", "Bank branch", "Credit union", "Mortgage office"]) {
+  for (const label of ["Childcare center", "Daycare", "Preschool", "Montessori", "Financial services", "Bank branch", "Credit union", "Mortgage office"]) {
     assert.equal(matchesRetailFilter(lead(label), []), false, label);
   }
 
   assert.equal(matchesRetailFilter(lead("", { retail_category: "financial_services" }), []), false);
   assert.equal(matchesRetailFilter(lead("Medical clinic"), ["medical"]), true);
-  assert.equal(matchesRetailFilter(lead("Childcare center"), ["medical"]), false);
+  assert.equal(matchesRetailFilter(lead("Childcare center"), ["classes"]), false);
   assert.equal(matchesRetailFilter({ lead_kind: "food", restaurant_name: "Food Bank Cafe" }, []), true);
 });
 
