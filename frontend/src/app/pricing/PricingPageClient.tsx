@@ -1,12 +1,11 @@
 "use client";
 
-import { Suspense, useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { hasStoredSupabaseSession } from "@/lib/client-profile-cache";
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
-import BillingToggle from "@/components/landing/BillingToggle";
 import PricingCard from "@/components/landing/PricingCard";
 import FAQSection from "@/components/landing/FAQSection";
 import { trackEvent } from "@/lib/mixpanel";
@@ -39,7 +38,6 @@ function PricingContent() {
   const [error, setError] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
-  const [isAnnual, setIsAnnual] = useState(false);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [canCheckout, setCanCheckout] = useState(false);
@@ -57,8 +55,6 @@ function PricingContent() {
     });
   };
 
-  const isAnnualInitialRender = useRef(true);
-
   // Pricing Page Viewed — fires after auth resolves
   useEffect(() => {
     if (isLoggedIn === null) return;
@@ -69,19 +65,6 @@ function PricingContent() {
       subscription_status: subscriptionStatus,
     });
   }, [isLoggedIn, userTier, billingCycle, subscriptionStatus]);
-
-  // Billing Cycle Toggled — skip initial render
-  useEffect(() => {
-    if (isAnnualInitialRender.current) {
-      isAnnualInitialRender.current = false;
-
-      return;
-    }
-
-    trackEvent("Billing Cycle Toggled", {
-      billing_cycle: isAnnual ? "annual" : "monthly",
-    });
-  }, [isAnnual]);
 
   // Checkout Canceled — detect ?checkout_canceled=true. Still reachable: the
   // onboarding survey creates Stripe sessions whose cancel URL points here.
@@ -278,7 +261,7 @@ function PricingContent() {
         },
         body: JSON.stringify({
           tier,
-          billingCycle: isAnnual ? "annual" : "monthly",
+          billingCycle: "monthly",
           ref,
         }),
       });
@@ -351,26 +334,14 @@ function PricingContent() {
             </h1>
           </div>
 
-          <div className="mt-6 flex justify-center">
-            <BillingToggle isAnnual={isAnnual} onChange={setIsAnnual} />
-          </div>
-
           {/* Pricing Cards - Grid */}
           <div className="mt-8 overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
-            <div
-              className={
-                showIndividualCheckout
-                  ? "grid grid-cols-1 items-stretch md:grid-cols-2"
-                  : "grid grid-cols-1 items-stretch md:grid-cols-3"
-              }
-            >
+            <div className="grid grid-cols-1 items-stretch md:grid-cols-2 lg:grid-cols-4">
               <PricingCard
                 tier="pro"
-                isAnnual={isAnnual}
                 loading={loading && checkoutTier === "pro"}
                 isPaid={isPaid}
                 userTier={userTier}
-                currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
                 onManageSubscription={handleManageSubscription}
                 onCheckout={
@@ -385,13 +356,10 @@ function PricingContent() {
               />
               <PricingCard
                 tier="max"
-                isAnnual={isAnnual}
                 loading={loading && checkoutTier === "max"}
                 isFeatured={true}
-                featuredLabel="Most coverage"
                 isPaid={isPaid}
                 userTier={userTier}
-                currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
                 onManageSubscription={handleManageSubscription}
                 onCheckout={
@@ -404,18 +372,20 @@ function PricingContent() {
                 offerTrial={showTrialCheckout}
                 trialDays={maxTrialDays}
               />
-              {showIndividualCheckout ? null : (
-                <PricingCard
-                  tier="team"
-                  isAnnual={isAnnual}
-                  loading={loading}
-                  isPaid={isPaid}
-                  userTier={userTier}
-                  currentBillingCycle={billingCycle}
-                  subscriptionStatus={subscriptionStatus}
-                  onManageSubscription={handleManageSubscription}
-                />
-              )}
+              <PricingCard
+                tier="national"
+                loading={false}
+                isPaid={isPaid}
+                userTier={userTier}
+                subscriptionStatus={subscriptionStatus}
+              />
+              <PricingCard
+                tier="team"
+                loading={false}
+                isPaid={isPaid}
+                userTier={userTier}
+                subscriptionStatus={subscriptionStatus}
+              />
             </div>
           </div>
 

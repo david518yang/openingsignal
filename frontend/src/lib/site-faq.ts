@@ -21,7 +21,7 @@ export const LANDING_FAQS: SiteFaq[] = [
   {
     question: "Can I try it before committing?",
     answer:
-      "Absolutely. Pro and Max include a 14-day free trial so you can see the quality of leads in your territory before committing.",
+      "Absolutely. Local and Regional include a 14-day free trial so you can see the quality of leads in your territory before committing.",
   },
 ];
 
@@ -49,7 +49,7 @@ export const SITE_FAQS: SiteFaq[] = [
   {
     question: "Can I get the owner's phone number and email?",
     answer:
-      "Yes. Filings usually name the owner. Contact enrichment then looks up the owner's direct phone, with line type, and email. Pro includes 10 lookups and Max includes 30.",
+      "Yes. Filings usually name the owner. Contact enrichment then looks up the owner's direct phone, with line type, and email. Local includes 10 lookups, Regional 30 to 50, and National 80 to 100.",
   },
   {
     question: "Do you find restaurants that don't serve alcohol?",
@@ -59,7 +59,7 @@ export const SITE_FAQS: SiteFaq[] = [
   {
     question: "How much does OpeningSignal cost?",
     answer:
-      "Pro is $50 a month for 30 ZIP codes and 10 contact enrichments. Max is $199 a month for 100 ZIP codes and 30 contact enrichments. Team plans are custom. Every lead in your ZIP codes is included; there are no per-lead credits.",
+      "Local is $99 a month for one metro and 10 contact enrichments. Regional is $299 a month for one state or five metros and 30 to 50 enrichments. National is $499 a month for nationwide coverage and 80 to 100 enrichments. Enterprise pricing is custom. Every lead in your coverage is included; there are no per-lead credits.",
   },
   ...LANDING_FAQS,
   {

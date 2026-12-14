@@ -4,11 +4,12 @@ import { ArrowUpRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type PricingTier = "pro" | "max" | "team";
+// Internal keys stay pro/max/team: Stripe prices, profiles and checkout use
+// them. National has no self-serve price yet, so it books a demo.
+type PricingTier = "pro" | "max" | "national" | "team";
 
 interface PricingCardProps {
   tier: PricingTier;
-  isAnnual: boolean;
   isFeatured?: boolean;
   featuredLabel?: string;
   loading: boolean;
@@ -22,7 +23,6 @@ interface PricingCardProps {
     | "admin"
     | "free"
     | null;
-  currentBillingCycle?: "monthly" | "annual" | null;
   subscriptionStatus?: string | null;
   onManageSubscription?: () => void;
   /** Logged-in individual checkout instead of Calendly. */
@@ -41,12 +41,11 @@ type PlanDetail = {
 
 type TierConfig = {
   name: string;
-  kicker: string;
   description: string;
-  /** Team is quoted, not listed: it has no self-serve price to show. */
+  /** Quoted tiers have no listed price. */
   monthlyPrice?: number;
-  annualBilledTotalUsd?: number;
-  annualDisplayPerMonth?: number;
+  /** Only these tiers have a Stripe price for self-serve checkout. */
+  selfServe: boolean;
   details: PlanDetail[];
   included: string[];
 };
@@ -57,68 +56,82 @@ const calendlyUrl =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
 
 // Ordered cheapest to richest so a subscriber viewing another card gets
-// "Upgrade to Max" vs "Switch to Pro" rather than a generic label.
-const tierRank: Record<PricingTier, number> = { pro: 1, max: 2, team: 3 };
+// "Upgrade to Regional" vs "Switch to Local" rather than a generic label.
+const tierRank: Record<PricingTier, number> = {
+  pro: 1,
+  max: 2,
+  national: 3,
+  team: 4,
+};
 
 const tiers: Record<PricingTier, TierConfig> = {
   pro: {
-    name: "Pro",
-    kicker: "Core territory",
-    description:
-      "For one rep tracking pre-opening restaurant activity in a focused market.",
-    monthlyPrice: 50,
-    annualBilledTotalUsd: 500,
-    annualDisplayPerMonth: 42,
+    name: "Local",
+    description: "For one rep working a single metro.",
+    monthlyPrice: 99,
+    selfServe: true,
     details: [
-      { label: "ZIPs", value: "30", meter: 30 },
-      { label: "Enrichments", value: "10 contacts", meter: 34 },
+      { label: "Coverage", value: "1 metro", meter: 20 },
+      { label: "Enrichments", value: "10", meter: 10 },
     ],
     included: [
-      "Daily lead updates",
-      "Permit, license, web, and social signals",
+      "Restaurant + retail leads",
+      "Lead filtering",
+      "Verified owner contacts",
       "RestaurantMap access",
     ],
   },
   max: {
-    name: "Max",
-    kicker: "Most coverage",
-    description:
-      "For larger territories where speed, contacts, and custom workflows matter.",
-    monthlyPrice: 199,
-    annualBilledTotalUsd: 1999,
-    annualDisplayPerMonth: 167,
+    name: "Regional",
+    description: "For reps who cover a whole state or several metros.",
+    monthlyPrice: 299,
+    selfServe: true,
     details: [
-      { label: "ZIPs", value: "100", meter: 78 },
-      { label: "Enrichments", value: "30 contacts", meter: 74 },
+      { label: "Coverage", value: "1 state / 5 metros", meter: 55 },
+      { label: "Enrichments", value: "30–50", meter: 50 },
     ],
     included: [
-      "Everything in Pro",
-      "Weekly newsletters",
-      "More market coverage",
-      "More contact enrichment",
-      "Custom AI lead workflows",
+      "Everything in Local",
+      "Filter by cuisine type & opening scale",
     ],
   },
-  team: {
-    name: "Team",
-    kicker: "Team rollout",
-    description:
-      "For sales managers rolling OpeningSignal out across a rep team.",
+  national: {
+    name: "National",
+    description: "For sellers with accounts across the country.",
+    monthlyPrice: 499,
+    selfServe: false,
     details: [
-      { label: "ZIPs", value: "∞", meter: 100 },
-      { label: "Enrichments", value: "∞ enrichments", meter: 100 },
+      { label: "Coverage", value: "Nationwide", meter: 100 },
+      { label: "Enrichments", value: "80–100", meter: 100 },
     ],
-    included: ["Everything in Max", "Team access"],
+    included: ["Everything in Regional", "CRM & CSV export", "MCP access"],
+  },
+  team: {
+    name: "Enterprise",
+    description: "For sales teams and organizations rolling out at scale.",
+    selfServe: false,
+    details: [
+      { label: "Coverage", value: "Nationwide", meter: 100 },
+      { label: "Enrichments", value: "Custom", meter: 100 },
+    ],
+    included: [
+      "All National features",
+      "Team pricing",
+      "Unlimited CSV exports",
+      "CRM integration",
+      "MCP & API integrations",
+      "Automated lead distribution",
+      "Organizational data licensing",
+      "Dedicated integration support",
+    ],
   },
 };
 
 export default function PricingCard({
   tier,
-  isAnnual,
   loading,
   isPaid,
   userTier,
-  currentBillingCycle,
   subscriptionStatus,
   onManageSubscription,
   onCheckout,
@@ -129,11 +142,6 @@ export default function PricingCard({
   const tierData = tiers[tier];
   const isTeam = tier === "team";
 
-  const currentPrice = isAnnual
-    ? (tierData.annualDisplayPerMonth ?? tierData.monthlyPrice)
-    : tierData.monthlyPrice;
-
-  const annualTotal = tierData.annualBilledTotalUsd ?? 0;
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
 
   const hasActiveSubscription =
@@ -141,22 +149,11 @@ export default function PricingCard({
     ["active", "trialing", "past_due"].includes(normalizedStatus);
 
   const isTrialing = normalizedStatus === "trialing";
-  const desiredCycle = isAnnual ? "annual" : "monthly";
-
-  const hasBillingMismatch =
-    currentBillingCycle && currentBillingCycle !== desiredCycle;
 
   const tierMatchesProfile =
     userTier === tier || (tier === "pro" && userTier === "basic");
 
-  const isCurrentPlan =
-    isPaid &&
-    tierMatchesProfile &&
-    hasActiveSubscription &&
-    !hasBillingMismatch;
-
-  const isSwitchingBillingCycle =
-    isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
+  const isCurrentPlan = isPaid && tierMatchesProfile && hasActiveSubscription;
 
   // "basic" is the legacy name for Pro, so it ranks with it.
   const normalizedUserTier = userTier === "basic" ? "pro" : userTier;
@@ -171,14 +168,10 @@ export default function PricingCard({
       ? `Upgrade to ${tierData.name}`
       : `Switch to ${tierData.name}`;
 
-  const billedText = isAnnual
-    ? `Billed $${annualTotal.toLocaleString()}/yr`
-    : "Billed monthly";
-
   return (
     <section
       className={cn(
-        "relative flex min-h-full flex-col border-b border-[#d8d0c3] bg-[#fffdf8] px-4 py-4 text-[#18211c] last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0 lg:px-5",
+        "relative flex min-h-full flex-col border-b border-[#d8d0c3] bg-[#fffdf8] px-4 py-4 text-[#18211c] last:border-b-0 lg:border-b-0 lg:border-r lg:last:border-r-0 lg:px-5",
         isFeatured && "bg-[#fbfff9]",
       )}
       aria-label={`${tierData.name} pricing`}
@@ -193,7 +186,7 @@ export default function PricingCard({
       </div>
 
       <div className="mt-3 border-t border-[#eee7dc] pt-3">
-        {isTeam ? (
+        {tierData.monthlyPrice === undefined ? (
           <>
             <div className="flex items-end gap-1.5">
               <span className="text-[1.75rem] font-semibold leading-none tracking-normal text-[#17211c]">
@@ -208,16 +201,16 @@ export default function PricingCard({
           <>
             <div className="flex items-end gap-1.5">
               <span className="text-[2.35rem] font-semibold leading-none tracking-normal text-[#17211c]">
-                ${currentPrice}
+                ${tierData.monthlyPrice}
               </span>
               <span className="pb-1.5 text-sm font-medium text-[#697267]">
                 /mo
               </span>
             </div>
             <p className="mt-1 text-xs font-medium text-[#747b70]">
-              {billedText}
+              Billed monthly
             </p>
-            {onCheckout && offerTrial && trialDays ? (
+            {onCheckout && tierData.selfServe && offerTrial && trialDays ? (
               <p className="mt-0.5 text-xs font-medium text-[#2f8f58]">
                 {`${trialDays}-day free trial`}
               </p>
@@ -287,15 +280,6 @@ export default function PricingCard({
             <Check className="h-4 w-4 text-[#2f8f58]" />
             {isTrialing ? "Active trial" : "Current plan"}
           </Button>
-        ) : isSwitchingBillingCycle ? (
-          <Button
-            type="button"
-            onClick={onManageSubscription}
-            disabled={loading}
-            className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
-          >
-            {loading ? "..." : `Switch to ${isAnnual ? "annual" : "monthly"}`}
-          </Button>
         ) : isTeam ? (
           <Button
             asChild
@@ -306,7 +290,7 @@ export default function PricingCard({
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>
           </Button>
-        ) : isPaid ? (
+        ) : isPaid && tierData.selfServe ? (
           // Subscribers change tier through the billing portal; there is no
           // self-serve checkout to send them to.
           <Button
@@ -318,7 +302,7 @@ export default function PricingCard({
           >
             {loading ? "..." : planChangeLabel}
           </Button>
-        ) : onCheckout ? (
+        ) : onCheckout && tierData.selfServe ? (
           <Button
             type="button"
             onClick={onCheckout}
