@@ -184,6 +184,7 @@ export function CsvExportButton({
 
   // No indicator for uncapped plans (team, admin).
   const usage = quota && quota.limit !== null ? exportUsage(quota, count) : null;
+
   const usageTitle = usage
     ? `${usage.used.toLocaleString()} of ${(usage.limit ?? 0).toLocaleString()} exported this month${usage.resetsOn ? `, resets ${usage.resetsOn}` : ""}`
     : "";
