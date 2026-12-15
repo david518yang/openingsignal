@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { ChevronDown, Loader2, Search, X } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { mainZipsText, metroMapSrc, metroSuggestions, pickMetro } from "@/lib/metro-highlights";
 import { keptZips } from "@/lib/metro-selection";
@@ -10,8 +10,6 @@ import { METRO_PLAN_LIMITS, type MetroPlanTier } from "@/lib/plan-limits";
 
 type MetrosModule = typeof import("@/lib/metros");
 
-/** Picked metros sit in one row; tiles shrink as more are picked (up to 5). */
-const PICKED_COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"];
 
 export interface MetroPickerValue {
   metroIds: string[];
@@ -46,7 +44,6 @@ export default function MetroPicker({
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [unticked, setUnticked] = useState<Set<string>>(() => new Set());
-  const [showZips, setShowZips] = useState(false);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const listId = useId();
@@ -114,17 +111,6 @@ export default function MetroPicker({
 
   const nameOf = (id: string) => metros.METROS.find((metro) => metro.id === id)?.name ?? id;
 
-  const toggleZip = (zip: string) => {
-    setUnticked((current) => {
-      const next = new Set(current);
-
-      if (next.has(zip)) next.delete(zip);
-      else next.add(zip);
-
-      return next;
-    });
-  };
-
   const choose = (id: string) => {
     setSelected((current) => pickMetro(current, id, limit));
     setQuery("");
@@ -164,7 +150,7 @@ export default function MetroPicker({
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-[21rem] gap-3">
+    <div className="mx-auto grid w-full max-w-[21rem] grid-cols-[minmax(0,1fr)] gap-3">
       {selected.length === 1 ? (
         <div className="flex items-center gap-3 rounded-[0.9rem] border border-[#ded7ca] bg-white p-1.5 pr-2">
           <Image
@@ -194,13 +180,19 @@ export default function MetroPicker({
       ) : null}
 
       {selected.length > 1 ? (
+        // Full window width, not the picker's column: one row of tiles on a
+        // wide window; small windows drop the maps and wrap the tiles.
         <ul
-          className={`grid gap-1.5 ${PICKED_COLUMNS[Math.min(selected.length, PICKED_COLUMNS.length - 1)]}`}
+          className="relative left-1/2 flex w-screen -translate-x-1/2 flex-wrap justify-center gap-2 px-4"
           aria-label="Picked metros"
         >
           {selected.map((id) => (
-            <li key={id} className="min-w-0 rounded-[0.7rem] border border-[#ded7ca] bg-white p-1" title={nameOf(id)}>
-              <div className="relative">
+            <li
+              key={id}
+              className="relative min-w-0 basis-[7.5rem] rounded-[0.7rem] sm:basis-40 border border-[#ded7ca] bg-white p-1 pr-5 sm:pr-1"
+              title={nameOf(id)}
+            >
+              <div className="hidden sm:block">
                 <Image
                   src={metroMapSrc(id, "lg")}
                   alt=""
@@ -209,30 +201,20 @@ export default function MetroPicker({
                   unoptimized
                   className="aspect-[5/3] w-full rounded-[0.45rem] object-cover"
                 />
-                <button
-                  type="button"
-                  onClick={() => remove(id)}
-                  disabled={disabled}
-                  aria-label={`Remove ${nameOf(id)}`}
-                  className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#ded7ca] bg-white text-[#60675c] hover:text-[#17211c]"
-                >
-                  <X className="h-2.5 w-2.5" strokeWidth={3} />
-                </button>
               </div>
-              <p
-                className={
-                  selected.length <= 3
-                    ? "mt-1 truncate px-0.5 text-xs font-semibold text-[#17211c]"
-                    : "mt-1 line-clamp-2 break-words px-0.5 text-[11px] font-semibold leading-tight text-[#17211c]"
-                }
+              <button
+                type="button"
+                onClick={() => remove(id)}
+                disabled={disabled}
+                aria-label={`Remove ${nameOf(id)}`}
+                className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#ded7ca] bg-white text-[#60675c] hover:text-[#17211c]"
               >
-                {nameOf(id)}
+                <X className="h-2.5 w-2.5" strokeWidth={3} />
+              </button>
+              <p className="truncate px-0.5 text-xs font-semibold text-[#17211c] sm:mt-1">{nameOf(id)}</p>
+              <p className="truncate px-0.5 text-[11px] tabular-nums text-[#60675c]">
+                {mainZipsText(id, metros.metroZips(id).length)}
               </p>
-              {selected.length <= 3 ? (
-                <p className="truncate px-0.5 text-[11px] tabular-nums text-[#60675c]">
-                  {mainZipsText(id, metros.metroZips(id).length)}
-                </p>
-              ) : null}
             </li>
           ))}
         </ul>
@@ -263,7 +245,7 @@ export default function MetroPicker({
                 : "Search a city, county or state"
           }
           disabled={disabled || atLimit}
-          className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white pl-11 text-base shadow-sm"
+          className="h-12 !rounded-[0.9rem] border-[#d8d0c3] bg-white pl-11 text-base shadow-sm"
         />
 
         {open ? (
@@ -314,42 +296,6 @@ export default function MetroPicker({
         ) : null}
       </div>
 
-      {selected.length > 0 ? (
-        <div>
-          <button
-            type="button"
-            onClick={() => setShowZips((value) => !value)}
-            aria-expanded={showZips}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#60675c] hover:text-[#17211c]"
-          >
-            Edit ZIPs
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showZips ? "rotate-180" : ""}`} />
-          </button>
-          {showZips ? (
-            <div className="mt-2 grid max-h-64 gap-3 overflow-y-auto rounded-[0.9rem] border border-[#ded7ca] bg-[#fbf8f2] px-4 py-3">
-              {selected.map((id) => (
-                <fieldset key={id}>
-                  <legend className="mb-1 text-xs font-semibold text-[#60675c]">{nameOf(id)}</legend>
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1">
-                    {metros.metroZips(id).map((zip) => (
-                      <label key={zip} className="flex items-center gap-1 text-xs tabular-nums text-[#38423b]">
-                        <input
-                          type="checkbox"
-                          checked={!unticked.has(zip)}
-                          onChange={() => toggleZip(zip)}
-                          disabled={disabled}
-                          className="h-3.5 w-3.5 accent-[#10B981]"
-                        />
-                        {zip}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
     </div>
   );
 }
