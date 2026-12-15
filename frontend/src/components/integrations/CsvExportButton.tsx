@@ -4,8 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import type { Restaurant } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ExportUsageMeter, ExportUsageRing } from "@/components/integrations/ExportUsage";
+import { ExportUsageRing } from "@/components/integrations/ExportUsage";
 import { toast } from "@/components/ui/sonner";
 import {
   countCsvRecords,
@@ -183,7 +182,11 @@ export function CsvExportButton({
     }
   }
 
-  const usage = quota ? exportUsage(quota, count) : null;
+  // No indicator for uncapped plans (team, admin).
+  const usage = quota && quota.limit !== null ? exportUsage(quota, count) : null;
+  const usageTitle = usage
+    ? `${usage.used.toLocaleString()} of ${(usage.limit ?? 0).toLocaleString()} exported this month${usage.resetsOn ? `, resets ${usage.resetsOn}` : ""}`
+    : "";
 
   return (
     <span className="inline-flex items-center gap-1">
@@ -206,18 +209,13 @@ export function CsvExportButton({
         {partial ? "+" : ""} saved to CSV
       </Button>
       {usage ? (
-        <Popover>
-          <PopoverTrigger
-            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs tabular-nums text-gray-600 hover:bg-gray-100"
-            aria-label={remainingText ? `CSV export usage: ${remainingText}` : "CSV export usage"}
-          >
-            <ExportUsageRing usage={usage} />
-            {usage.remaining === null ? null : <span>{usage.remaining.toLocaleString()} left</span>}
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-auto p-3">
-            <ExportUsageMeter usage={usage} />
-          </PopoverContent>
-        </Popover>
+        <span
+          className="inline-flex h-7 items-center gap-1 whitespace-nowrap px-1 text-xs tabular-nums text-gray-600"
+          title={usageTitle}
+        >
+          <ExportUsageRing usage={usage} />
+          <span>{(usage.remaining ?? 0).toLocaleString()} left</span>
+        </span>
       ) : null}
     </span>
   );
