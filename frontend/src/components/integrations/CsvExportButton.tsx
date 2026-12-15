@@ -194,7 +194,7 @@ export function CsvExportButton({
       <Button
         variant="ghost"
         size="sm"
-        className="h-7 gap-1.5 whitespace-nowrap rounded-md bg-gray-100 px-2.5 text-xs font-medium text-gray-700 shadow-none hover:bg-gray-200 hover:text-gray-900"
+        className="h-6 gap-1 whitespace-nowrap rounded-full bg-gray-100 px-2.5 text-[11px] font-medium text-gray-700 shadow-none hover:bg-gray-200 hover:text-gray-900"
         aria-label={exporting ? "Exporting CSV..." : `Export ${countText} ${leadWord} as CSV`}
         aria-busy={exporting}
         title={title}
@@ -202,16 +202,16 @@ export function CsvExportButton({
         onClick={() => void exportLeads()}
       >
         {exporting ? (
-          <Loader2 aria-hidden="true" className="!h-3.5 !w-3.5 animate-spin" />
+          <Loader2 aria-hidden="true" className="!h-3 !w-3 animate-spin" />
         ) : (
-          <Download aria-hidden="true" className="!h-3.5 !w-3.5" />
+          <Download aria-hidden="true" className="!h-3 !w-3" />
         )}
         Export {countText}
         {partial ? "+" : ""} to CSV
       </Button>
       {usage ? (
         <span
-          className="inline-flex h-7 items-center gap-1 whitespace-nowrap pl-1 text-xs tabular-nums text-gray-500"
+          className="inline-flex h-6 items-center gap-1 whitespace-nowrap pl-1 text-[11px] tabular-nums text-gray-500"
           title={usageTitle}
         >
           <ExportUsageRing usage={usage} />
