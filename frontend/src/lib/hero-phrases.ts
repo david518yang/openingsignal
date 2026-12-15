@@ -1,16 +1,16 @@
 /** Rotating phrases after "Find" in the landing hero: 6 restaurant, 4 retail (60/40). */
+/** Index 0 is the widest phrase of all; it paints first (see TextPrism). */
 export const RESTAURANT_PHRASES = [
+  "Opening Soon Coffee Shops",
   "New Restaurant Openings",
   "Pre Open Restaurants",
   "Chain Expansions",
-  "Opening Soon Coffee Shops",
   "New Bakeries & Cafes",
   "New Bars & Breweries",
 ] as const;
 
-/** Index 0 is the widest phrase of all; it paints first (see TextPrism). */
 export const RETAIL_PHRASES = [
-  "New Specialty Grocery Stores",
+  "New Grocery Stores",
   "Pre Open Med Spas",
   "Pre Open Fitness Studios",
   "Retail Store Openings",
@@ -19,11 +19,11 @@ export const RETAIL_PHRASES = [
 type Kind = "restaurant" | "retail";
 
 /**
- * Kind of each slot after slot 0 (the widest retail phrase). Retail lands at
- * slots 0, 2, 5 and 8 of 10, so two retail phrases never show back to back,
+ * Kind of each slot after slot 0 (the widest restaurant phrase). Retail lands
+ * at slots 1, 3, 6 and 8 of 10, so two retail phrases never show back to back,
  * even when the rotation wraps.
  */
-const SLOT_KINDS: readonly Kind[] = ["restaurant", "retail", "restaurant", "restaurant", "retail", "restaurant", "restaurant", "retail", "restaurant"];
+const SLOT_KINDS: readonly Kind[] = ["retail", "restaurant", "retail", "restaurant", "restaurant", "retail", "restaurant", "retail", "restaurant"];
 
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const next = [...items];
@@ -42,9 +42,9 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
  * `random` = null keeps the listed order (server render and first paint).
  */
 export function heroPhraseOrder(random: (() => number) | null = null): string[] {
-  const [widest, ...otherRetail] = RETAIL_PHRASES;
-  const restaurant = random ? shuffled(RESTAURANT_PHRASES, random) : [...RESTAURANT_PHRASES];
-  const retail = random ? shuffled(otherRetail, random) : [...otherRetail];
+  const [widest, ...otherRestaurant] = RESTAURANT_PHRASES;
+  const restaurant = random ? shuffled(otherRestaurant, random) : [...otherRestaurant];
+  const retail = random ? shuffled(RETAIL_PHRASES, random) : [...RETAIL_PHRASES];
   const order: string[] = [widest];
 
   for (const kind of SLOT_KINDS) {
