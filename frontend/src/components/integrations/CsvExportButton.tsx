@@ -1,42 +1,64 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import type { Restaurant } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import {
-  buildLeadsCsv,
   countCsvRecords,
   csvExportFilename,
   csvExportSearch,
   csvExportVertical,
+  SERVER_EXPORT_MAX_IDS,
 } from "@/lib/csv-export";
+import {
+  type CsvExportQuota,
+  csvExportErrorMessage,
+  parseCsvExportQuota,
+  quotaAllowsExport,
+  quotaRemainingText,
+} from "@/lib/csv-export-quota";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
-// Set after the server says it has no export backend, so later clicks skip the round trip.
-let serverExportUnavailable = false;
+type ServerCsv = { ok: true; csv: string } | { ok: false; message: string };
 
-async function fetchServerCsv(search: string): Promise<string | null> {
-  if (serverExportUnavailable) return null;
+async function accessToken(): Promise<string | null> {
+  const session = await getSupabaseClient()?.auth.getSession();
+
+  return session?.data.session?.access_token ?? null;
+}
+
+async function fetchServerCsv(search: string): Promise<ServerCsv> {
+  const token = await accessToken();
+
+  if (!token) return { ok: false, message: "Sign in again to export." };
+
+  const response = await fetch(`/api/exports/csv?${search}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "text/csv" },
+    cache: "no-store",
+  });
+
+  const body = await response.text();
+
+  if (response.ok && response.headers.get("content-type")?.includes("text/csv")) return { ok: true, csv: body };
+
+  return { ok: false, message: csvExportErrorMessage(response.status, body) };
+}
+
+async function fetchQuota(): Promise<CsvExportQuota | null> {
+  const token = await accessToken();
+
+  if (!token) return null;
 
   try {
-    const session = await getSupabaseClient()?.auth.getSession();
-    const token = session?.data.session?.access_token;
-
-    if (!token) return null;
-
-    const response = await fetch(`/api/exports/csv?${search}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "text/csv" },
+    const response = await fetch("/api/exports/quota", {
+      headers: { Authorization: `Bearer ${token}` },
       cache: "no-store",
     });
 
-    if (response.status === 501) serverExportUnavailable = true;
-
-    if (!response.ok || !response.headers.get("content-type")?.includes("text/csv")) return null;
-
-    return await response.text();
+    return response.ok ? parseCsvExportQuota(await response.text()) : null;
   } catch {
     return null;
   }
@@ -57,9 +79,10 @@ function downloadCsv(csv: string, filename: string) {
 }
 
 /**
- * Downloads the leads on screen (after search, pills, quick filters and the
- * food/retail toggle) as a Toast/CRM-ready CSV. Render it only for paid and
- * admin users: it exports contact columns.
+ * Exports the saved leads on screen as a Toast/CRM-ready CSV. Render it only
+ * while the Saved filter is on. The server builds the file and enforces the
+ * plan's monthly cap (Regional 100, National 250 leads); there is no browser
+ * fallback, so the cap cannot be skipped.
  */
 export function CsvExportButton({
   leads,
@@ -68,28 +91,50 @@ export function CsvExportButton({
   partial = false,
   disabled = false,
 }: {
-  /** The filtered, sorted list exactly as shown. */
+  /** The filtered, sorted saved leads exactly as shown. */
   leads: readonly Restaurant[];
   /** RestaurantLayout's `leadVertical`; undefined means the food feed. */
   leadVertical: string | undefined;
-  /** Paid plan or admin. False renders nothing. */
+  /** Paid plan or admin, with the Saved filter on. False renders nothing. */
   canExport: boolean;
   /** More leads exist on the server than the list has loaded. */
   partial?: boolean;
   disabled?: boolean;
 }) {
   const [exporting, setExporting] = useState(false);
+  const [quota, setQuota] = useState<CsvExportQuota | null>(null);
   const locked = useRef(false);
 
-  if (!canExport) return null;
+  useEffect(() => {
+    if (!canExport) return;
+
+    let cancelled = false;
+
+    void fetchQuota().then((next) => {
+      if (!cancelled) setQuota(next);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [canExport]);
+
+  if (!canExport || !quotaAllowsExport(quota)) return null;
 
   const count = leads.length;
   const countText = count.toLocaleString();
   const leadWord = count === 1 ? "lead" : "leads";
 
-  const title = partial
-    ? `Exports the ${countText} ${leadWord} loaded so far. Scroll the list to load more first.`
-    : `Download ${countText} ${leadWord} as CSV`;
+  const remainingText = quotaRemainingText(quota);
+
+  const title = [
+    partial
+      ? `Exports the ${countText} saved ${leadWord} loaded so far. Scroll the list to load more first.`
+      : `Download ${countText} saved ${leadWord} as CSV`,
+    remainingText,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   async function exportLeads() {
     if (locked.current || count === 0) return;
@@ -100,11 +145,14 @@ export function CsvExportButton({
       const vertical = csvExportVertical(leadVertical);
       const filename = csvExportFilename(vertical, new Date());
       const search = csvExportSearch({ vertical, leadIds: leads.map((lead) => String(lead.id)) });
-      const serverCsv = search ? await fetchServerCsv(search) : null;
 
-      const csv =
-        serverCsv ??
-        buildLeadsCsv(leads, { includeContacts: canExport, origin: window.location.origin });
+      if (!search) throw new Error(`Export at most ${SERVER_EXPORT_MAX_IDS} leads at a time.`);
+
+      const result = await fetchServerCsv(search);
+
+      if (!result.ok) throw new Error(result.message);
+
+      const csv = result.csv;
 
       const rows = countCsvRecords(csv);
 
@@ -112,7 +160,7 @@ export function CsvExportButton({
       void trackEvent("Leads CSV Exported", {
         vertical,
         row_count: rows,
-        source: serverCsv ? "server" : "browser",
+        source: "server",
         partial,
       });
       toast.success({
@@ -128,6 +176,7 @@ export function CsvExportButton({
     } finally {
       locked.current = false;
       setExporting(false);
+      void fetchQuota().then(setQuota);
     }
   }
 
@@ -147,11 +196,11 @@ export function CsvExportButton({
       ) : (
         <Download aria-hidden="true" className="!h-3.5 !w-3.5" />
       )}
-      CSV
-      <span className="tabular-nums text-gray-500">
-        {countText}
-        {partial ? "+" : ""}
-      </span>
+      Export {countText}
+      {partial ? "+" : ""} saved to CSV
+      {remainingText ? (
+        <span className="tabular-nums text-gray-500">· {remainingText}</span>
+      ) : null}
     </Button>
   );
 }
