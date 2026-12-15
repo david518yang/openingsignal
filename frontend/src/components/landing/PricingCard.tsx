@@ -65,11 +65,14 @@ const crmFeatures = new Set([
 function CrmBadges() {
   return (
     <span className="flex shrink-0 items-center" aria-hidden="true">
-      <span className="relative z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-[#e3dccf] bg-white">
+      <span className="relative z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white">
+        <SalesforceLogo className="h-auto w-3" />
+      </span>
+      <span className="-ml-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white">
         <HubSpotLogo className="h-2.5 w-2.5" />
       </span>
-      <span className="-ml-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-[#e3dccf] bg-white">
-        <SalesforceLogo className="h-auto w-3" />
+      <span className="ml-0.5 text-[0.75rem] font-semibold leading-none text-[#747b70]">
+        +
       </span>
     </span>
   );
