@@ -147,7 +147,6 @@ const tiers: Record<PricingTier, TierConfig> = {
       { label: "Enrichments", value: "Custom", meter: 100 },
     ],
     included: [
-      "Everything in National",
       "Team access",
       "Custom CRM integrations & workflows",
       "MCP & API integrations",
