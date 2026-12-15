@@ -71,7 +71,7 @@ const tierRank: Record<PricingTier, number> = {
 const tiers: Record<PricingTier, TierConfig> = {
   pro: {
     name: "Local",
-    description: "For one rep working a single metro.",
+    description: "For hyperlocal reps in one sales area",
     monthlyPrice: 99,
     annualPerMonth: 79,
     selfServe: true,
@@ -88,7 +88,7 @@ const tiers: Record<PricingTier, TierConfig> = {
   },
   max: {
     name: "Regional",
-    description: "For reps who cover a whole state or several metros.",
+    description: "For reps covering multiple territories",
     monthlyPrice: 299,
     annualPerMonth: 249,
     selfServe: true,
@@ -103,7 +103,7 @@ const tiers: Record<PricingTier, TierConfig> = {
   },
   national: {
     name: "National",
-    description: "For sellers with accounts across the country.",
+    description: "For reps selling across the country",
     monthlyPrice: 499,
     annualPerMonth: 399,
     selfServe: false,
@@ -119,7 +119,7 @@ const tiers: Record<PricingTier, TierConfig> = {
   },
   team: {
     name: "Enterprise",
-    description: "For sales teams and organizations rolling out at scale.",
+    description: "For teams scaling outbound pipeline",
     selfServe: false,
     details: [
       { label: "Coverage", value: "Nationwide", meter: 100 },
@@ -209,7 +209,7 @@ export default function PricingCard({
         <h2 className="text-[1.32rem] font-semibold leading-tight text-[#17211c]">
           {tierData.name}
         </h2>
-        <p className="mt-1 min-h-[2.5rem] text-[0.78rem] leading-5 text-[#60675c]">
+        <p className="mt-1 text-[0.78rem] leading-5 text-[#60675c]">
           {tierData.description}
         </p>
       </div>
