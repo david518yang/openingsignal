@@ -32,7 +32,7 @@ export const metadata: Metadata = {
 const FEATURES = [
   {
     title: "Find leads",
-    summary: `Fetch lead data across ${MCP_SERVER.liveZonesCount} markets and filter by ZIP, ownership type, cuisine, phone number, name.`,
+    summary: `Fetch lead data across your sales territory and filter by ZIP, ownership type, cuisine, phone number, name.`,
     Icon: Search,
   },
   {
