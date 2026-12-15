@@ -104,7 +104,7 @@ const tiers: Record<PricingTier, TierConfig> = {
       { label: "Coverage", value: "Nationwide", meter: 100 },
       { label: "Enrichments", value: "80–100", meter: 100 },
     ],
-    included: ["Everything in Regional", "CRM & CSV export", "MCP access"],
+    included: ["Everything in Regional", "CRM & CSV export"],
   },
   team: {
     name: "Enterprise",
@@ -115,14 +115,11 @@ const tiers: Record<PricingTier, TierConfig> = {
       { label: "Enrichments", value: "Custom", meter: 100 },
     ],
     included: [
-      "All National features",
-      "Team pricing",
+      "Everything in National",
+      "Team access",
       "Unlimited CSV exports",
       "CRM integration",
       "MCP & API integrations",
-      "Automated lead distribution",
-      "Organizational data licensing",
-      "Dedicated integration support",
     ],
   },
 };
