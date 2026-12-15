@@ -19,12 +19,15 @@ const PricingAccountMenu = dynamic(() => import("./PricingAccountMenu"), {
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import type { CheckoutPlan } from "@/lib/stripe-plan";
 import {
   CHECKOUT_REQUIRES_DEMO_MESSAGE,
   individualCheckoutTrialPeriodDays,
   profileIsChurnedCanceledIndividual,
 } from "@/lib/checkout-eligibility";
 import { isReferralToken } from "@/lib/referrals";
+
+type IndividualPlan = Exclude<CheckoutPlan, "team">;
 
 function PricingContent() {
   const { isPaid, userTier, billingCycle, subscriptionStatus } = usePaidStatus({
@@ -35,7 +38,7 @@ function PricingContent() {
   });
 
   const [loading, setLoading] = useState(false);
-  const [checkoutTier, setCheckoutTier] = useState<"pro" | "max" | null>(null);
+  const [checkoutTier, setCheckoutTier] = useState<IndividualPlan | null>(null);
   const [error, setError] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
@@ -236,9 +239,9 @@ function PricingContent() {
     }
   };
 
-  const handleStartCheckout = async (tier: "pro" | "max") => {
+  const handleStartCheckout = async (plan: IndividualPlan) => {
     setLoading(true);
-    setCheckoutTier(tier);
+    setCheckoutTier(plan);
     setError("");
 
     try {
@@ -277,7 +280,7 @@ function PricingContent() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          tier,
+          tier: plan,
           billingCycle: isAnnual ? "annual" : "monthly",
           ref,
         }),
@@ -345,9 +348,9 @@ function PricingContent() {
       <main className="flex-1 px-4 pb-8 pt-24 sm:px-6 md:pb-16 lg:px-10 xl:px-14">
         <div className="mx-auto max-w-[1180px]">
           {/* Page Header */}
-          <div className="mx-auto max-w-3xl text-center">
-            <h1 className="text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
-              Choose by coverage, contacts, and how your team sells.
+          <div className="mx-auto max-w-3xl text-center lg:max-w-none">
+            <h1 className="text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl lg:whitespace-nowrap lg:text-[2.75rem] xl:text-5xl">
+              Plans built around how your team sells
             </h1>
           </div>
 
@@ -356,18 +359,12 @@ function PricingContent() {
           </div>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-8 overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
-            <div
-              className={
-                showIndividualCheckout
-                  ? "grid grid-cols-1 items-stretch md:grid-cols-2"
-                  : "grid grid-cols-1 items-stretch md:grid-cols-3"
-              }
-            >
+          <div className="mx-auto mt-8 max-w-[1000px] overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
+            <div className="grid grid-cols-1 items-stretch md:grid-cols-2 lg:grid-cols-4">
               <PricingCard
                 tier="pro"
                 isAnnual={isAnnual}
-                loading={loading && checkoutTier === "pro"}
+                loading={loading && checkoutTier === "local"}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
@@ -376,7 +373,7 @@ function PricingContent() {
                 onCheckout={
                   showIndividualCheckout
                     ? () => {
-                        void handleStartCheckout("pro");
+                        void handleStartCheckout("local");
                       }
                     : undefined
                 }
@@ -386,9 +383,8 @@ function PricingContent() {
               <PricingCard
                 tier="max"
                 isAnnual={isAnnual}
-                loading={loading && checkoutTier === "max"}
+                loading={loading && checkoutTier === "regional"}
                 isFeatured={true}
-                featuredLabel="Most coverage"
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
@@ -397,25 +393,41 @@ function PricingContent() {
                 onCheckout={
                   showIndividualCheckout
                     ? () => {
-                        void handleStartCheckout("max");
+                        void handleStartCheckout("regional");
                       }
                     : undefined
                 }
                 offerTrial={showTrialCheckout}
                 trialDays={maxTrialDays}
               />
-              {showIndividualCheckout ? null : (
-                <PricingCard
-                  tier="team"
-                  isAnnual={isAnnual}
-                  loading={loading}
-                  isPaid={isPaid}
-                  userTier={userTier}
-                  currentBillingCycle={billingCycle}
-                  subscriptionStatus={subscriptionStatus}
-                  onManageSubscription={handleManageSubscription}
-                />
-              )}
+              <PricingCard
+                tier="national"
+                isAnnual={isAnnual}
+                loading={loading && checkoutTier === "national"}
+                isPaid={isPaid}
+                userTier={userTier}
+                currentBillingCycle={billingCycle}
+                subscriptionStatus={subscriptionStatus}
+                onManageSubscription={handleManageSubscription}
+                onCheckout={
+                  showIndividualCheckout
+                    ? () => {
+                        void handleStartCheckout("national");
+                      }
+                    : undefined
+                }
+                offerTrial={showTrialCheckout}
+                trialDays={maxTrialDays}
+              />
+              <PricingCard
+                tier="team"
+                isAnnual={isAnnual}
+                loading={false}
+                isPaid={isPaid}
+                userTier={userTier}
+                currentBillingCycle={billingCycle}
+                subscriptionStatus={subscriptionStatus}
+              />
             </div>
           </div>
 

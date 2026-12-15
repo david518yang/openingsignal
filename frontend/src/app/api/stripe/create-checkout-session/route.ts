@@ -15,6 +15,7 @@ import {
 } from "@/lib/referral-server";
 import { resolveCheckoutEligibility } from "@/lib/checkout-eligibility-server";
 import { individualCheckoutTrialPeriodDays } from "@/lib/checkout-eligibility";
+import { checkoutPlanFromRequest, checkoutPriceId, profileTierForPlan } from "@/lib/stripe-plan";
 
 export const runtime = "nodejs";
 
@@ -24,24 +25,6 @@ const mixpanelServerToken =
 const mixpanelServer = mixpanelServerToken
   ? Mixpanel.init(mixpanelServerToken)
   : null;
-
-// Price ID mapping for multi-tier pricing
-const env = (name: string) => process.env[name]?.trim() || undefined;
-
-const priceIdMap: Record<string, Record<string, string | undefined>> = {
-  pro: {
-    monthly: env("NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID"),
-    annual: env("NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID"),
-  },
-  max: {
-    monthly: env("STRIPE_MAX_MONTHLY_PRICE_ID"),
-    annual: env("STRIPE_MAX_ANNUAL_PRICE_ID"),
-  },
-  team: {
-    monthly: env("NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID"),
-    annual: env("NEXT_PUBLIC_STRIPE_TEAM_ANNUAL_PRICE_ID"),
-  },
-};
 
 export async function POST(req: NextRequest) {
   try {
@@ -70,7 +53,8 @@ export async function POST(req: NextRequest) {
 
     // Parse tier, billing cycle, and seats from request body
     const body = await req.json().catch(() => ({}));
-    const tier = body.tier === "team" ? "team" : body.tier === "max" ? "max" : "pro";
+    const plan = checkoutPlanFromRequest(typeof body.tier === "string" ? body.tier : undefined);
+    const tier = profileTierForPlan[plan];
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;
     const ref = typeof body.ref === "string" ? body.ref : undefined;
@@ -128,30 +112,17 @@ export async function POST(req: NextRequest) {
     }
 
     // Get price ID based on tier and billing cycle
-    const priceId = priceIdMap[tier][billingCycle];
+    const priceId = checkoutPriceId(plan, billingCycle);
 
     if (!priceId) {
-      // Fallback to legacy env var for backwards compatibility
-      const legacyPriceId = process.env.STRIPE_PRICE_ID || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID;
-
-      if (!legacyPriceId) {
-        return NextResponse.json(
-          { error: "Price configuration not found for selected plan" },
-          { status: 500 }
-        );
-      }
-
-      // Only allow legacy price ID for pro tier
-      if (tier !== "pro") {
-        return NextResponse.json(
-          { error: "Pricing not configured for selected plan" },
-          { status: 500 }
-        );
-      }
+      return NextResponse.json(
+        { error: "Pricing not configured for selected plan" },
+        { status: 500 }
+      );
     }
 
-    const finalPriceId = priceId || process.env.STRIPE_PRICE_ID?.trim() || process.env.NEXT_PUBLIC_STRIPE_PRICE_ID?.trim();
-    console.log(`Checkout: tier=${tier}, billingCycle=${billingCycle}, priceId=${priceId}, finalPriceId=${finalPriceId}`);
+    const finalPriceId = priceId;
+    console.log(`Checkout: plan=${plan}, tier=${tier}, billingCycle=${billingCycle}, priceId=${priceId}, finalPriceId=${finalPriceId}`);
 
     // Prefer the configured public app URL (stable in production environments),
     // otherwise fall back to the request origin.
@@ -252,6 +223,7 @@ export async function POST(req: NextRequest) {
     const sharedMetadata = {
       supabase_user_id: userId,
       tier: tier,
+      plan,
       billing_cycle: billingCycle,
       ...(ref && { ref }),
       ...(referralToken && { referral_token: referralToken }),
@@ -292,6 +264,7 @@ export async function POST(req: NextRequest) {
         distinct_id: userId,
         checkout_session_id: session.id,
         plan_tier: tier,
+        plan,
         billing_cycle: billingCycle,
         seat_count: seats,
         ref: ref || "organic",

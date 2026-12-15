@@ -8,6 +8,14 @@ import {
 export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
 
+/** Demo link from a pricing card, tagged with the plan the prospect clicked. */
+export function buildPricingDemoUrl(plan: string): string {
+  const url = new URL(CALENDLY_DEMO_URL);
+  url.searchParams.set("plan", plan.toLowerCase());
+
+  return url.toString();
+}
+
 /**
  * Demo link for referral invites. The referral token rides along as
  * utm_content so a booking can be tied back to the referral that produced it

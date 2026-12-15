@@ -5,6 +5,7 @@ import {
   MATT_DEMO_SIGNUP_URL,
   buildDemoSignupUrl,
   buildMigrationSignupUrl,
+  buildPricingDemoUrl,
   buildReferralDemoUrl,
   buildReferralSignupUrl,
 } from "./demo-links";
@@ -54,5 +55,18 @@ describe("demo / signup link builders", () => {
     assert.equal(signup.pathname, "/sign-up");
     assert.equal(signup.searchParams.get("ref"), token);
     assert.equal(signup.searchParams.get("utm_source"), "referral");
+  });
+});
+
+describe("pricing demo links", () => {
+  it("names the plan the prospect clicked", () => {
+    assert.equal(
+      buildPricingDemoUrl("National"),
+      "https://calendly.com/matt-openingsignal/openingsignal-demo-remote?plan=national",
+    );
+  });
+
+  it("gives each plan its own link", () => {
+    assert.notEqual(buildPricingDemoUrl("Enterprise"), buildPricingDemoUrl("National"));
   });
 });

@@ -1,10 +1,15 @@
 "use client";
 
 import { ArrowUpRight, Check } from "lucide-react";
+import { HubSpotLogo } from "@/components/integrations/HubSpotLogo";
+import { SalesforceLogo } from "@/components/integrations/SalesforceLogo";
 import { Button } from "@/components/ui/button";
+import { buildPricingDemoUrl } from "@/lib/demo-links";
 import { cn } from "@/lib/utils";
 
-type PricingTier = "pro" | "max" | "team";
+// Internal keys stay pro/max/team: Stripe prices, profiles and checkout use
+// them. National has no self-serve price yet, so it books a demo.
+type PricingTier = "pro" | "max" | "national" | "team";
 
 interface PricingCardProps {
   tier: PricingTier;
@@ -36,79 +41,139 @@ interface PricingCardProps {
 type PlanDetail = {
   label: string;
   value: string;
-  meter: number;
+  // Filled segments out of METER_SEGMENTS.
+  filled: number;
 };
+
+const METER_SEGMENTS = 18;
+
+// Segments taper from left to right: the first is twice as wide as the last.
+const meterSegments = Array.from({ length: METER_SEGMENTS }, (_, index) => ({
+  index,
+  grow: 2 - index / (METER_SEGMENTS - 1),
+}));
 
 type TierConfig = {
   name: string;
-  kicker: string;
   description: string;
-  /** Team is quoted, not listed: it has no self-serve price to show. */
+  /** Quoted tiers have no listed price. */
   monthlyPrice?: number;
-  annualBilledTotalUsd?: number;
-  annualDisplayPerMonth?: number;
+  /** Annual plan, shown per month; billed as 12x this. */
+  annualPerMonth?: number;
+  /** Only these tiers have a Stripe price for self-serve checkout. */
+  selfServe: boolean;
   details: PlanDetail[];
   included: string[];
 };
 
-// Every CTA on this page routes here: the funnel is sales-led, so no card
-// starts a self-serve checkout.
-const calendlyUrl =
-  "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
+// The CRM bullet shows the Salesforce and HubSpot marks instead of a checkmark.
+function CrmBadges() {
+  return (
+    <span className="flex shrink-0 items-center" aria-hidden="true">
+      <span className="relative z-10 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white">
+        <SalesforceLogo className="h-auto w-3" />
+      </span>
+      <span className="-ml-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white">
+        <HubSpotLogo className="h-2.5 w-2.5" />
+      </span>
+    </span>
+  );
+}
+
+// Bullets with their own icon in place of the checkmark.
+const featureIconSrc: Record<string, string> = {
+  "Team access": "/assets/team-icon.png",
+  "MCP & API integrations": "/assets/mcp-logo.png",
+};
+
+function FeatureIcon({ feature }: { feature: string }) {
+  if (feature === "Custom CRM integrations & workflows") return <CrmBadges />;
+
+  const iconSrc = featureIconSrc[feature];
+
+  if (iconSrc)
+    return (
+      <img
+        src={iconSrc}
+        alt=""
+        aria-hidden="true"
+        width={14}
+        height={14}
+        decoding="async"
+        className="h-3.5 w-3.5 shrink-0 object-contain"
+      />
+    );
+
+  return <Check className="h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />;
+}
 
 // Ordered cheapest to richest so a subscriber viewing another card gets
-// "Upgrade to Max" vs "Switch to Pro" rather than a generic label.
-const tierRank: Record<PricingTier, number> = { pro: 1, max: 2, team: 3 };
+// "Upgrade to Regional" vs "Switch to Local" rather than a generic label.
+const tierRank: Record<PricingTier, number> = {
+  pro: 1,
+  max: 2,
+  national: 3,
+  team: 4,
+};
 
 const tiers: Record<PricingTier, TierConfig> = {
   pro: {
-    name: "Pro",
-    kicker: "Core territory",
-    description:
-      "For one rep tracking pre-opening restaurant activity in a focused market.",
-    monthlyPrice: 50,
-    annualBilledTotalUsd: 500,
-    annualDisplayPerMonth: 42,
+    name: "Local",
+    description: "For hyperlocal sales reps",
+    monthlyPrice: 99,
+    annualPerMonth: 79,
+    selfServe: true,
     details: [
-      { label: "ZIPs", value: "30", meter: 30 },
-      { label: "Enrichments", value: "10 contacts", meter: 34 },
+      { label: "coverage", value: "1 metro", filled: 1 },
+      { label: "contact enrichments", value: "10", filled: 2 },
     ],
     included: [
-      "Daily lead updates",
-      "Permit, license, web, and social signals",
+      "Restaurant & Retail Leads",
+      "Filter by cuisine type & opening scale",
+      "Verified owner contacts",
       "RestaurantMap access",
     ],
   },
   max: {
-    name: "Max",
-    kicker: "Most coverage",
-    description:
-      "For larger territories where speed, contacts, and custom workflows matter.",
-    monthlyPrice: 199,
-    annualBilledTotalUsd: 1999,
-    annualDisplayPerMonth: 167,
+    name: "Regional",
+    description: "For multi-territory reps",
+    monthlyPrice: 299,
+    annualPerMonth: 249,
+    selfServe: true,
     details: [
-      { label: "ZIPs", value: "100", meter: 78 },
-      { label: "Enrichments", value: "30 contacts", meter: 74 },
+      { label: "coverage", value: "5 metros", filled: 5 },
+      { label: "contact enrichments", value: "50", filled: 9 },
     ],
     included: [
-      "Everything in Pro",
-      "Weekly newsletters",
-      "More market coverage",
-      "More contact enrichment",
-      "Custom AI lead workflows",
+      "Everything in Local",
+      "Export 100 leads to CSV",
     ],
   },
-  team: {
-    name: "Team",
-    kicker: "Team rollout",
-    description:
-      "For sales managers rolling OpeningSignal out across a rep team.",
+  national: {
+    name: "National",
+    description: "For reps selling nationwide",
+    monthlyPrice: 499,
+    annualPerMonth: 399,
+    selfServe: true,
     details: [
-      { label: "ZIPs", value: "∞", meter: 100 },
-      { label: "Enrichments", value: "∞ enrichments", meter: 100 },
+      { label: "coverage", value: "Nationwide", filled: 18 },
+      { label: "contact enrichments", value: "100", filled: 18 },
     ],
-    included: ["Everything in Max", "Team access"],
+    included: ["Everything in Regional", "Export 250 leads to CSV"],
+  },
+  team: {
+    name: "Enterprise",
+    description: "For teams scaling outbound",
+    selfServe: false,
+    details: [
+      { label: "coverage", value: "Nationwide", filled: 18 },
+      { label: "contact enrichments", value: "Custom", filled: 18 },
+    ],
+    included: [
+      "Team access",
+      "Custom CRM integrations & workflows",
+      "MCP & API integrations",
+    ],
   },
 };
 
@@ -129,11 +194,6 @@ export default function PricingCard({
   const tierData = tiers[tier];
   const isTeam = tier === "team";
 
-  const currentPrice = isAnnual
-    ? (tierData.annualDisplayPerMonth ?? tierData.monthlyPrice)
-    : tierData.monthlyPrice;
-
-  const annualTotal = tierData.annualBilledTotalUsd ?? 0;
   const normalizedStatus = subscriptionStatus?.toLowerCase() ?? null;
 
   const hasActiveSubscription =
@@ -158,6 +218,15 @@ export default function PricingCard({
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
 
+  const displayPrice = isAnnual
+    ? (tierData.annualPerMonth ?? tierData.monthlyPrice)
+    : tierData.monthlyPrice;
+
+  const billedText =
+    isAnnual && tierData.annualPerMonth
+      ? `Billed $${(tierData.annualPerMonth * 12).toLocaleString()}/yr`
+      : "Billed monthly";
+
   // "basic" is the legacy name for Pro, so it ranks with it.
   const normalizedUserTier = userTier === "basic" ? "pro" : userTier;
 
@@ -171,14 +240,10 @@ export default function PricingCard({
       ? `Upgrade to ${tierData.name}`
       : `Switch to ${tierData.name}`;
 
-  const billedText = isAnnual
-    ? `Billed $${annualTotal.toLocaleString()}/yr`
-    : "Billed monthly";
-
   return (
     <section
       className={cn(
-        "relative flex min-h-full flex-col border-b border-[#d8d0c3] bg-[#fffdf8] px-4 py-4 text-[#18211c] last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0 lg:px-5",
+        "relative flex min-h-full flex-col border-b border-[#d8d0c3] bg-[#fffdf8] px-4 py-4 text-[#18211c] last:border-b-0 lg:border-b-0 lg:border-r lg:last:border-r-0 lg:px-5",
         isFeatured && "bg-[#fbfff9]",
       )}
       aria-label={`${tierData.name} pricing`}
@@ -187,28 +252,33 @@ export default function PricingCard({
         <h2 className="text-[1.32rem] font-semibold leading-tight text-[#17211c]">
           {tierData.name}
         </h2>
-        <p className="mt-1 min-h-[2.5rem] text-[0.78rem] leading-5 text-[#60675c]">
+        <p className="mt-1 whitespace-nowrap text-[0.78rem] leading-5 text-[#60675c]">
           {tierData.description}
         </p>
       </div>
 
       <div className="mt-3 border-t border-[#eee7dc] pt-3">
-        {isTeam ? (
+        {tierData.monthlyPrice === undefined ? (
           <>
-            <div className="flex items-end gap-1.5">
+            {/* Same height as a listed price and its "Billed" line, so the
+                coverage box lines up across cards. */}
+            <div className="flex h-[2.35rem] items-end gap-1.5">
               <span className="text-[1.75rem] font-semibold leading-none tracking-normal text-[#17211c]">
                 Custom pricing
               </span>
             </div>
-            <p className="mt-1 text-xs font-medium leading-5 text-[#747b70]">
-              Scoped to your team size and territory
+            <p
+              aria-hidden="true"
+              className="invisible mt-1 text-xs font-medium"
+            >
+              Billed monthly
             </p>
           </>
         ) : (
           <>
             <div className="flex items-end gap-1.5">
               <span className="text-[2.35rem] font-semibold leading-none tracking-normal text-[#17211c]">
-                ${currentPrice}
+                ${displayPrice}
               </span>
               <span className="pb-1.5 text-sm font-medium text-[#697267]">
                 /mo
@@ -217,7 +287,7 @@ export default function PricingCard({
             <p className="mt-1 text-xs font-medium text-[#747b70]">
               {billedText}
             </p>
-            {onCheckout && offerTrial && trialDays ? (
+            {onCheckout && tierData.selfServe && offerTrial && trialDays ? (
               <p className="mt-0.5 text-xs font-medium text-[#2f8f58]">
                 {`${trialDays}-day free trial`}
               </p>
@@ -226,35 +296,26 @@ export default function PricingCard({
         )}
       </div>
 
-      <div className="mt-3 rounded-[0.7rem] border border-[#eee7dc] bg-[#fbf8f2] p-2.5">
-        <ul className="space-y-2.5">
+      {/* Coverage and enrichments are what separate the plans, so they get
+          the most weight on the card. */}
+      <div className="mt-3 rounded-[0.7rem] border border-[#eee7dc] bg-[#fbf8f2] p-3">
+        <ul className="space-y-3">
           {tierData.details.map((detail) => (
-            <li
-              key={detail.label}
-              className="text-[0.76rem] leading-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-medium text-[#424a43]">
-                  {detail.label}
-                </span>
-                <span className="text-right font-semibold text-[#747b70]">
-                  {detail.value.startsWith("∞") ? (
-                    <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                      <span className="text-sm leading-none">∞</span>
-                      {detail.value.length > 1 ? (
-                        <span>{detail.value.slice(1).trim()}</span>
-                      ) : null}
-                    </span>
-                  ) : (
-                    detail.value
-                  )}
-                </span>
-              </div>
-              <div className="mt-1.5 h-1 rounded-full bg-[#e3ddd2]">
-                <div
-                  className="h-full rounded-full bg-[#2f8f58]"
-                  style={{ width: `${detail.meter}%` }}
-                />
+            <li key={detail.label}>
+              <p className="whitespace-nowrap leading-6 text-[#17211c]">
+                <span className="text-[0.95rem] font-semibold">{detail.value}</span>{" "}
+                <span className="text-[0.78rem] text-[#60675c]">{detail.label}</span>
+              </p>
+              <div aria-hidden="true" className="mt-2 flex gap-[2px]">
+                {meterSegments.map((segment) => (
+                  <span
+                    key={segment.index}
+                    className={`h-1.5 basis-0 rounded-[2px] ${
+                      segment.index < detail.filled ? "bg-[#2f8f58]" : "bg-[#e6e0d5]"
+                    }`}
+                    style={{ flexGrow: segment.grow }}
+                  />
+                ))}
               </div>
             </li>
           ))}
@@ -266,9 +327,9 @@ export default function PricingCard({
           {tierData.included.map((feature) => (
             <li
               key={feature}
-              className="flex items-start gap-2 text-[0.8rem] leading-5 text-[#424a43]"
+              className="flex items-center gap-2 text-balance text-[0.8rem] leading-5 text-[#424a43]"
             >
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />
+              <FeatureIcon feature={feature} />
               <span>{feature}</span>
             </li>
           ))}
@@ -301,12 +362,12 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+            <a href={buildPricingDemoUrl(tierData.name)} target="_blank" rel="noopener noreferrer">
               Talk to Sales
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>
           </Button>
-        ) : isPaid ? (
+        ) : isPaid && tierData.selfServe ? (
           // Subscribers change tier through the billing portal; there is no
           // self-serve checkout to send them to.
           <Button
@@ -318,7 +379,7 @@ export default function PricingCard({
           >
             {loading ? "..." : planChangeLabel}
           </Button>
-        ) : onCheckout ? (
+        ) : onCheckout && tierData.selfServe ? (
           <Button
             type="button"
             onClick={onCheckout}
@@ -336,7 +397,7 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+            <a href={buildPricingDemoUrl(tierData.name)} target="_blank" rel="noopener noreferrer">
               Book a demo
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>

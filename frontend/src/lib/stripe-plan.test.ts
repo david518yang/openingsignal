@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type Stripe from "stripe";
-import { tierFromSubscription } from "@/lib/stripe-plan";
+import {
+  checkoutPlanFromRequest,
+  checkoutPriceId,
+  profileTierForPlan,
+  tierFromSubscription,
+} from "@/lib/stripe-plan";
 
 const subscription = (price: string, tier?: string) => ({
   metadata: tier ? { tier } : {},
@@ -35,4 +40,54 @@ test("current monthly and annual prices override stale metadata in both directio
       else process.env[name] = original[index];
     });
   }
+});
+
+function withEnv(values: Record<string, string>, run: () => void) {
+  const original = Object.keys(values).map((name) => [name, process.env[name]] as const);
+
+  try {
+    Object.assign(process.env, values);
+    run();
+  } finally {
+    for (const [name, value] of original) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+}
+
+test("new plans check out at their own prices and store the nearest old plan key", () => {
+  withEnv({
+    STRIPE_LOCAL_MONTHLY_PRICE_ID: "price_local_m",
+    STRIPE_REGIONAL_ANNUAL_PRICE_ID: "price_regional_a",
+    STRIPE_NATIONAL_MONTHLY_PRICE_ID: "price_national_m",
+  }, () => {
+    assert.equal(checkoutPriceId("local", "monthly"), "price_local_m");
+    assert.equal(checkoutPriceId("regional", "annual"), "price_regional_a");
+    assert.equal(checkoutPriceId("national", "monthly"), "price_national_m");
+    assert.equal(tierFromSubscription(subscription("price_local_m")), "pro");
+    assert.equal(tierFromSubscription(subscription("price_regional_a")), "max");
+    assert.equal(tierFromSubscription(subscription("price_national_m")), "max");
+  });
+});
+
+test("old clients that send pro or max buy Local or Regional", () => {
+  assert.equal(checkoutPlanFromRequest("pro"), "local");
+  assert.equal(checkoutPlanFromRequest("max"), "regional");
+  assert.equal(checkoutPlanFromRequest(" National "), "national");
+  assert.equal(checkoutPlanFromRequest("team"), "team");
+  assert.equal(checkoutPlanFromRequest(undefined), "local");
+  assert.equal(profileTierForPlan[checkoutPlanFromRequest("national")], "max");
+});
+
+test("legacy price lists keep current Pro and Max subscribers on their plan", () => {
+  withEnv({
+    STRIPE_PRO_LEGACY_PRICE_IDS: "price_pro_50_m, price_pro_50_a",
+    STRIPE_MAX_LEGACY_PRICE_IDS: "price_1TcpCJDjDhOJgFETsJctB8mO,price_1Ub778DjDhOJgFETU5p6EBoZ",
+  }, () => {
+    assert.equal(tierFromSubscription(subscription("price_pro_50_a")), "pro");
+    assert.equal(tierFromSubscription(subscription("price_1TcpCJDjDhOJgFETsJctB8mO")), "max");
+    assert.equal(tierFromSubscription(subscription("price_1Ub778DjDhOJgFETU5p6EBoZ")), "max");
+    assert.equal(tierFromSubscription(subscription("")), null);
+  });
 });
