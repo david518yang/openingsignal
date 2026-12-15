@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowUpRight, Check } from "lucide-react";
+import { HubSpotLogo } from "@/components/integrations/HubSpotLogo";
+import { SalesforceLogo } from "@/components/integrations/SalesforceLogo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +55,25 @@ type TierConfig = {
   details: PlanDetail[];
   included: string[];
 };
+
+// CRM bullets show the Salesforce and HubSpot marks instead of a checkmark.
+const crmFeatures = new Set([
+  "CRM integration & export",
+  "Custom CRM integrations & workflows",
+]);
+
+function CrmBadges() {
+  return (
+    <span className="flex shrink-0 items-center" aria-hidden="true">
+      <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full border border-[#e3dccf] bg-white">
+        <SalesforceLogo className="h-auto w-3" />
+      </span>
+      <span className="-ml-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-[#e3dccf] bg-white">
+        <HubSpotLogo className="h-2.5 w-2.5" />
+      </span>
+    </span>
+  );
+}
 
 // Every CTA on this page routes here: the funnel is sales-led, so no card
 // starts a self-serve checkout.
@@ -290,7 +311,11 @@ export default function PricingCard({
               key={feature}
               className="flex items-center gap-2 text-balance text-[0.8rem] leading-5 text-[#424a43]"
             >
-              <Check className="h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />
+              {crmFeatures.has(feature) ? (
+                <CrmBadges />
+              ) : (
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />
+              )}
               <span>{feature}</span>
             </li>
           ))}
