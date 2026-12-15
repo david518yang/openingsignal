@@ -81,6 +81,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     ],
     included: [
       "Restaurant & Retail Leads",
+      "Filter by cuisine type & opening scale",
       "Verified owner contacts",
       "RestaurantMap access",
     ],
@@ -93,12 +94,11 @@ const tiers: Record<PricingTier, TierConfig> = {
     selfServe: true,
     details: [
       { label: "Coverage", value: "1 state / 5 metros", meter: 55 },
-      { label: "Enrichments", value: "30–50", meter: 50 },
+      { label: "Enrichments", value: "50", meter: 50 },
     ],
     included: [
       "Everything in Local",
-      "Filter by cuisine type",
-      "Filter by opening scale",
+      "Export up to 100 leads a month to CSV",
     ],
   },
   national: {
@@ -109,9 +109,13 @@ const tiers: Record<PricingTier, TierConfig> = {
     selfServe: false,
     details: [
       { label: "Coverage", value: "Nationwide", meter: 100 },
-      { label: "Enrichments", value: "80–100", meter: 100 },
+      { label: "Enrichments", value: "100", meter: 100 },
     ],
-    included: ["Everything in Regional", "CRM export", "CSV export"],
+    included: [
+      "Everything in Regional",
+      "Export leads to your CRM",
+      "Export up to 250 leads a month to CSV",
+    ],
   },
   team: {
     name: "Enterprise",
@@ -124,7 +128,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     included: [
       "Everything in National",
       "Team access",
-      "Unlimited CRM & CSV exports",
+      "Unlimited lead exports to CSV and CRM",
       "MCP & API integrations",
     ],
   },
