@@ -288,9 +288,9 @@ export default function PricingCard({
           {tierData.included.map((feature) => (
             <li
               key={feature}
-              className="flex items-start gap-2 text-balance text-[0.8rem] leading-5 text-[#424a43]"
+              className="flex items-center gap-2 text-balance text-[0.8rem] leading-5 text-[#424a43]"
             >
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />
+              <Check className="h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />
               <span>{feature}</span>
             </li>
           ))}
