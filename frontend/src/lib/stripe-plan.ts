@@ -1,8 +1,14 @@
 import type Stripe from "stripe";
 
+// LEGACY = grandfathered prices that existing subscribers keep. A LEGACY
+// variable may hold several price ids separated by commas.
 const tierPriceEnvNames = {
-  pro: ["NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID", "NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID"],
-  // LEGACY = grandfathered prices that existing Max subscribers keep.
+  pro: [
+    "NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID",
+    "NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID",
+    "STRIPE_PRO_LEGACY_MONTHLY_PRICE_ID",
+    "STRIPE_PRO_LEGACY_ANNUAL_PRICE_ID",
+  ],
   max: [
     "STRIPE_MAX_MONTHLY_PRICE_ID",
     "STRIPE_MAX_ANNUAL_PRICE_ID",
@@ -13,12 +19,20 @@ const tierPriceEnvNames = {
   basic: ["NEXT_PUBLIC_STRIPE_BASIC_MONTHLY_PRICE_ID", "NEXT_PUBLIC_STRIPE_BASIC_ANNUAL_PRICE_ID"],
 } as const;
 
+function envPriceIds(name: string) {
+  return (process.env[name] ?? "").split(",").flatMap((id) => {
+    const trimmed = id.trim();
+
+    return trimmed ? [trimmed] : [];
+  });
+}
+
 export function tierFromPrices(prices: Array<{ id: string } | null>) {
   const tiers = new Set<string>();
 
   for (const price of prices) {
     for (const [tier, names] of Object.entries(tierPriceEnvNames)) {
-      if (price && names.some((name) => process.env[name]?.trim() === price.id)) {
+      if (price && names.some((name) => envPriceIds(name).includes(price.id))) {
         tiers.add(tier);
       }
     }

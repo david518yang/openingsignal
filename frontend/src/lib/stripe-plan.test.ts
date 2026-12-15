@@ -36,3 +36,25 @@ test("current monthly and annual prices override stale metadata in both directio
     });
   }
 });
+
+test("legacy variables keep old prices mapped after a price change", () => {
+  const names = ["NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID", "STRIPE_PRO_LEGACY_MONTHLY_PRICE_ID", "STRIPE_MAX_LEGACY_MONTHLY_PRICE_ID"];
+  const original = names.map((name) => process.env[name]);
+
+  try {
+    process.env.NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID = "price_local_99";
+    process.env.STRIPE_PRO_LEGACY_MONTHLY_PRICE_ID = "price_pro_50";
+    process.env.STRIPE_MAX_LEGACY_MONTHLY_PRICE_ID = "price_max_old, price_max_199";
+
+    assert.equal(tierFromSubscription(subscription("price_local_99")), "pro");
+    assert.equal(tierFromSubscription(subscription("price_pro_50")), "pro");
+    assert.equal(tierFromSubscription(subscription("price_max_old")), "max");
+    assert.equal(tierFromSubscription(subscription("price_max_199")), "max");
+    assert.equal(tierFromSubscription(subscription("")), null);
+  } finally {
+    names.forEach((name, index) => {
+      if (original[index] === undefined) delete process.env[name];
+      else process.env[name] = original[index];
+    });
+  }
+});
