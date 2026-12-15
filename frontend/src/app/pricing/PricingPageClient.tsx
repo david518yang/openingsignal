@@ -345,8 +345,8 @@ function PricingContent() {
       <main className="flex-1 px-4 pb-8 pt-24 sm:px-6 md:pb-16 lg:px-10 xl:px-14">
         <div className="mx-auto max-w-[1180px]">
           {/* Page Header */}
-          <div className="mx-auto max-w-3xl text-center">
-            <h1 className="text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
+          <div className="mx-auto max-w-3xl text-center lg:max-w-none">
+            <h1 className="text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl lg:whitespace-nowrap lg:text-[2.75rem] xl:text-5xl">
               Plans built around how your team sells
             </h1>
           </div>
