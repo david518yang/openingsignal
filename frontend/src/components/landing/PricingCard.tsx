@@ -137,7 +137,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     ],
     included: [
       "Everything in Local",
-      "Export up to 100 leads a month to CSV",
+      "Export 100 leads to CSV",
     ],
   },
   national: {
@@ -152,7 +152,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     ],
     included: [
       "Everything in Regional",
-      "Export up to 250 leads a month to CSV",
+      "Export 250 leads to CSV",
       "CRM integration & export",
     ],
   },
