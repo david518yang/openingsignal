@@ -53,6 +53,13 @@ import {
   toggleAllChoices,
 } from "@/lib/lead-preferences";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  isOnboardingPreviewer,
+  PREVIEW_PLAN_OPTIONS,
+  previewMetroPlan,
+  previewSubmitSummary,
+  type PreviewPlanValue,
+} from "@/lib/onboarding-preview";
 import { isMetroPlanTier, type MetroPlanTier } from "@/lib/plan-limits";
 import { resolveZipLimitTier } from "@/lib/zip-limits";
 import type { Session } from "@supabase/supabase-js";
@@ -290,6 +297,9 @@ function SurveyContent() {
   // Local / Regional / National pick metros instead of typing ZIPs.
   const [metroPlan, setMetroPlan] = useState<MetroPlanTier | null>(null);
   const [metroPick, setMetroPick] = useState<MetroPickerValue>({ metroIds: [], zipcodes: [] });
+  // Admins replay the survey as a dry run: no redirects, nothing saved.
+  const [isPreview, setIsPreview] = useState(false);
+  const [previewPlan, setPreviewPlan] = useState<PreviewPlanValue>("local");
 
   const typedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
   // National covers every ZIP by plan: no territory to pick, none saved.
@@ -508,6 +518,20 @@ function SurveyContent() {
 
       setMetroPlan(isMetroPlanTier(zipTier) ? zipTier : null);
 
+      if (isOnboardingPreviewer(profile?.tier)) {
+        setIsPreview(true);
+        setMetroPlan(previewMetroPlan("local"));
+        setFullName(
+          parseResponseString(parseResponseObject(session.user.user_metadata).full_name),
+        );
+        setCompanyName(
+          typeof profile?.company_name === "string" ? profile.company_name : "",
+        );
+        setIsCheckingSession(false);
+
+        return;
+      }
+
       if (!paidAccess && getPostAuthRedirect(profile) === "/pricing") {
         router.replace("/pricing");
 
@@ -689,6 +713,20 @@ function SurveyContent() {
 
     if (!canSubmit) return;
 
+    if (isPreview) {
+      toast.success({
+        title: "Preview finished",
+        description: previewSubmitSummary({
+          plan: metroPlan,
+          metroCount: metroPick.metroIds.length,
+          zipCount: parsedZips.length,
+        }),
+      });
+      setStepIndex(0);
+
+      return;
+    }
+
     if (!session) {
       saveSurveyDraft(buildDraft());
       captureWarmLeadEvent({
@@ -836,6 +874,7 @@ function SurveyContent() {
         if (metroPlan) {
           return (
             <MetroPicker
+              key={metroPlan}
               plan={metroPlan}
               initialValue={
                 metroPick.metroIds.length > 0
@@ -942,7 +981,34 @@ function SurveyContent() {
           onSubmit={handleSubmit}
           className="mx-auto w-full max-w-[44rem] rounded-[1.25rem] border border-[#ded7ca] bg-[#fffdf8] p-4 shadow-[0_20px_58px_rgba(36,42,38,0.1)] sm:p-5"
         >
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end gap-3">
+            {isPreview ? (
+              <div className="mr-auto flex flex-wrap items-center gap-2 text-xs font-semibold text-[#7a7368]">
+                <span>Admin preview, nothing saved</span>
+                <select
+                  aria-label="Preview plan"
+                  value={previewPlan}
+                  onChange={(event) => {
+                    const choice = PREVIEW_PLAN_OPTIONS.find(
+                      (option) => option.value === event.target.value,
+                    );
+
+                    if (!choice) return;
+
+                    setPreviewPlan(choice.value);
+                    setMetroPlan(previewMetroPlan(choice.value));
+                    setMetroPick({ metroIds: [], zipcodes: [] });
+                  }}
+                  className="rounded-md border border-[#ded7ca] bg-white px-2 py-1 text-xs text-[#17211c]"
+                >
+                  {PREVIEW_PLAN_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <p className="shrink-0 text-xs font-semibold text-[#7a7368]">
               {stepIndex + 1} / {STEPS.length}
             </p>
