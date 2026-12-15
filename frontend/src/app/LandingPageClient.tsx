@@ -488,7 +488,7 @@ export default function LandingPage() {
                 <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_102%,rgba(16,185,129,0.13),transparent_52%)]" />
                 <h1
                   ref={heroHeadlineRef}
-                  aria-label="Find pre open and newly opened restaurant leads on OpeningSignal"
+                  aria-label="Find pre open and newly opened restaurant and retail leads on OpeningSignal"
                   className="w-full max-w-full text-[1.56rem] font-semibold leading-[1.02] tracking-normal text-[#17211c] min-[390px]:text-[1.66rem] min-[430px]:text-[1.76rem] lg:max-w-[66rem] lg:text-[3.48rem] lg:leading-[1.04] xl:text-[3.66rem]"
                 >
                   {/* flex + justify-center, not text-center: once the line is
@@ -512,7 +512,7 @@ export default function LandingPage() {
                       </span>
                       <TextPrism
                         align="left"
-                        className="w-[19.1ch] justify-self-start text-[#17211c]"
+                        className="w-[22.2ch] justify-self-start text-[#17211c]"
                         onMaxFaceWidthChange={setLeadMaxPhraseWidth}
                       />
                     </span>
