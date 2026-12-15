@@ -4,6 +4,7 @@ import { ArrowUpRight, Check } from "lucide-react";
 import { HubSpotLogo } from "@/components/integrations/HubSpotLogo";
 import { SalesforceLogo } from "@/components/integrations/SalesforceLogo";
 import { Button } from "@/components/ui/button";
+import { buildPricingDemoUrl } from "@/lib/demo-links";
 import { cn } from "@/lib/utils";
 
 // Internal keys stay pro/max/team: Stripe prices, profiles and checkout use
@@ -105,11 +106,6 @@ function FeatureIcon({ feature }: { feature: string }) {
 
   return <Check className="h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />;
 }
-
-// Every CTA on this page routes here: the funnel is sales-led, so no card
-// starts a self-serve checkout.
-const calendlyUrl =
-  "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
 
 // Ordered cheapest to richest so a subscriber viewing another card gets
 // "Upgrade to Regional" vs "Switch to Local" rather than a generic label.
@@ -368,7 +364,7 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+            <a href={buildPricingDemoUrl(tierData.name)} target="_blank" rel="noopener noreferrer">
               Talk to Sales
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>
@@ -403,7 +399,7 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={calendlyUrl} target="_blank" rel="noopener noreferrer">
+            <a href={buildPricingDemoUrl(tierData.name)} target="_blank" rel="noopener noreferrer">
               Book a demo
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
             </a>

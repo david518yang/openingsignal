@@ -9,6 +9,20 @@ export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
 
 /**
+ * Demo link from a pricing card. The plan rides along as utm_content, so the
+ * Calendly booking shows which tier the prospect clicked.
+ */
+export function buildPricingDemoUrl(plan: string): string {
+  const url = new URL(CALENDLY_DEMO_URL);
+  url.searchParams.set("utm_source", "website");
+  url.searchParams.set("utm_medium", "pricing");
+  url.searchParams.set("utm_campaign", "book_demo");
+  url.searchParams.set("utm_content", plan.toLowerCase());
+
+  return url.toString();
+}
+
+/**
  * Demo link for referral invites. The referral token rides along as
  * utm_content so a booking can be tied back to the referral that produced it
  * (the referred person no longer lands on /sign-up?ref=…).
