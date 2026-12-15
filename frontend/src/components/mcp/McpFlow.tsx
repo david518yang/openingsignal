@@ -9,11 +9,16 @@ const AGENTS = [
   { name: "Grok", src: "/logos/grok.png" },
 ] as const;
 
-const CRMS: readonly { provider: CrmProvider; name: string }[] = [
-  { provider: "salesforce", name: "Salesforce" },
-  { provider: "hubspot", name: "HubSpot" },
-  { provider: "twenty", name: "Twenty" },
-  { provider: "freshsales", name: "Freshsales" },
+const CRMS: readonly {
+  provider: CrmProvider;
+  name: string;
+  nudge: "" | "-translate-x-1";
+}[] = [
+  { provider: "salesforce", name: "Salesforce", nudge: "" },
+  // The HubSpot sprocket sits right of center in its box; pull it toward Salesforce.
+  { provider: "hubspot", name: "HubSpot", nudge: "-translate-x-1" },
+  { provider: "twenty", name: "Twenty", nudge: "" },
+  { provider: "freshsales", name: "Freshsales", nudge: "" },
 ];
 
 /** OpeningSignal radar mark without its circle badge (same paths as /logos/openingsignal-mark.svg). */
@@ -144,7 +149,7 @@ export default function McpFlow() {
           >
             <CrmLogo
               provider={crm.provider}
-              className="h-6 w-6 object-contain"
+              className={`h-6 w-6 object-contain ${crm.nudge}`}
             />
           </Logo>
         ))}
