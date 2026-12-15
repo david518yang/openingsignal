@@ -347,7 +347,7 @@ function PricingContent() {
           {/* Page Header */}
           <div className="mx-auto max-w-3xl text-center">
             <h1 className="text-[2.15rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-5xl">
-              Choose by coverage, contacts, and how your team sells.
+              Plans built around how your team sells.
             </h1>
           </div>
 
