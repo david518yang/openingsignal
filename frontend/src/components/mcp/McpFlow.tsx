@@ -128,8 +128,18 @@ export default function McpFlow() {
 
       <Arrow />
 
-      <div className="flex h-10 items-center gap-2.5">
-        <RadarMark className="h-6 w-6 shrink-0 text-[#17211c]" />
+      <div className="flex flex-col items-center gap-2">
+        <div className="flex h-10 items-center gap-2">
+          <RadarMark className="h-6 w-6 shrink-0 text-[#17211c]" />
+          <Image
+            src="/logos/mcp.png"
+            alt="Model Context Protocol"
+            title="Model Context Protocol"
+            width={24}
+            height={24}
+            className="h-6 w-6 object-contain"
+          />
+        </div>
         <div className="flex flex-col items-center leading-tight">
           <span className="text-sm font-semibold text-[#17211c]">
             OpeningSignal
