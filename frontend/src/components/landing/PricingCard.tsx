@@ -255,11 +255,20 @@ export default function PricingCard({
       <div className="mt-3 border-t border-[#eee7dc] pt-3">
         {tierData.monthlyPrice === undefined ? (
           <>
-            <div className="flex items-end gap-1.5">
+            {/* Same height as a listed price and its "Billed" line, so the
+                coverage box lines up across cards. */}
+            <div className="flex h-[2.35rem] items-end gap-1.5">
               <span className="text-[1.75rem] font-semibold leading-none tracking-normal text-[#17211c]">
                 Custom pricing
               </span>
-            </div>          </>
+            </div>
+            <p
+              aria-hidden="true"
+              className="invisible mt-1 text-xs font-medium"
+            >
+              Billed monthly
+            </p>
+          </>
         ) : (
           <>
             <div className="flex items-end gap-1.5">
