@@ -98,6 +98,18 @@ export default function MetroPicker({
     setActiveIndex(query.trim().length > 0 ? 0 : -1);
   }, [query]);
 
+  // Warm the cache for the larger map of each listed metro, so a picked tile
+  // shows its map at once.
+  useEffect(() => {
+    if (!open) return;
+
+    for (const metro of suggestions) {
+      const image = new window.Image();
+
+      image.src = metroMapSrc(metro.id, "lg");
+    }
+  }, [open, suggestions]);
+
   if (!metros) {
     return (
       <div className="flex items-center justify-center gap-2 py-10 text-sm text-[#60675c]">
@@ -111,11 +123,17 @@ export default function MetroPicker({
 
   const nameOf = (id: string) => metros.METROS.find((metro) => metro.id === id)?.name ?? id;
 
+  // The list stays open: the picked metro leaves it and appears above.
+  // Only the last pick a plan allows closes it.
   const choose = (id: string) => {
-    setSelected((current) => pickMetro(current, id, limit));
-    setQuery("");
-    setOpen(false);
-    setActiveIndex(-1);
+    const next = pickMetro(selected, id, limit);
+
+    setSelected(next);
+
+    if (limit > 1 && next.length >= limit) {
+      setOpen(false);
+      setQuery("");
+    }
   };
 
   const remove = (id: string) => {
@@ -152,7 +170,7 @@ export default function MetroPicker({
   return (
     <div className="mx-auto grid w-full max-w-[21rem] grid-cols-[minmax(0,1fr)] gap-3">
       {selected.length === 1 ? (
-        <div className="flex items-center gap-3 rounded-[0.9rem] border border-[#ded7ca] bg-white p-1.5 pr-2">
+        <div className="flex items-center gap-3 rounded-[0.9rem] border border-[#ded7ca] bg-white p-1.5 pr-2 animate-in fade-in duration-150">
           <Image
             src={metroMapSrc(selected[0], "lg")}
             alt=""
@@ -189,7 +207,7 @@ export default function MetroPicker({
           {selected.map((id) => (
             <li
               key={id}
-              className="relative min-w-0 basis-[7.5rem] rounded-[0.7rem] sm:basis-40 border border-[#ded7ca] bg-white p-1 pr-5 sm:pr-1"
+              className="relative min-w-0 basis-[7.5rem] rounded-[0.7rem] animate-in fade-in zoom-in-95 duration-150 sm:basis-40 border border-[#ded7ca] bg-white p-1 pr-5 sm:pr-1"
               title={nameOf(id)}
             >
               <div className="hidden sm:block">
