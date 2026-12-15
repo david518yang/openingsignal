@@ -473,7 +473,7 @@ function SurveyContent() {
         // flows (demo with Matt, Stripe payment links, team invites), so the
         // survey requires a session. The anonymous pre-signup mode below is
         // kept dormant in case self-serve reopens.
-        router.replace("/sign-in");
+        router.replace("/sign-in?next=%2Fonboarding%2Fsurvey");
 
         return;
       }
