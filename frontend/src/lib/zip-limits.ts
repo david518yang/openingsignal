@@ -1,7 +1,10 @@
-export type ZipLimitTier = "basic" | "pro" | "max" | "trial" | "team" | "admin";
+import { normalizePlanValue } from "@/lib/plan-access";
+import { METRO_PLAN_LIMITS, parsePlanTier, type PlanTier } from "@/lib/plan-limits";
 
-type NormalizedTier = ZipLimitTier | "free" | null;
+export type ZipLimitTier = Exclude<PlanTier, "free">;
 
+// Local, Regional and National have no ZIP count cap: they are capped by
+// metros instead (metro-limits.ts, METRO_PLAN_LIMITS).
 export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
   basic: 30,
   pro: 30,
@@ -9,6 +12,9 @@ export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
   trial: 10,
   team: Infinity,
   admin: Infinity,
+  local: Infinity,
+  regional: Infinity,
+  national: Infinity,
 };
 
 /**
@@ -33,6 +39,9 @@ export const ZIP_LIMIT_BASIS: Record<ZipLimitTier, ZipLimitBasis> = {
   trial: "lifetime",
   team: "current",
   admin: "current",
+  local: METRO_PLAN_LIMITS.local.basis,
+  regional: METRO_PLAN_LIMITS.regional.basis,
+  national: METRO_PLAN_LIMITS.national.basis,
 };
 
 const EMAIL_ZIP_LIMIT_OVERRIDES: Record<string, number> = {
@@ -40,25 +49,6 @@ const EMAIL_ZIP_LIMIT_OVERRIDES: Record<string, number> = {
   "david518yang@gmail.com": Infinity,
   "martelnationhd2@gmail.com": Infinity,
 };
-
-function normalizeTier(value: unknown): NormalizedTier {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
-
-  if (
-    normalized === "basic" ||
-    normalized === "pro" ||
-    normalized === "max" ||
-    normalized === "trial" ||
-    normalized === "team" ||
-    normalized === "admin" ||
-    normalized === "free"
-  ) {
-    return normalized;
-  }
-
-  return null;
-}
 
 function normalizeEmail(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -90,19 +80,9 @@ export function resolveZipLimitTier(opts: {
   // its trial period as subscription_status = "trialing" while profiles.tier
   // already holds the plan (e.g. tier=max) — such a user gets that plan's
   // cap. Only accounts without a paid plan fall back to the trial cap.
-  const normalized = normalizeTier(opts.tier);
+  const normalized = parsePlanTier(normalizePlanValue(opts.tier));
 
-  if (normalized === "max") return "max";
-
-  if (normalized === "pro") return "pro";
-
-  if (normalized === "team") return "team";
-
-  if (normalized === "admin") return "admin";
-
-  if (normalized === "basic") return "basic";
-
-  if (normalized === "trial") return "trial";
+  if (normalized && normalized !== "free") return normalized;
 
   if (isTrialingStatus(opts.subscriptionStatus)) return "trial";
 
