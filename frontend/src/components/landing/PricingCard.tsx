@@ -44,9 +44,13 @@ type PlanDetail = {
   filled: number;
 };
 
-const METER_SEGMENTS = 10;
+const METER_SEGMENTS = 18;
 
-const meterSegments = Array.from({ length: METER_SEGMENTS }, (_, index) => index);
+// Segments taper from left to right: the first is twice as wide as the last.
+const meterSegments = Array.from({ length: METER_SEGMENTS }, (_, index) => ({
+  index,
+  grow: 2 - index / (METER_SEGMENTS - 1),
+}));
 
 type TierConfig = {
   name: string;
@@ -125,7 +129,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     selfServe: true,
     details: [
       { label: "Coverage", value: "1 metro", filled: 1 },
-      { label: "Enrichments", value: "10", filled: 1 },
+      { label: "Enrichments", value: "10", filled: 2 },
     ],
     included: [
       "Restaurant & Retail Leads",
@@ -141,8 +145,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     annualPerMonth: 249,
     selfServe: true,
     details: [
-      { label: "Coverage", value: "1 state / 5 metros", filled: 5 },
-      { label: "Enrichments", value: "50", filled: 5 },
+      { label: "Coverage", value: "5 metros", filled: 5 },
+      { label: "Enrichments", value: "50", filled: 9 },
     ],
     included: [
       "Everything in Local",
@@ -156,8 +160,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     annualPerMonth: 399,
     selfServe: false,
     details: [
-      { label: "Coverage", value: "Nationwide", filled: 10 },
-      { label: "Enrichments", value: "100", filled: 10 },
+      { label: "Coverage", value: "Nationwide", filled: 18 },
+      { label: "Enrichments", value: "100", filled: 18 },
     ],
     included: ["Everything in Regional", "Export 250 leads to CSV"],
   },
@@ -166,8 +170,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     description: "For teams scaling outbound",
     selfServe: false,
     details: [
-      { label: "Coverage", value: "Nationwide", filled: 10 },
-      { label: "Enrichments", value: "Custom", filled: 10 },
+      { label: "Coverage", value: "Nationwide", filled: 18 },
+      { label: "Enrichments", value: "Custom", filled: 18 },
     ],
     included: [
       "Team access",
@@ -308,13 +312,14 @@ export default function PricingCard({
               <p className="mt-0.5 whitespace-nowrap text-[1.05rem] font-semibold leading-6 text-[#17211c]">
                 {detail.value}
               </p>
-              <div aria-hidden="true" className="mt-2 flex gap-[3px]">
+              <div aria-hidden="true" className="mt-2 flex gap-[2px]">
                 {meterSegments.map((segment) => (
                   <span
-                    key={segment}
-                    className={`h-1.5 flex-1 rounded-[2px] ${
-                      segment < detail.filled ? "bg-[#2f8f58]" : "bg-[#e6e0d5]"
+                    key={segment.index}
+                    className={`h-1.5 basis-0 rounded-[2px] ${
+                      segment.index < detail.filled ? "bg-[#2f8f58]" : "bg-[#e6e0d5]"
                     }`}
+                    style={{ flexGrow: segment.grow }}
                   />
                 ))}
               </div>
