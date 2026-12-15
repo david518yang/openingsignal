@@ -34,8 +34,25 @@ describe("getPostAuthRedirect", () => {
     for (const tier of ["local", "regional", "national"]) {
       assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, utm_source: null }), "/restaurantmap", tier);
       assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "active" }), "/restaurantmap", tier);
-      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, zipcodes: [] }), "/onboarding/survey", tier);
       assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "canceled" }), "/pricing", tier);
+    }
+  });
+
+  it("National needs no ZIPs: it covers every metro by plan", () => {
+    const national = { ...demoMaxTrial, tier: "national", subscription_status: "active", utm_source: null, zipcodes: [] };
+
+    assert.equal(getPostAuthRedirect(national), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...national, zipcodes: null }), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...national, industry: null }), "/onboarding/survey");
+  });
+
+  it("Local, Regional and Pro with no ZIPs still need a territory (also after a National downgrade)", () => {
+    for (const tier of ["local", "regional", "pro"]) {
+      assert.equal(
+        getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "active", zipcodes: [] }),
+        "/onboarding/survey",
+        tier,
+      );
     }
   });
 

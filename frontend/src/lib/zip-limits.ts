@@ -93,6 +93,24 @@ export function hasUnlimitedZipcodes(value: unknown): boolean {
   return value === true;
 }
 
+/** Profile fields that decide whether an account covers every ZIP. */
+export interface AllZipAccessProfile {
+  tier?: string | null;
+  unlimited_zipcodes?: boolean | null;
+}
+
+/**
+ * True when the account covers every ZIP: support set
+ * profiles.unlimited_zipcodes, or the plan is National. National is decided
+ * by profiles.tier alone (never by writing unlimited_zipcodes), so it ends by
+ * itself when the plan changes.
+ */
+export function hasAllZipAccess(profile: AllZipAccessProfile | null | undefined): boolean {
+  if (!profile) return false;
+
+  return profile.unlimited_zipcodes === true || parsePlanTier(profile.tier) === "national";
+}
+
 export function resolveZipLimit(opts: {
   tier: unknown;
   hasTeam?: boolean;
@@ -100,7 +118,12 @@ export function resolveZipLimit(opts: {
   email?: unknown;
   unlimitedZipcodes?: unknown;
 }): number {
-  if (hasUnlimitedZipcodes(opts.unlimitedZipcodes)) return Infinity;
+  const allZips = hasAllZipAccess({
+    tier: normalizePlanValue(opts.tier),
+    unlimited_zipcodes: hasUnlimitedZipcodes(opts.unlimitedZipcodes),
+  });
+
+  if (allZips) return Infinity;
 
   const override = resolveZipLimitOverride(opts.email);
 

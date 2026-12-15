@@ -5,6 +5,7 @@ import {
   normalizePlanValue,
 } from "@/lib/plan-access";
 import { isMetroPlanTier } from "@/lib/plan-limits";
+import { hasAllZipAccess } from "@/lib/zip-limits";
 import { isDemoSignupUtm, MIGRATION_SIGNUP_UTM_SOURCE } from "@/lib/signup-access";
 
 export interface OnboardingProfileSnapshot {
@@ -146,10 +147,21 @@ export function hasZipcodes(zipcodes: unknown): boolean {
   });
 }
 
-export function hasCompletedTrialProfile(
-  profile: Pick<OnboardingProfileSnapshot, "industry" | "zipcodes"> | null | undefined
+/**
+ * A territory is saved ZIPs, or the National plan, which covers every ZIP
+ * by tier. Only the tier counts here: unlimited_zipcodes is not in the
+ * routing select, and direct-checkout users still pick ZIPs in the survey.
+ */
+export function hasTerritory(
+  profile: Pick<OnboardingProfileSnapshot, "tier" | "zipcodes"> | null | undefined
 ): boolean {
-  return hasCompletedSurvey(profile?.industry) && hasZipcodes(profile?.zipcodes);
+  return hasZipcodes(profile?.zipcodes) || hasAllZipAccess({ tier: profile?.tier });
+}
+
+export function hasCompletedTrialProfile(
+  profile: Pick<OnboardingProfileSnapshot, "tier" | "industry" | "zipcodes"> | null | undefined
+): boolean {
+  return hasCompletedSurvey(profile?.industry) && hasTerritory(profile);
 }
 
 export function getPostAuthRedirectResult(

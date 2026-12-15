@@ -174,11 +174,8 @@ export async function POST(req: NextRequest) {
     const metroIds = Array.from(new Set(normalizeStringArray(body.metroIds)));
 
     // Validate required fields
-    if (
-      !companyName ||
-      industries.length === 0 ||
-      (zipcodes.length === 0 && metroIds.length === 0)
-    ) {
+    // ZIPs are checked after the plan is known: National may send none.
+    if (!companyName || industries.length === 0) {
       return NextResponse.json(
         { error: "company_name, industry, and at least one ZIP code are required" },
         { status: 400 }
@@ -285,7 +282,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (zipcodes.length === 0) {
+    // National covers every ZIP by plan (hasAllZipAccess), so it needs none.
+    if (zipcodes.length === 0 && zipLimitTier !== "national") {
       return NextResponse.json(
         { error: "company_name, industry, and at least one ZIP code are required" },
         { status: 400 }

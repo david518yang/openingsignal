@@ -292,7 +292,11 @@ function SurveyContent() {
   const [metroPick, setMetroPick] = useState<MetroPickerValue>({ metroIds: [], zipcodes: [] });
 
   const typedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
-  const parsedZips = metroPlan ? metroPick.zipcodes : typedZips;
+  // National covers every ZIP by plan: no territory to pick, none saved.
+  const coversEveryZip = metroPlan === "national";
+
+  const parsedZips = coversEveryZip ? [] : metroPlan ? metroPick.zipcodes : typedZips;
+  const hasTerritoryAnswer = coversEveryZip || parsedZips.length > 0;
   const currentStep = STEPS[stepIndex];
   const isFirstStep = stepIndex === 0;
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -304,7 +308,7 @@ function SurveyContent() {
     fullName.trim().length > 1 &&
     jobPosition.trim().length > 1 &&
     companyName.trim().length > 1 &&
-    parsedZips.length > 0 &&
+    hasTerritoryAnswer &&
     selectedIndustries.length > 0 &&
     selectedOpenings.length > 0 &&
     selectedFormats.length > 0 &&
@@ -332,7 +336,7 @@ function SurveyContent() {
 
     if (currentStep.id === "company") return companyName.trim().length > 1;
 
-    if (currentStep.id === "territory") return parsedZips.length > 0;
+    if (currentStep.id === "territory") return hasTerritoryAnswer;
 
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
 
@@ -723,7 +727,7 @@ function SurveyContent() {
           jobPosition: jobPosition.trim(),
           companyName: companyName.trim(),
           zipcodes: parsedZips,
-          metroIds: metroPlan ? metroPick.metroIds : undefined,
+          metroIds: metroPlan && !coversEveryZip ? metroPick.metroIds : undefined,
           industries: selectedIndustries,
           timings: selectedTimings,
           openings: selectedOpenings,
@@ -821,6 +825,14 @@ function SurveyContent() {
           </div>
         );
       case "territory":
+        if (coversEveryZip) {
+          return (
+            <p className="rounded-[0.9rem] border border-[#ded7ca] bg-[#fbf8f2] px-4 py-3 text-center text-sm text-[#38423b]">
+              National covers every metro. You will see leads in every ZIP we cover.
+            </p>
+          );
+        }
+
         if (metroPlan) {
           return (
             <MetroPicker
@@ -948,9 +960,11 @@ function SurveyContent() {
               {currentStep.eyebrow}
             </p>
             <h1 className="mt-2 text-balance text-[1.85rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-[2.18rem]">
-              {currentStep.id === "territory" && metroPlan
-                ? "Which metros do you want us to monitor?"
-                : currentStep.title}
+              {currentStep.id !== "territory" || !metroPlan
+                ? currentStep.title
+                : coversEveryZip
+                  ? "Your territory"
+                  : "Which metros do you want us to monitor?"}
             </h1>
           </div>
 

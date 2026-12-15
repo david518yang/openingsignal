@@ -375,3 +375,20 @@ test('update-zipcodes: National holds any ZIPs; Max keeps no cap', async () => {
     assert.equal(res.status, 200, tier);
   }
 });
+
+test('survey accepts no ZIPs for National only', async () => {
+  profile = { user_id: 'user-1', tier: 'national', subscription_status: 'active' };
+  const ok = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({}))));
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).redirect, '/restaurantmap');
+  assert.deepEqual(profile.zipcodes, []);
+  assert.ok(profileWrites().every((q) => !('unlimited_zipcodes' in (q.payload ?? {}))));
+
+  for (const tier of ['local', 'regional', 'pro']) {
+    log = [];
+    profile = { user_id: 'user-1', tier, subscription_status: 'active' };
+    const res = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({}))));
+    assert.equal(res.status, 400, tier);
+    assert.deepEqual(profileWrites(), [], tier);
+  }
+});
