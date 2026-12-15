@@ -10,6 +10,7 @@ type PricingTier = "pro" | "max" | "national" | "team";
 
 interface PricingCardProps {
   tier: PricingTier;
+  isAnnual: boolean;
   isFeatured?: boolean;
   featuredLabel?: string;
   loading: boolean;
@@ -23,6 +24,7 @@ interface PricingCardProps {
     | "admin"
     | "free"
     | null;
+  currentBillingCycle?: "monthly" | "annual" | null;
   subscriptionStatus?: string | null;
   onManageSubscription?: () => void;
   /** Logged-in individual checkout instead of Calendly. */
@@ -44,6 +46,8 @@ type TierConfig = {
   description: string;
   /** Quoted tiers have no listed price. */
   monthlyPrice?: number;
+  /** Annual plan, shown per month; billed as 12x this. */
+  annualPerMonth?: number;
   /** Only these tiers have a Stripe price for self-serve checkout. */
   selfServe: boolean;
   details: PlanDetail[];
@@ -69,14 +73,14 @@ const tiers: Record<PricingTier, TierConfig> = {
     name: "Local",
     description: "For one rep working a single metro.",
     monthlyPrice: 99,
+    annualPerMonth: 79,
     selfServe: true,
     details: [
       { label: "Coverage", value: "1 metro", meter: 20 },
       { label: "Enrichments", value: "10", meter: 10 },
     ],
     included: [
-      "Restaurant + retail leads",
-      "Lead filtering",
+      "Restaurant + retail leads with filtering",
       "Verified owner contacts",
       "RestaurantMap access",
     ],
@@ -85,6 +89,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     name: "Regional",
     description: "For reps who cover a whole state or several metros.",
     monthlyPrice: 299,
+    annualPerMonth: 249,
     selfServe: true,
     details: [
       { label: "Coverage", value: "1 state / 5 metros", meter: 55 },
@@ -92,19 +97,21 @@ const tiers: Record<PricingTier, TierConfig> = {
     ],
     included: [
       "Everything in Local",
-      "Filter by cuisine type & opening scale",
+      "Filter by cuisine type",
+      "Filter by opening scale",
     ],
   },
   national: {
     name: "National",
     description: "For sellers with accounts across the country.",
     monthlyPrice: 499,
+    annualPerMonth: 399,
     selfServe: false,
     details: [
       { label: "Coverage", value: "Nationwide", meter: 100 },
       { label: "Enrichments", value: "80–100", meter: 100 },
     ],
-    included: ["Everything in Regional", "CRM & CSV export"],
+    included: ["Everything in Regional", "CRM export", "CSV export"],
   },
   team: {
     name: "Enterprise",
@@ -117,8 +124,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     included: [
       "Everything in National",
       "Team access",
-      "Unlimited CSV exports",
-      "CRM integration",
+      "Unlimited CRM & CSV exports",
       "MCP & API integrations",
     ],
   },
@@ -126,9 +132,11 @@ const tiers: Record<PricingTier, TierConfig> = {
 
 export default function PricingCard({
   tier,
+  isAnnual,
   loading,
   isPaid,
   userTier,
+  currentBillingCycle,
   subscriptionStatus,
   onManageSubscription,
   onCheckout,
@@ -146,11 +154,31 @@ export default function PricingCard({
     ["active", "trialing", "past_due"].includes(normalizedStatus);
 
   const isTrialing = normalizedStatus === "trialing";
+  const desiredCycle = isAnnual ? "annual" : "monthly";
+
+  const hasBillingMismatch =
+    currentBillingCycle && currentBillingCycle !== desiredCycle;
 
   const tierMatchesProfile =
     userTier === tier || (tier === "pro" && userTier === "basic");
 
-  const isCurrentPlan = isPaid && tierMatchesProfile && hasActiveSubscription;
+  const isCurrentPlan =
+    isPaid &&
+    tierMatchesProfile &&
+    hasActiveSubscription &&
+    !hasBillingMismatch;
+
+  const isSwitchingBillingCycle =
+    isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
+
+  const displayPrice = isAnnual
+    ? (tierData.annualPerMonth ?? tierData.monthlyPrice)
+    : tierData.monthlyPrice;
+
+  const billedText =
+    isAnnual && tierData.annualPerMonth
+      ? `Billed $${(tierData.annualPerMonth * 12).toLocaleString()}/yr`
+      : "Billed monthly";
 
   // "basic" is the legacy name for Pro, so it ranks with it.
   const normalizedUserTier = userTier === "basic" ? "pro" : userTier;
@@ -198,14 +226,14 @@ export default function PricingCard({
           <>
             <div className="flex items-end gap-1.5">
               <span className="text-[2.35rem] font-semibold leading-none tracking-normal text-[#17211c]">
-                ${tierData.monthlyPrice}
+                ${displayPrice}
               </span>
               <span className="pb-1.5 text-sm font-medium text-[#697267]">
                 /mo
               </span>
             </div>
             <p className="mt-1 text-xs font-medium text-[#747b70]">
-              Billed monthly
+              {billedText}
             </p>
             {onCheckout && tierData.selfServe && offerTrial && trialDays ? (
               <p className="mt-0.5 text-xs font-medium text-[#2f8f58]">
@@ -276,6 +304,15 @@ export default function PricingCard({
           >
             <Check className="h-4 w-4 text-[#2f8f58]" />
             {isTrialing ? "Active trial" : "Current plan"}
+          </Button>
+        ) : isSwitchingBillingCycle ? (
+          <Button
+            type="button"
+            onClick={onManageSubscription}
+            disabled={loading}
+            className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
+          >
+            {loading ? "..." : `Switch to ${isAnnual ? "annual" : "monthly"}`}
           </Button>
         ) : isTeam ? (
           <Button
