@@ -124,8 +124,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     annualPerMonth: 79,
     selfServe: true,
     details: [
-      { label: "Coverage", value: "1 metro", filled: 1 },
-      { label: "Contact enrichments", value: "10", filled: 2 },
+      { label: "coverage", value: "1 metro", filled: 1 },
+      { label: "contact enrichments", value: "10", filled: 2 },
     ],
     included: [
       "Restaurant & Retail Leads",
@@ -141,8 +141,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     annualPerMonth: 249,
     selfServe: true,
     details: [
-      { label: "Coverage", value: "5 metros", filled: 5 },
-      { label: "Contact enrichments", value: "50", filled: 9 },
+      { label: "coverage", value: "5 metros", filled: 5 },
+      { label: "contact enrichments", value: "50", filled: 9 },
     ],
     included: [
       "Everything in Local",
@@ -156,8 +156,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     annualPerMonth: 399,
     selfServe: true,
     details: [
-      { label: "Coverage", value: "Nationwide", filled: 18 },
-      { label: "Contact enrichments", value: "100", filled: 18 },
+      { label: "coverage", value: "Nationwide", filled: 18 },
+      { label: "contact enrichments", value: "100", filled: 18 },
     ],
     included: ["Everything in Regional", "Export 250 leads to CSV"],
   },
@@ -166,8 +166,8 @@ const tiers: Record<PricingTier, TierConfig> = {
     description: "For teams scaling outbound",
     selfServe: false,
     details: [
-      { label: "Coverage", value: "Nationwide", filled: 18 },
-      { label: "Contact enrichments", value: "Custom", filled: 18 },
+      { label: "coverage", value: "Nationwide", filled: 18 },
+      { label: "contact enrichments", value: "Custom", filled: 18 },
     ],
     included: [
       "Team access",
@@ -302,11 +302,9 @@ export default function PricingCard({
         <ul className="space-y-3">
           {tierData.details.map((detail) => (
             <li key={detail.label}>
-              <p className="text-[0.7rem] font-medium leading-4 text-[#747b70]">
-                {detail.label}
-              </p>
-              <p className="mt-0.5 whitespace-nowrap text-[1.05rem] font-semibold leading-6 text-[#17211c]">
-                {detail.value}
+              <p className="whitespace-nowrap leading-6 text-[#17211c]">
+                <span className="text-[0.95rem] font-semibold">{detail.value}</span>{" "}
+                <span className="text-[0.78rem] text-[#60675c]">{detail.label}</span>
               </p>
               <div aria-hidden="true" className="mt-2 flex gap-[2px]">
                 {meterSegments.map((segment) => (
