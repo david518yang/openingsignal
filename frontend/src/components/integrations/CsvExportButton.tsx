@@ -190,11 +190,11 @@ export function CsvExportButton({
     : "";
 
   return (
-    <span className="inline-flex items-center gap-1">
+    <span className="inline-flex shrink-0 items-center gap-1">
       <Button
-        variant="outline"
+        variant="ghost"
         size="sm"
-        className="h-7 gap-1.5 whitespace-nowrap border-gray-200 px-2 text-xs shadow-none"
+        className="h-7 gap-1.5 whitespace-nowrap rounded-md bg-gray-100 px-2.5 text-xs font-medium text-gray-700 shadow-none hover:bg-gray-200 hover:text-gray-900"
         aria-label={exporting ? "Exporting CSV..." : `Export ${countText} ${leadWord} as CSV`}
         aria-busy={exporting}
         title={title}
@@ -207,11 +207,11 @@ export function CsvExportButton({
           <Download aria-hidden="true" className="!h-3.5 !w-3.5" />
         )}
         Export {countText}
-        {partial ? "+" : ""} saved to CSV
+        {partial ? "+" : ""} to CSV
       </Button>
       {usage ? (
         <span
-          className="inline-flex h-7 items-center gap-1 whitespace-nowrap px-1 text-xs tabular-nums text-gray-600"
+          className="inline-flex h-7 items-center gap-1 whitespace-nowrap pl-1 text-xs tabular-nums text-gray-500"
           title={usageTitle}
         >
           <ExportUsageRing usage={usage} />

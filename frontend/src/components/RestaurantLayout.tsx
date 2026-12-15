@@ -2831,7 +2831,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                   {/* Results Header */}
                   <div className="flex items-center justify-between gap-2 border-b border-gray-200 pb-2">
                     <p
-                      className="text-lg font-semibold mt-1"
+                      className="mt-1 min-w-0 truncate text-lg font-semibold"
                       style={{ color: "#0B1215" }}
                     >
                       {leadCountText}{" "}
