@@ -128,7 +128,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     included: [
       "Everything in National",
       "Team access",
-      "Unlimited lead exports to CSV and CRM",
+      "Custom CRM integrations & workflows",
       "MCP & API integrations",
     ],
   },
