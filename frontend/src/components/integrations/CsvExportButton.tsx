@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import type { Restaurant } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ExportUsageMeter, ExportUsageRing } from "@/components/integrations/ExportUsage";
 import { toast } from "@/components/ui/sonner";
 import {
   countCsvRecords,
@@ -19,6 +21,7 @@ import {
   quotaAllowsExport,
   quotaRemainingText,
 } from "@/lib/csv-export-quota";
+import { exportUsage } from "@/lib/csv-export-usage";
 import { trackEvent } from "@/lib/mixpanel";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
@@ -180,27 +183,42 @@ export function CsvExportButton({
     }
   }
 
+  const usage = quota ? exportUsage(quota, count) : null;
+
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      className="h-7 gap-1.5 border-gray-200 px-2 text-xs shadow-none"
-      aria-label={exporting ? "Exporting CSV..." : `Export ${countText} ${leadWord} as CSV`}
-      aria-busy={exporting}
-      title={title}
-      disabled={disabled || exporting || count === 0}
-      onClick={() => void exportLeads()}
-    >
-      {exporting ? (
-        <Loader2 aria-hidden="true" className="!h-3.5 !w-3.5 animate-spin" />
-      ) : (
-        <Download aria-hidden="true" className="!h-3.5 !w-3.5" />
-      )}
-      Export {countText}
-      {partial ? "+" : ""} saved to CSV
-      {remainingText ? (
-        <span className="tabular-nums text-gray-500">· {remainingText}</span>
+    <span className="inline-flex items-center gap-1">
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-7 gap-1.5 whitespace-nowrap border-gray-200 px-2 text-xs shadow-none"
+        aria-label={exporting ? "Exporting CSV..." : `Export ${countText} ${leadWord} as CSV`}
+        aria-busy={exporting}
+        title={title}
+        disabled={disabled || exporting || count === 0}
+        onClick={() => void exportLeads()}
+      >
+        {exporting ? (
+          <Loader2 aria-hidden="true" className="!h-3.5 !w-3.5 animate-spin" />
+        ) : (
+          <Download aria-hidden="true" className="!h-3.5 !w-3.5" />
+        )}
+        Export {countText}
+        {partial ? "+" : ""} saved to CSV
+      </Button>
+      {usage ? (
+        <Popover>
+          <PopoverTrigger
+            className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs tabular-nums text-gray-600 hover:bg-gray-100"
+            aria-label={remainingText ? `CSV export usage: ${remainingText}` : "CSV export usage"}
+          >
+            <ExportUsageRing usage={usage} />
+            {usage.remaining === null ? null : <span>{usage.remaining.toLocaleString()} left</span>}
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-auto p-3">
+            <ExportUsageMeter usage={usage} />
+          </PopoverContent>
+        </Popover>
       ) : null}
-    </Button>
+    </span>
   );
 }
