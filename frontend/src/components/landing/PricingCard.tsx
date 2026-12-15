@@ -70,11 +70,7 @@ function CrmBadges() {
       </span>
       <span className="-ml-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white">
         <HubSpotLogo className="h-2.5 w-2.5" />
-      </span>
-      <span className="ml-0.5 text-[0.75rem] font-semibold leading-none text-[#747b70]">
-        +
-      </span>
-    </span>
+      </span>    </span>
   );
 }
 
