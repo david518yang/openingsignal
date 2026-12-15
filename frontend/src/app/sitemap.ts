@@ -9,6 +9,7 @@ const PUBLIC_STATIC_PATHS: readonly string[] = [
   "/",
   "/coverage",
   "/pricing",
+  "/mcp",
   "/privacy-policy",
   "/industry",
   ...INDUSTRIES.map((industry) => industryPath(industry.slug)),

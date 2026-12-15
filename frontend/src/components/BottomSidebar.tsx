@@ -16,6 +16,7 @@ function isPublicPath(pathname: string | null): boolean {
     pathname.startsWith("/auth/callback") ||
     pathname === "/pricing" ||
     pathname === "/coverage" ||
+    pathname === "/mcp" || pathname.startsWith("/mcp/") ||
     pathname === "/demo" ||
     pathname === "/faq" ||
     pathname === "/privacy-policy" ||
