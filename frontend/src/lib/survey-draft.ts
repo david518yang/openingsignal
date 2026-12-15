@@ -1,5 +1,7 @@
 "use client";
 
+import type { MetroPlanTier } from "@/lib/plan-limits";
+
 // Answers from an anonymous (pre-signup) onboarding survey run, stashed
 // locally so we can prefill the signup form and submit the survey
 // automatically once the visitor creates an account.
@@ -18,7 +20,7 @@ export type SurveyDraft = {
   /** Service style ids. */
   formats?: string[];
   intent?: string;
-  plan?: "pro" | "max" | "team";
+  plan?: "pro" | "max" | "team" | MetroPlanTier;
   billingCycle?: "monthly" | "annual";
   seats?: number;
   chosePlan?: boolean;

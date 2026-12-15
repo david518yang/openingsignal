@@ -1,5 +1,6 @@
 "use client";
 
+import { parsePlanTier } from "@/lib/plan-limits";
 import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -77,7 +78,9 @@ function TerritoryJobContent() {
         .eq("user_id", session.user.id)
         .maybeSingle();
 
-      if (!profile?.tier || !["basic", "pro", "max", "trial", "team", "admin"].includes(profile.tier)) {
+      const tier = parsePlanTier(profile?.tier);
+
+      if (!tier || tier === "free") {
         router.push("/pricing");
 
         return;

@@ -104,6 +104,7 @@ import { matchesCategoryFilters, matchesCategoryKeys } from "@/lib/lead-category
 import { isRetailLead } from "@/lib/lead-kind";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
+import { hasAllZipAccess } from "@/lib/zip-limits";
 
 /** CSV export is hidden for now (David, 2026-12-09). Set true to show it again. */
 const CSV_EXPORT_VISIBLE = false;
@@ -113,6 +114,8 @@ export type MapProfileFields = {
   zipcodes?: unknown;
   unlimited_zipcodes?: boolean | null;
   total_zips?: unknown;
+  /** National covers every ZIP by plan (hasAllZipAccess). */
+  tier?: string | null;
 };
 
 interface RestaurantLayoutProps {
@@ -410,8 +413,10 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
     normalizeZipcodes(initialProfile?.total_zips)
   );
 
+  // Every ZIP: unlimited_zipcodes or the National plan. With no saved ZIPs
+  // the ZIP filter stays empty, and an empty filter loads every lead.
   const [unlimitedZipcodes, setUnlimitedZipcodes] = useState(
-    () => initialProfile?.unlimited_zipcodes === true
+    () => hasAllZipAccess(initialProfile)
   );
 
   const lastSavedZipcodesRef = useRef<string>(
@@ -587,7 +592,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
       lastSavedZipcodesRef.current = JSON.stringify(zips);
       setProfileZipCodes(zips);
       setTotalZips(normalizeZipcodes(profile?.total_zips));
-      setUnlimitedZipcodes(profile?.unlimited_zipcodes === true);
+      setUnlimitedZipcodes(hasAllZipAccess(profile));
 
       if (zips.length > 0) {
         setSelectedFilters((prev) => ({
@@ -626,7 +631,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
 
         let { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("zipcodes, unlimited_zipcodes, total_zips")
+          .select("zipcodes, unlimited_zipcodes, total_zips, tier")
           .eq("user_id", userId)
           .single();
 
@@ -635,7 +640,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
         if (profileError && /column|total_zips/i.test(profileError.message || "")) {
           const fallback = await supabase
             .from("profiles")
-            .select("zipcodes, unlimited_zipcodes")
+            .select("zipcodes, unlimited_zipcodes, tier")
             .eq("user_id", userId)
             .single();
 

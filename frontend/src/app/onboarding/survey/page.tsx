@@ -21,6 +21,7 @@ import {
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import CompanySelect from "@/components/onboarding/CompanySelect";
+import MetroPicker, { type MetroPickerValue } from "@/components/onboarding/MetroPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,6 +53,15 @@ import {
   toggleAllChoices,
 } from "@/lib/lead-preferences";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import {
+  isOnboardingPreviewer,
+  PREVIEW_PLAN_OPTIONS,
+  previewMetroPlan,
+  previewSubmitSummary,
+  type PreviewPlanValue,
+} from "@/lib/onboarding-preview";
+import { isMetroPlanTier, type MetroPlanTier } from "@/lib/plan-limits";
+import { resolveZipLimitTier } from "@/lib/zip-limits";
 import type { Session } from "@supabase/supabase-js";
 
 type Option = {
@@ -186,6 +196,8 @@ type SurveyAnswers = {
   jobPosition: string;
   companyName: string;
   zipcodes: string[];
+  /** Metro plans: the metros picked on the territory step. */
+  metroIds?: string[];
   industries: string[];
   timings: string[];
   /** Survey choice ids from OPENING_OPTIONS (expanded to operator types on submit). */
@@ -282,8 +294,19 @@ function SurveyContent() {
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [isDirectCheckout, setIsDirectCheckout] = useState(false);
   const [isDemoTrial, setIsDemoTrial] = useState(false);
+  // Local / Regional / National pick metros instead of typing ZIPs.
+  const [metroPlan, setMetroPlan] = useState<MetroPlanTier | null>(null);
+  const [metroPick, setMetroPick] = useState<MetroPickerValue>({ metroIds: [], zipcodes: [] });
+  // Admins replay the survey as a dry run: no redirects, nothing saved.
+  const [isPreview, setIsPreview] = useState(false);
+  const [previewPlan, setPreviewPlan] = useState<PreviewPlanValue>("local");
 
-  const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
+  const typedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
+  // National covers every ZIP by plan: no territory to pick, none saved.
+  const coversEveryZip = metroPlan === "national";
+
+  const parsedZips = coversEveryZip ? [] : metroPlan ? metroPick.zipcodes : typedZips;
+  const hasTerritoryAnswer = coversEveryZip || parsedZips.length > 0;
   const currentStep = STEPS[stepIndex];
   const isFirstStep = stepIndex === 0;
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -295,7 +318,7 @@ function SurveyContent() {
     fullName.trim().length > 1 &&
     jobPosition.trim().length > 1 &&
     companyName.trim().length > 1 &&
-    parsedZips.length > 0 &&
+    hasTerritoryAnswer &&
     selectedIndustries.length > 0 &&
     selectedOpenings.length > 0 &&
     selectedFormats.length > 0 &&
@@ -323,7 +346,7 @@ function SurveyContent() {
 
     if (currentStep.id === "company") return companyName.trim().length > 1;
 
-    if (currentStep.id === "territory") return parsedZips.length > 0;
+    if (currentStep.id === "territory") return hasTerritoryAnswer;
 
     if (currentStep.id === "industry") return selectedIndustries.length > 0;
 
@@ -364,6 +387,7 @@ function SurveyContent() {
         operator_types_wanted: operatorTypesWanted,
         service_styles_wanted: serviceStylesWanted,
         zipcodes: answers.zipcodes,
+        metroIds: answers.metroIds,
         source: options.directCheckout
           ? "direct_checkout_survey"
           : "pre_checkout_survey",
@@ -449,7 +473,7 @@ function SurveyContent() {
         // flows (demo with Matt, Stripe payment links, team invites), so the
         // survey requires a session. The anonymous pre-signup mode below is
         // kept dormant in case self-serve reopens.
-        router.replace("/sign-in");
+        router.replace("/sign-in?next=%2Fonboarding%2Fsurvey");
 
         return;
       }
@@ -485,6 +509,28 @@ function SurveyContent() {
       setHasActiveAccess(paidAccess);
       setIsDirectCheckout(profile?.unlimited_zipcodes === true);
       setIsDemoTrial(skipsNewsletterGate(profile));
+
+      const zipTier = resolveZipLimitTier({
+        tier: profile?.tier,
+        hasTeam: Boolean(profile?.team_id),
+        subscriptionStatus: profile?.subscription_status,
+      });
+
+      setMetroPlan(isMetroPlanTier(zipTier) ? zipTier : null);
+
+      if (isOnboardingPreviewer(profile?.tier)) {
+        setIsPreview(true);
+        setMetroPlan(previewMetroPlan("local"));
+        setFullName(
+          parseResponseString(parseResponseObject(session.user.user_metadata).full_name),
+        );
+        setCompanyName(
+          typeof profile?.company_name === "string" ? profile.company_name : "",
+        );
+        setIsCheckingSession(false);
+
+        return;
+      }
 
       if (!paidAccess && getPostAuthRedirect(profile) === "/pricing") {
         router.replace("/pricing");
@@ -667,6 +713,20 @@ function SurveyContent() {
 
     if (!canSubmit) return;
 
+    if (isPreview) {
+      toast.success({
+        title: "Preview finished",
+        description: previewSubmitSummary({
+          plan: metroPlan,
+          metroCount: metroPick.metroIds.length,
+          zipCount: parsedZips.length,
+        }),
+      });
+      setStepIndex(0);
+
+      return;
+    }
+
     if (!session) {
       saveSurveyDraft(buildDraft());
       captureWarmLeadEvent({
@@ -705,6 +765,7 @@ function SurveyContent() {
           jobPosition: jobPosition.trim(),
           companyName: companyName.trim(),
           zipcodes: parsedZips,
+          metroIds: metroPlan && !coversEveryZip ? metroPick.metroIds : undefined,
           industries: selectedIndustries,
           timings: selectedTimings,
           openings: selectedOpenings,
@@ -802,6 +863,30 @@ function SurveyContent() {
           </div>
         );
       case "territory":
+        if (coversEveryZip) {
+          return (
+            <p className="rounded-[0.9rem] border border-[#ded7ca] bg-[#fbf8f2] px-4 py-3 text-center text-sm text-[#38423b]">
+              National covers every metro. You will see leads in every ZIP we cover.
+            </p>
+          );
+        }
+
+        if (metroPlan) {
+          return (
+            <MetroPicker
+              key={metroPlan}
+              plan={metroPlan}
+              initialValue={
+                metroPick.metroIds.length > 0
+                  ? metroPick
+                  : { metroIds: [], zipcodes: typedZips }
+              }
+              disabled={isSubmitting}
+              onChange={setMetroPick}
+            />
+          );
+        }
+
         return (
           <div className="grid gap-2">
             <Label htmlFor="zipcodes" className="font-semibold">
@@ -896,7 +981,34 @@ function SurveyContent() {
           onSubmit={handleSubmit}
           className="mx-auto w-full max-w-[44rem] rounded-[1.25rem] border border-[#ded7ca] bg-[#fffdf8] p-4 shadow-[0_20px_58px_rgba(36,42,38,0.1)] sm:p-5"
         >
-          <div className="flex items-center justify-end">
+          <div className="flex items-center justify-end gap-3">
+            {isPreview ? (
+              <div className="mr-auto flex flex-wrap items-center gap-2 text-xs font-semibold text-[#7a7368]">
+                <span>Admin preview, nothing saved</span>
+                <select
+                  aria-label="Preview plan"
+                  value={previewPlan}
+                  onChange={(event) => {
+                    const choice = PREVIEW_PLAN_OPTIONS.find(
+                      (option) => option.value === event.target.value,
+                    );
+
+                    if (!choice) return;
+
+                    setPreviewPlan(choice.value);
+                    setMetroPlan(previewMetroPlan(choice.value));
+                    setMetroPick({ metroIds: [], zipcodes: [] });
+                  }}
+                  className="rounded-md border border-[#ded7ca] bg-white px-2 py-1 text-xs text-[#17211c]"
+                >
+                  {PREVIEW_PLAN_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
             <p className="shrink-0 text-xs font-semibold text-[#7a7368]">
               {stepIndex + 1} / {STEPS.length}
             </p>
@@ -914,7 +1026,11 @@ function SurveyContent() {
               {currentStep.eyebrow}
             </p>
             <h1 className="mt-2 text-balance text-[1.85rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-[2.18rem]">
-              {currentStep.title}
+              {currentStep.id !== "territory" || !metroPlan
+                ? currentStep.title
+                : coversEveryZip
+                  ? "Your territory"
+                  : "Which metros do you want us to monitor?"}
             </h1>
           </div>
 

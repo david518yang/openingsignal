@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
-import { checkZipCap, resolveZipLimitPolicy } from "@/lib/zip-limits";
+import { checkMetroCap, metroCapMessage } from "@/lib/metro-limits";
+import { isMetroPlanTier } from "@/lib/plan-limits";
+import {
+  checkZipCap,
+  hasUnlimitedZipcodes,
+  resolveZipLimitOverride,
+  resolveZipLimitPolicy,
+} from "@/lib/zip-limits";
 
 interface ExistingProfileRow {
   email: string | null;
@@ -127,7 +134,11 @@ export async function POST(req: NextRequest) {
     const existing = existingProfile as ExistingProfileRow | null;
     const email = user.email || existing?.email || null;
 
-    const { limit: zipLimit, basis: zipLimitBasis } = resolveZipLimitPolicy({
+    const {
+      limit: zipLimit,
+      basis: zipLimitBasis,
+      tier: zipLimitTier,
+    } = resolveZipLimitPolicy({
       tier: existing?.tier,
       hasTeam: Boolean(existing?.team_id),
       subscriptionStatus: existing?.subscription_status,
@@ -165,6 +176,32 @@ export async function POST(req: NextRequest) {
         },
         { status: 400 }
       );
+    }
+
+    // Local, Regional and National are capped by metros, not ZIP count.
+    if (isMetroPlanTier(zipLimitTier)) {
+      const metroCap = checkMetroCap({
+        tier: zipLimitTier,
+        currentZips: normalizeZipcodes(existing?.zipcodes),
+        priorTotalZips: normalizeZipcodes(existing?.total_zips),
+        requestedZips: zipcodes,
+        capLifted:
+          hasUnlimitedZipcodes(existing?.unlimited_zipcodes) ||
+          resolveZipLimitOverride(email) === Infinity,
+      });
+
+      if (!metroCap.allowed) {
+        return NextResponse.json(
+          {
+            error: metroCapMessage(metroCap),
+            code: metroCap.code,
+            metroLimit: metroCap.metroLimit,
+            metroCount: metroCap.metrosBefore.length,
+            outsideZips: metroCap.outsideZips,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const upsertData: ProfileUpsertRow = {

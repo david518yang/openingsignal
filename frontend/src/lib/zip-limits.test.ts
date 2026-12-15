@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkZipCap, resolveZipLimit, resolveZipLimitPolicy } from "./zip-limits";
+import { checkZipCap, hasAllZipAccess, resolveZipLimit, resolveZipLimitPolicy } from "./zip-limits";
 
 const zips = (start: number, count: number) =>
   Array.from({ length: count }, (_, i) => String(start + i).padStart(5, "0"));
@@ -117,4 +117,13 @@ test("an account already over its cap (admin-set ZIPs) can still remove ZIPs", (
     }).allowed,
     false,
   );
+});
+
+test("hasAllZipAccess: unlimited_zipcodes or the National tier, nothing else", () => {
+  assert.equal(hasAllZipAccess({ tier: "national" }), true);
+  assert.equal(hasAllZipAccess({ tier: " National ", unlimited_zipcodes: false }), true);
+  assert.equal(hasAllZipAccess({ tier: "pro", unlimited_zipcodes: true }), true);
+  assert.equal(hasAllZipAccess({ tier: "regional" }), false);
+  assert.equal(hasAllZipAccess({ tier: "max" }), false);
+  assert.equal(hasAllZipAccess(null), false);
 });

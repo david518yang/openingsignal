@@ -6,7 +6,9 @@ import { test, mock, beforeEach } from 'node:test';
 import { NextRequest } from 'next/server.js';
 import { fakeSupabase, writes } from './fixtures/fake-supabase.mjs';
 
-process.env.STRIPE_REGIONAL_MONTHLY_PRICE_ID = 'price_max';
+process.env.STRIPE_REGIONAL_MONTHLY_PRICE_ID = 'price_regional';
+
+process.env.STRIPE_MAX_LEGACY_PRICE_IDS = 'price_legacy_max';
 
 delete process.env.MIXPANEL_TOKEN;
 
@@ -82,6 +84,8 @@ const { POST: survey } = await import('../src/app/api/onboarding/survey/route.ts
 const { POST: joinTeam } = await import('../src/app/api/teams/join/route.ts');
 const { DELETE: removeMember } = await import('../src/app/api/teams/members/[userId]/route.ts');
 const { syncProfileFromCheckout } = await import('../src/lib/stripe-checkout-sync.ts');
+const { POST: updateZipcodes } = await import('../src/app/api/users/update-zipcodes/route.ts');
+const { metroZips } = await import('../src/lib/metros.ts');
 
 const request = (path, body, method = 'POST') => new NextRequest(`https://www.openingsignal.com${path}`, {
   method, headers: { authorization: 'Bearer valid', 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -96,9 +100,9 @@ const quiet = async (fn) => {
   try { return await fn(); } finally { [console.error, console.warn, console.log] = saved; }
 };
 
-const activeSub = (id = 'sub_new') => ({
+const activeSub = (id = 'sub_new', price = 'price_regional') => ({
   id, status: 'active', customer: 'cus_1', metadata: { tier: 'pro' }, trial_end: null,
-  items: { data: [{ price: { id: 'price_max', recurring: { interval: 'month' } }, quantity: 1 }] },
+  items: { data: [{ price: { id: price, recurring: { interval: 'month' } }, quantity: 1 }] },
 });
 
 beforeEach(() => {
@@ -124,12 +128,19 @@ test('create-checkout-session stores the new Stripe customer with the service ro
 
 test('confirm-checkout-session takes the tier from the subscription price, not metadata', async () => {
   const res = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
-  assert.deepEqual(await res.json(), { confirmed: true, tier: 'max', redirect: '/onboarding/survey' });
+  assert.deepEqual(await res.json(), { confirmed: true, tier: 'regional', redirect: '/onboarding/survey' });
   const [write] = profileWrites();
   assert.equal(write.client, 'service');
-  assert.equal(write.payload.tier, 'max');
+  assert.equal(write.payload.tier, 'regional');
   assert.equal(write.payload.subscription_cancel_at, null);
   assert.equal(write.payload.map_access_granted_at, undefined, 'in-app checkout stays behind the newsletter gate');
+});
+
+test('confirm-checkout-session keeps a legacy Max price on max', async () => {
+  subscription = activeSub('sub_new', 'price_legacy_max');
+  const res = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
+  assert.deepEqual(await res.json(), { confirmed: true, tier: 'max', redirect: '/onboarding/survey' });
+  assert.equal(profileWrites()[0].payload.tier, 'max');
 });
 
 test('confirm-checkout-session writes nothing for an unconfirmed session', async () => {
@@ -146,12 +157,12 @@ test('confirm-checkout-session never overwrites a different current subscription
   assert.deepEqual(profileWrites(), []);
 });
 
-test('Matt Max trial saves Stripe billing before the survey, then opens the map with the survey ZIPs', async () => {
+test('Matt Regional trial saves Stripe billing before the survey, then opens the map with the survey ZIPs', async () => {
   profile.utm_source = 'demo';
   subscription = { ...activeSub(), status: 'trialing', trial_end: 1900000000 };
   checkoutSession.payment_status = 'no_payment_required';
   const confirmed = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
-  assert.deepEqual(await confirmed.json(), { confirmed: true, tier: 'max', redirect: '/onboarding/survey' });
+  assert.deepEqual(await confirmed.json(), { confirmed: true, tier: 'regional', redirect: '/onboarding/survey' });
   assert.equal(profile.stripe_customer_id, 'cus_1');
   assert.equal(profile.stripe_subscription_id, 'sub_new');
   assert.equal(profile.subscription_status, 'trialing');
@@ -266,4 +277,118 @@ test('team owner removes a member with the service role', async () => {
   assert.equal(write.client, 'service');
   assert.deepEqual(write.payload, { team_id: null });
   assert.deepEqual(write.filters, { user_id: 'member', team_id: 'team-1' });
+});
+
+const BOSTON = metroZips('ma-boston');
+const CHICAGO = metroZips('il-cook-county');
+const surveyBody = (extra) => ({ company_name: 'Acme', industry: 'hvac', ...extra });
+
+test('Local survey: one metro expands to its ZIPs and opens the map', async () => {
+  profile = { user_id: 'user-1', tier: 'local', subscription_status: 'active' };
+  const res = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({ metroIds: ['ma-boston'] }))));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).redirect, '/restaurantmap');
+  assert.deepEqual(profile.zipcodes, [...BOSTON]);
+});
+
+test('Local survey keeps the ZIPs the user left ticked', async () => {
+  profile = { user_id: 'user-1', tier: 'local', subscription_status: 'active' };
+  const res = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({ metroIds: ['ma-boston'], zipcodes: BOSTON.slice(0, 3) }))));
+  assert.equal(res.status, 200);
+  assert.deepEqual(profile.zipcodes, BOSTON.slice(0, 3));
+});
+
+test('Local survey refuses a second metro, by metro or by ZIP', async () => {
+  for (const body of [
+    surveyBody({ metroIds: ['ma-boston', 'il-cook-county'] }),
+    surveyBody({ zipcodes: [BOSTON[0], CHICAGO[0]] }),
+    surveyBody({ metroIds: ['ma-boston', 'il-cook-county'], zipcodes: [BOSTON[0]] }),
+  ]) {
+    log = [];
+    profile = { user_id: 'user-1', tier: 'local', subscription_status: 'active' };
+    const res = await quiet(() => survey(request('/api/onboarding/survey', body)));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).code, 'METRO_LIMIT_REACHED');
+    assert.deepEqual(profileWrites(), []);
+  }
+});
+
+test('Local survey refuses ZIPs outside the picked metros or outside every metro', async () => {
+  for (const body of [
+    surveyBody({ metroIds: ['ma-boston'], zipcodes: [BOSTON[0], CHICAGO[0]] }),
+    surveyBody({ zipcodes: [BOSTON[0], '99999'] }),
+  ]) {
+    log = [];
+    profile = { user_id: 'user-1', tier: 'local', subscription_status: 'active' };
+    const res = await quiet(() => survey(request('/api/onboarding/survey', body)));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).code, 'ZIP_OUTSIDE_METROS');
+    assert.deepEqual(profileWrites(), []);
+  }
+});
+
+test('Regional survey allows 5 metros and refuses 6', async () => {
+  const six = ['ma-boston', 'il-cook-county', 'wa-king-county', 'az-phoenix', 'co-denver-metro', 'or-portland'];
+  profile = { user_id: 'user-1', tier: 'regional', subscription_status: 'active' };
+  const five = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({ metroIds: six.slice(0, 5) }))));
+  assert.equal(five.status, 200);
+
+  log = [];
+  profile = { user_id: 'user-1', tier: 'regional', subscription_status: 'active' };
+  const sixRes = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({ metroIds: six }))));
+  assert.equal(sixRes.status, 400);
+  assert.equal((await sixRes.json()).code, 'METRO_LIMIT_REACHED');
+});
+
+test('old Pro survey keeps the 30-ZIP cap and ignores metros', async () => {
+  profile = { user_id: 'user-1', tier: 'pro', subscription_status: 'active' };
+  const res = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({ zipcodes: [BOSTON[0], CHICAGO[0]] }))));
+  assert.equal(res.status, 200);
+
+  log = [];
+  profile = { user_id: 'user-1', tier: 'pro', subscription_status: 'active' };
+  const over = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({ zipcodes: BOSTON.slice(0, 31) }))));
+  assert.equal(over.status, 400);
+});
+
+test('update-zipcodes: Local lifetime blocks a metro swap but allows ZIPs of its metro', async () => {
+  const held = BOSTON.slice(0, 3);
+  profile = { user_id: 'user-1', tier: 'local', subscription_status: 'active', zipcodes: held, total_zips: held };
+  const swap = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: [CHICAGO[0]] })));
+  assert.equal(swap.status, 400);
+  assert.equal((await swap.json()).code, 'METRO_LIMIT_REACHED');
+  assert.deepEqual(profileWrites(), []);
+
+  const outside = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: [...held, '99999'] })));
+  assert.equal((await outside.json()).code, 'ZIP_OUTSIDE_METROS');
+
+  const grow = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: BOSTON.slice(1, 8) })));
+  assert.equal(grow.status, 200);
+  assert.deepEqual(profile.zipcodes, BOSTON.slice(1, 8));
+});
+
+test('update-zipcodes: National holds any ZIPs; Max keeps no cap', async () => {
+  for (const tier of ['national', 'max']) {
+    log = [];
+    profile = { user_id: 'user-1', tier, subscription_status: 'active', zipcodes: [], total_zips: [] };
+    const res = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: [...BOSTON, ...CHICAGO, '99999'] })));
+    assert.equal(res.status, 200, tier);
+  }
+});
+
+test('survey accepts no ZIPs for National only', async () => {
+  profile = { user_id: 'user-1', tier: 'national', subscription_status: 'active' };
+  const ok = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({}))));
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).redirect, '/restaurantmap');
+  assert.deepEqual(profile.zipcodes, []);
+  assert.ok(profileWrites().every((q) => !('unlimited_zipcodes' in (q.payload ?? {}))));
+
+  for (const tier of ['local', 'regional', 'pro']) {
+    log = [];
+    profile = { user_id: 'user-1', tier, subscription_status: 'active' };
+    const res = await quiet(() => survey(request('/api/onboarding/survey', surveyBody({}))));
+    assert.equal(res.status, 400, tier);
+    assert.deepEqual(profileWrites(), [], tier);
+  }
 });

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
+import { monthlyEnrichmentLimit, parsePlanTier, type PlanTier } from "@/lib/plan-limits";
 import {
   hasCurrentPlanAccess,
   hasPlanExpired,
@@ -72,7 +73,7 @@ interface SearchbugResult {
   };
 }
 
-type EnrichmentAccessTier = "basic" | "pro" | "max" | "trial" | "team" | "admin" | "free" | null;
+type EnrichmentAccessTier = PlanTier | null;
 
 type EnrichmentAccessProfile = {
   tier?: string | null;
@@ -334,23 +335,8 @@ async function upsertUserContactAccess(
   }
 }
 
-function normalizeTier(value: unknown): EnrichmentAccessTier {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
-
-  if (
-    normalized === "basic" ||
-    normalized === "pro" ||
-    normalized === "max" ||
-    normalized === "trial" ||
-    normalized === "team" ||
-    normalized === "admin" ||
-    normalized === "free"
-  ) {
-    return normalized;
-  }
-
-  return null;
+function normalizeTier(value: string | null | undefined): EnrichmentAccessTier {
+  return parsePlanTier(value);
 }
 
 // Pro, Max and Team with a live subscription, team members, and admins.
@@ -433,21 +419,15 @@ async function loadLead(
   return retail ? { lead: retail as LeadRow, kind: "retail" } : null;
 }
 
+// Monthly caps live in plan-limits.ts: Local 10, Regional 50, National 100;
+// Pro 10, Max 30, Team 15; admins and enrichment_tier='unlimited' have none.
 function getLookupLimitForTier(profile: EnrichmentAccessProfile): number {
-  if (!profile) return 5;
-  const tier = normalizeTier(profile.tier);
+  const limit = monthlyEnrichmentLimit(profile ? normalizeTier(profile.tier) : null, {
+    hasTeam: Boolean(profile?.team_id),
+    unlimited: hasUnlimitedEnrichmentTier(profile?.enrichment_tier),
+  });
 
-  if (tier === "admin" || hasUnlimitedEnrichmentTier(profile.enrichment_tier)) {
-    return ADMIN_LOOKUP_LIMIT;
-  }
-
-  if (profile.team_id || tier === "team") return 15;
-
-  if (tier === "max") return 30;
-
-  if (tier === "pro" || tier === "basic" || tier === "trial") return 10;
-
-  return 5;
+  return Number.isFinite(limit) ? limit : ADMIN_LOOKUP_LIMIT;
 }
 
 function normalizeDigits(raw: string): string {

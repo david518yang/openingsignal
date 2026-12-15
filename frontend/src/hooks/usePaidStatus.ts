@@ -15,6 +15,7 @@ import {
   hasUnlimitedEnrichmentTier,
   normalizePlanValue,
 } from "@/lib/plan-access";
+import { monthlyEnrichmentLimit, parsePlanTier, type PlanTier } from "@/lib/plan-limits";
 
 export interface TeamInfo {
   id: string;
@@ -32,24 +33,10 @@ export interface TeamInfo {
   }>;
 }
 
-type Tier = "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
+type Tier = PlanTier | null;
 
 function normalizeTier(value: unknown): Tier {
-  const normalized = normalizePlanValue(value);
-
-  if (
-    normalized === "basic" ||
-    normalized === "pro" ||
-    normalized === "max" ||
-    normalized === "team" ||
-    normalized === "trial" ||
-    normalized === "admin" ||
-    normalized === "free"
-  ) {
-    return normalized;
-  }
-
-  return null;
+  return parsePlanTier(normalizePlanValue(value));
 }
 
 function resolveEffectiveTier(tier: Tier, hasTeam: boolean): Tier {
@@ -89,17 +76,9 @@ export function usePaidStatus(options?: {
   const [unlimitedEnrichments, setUnlimitedEnrichments] = useState(false);
   const lastCheckedUserRef = useRef<string | null>(null);
 
-  const lookupLimit = unlimitedEnrichments
-    ? Infinity
-    : userTier === "free" || userTier === null
-      ? 5
-      : userTier === "admin"
-        ? Infinity
-      : userTier === "max"
-        ? 30
-      : userTier === "team"
-        ? 15
-        : 10;
+  // Same caps as the enrich route (plan-limits.ts). userTier is already
+  // "team" for team members.
+  const lookupLimit = monthlyEnrichmentLimit(userTier, { unlimited: unlimitedEnrichments });
 
   const lookupLimitReached = lookupCount >= lookupLimit;
 

@@ -30,6 +30,32 @@ describe("getPostAuthRedirect", () => {
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro", subscription_status: "canceled" }), "/pricing");
   });
 
+  it("opens the map for Local, Regional and National at once, like Pro", () => {
+    for (const tier of ["local", "regional", "national"]) {
+      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, utm_source: null }), "/restaurantmap", tier);
+      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "active" }), "/restaurantmap", tier);
+      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "canceled" }), "/pricing", tier);
+    }
+  });
+
+  it("National needs no ZIPs: it covers every metro by plan", () => {
+    const national = { ...demoMaxTrial, tier: "national", subscription_status: "active", utm_source: null, zipcodes: [] };
+
+    assert.equal(getPostAuthRedirect(national), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...national, zipcodes: null }), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...national, industry: null }), "/onboarding/survey");
+  });
+
+  it("Local, Regional and Pro with no ZIPs still need a territory (also after a National downgrade)", () => {
+    for (const tier of ["local", "regional", "pro"]) {
+      assert.equal(
+        getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "active", zipcodes: [] }),
+        "/onboarding/survey",
+        tier,
+      );
+    }
+  });
+
   it("keeps paid Max and non-demo Max trials behind the newsletter gate", () => {
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, subscription_status: "active" }), "/welcome");
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, utm_source: "referral" }), "/welcome");
