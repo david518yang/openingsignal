@@ -56,12 +56,7 @@ type TierConfig = {
   included: string[];
 };
 
-// CRM bullets show the Salesforce and HubSpot marks instead of a checkmark.
-const crmFeatures = new Set([
-  "CRM integration & export",
-  "Custom CRM integrations & workflows",
-]);
-
+// The CRM bullet shows the Salesforce and HubSpot marks instead of a checkmark.
 function CrmBadges() {
   return (
     <span className="flex shrink-0 items-center" aria-hidden="true">
@@ -70,17 +65,26 @@ function CrmBadges() {
       </span>
       <span className="-ml-1.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-white">
         <HubSpotLogo className="h-2.5 w-2.5" />
-      </span>    </span>
+      </span>
+    </span>
   );
 }
 
-function FeatureIcon({ feature }: { feature: string }) {
-  if (crmFeatures.has(feature)) return <CrmBadges />;
+// Bullets with their own icon in place of the checkmark.
+const featureIconSrc: Record<string, string> = {
+  "Team access": "/assets/team-icon.png",
+  "MCP & API integrations": "/assets/mcp-logo.png",
+};
 
-  if (feature === "MCP & API integrations")
+function FeatureIcon({ feature }: { feature: string }) {
+  if (feature === "Custom CRM integrations & workflows") return <CrmBadges />;
+
+  const iconSrc = featureIconSrc[feature];
+
+  if (iconSrc)
     return (
       <img
-        src="/assets/mcp-logo.png"
+        src={iconSrc}
         alt=""
         aria-hidden="true"
         width={14}
@@ -150,11 +154,7 @@ const tiers: Record<PricingTier, TierConfig> = {
       { label: "Coverage", value: "Nationwide", meter: 100 },
       { label: "Enrichments", value: "100", meter: 100 },
     ],
-    included: [
-      "Everything in Regional",
-      "Export 250 leads to CSV",
-      "CRM integration & export",
-    ],
+    included: ["Everything in Regional", "Export 250 leads to CSV"],
   },
   team: {
     name: "Enterprise",
@@ -291,30 +291,18 @@ export default function PricingCard({
         )}
       </div>
 
-      <div className="mt-3 rounded-[0.7rem] border border-[#eee7dc] bg-[#fbf8f2] p-2.5">
-        <ul className="space-y-2.5">
+      {/* Coverage and enrichments are what separate the plans, so they get
+          the most weight on the card. */}
+      <div className="mt-3 rounded-[0.7rem] border border-[#eee7dc] bg-[#fbf8f2] p-3">
+        <ul className="space-y-3">
           {tierData.details.map((detail) => (
-            <li
-              key={detail.label}
-              className="text-[0.76rem] leading-4"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="font-medium text-[#424a43]">
-                  {detail.label}
-                </span>
-                <span className="text-right font-semibold text-[#747b70]">
-                  {detail.value.startsWith("∞") ? (
-                    <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-                      <span className="text-sm leading-none">∞</span>
-                      {detail.value.length > 1 ? (
-                        <span>{detail.value.slice(1).trim()}</span>
-                      ) : null}
-                    </span>
-                  ) : (
-                    detail.value
-                  )}
-                </span>
-              </div>
+            <li key={detail.label}>
+              <p className="text-[0.7rem] font-medium leading-4 text-[#747b70]">
+                {detail.label}
+              </p>
+              <p className="mt-0.5 whitespace-nowrap text-[1.05rem] font-semibold leading-6 text-[#17211c]">
+                {detail.value}
+              </p>
               <div className="mt-1.5 h-1 rounded-full bg-[#e3ddd2]">
                 <div
                   className="h-full rounded-full bg-[#2f8f58]"

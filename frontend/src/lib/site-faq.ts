@@ -59,7 +59,7 @@ export const SITE_FAQS: SiteFaq[] = [
   {
     question: "How much does OpeningSignal cost?",
     answer:
-      "Local is $99 a month for one metro and 10 contact enrichments. Regional is $299 a month for one state or five metros, 50 enrichments and 100 leads a month in CSV exports. National is $499 a month for nationwide coverage, 100 enrichments, CRM export and 250 leads a month in CSV exports. Enterprise pricing is custom. Every lead in your coverage is included; there are no per-lead credits.",
+      "Local is $99 a month for one metro and 10 contact enrichments. Regional is $299 a month for one state or five metros, 50 enrichments and 100 leads a month in CSV exports. National is $499 a month for nationwide coverage, 100 enrichments and 250 leads a month in CSV exports. Enterprise pricing is custom and adds team access and CRM integrations. Every lead in your coverage is included; there are no per-lead credits.",
   },
   ...LANDING_FAQS,
   {
