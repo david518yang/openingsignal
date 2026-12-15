@@ -1,3 +1,4 @@
+import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
 import { absoluteUrl, SITE_NAME } from "@/lib/site-metadata";
 
 export type McpToolCategory = "discover" | "export" | "crm" | "audit";
@@ -41,6 +42,7 @@ export const MCP_SERVER = {
   transport: "Stateless Streamable HTTP",
   protocolVersion: "2025-03-26",
   toolsCount: 9,
+  availability: "Enterprise plans only",
   liveZonesCount: 97,
   grokPluginVersion: "1.1.0",
   grokSkillName: "crm-lead-sync",
@@ -291,6 +293,7 @@ export function buildAgentSetupGuide(): string {
     "Connect to the OpeningSignal Remote MCP Server to discover pre-opening restaurant leads, export CSVs, and safely sync records into Twenty, HubSpot, Salesforce, or Freshsales.",
     "",
     "## Connection",
+    `- Availability: ${MCP_SERVER.availability}. API keys are issued per team.`,
     `- Endpoint: \`POST ${MCP_SERVER.endpoint}\``,
     `- Health check: \`GET ${MCP_SERVER.healthEndpoint}\` (expects \`ready: true\`, \`tools_count: 9\`)`,
     `- Transport: ${MCP_SERVER.transport} (MCP protocol \`${MCP_SERVER.protocolVersion}\`)`,
@@ -332,6 +335,7 @@ export function renderMcpSpecMarkdown(): string {
     `- Site summary: ${absoluteUrl("/llms.txt")}`,
     "",
     "## 1. Remote MCP Server",
+    `- **Availability:** ${MCP_SERVER.availability}. Talk to sales: ${CALENDLY_DEMO_URL}`,
     `- **Endpoint:** \`POST ${MCP_SERVER.endpoint}\``,
     `- **Health Check:** \`GET ${MCP_SERVER.healthEndpoint}\` (\`ready: true\`, \`tools_count: ${MCP_SERVER.toolsCount}\`)`,
     `- **Transport & Protocol:** ${MCP_SERVER.transport}, MCP \`${MCP_SERVER.protocolVersion}\``,

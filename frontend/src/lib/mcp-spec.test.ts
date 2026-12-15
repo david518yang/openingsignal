@@ -55,6 +55,7 @@ test("renderMcpSpecMarkdown and /mcp.txt include full agent-readable specificati
   assert.match(body, /HubSpot/);
   assert.match(body, /Salesforce/);
   assert.match(body, /Freshsales/);
+  assert.match(body, /Enterprise plans only/);
 });
 
 test("/llms.txt advertises the MCP server, docs, and /mcp.txt spec", async () => {

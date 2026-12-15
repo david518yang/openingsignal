@@ -29,6 +29,7 @@ export function GET() {
     `- [FAQ](${absoluteUrl("/faq")}): sources, what a lead includes, coverage, pricing, CRM push`,
     "",
     "## MCP Server & Agent Integration",
+    `- Availability: ${MCP_SERVER.availability}`,
     `- Endpoint: POST ${MCP_SERVER.endpoint} (${MCP_SERVER.transport}, protocol ${MCP_SERVER.protocolVersion})`,
     `- Health: GET ${MCP_SERVER.healthEndpoint} (ready: true, tools_count: ${MCP_SERVER.toolsCount})`,
     `- Auth: Authorization: Bearer <API_KEY> or X-API-Key, scoped per team/key (allow_contacts, allow_brief, allow_crm_sync, team_id, zones)`,

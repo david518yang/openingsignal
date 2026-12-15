@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FileSpreadsheet, RefreshCw, Search } from "lucide-react";
+import { ArrowUpRight, FileSpreadsheet, RefreshCw, Search } from "lucide-react";
 import IndustryHeader from "@/components/industry/IndustryHeader";
 import JsonLd from "@/components/industry/JsonLd";
 import Footer from "@/components/landing/Footer";
 import CopySetupPromptButton from "@/components/mcp/CopySetupPromptButton";
 import McpFlow from "@/components/mcp/McpFlow";
+import { buildPricingDemoUrl } from "@/lib/demo-links";
 import {
   buildAgentSetupGuide,
   buildMcpStructuredData,
@@ -82,9 +83,28 @@ export default function McpPage() {
       <IndustryHeader />
 
       <main className="mx-auto w-full max-w-3xl flex-1 text-[#17211c] px-4 pb-20 pt-28 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          OpeningSignal MCP server
-        </h1>
+        <header>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              OpeningSignal MCP server
+            </h1>
+            <a
+              href={buildPricingDemoUrl("Enterprise")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[0.7rem] bg-[#17211c] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#26342c]"
+            >
+              Talk to Sales
+              <ArrowUpRight
+                className="h-4 w-4 text-[#67d391]"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
+          <p className="mt-2 text-sm text-[#4e584f]">
+            Available on Enterprise plans.
+          </p>
+        </header>
 
         <div className="mt-8">
           <McpFlow />
@@ -141,14 +161,8 @@ export default function McpPage() {
           aria-label="Set up"
         >
           <p className="text-[13px] leading-relaxed text-[#6f685d]">
-            API keys are issued per team.{" "}
-            <Link
-              href="/demo"
-              className="underline underline-offset-4 hover:text-[#17211c]"
-            >
-              Ask us for one
-            </Link>
-            . Full spec for agents:{" "}
+            API keys are issued per team on Enterprise plans. Full spec for
+            agents:{" "}
             <Link
               href="/mcp.txt"
               className="underline underline-offset-4 hover:text-[#17211c]"
