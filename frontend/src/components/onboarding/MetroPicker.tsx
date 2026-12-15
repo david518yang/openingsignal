@@ -2,13 +2,16 @@
 
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { Check, ChevronDown, Loader2, Search, X } from "lucide-react";
+import { ChevronDown, Loader2, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { mainZipsText, metroMapSrc, metroSuggestions, pickMetro } from "@/lib/metro-highlights";
 import { keptZips } from "@/lib/metro-selection";
 import { METRO_PLAN_LIMITS, type MetroPlanTier } from "@/lib/plan-limits";
 
 type MetrosModule = typeof import("@/lib/metros");
+
+/** Picked metros sit in one row; tiles shrink as more are picked (up to 5). */
+const PICKED_COLUMNS = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"];
 
 export interface MetroPickerValue {
   metroIds: string[];
@@ -90,8 +93,8 @@ export default function MetroPicker({
   }, [selected, zipcodes]);
 
   const suggestions = useMemo(
-    () => (metros ? metroSuggestions(metros.METROS, query) : []),
-    [metros, query]
+    () => (metros ? metroSuggestions(metros.METROS, query, selected) : []),
+    [metros, query, selected]
   );
 
   useEffect(() => {
@@ -156,42 +159,80 @@ export default function MetroPicker({
     if (event.key === "Enter" && open && active) {
       event.preventDefault();
 
-      if (!atLimit || selected.includes(active.id)) choose(active.id);
+      choose(active.id);
     }
   };
 
   return (
-    <div className="mx-auto grid w-full max-w-md gap-3">
-      {selected.length > 0 ? (
-        <ul className="grid gap-2" aria-label="Picked metros">
+    <div className="mx-auto grid w-full max-w-[21rem] gap-3">
+      {selected.length === 1 ? (
+        <div className="flex items-center gap-3 rounded-[0.9rem] border border-[#ded7ca] bg-white p-1.5 pr-2">
+          <Image
+            src={metroMapSrc(selected[0], "lg")}
+            alt=""
+            width={120}
+            height={72}
+            unoptimized
+            className="h-[72px] w-[120px] shrink-0 rounded-[0.6rem] object-cover"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-semibold text-[#17211c]">{nameOf(selected[0])}</p>
+            <p className="truncate text-xs tabular-nums leading-5 text-[#60675c]">
+              {mainZipsText(selected[0], metros.metroZips(selected[0]).length)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => remove(selected[0])}
+            disabled={disabled}
+            aria-label={`Remove ${nameOf(selected[0])}`}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8a9188] hover:bg-[#f3eee5] hover:text-[#38423b]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+
+      {selected.length > 1 ? (
+        <ul
+          className={`grid gap-1.5 ${PICKED_COLUMNS[Math.min(selected.length, PICKED_COLUMNS.length - 1)]}`}
+          aria-label="Picked metros"
+        >
           {selected.map((id) => (
-            <li
-              key={id}
-              className="flex items-center gap-3 rounded-[0.9rem] border border-[#ded7ca] bg-white p-1.5 pr-2"
-            >
-              <Image
-                src={metroMapSrc(id, "lg")}
-                alt=""
-                width={120}
-                height={72}
-                unoptimized
-                className="h-[72px] w-[120px] shrink-0 rounded-[0.6rem] object-cover"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-[#17211c]">{nameOf(id)}</p>
-                <p className="truncate text-xs tabular-nums leading-5 text-[#60675c]">
+            <li key={id} className="min-w-0 rounded-[0.7rem] border border-[#ded7ca] bg-white p-1" title={nameOf(id)}>
+              <div className="relative">
+                <Image
+                  src={metroMapSrc(id, "lg")}
+                  alt=""
+                  width={120}
+                  height={72}
+                  unoptimized
+                  className="aspect-[5/3] w-full rounded-[0.45rem] object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => remove(id)}
+                  disabled={disabled}
+                  aria-label={`Remove ${nameOf(id)}`}
+                  className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#ded7ca] bg-white text-[#60675c] hover:text-[#17211c]"
+                >
+                  <X className="h-2.5 w-2.5" strokeWidth={3} />
+                </button>
+              </div>
+              <p
+                className={
+                  selected.length <= 3
+                    ? "mt-1 truncate px-0.5 text-xs font-semibold text-[#17211c]"
+                    : "mt-1 line-clamp-2 break-words px-0.5 text-[11px] font-semibold leading-tight text-[#17211c]"
+                }
+              >
+                {nameOf(id)}
+              </p>
+              {selected.length <= 3 ? (
+                <p className="truncate px-0.5 text-[11px] tabular-nums text-[#60675c]">
                   {mainZipsText(id, metros.metroZips(id).length)}
                 </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => remove(id)}
-                disabled={disabled}
-                aria-label={`Remove ${nameOf(id)}`}
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8a9188] hover:bg-[#f3eee5] hover:text-[#38423b]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -210,12 +251,18 @@ export default function MetroPicker({
             setQuery(event.target.value);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
-          onClick={() => setOpen(true)}
+          onFocus={() => setOpen(!atLimit)}
+          onClick={() => setOpen(!atLimit)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          placeholder={limit === 1 ? "Search for your metro" : "Search a city, county or state"}
-          disabled={disabled}
+          placeholder={
+            atLimit
+              ? `All ${limit} metros picked`
+              : limit === 1
+                ? "Search for your metro"
+                : "Search a city, county or state"
+          }
+          disabled={disabled || atLimit}
           className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white pl-11 text-base shadow-sm"
         />
 
@@ -230,11 +277,8 @@ export default function MetroPicker({
               <li className="px-2.5 py-2 text-sm text-[#60675c]">No metro matches “{query}”.</li>
             ) : null}
             {suggestions.map((metro, index) => {
-              const isSelected = selected.includes(metro.id);
-              const isBlocked = !isSelected && atLimit;
-
               return (
-                <li key={metro.id} role="option" aria-selected={isSelected} aria-disabled={isBlocked}>
+                <li key={metro.id} role="option" aria-selected={false}>
                   <button
                     type="button"
                     tabIndex={-1}
@@ -242,11 +286,10 @@ export default function MetroPicker({
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => choose(metro.id)}
-                    disabled={disabled || isBlocked}
+                    disabled={disabled}
                     className={[
                       "flex w-full items-center gap-3 rounded-[0.6rem] p-1.5 text-left transition-colors",
                       index === activeIndex ? "bg-[#f6f1e9]" : "",
-                      isBlocked ? "cursor-not-allowed opacity-45" : "",
                     ].join(" ")}
                   >
                     <Image
@@ -258,12 +301,11 @@ export default function MetroPicker({
                       className="h-14 w-24 shrink-0 rounded-[0.45rem] object-cover"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-[#17211c]">{metro.name}</span>
+                      <span className="block truncate text-sm font-semibold text-[#17211c]">{metro.name}</span>
                       <span className="block truncate text-xs tabular-nums text-[#60675c]">
                         {mainZipsText(metro.id, metro.zipCount)}
                       </span>
                     </span>
-                    {isSelected ? <Check className="mr-2 h-4 w-4 shrink-0 text-[#10B981]" /> : null}
                   </button>
                 </li>
               );

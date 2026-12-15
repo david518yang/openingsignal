@@ -36,10 +36,15 @@ export function byDensity(metros: readonly MetroSummary[]): MetroSummary[] {
 
 /**
  * What the open search lists: the densest metros before any text, then every
- * match for the query, densest first.
+ * match for the query, densest first. Metros already picked are left out.
  */
-export function metroSuggestions(metros: readonly MetroSummary[], query: string): MetroSummary[] {
-  const ordered = byDensity(metros);
+export function metroSuggestions(
+  metros: readonly MetroSummary[],
+  query: string,
+  picked: readonly string[] = []
+): MetroSummary[] {
+  const skip = new Set(picked);
+  const ordered = byDensity(metros.filter((metro) => !skip.has(metro.id)));
 
   if (query.trim().length === 0) return ordered.slice(0, DEFAULT_SUGGESTIONS);
 
@@ -54,11 +59,11 @@ export function mainZips(id: string): readonly string[] {
 /** How many main ZIPs a picker row shows. */
 export const SHOWN_ZIPS = 4;
 
-/** "90069, 90046, …": the first main ZIPs, with an ellipsis when the metro has more. */
+/** "90069, 90046 …": the first main ZIPs, with an ellipsis when the metro has more. */
 export function mainZipsText(id: string, totalZips: number): string {
   const zips = mainZips(id).slice(0, SHOWN_ZIPS);
 
-  return zips.length < totalZips ? `${zips.join(", ")}, …` : zips.join(", ");
+  return zips.length < totalZips ? `${zips.join(", ")} …` : zips.join(", ");
 }
 
 export function metroMapSrc(id: string, size: "sm" | "lg"): string {

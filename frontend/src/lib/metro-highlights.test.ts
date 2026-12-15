@@ -38,6 +38,15 @@ test("before typing, the open search lists the densest metros", () => {
   assert.ok(ids.includes("nyc-borough-counties"));
 });
 
+test("picked metros leave the suggestions", () => {
+  const picked = ["ca-los-angeles-county", "nyc-borough-counties"];
+  const ids = metroSuggestions(METROS, "", picked).map((metro) => metro.id);
+
+  assert.equal(ids.length, DEFAULT_SUGGESTIONS);
+  assert.ok(ids.every((id) => !picked.includes(id)));
+  assert.ok(!metroSuggestions(METROS, "los angeles", picked).some((metro) => metro.id === picked[0]));
+});
+
 test("typing matches the query, densest first", () => {
   const ids = metroSuggestions(METROS, "san").map((metro) => metro.id);
 
@@ -60,6 +69,6 @@ test("main ZIP text shows the first few ZIPs and ends with an ellipsis when ther
   const shown = mainZips("ca-los-angeles-county").slice(0, SHOWN_ZIPS);
 
   assert.equal(shown.length, SHOWN_ZIPS);
-  assert.equal(mainZipsText("ca-los-angeles-county", 279), `${shown.join(", ")}, …`);
+  assert.equal(mainZipsText("ca-los-angeles-county", 279), `${shown.join(", ")} …`);
   assert.equal(mainZipsText("ca-los-angeles-county", SHOWN_ZIPS), shown.join(", "));
 });
