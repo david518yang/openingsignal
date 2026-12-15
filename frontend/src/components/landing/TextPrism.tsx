@@ -7,34 +7,17 @@ import {
   useRef,
   useState,
 } from "react";
+import { heroPhraseOrder } from "@/lib/hero-phrases";
 
 // Index 0 is the LCP anchor: it's what paints first (SSR + first width
-// measurement). Keep the widest phrase here so no later rotation ever paints a
-// larger box than the first one — that pins LCP to the initial paint instead of
-// letting a wider word rotate in ~1s later and reset it.
-const leadExamples = [
-  "New Restaurant Openings",
-  "Pre Open Restaurants",
-  "Chain Expansions",
-  "Mobile Food Facilities",
-];
+// measurement). heroPhraseOrder keeps the widest phrase there so no later
+// rotation ever paints a larger box than the first one — that pins LCP to the
+// initial paint instead of letting a wider word rotate in ~1s later and reset it.
+const leadExamples = heroPhraseOrder();
 
 const INTERVAL_MS = 3300;
 const ROLL_MS = 280;
 const LINE_HEIGHT_EM = 1.18;
-
-function shuffleLeadExamples() {
-  const next = [...leadExamples];
-
-  // Shuffle indices 1..n only — index 0 stays the widest phrase so it remains
-  // the first-painted (largest) word and keeps LCP pinned to the initial paint.
-  for (let index = next.length - 1; index > 1; index -= 1) {
-    const swapIndex = 1 + Math.floor(Math.random() * index);
-    [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
-  }
-
-  return next;
-}
 
 type TextPrismProps = {
   align?: "center" | "left";
@@ -90,7 +73,7 @@ export default function TextPrism({
   }, [measureFaces]);
 
   useEffect(() => {
-    setFaces(shuffleLeadExamples());
+    setFaces(heroPhraseOrder(Math.random));
     setPosition(0);
   }, []);
 
