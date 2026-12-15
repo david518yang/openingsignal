@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, Loader2, Search } from "lucide-react";
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from "react";
+import Image from "next/image";
+import { Check, ChevronDown, Loader2, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { keptZips, searchMetros, toggleMetroSelection } from "@/lib/metro-selection";
-import { METRO_PLAN_LIMITS, PLAN_LABELS, type MetroPlanTier } from "@/lib/plan-limits";
+import { mainZipsText, metroMapSrc, metroSuggestions, pickMetro } from "@/lib/metro-highlights";
+import { keptZips } from "@/lib/metro-selection";
+import { METRO_PLAN_LIMITS, type MetroPlanTier } from "@/lib/plan-limits";
 
 type MetrosModule = typeof import("@/lib/metros");
 
@@ -14,8 +16,10 @@ export interface MetroPickerValue {
 }
 
 /**
- * Territory step for Local, Regional and National: pick metros (one metro =
- * one /coverage area), then optionally untick ZIPs inside them. The metro
+ * Territory step for Local and Regional: search metros (one metro = one
+ * /coverage area), each shown with a small street map and its main ZIPs,
+ * then optionally untick ZIPs inside them. The list opens on focus with the
+ * densest metros and narrows as the user types. The metro
  * table loads on demand so it stays out of the survey's first-load bundle.
  * The server re-expands and re-checks the metros on submit.
  */
@@ -40,6 +44,9 @@ export default function MetroPicker({
   const [selected, setSelected] = useState<string[]>([]);
   const [unticked, setUnticked] = useState<Set<string>>(() => new Set());
   const [showZips, setShowZips] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const listId = useId();
 
   useEffect(() => {
     let cancelled = false;
@@ -82,10 +89,14 @@ export default function MetroPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, zipcodes]);
 
-  const results = useMemo(
-    () => (metros ? searchMetros(metros.METROS, query) : []),
+  const suggestions = useMemo(
+    () => (metros ? metroSuggestions(metros.METROS, query) : []),
     [metros, query]
   );
+
+  useEffect(() => {
+    setActiveIndex(query.trim().length > 0 ? 0 : -1);
+  }, [query]);
 
   if (!metros) {
     return (
@@ -96,7 +107,9 @@ export default function MetroPicker({
     );
   }
 
-  const atLimit = selected.length >= limit;
+  const atLimit = limit > 1 && selected.length >= limit;
+
+  const nameOf = (id: string) => metros.METROS.find((metro) => metro.id === id)?.name ?? id;
 
   const toggleZip = (zip: string) => {
     setUnticked((current) => {
@@ -109,89 +122,172 @@ export default function MetroPicker({
     });
   };
 
+  const choose = (id: string) => {
+    setSelected((current) => pickMetro(current, id, limit));
+    setQuery("");
+    setOpen(false);
+    setActiveIndex(-1);
+  };
+
+  const remove = (id: string) => {
+    setSelected((current) => current.filter((value) => value !== id));
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      setOpen(false);
+
+      return;
+    }
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setOpen(true);
+
+      const step = event.key === "ArrowDown" ? 1 : -1;
+
+      setActiveIndex((index) => Math.min(Math.max(index + step, 0), Math.max(suggestions.length - 1, 0)));
+
+      return;
+    }
+
+    const active = suggestions[activeIndex];
+
+    if (event.key === "Enter" && open && active) {
+      event.preventDefault();
+
+      if (!atLimit || selected.includes(active.id)) choose(active.id);
+    }
+  };
+
   return (
-    <div className="grid gap-3">
-      <p className="text-sm text-[#60675c]">
-        {Number.isFinite(limit)
-          ? `${PLAN_LABELS[plan]} covers ${limit} ${limit === 1 ? "metro" : "metros"}. ${selected.length} of ${limit} picked.`
-          : `${PLAN_LABELS[plan]} covers every metro. Pick the ones you sell into.`}
-      </p>
+    <div className="mx-auto grid w-full max-w-md gap-3">
+      {selected.length > 0 ? (
+        <ul className="grid gap-2" aria-label="Picked metros">
+          {selected.map((id) => (
+            <li
+              key={id}
+              className="flex items-center gap-3 rounded-[0.9rem] border border-[#ded7ca] bg-white p-1.5 pr-2"
+            >
+              <Image
+                src={metroMapSrc(id, "lg")}
+                alt=""
+                width={120}
+                height={72}
+                unoptimized
+                className="h-[72px] w-[120px] shrink-0 rounded-[0.6rem] object-cover"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-[#17211c]">{nameOf(id)}</p>
+                <p className="truncate text-xs tabular-nums leading-5 text-[#60675c]">
+                  {mainZipsText(id, metros.metroZips(id).length)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => remove(id)}
+                disabled={disabled}
+                aria-label={`Remove ${nameOf(id)}`}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#8a9188] hover:bg-[#f3eee5] hover:text-[#38423b]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       <div className="relative">
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8a9188]" />
         <Input
+          role="combobox"
           aria-label="Search metros"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search a city, county or state"
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={onKeyDown}
+          placeholder={limit === 1 ? "Search for your metro" : "Search a city, county or state"}
           disabled={disabled}
           className="h-12 rounded-[0.9rem] border-[#d8d0c3] bg-white pl-11 text-base shadow-sm"
         />
+
+        {open ? (
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label="Metros"
+            className="absolute inset-x-0 top-[calc(100%+0.35rem)] z-20 grid max-h-[21rem] gap-0.5 overflow-y-auto rounded-[0.9rem] border border-[#ded7ca] bg-white p-1.5 shadow-[0_18px_40px_rgba(36,42,38,0.14)]"
+          >
+            {suggestions.length === 0 ? (
+              <li className="px-2.5 py-2 text-sm text-[#60675c]">No metro matches “{query}”.</li>
+            ) : null}
+            {suggestions.map((metro, index) => {
+              const isSelected = selected.includes(metro.id);
+              const isBlocked = !isSelected && atLimit;
+
+              return (
+                <li key={metro.id} role="option" aria-selected={isSelected} aria-disabled={isBlocked}>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    // Keep focus in the input so blur does not close the list first.
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => choose(metro.id)}
+                    disabled={disabled || isBlocked}
+                    className={[
+                      "flex w-full items-center gap-3 rounded-[0.6rem] p-1.5 text-left transition-colors",
+                      index === activeIndex ? "bg-[#f6f1e9]" : "",
+                      isBlocked ? "cursor-not-allowed opacity-45" : "",
+                    ].join(" ")}
+                  >
+                    <Image
+                      src={metroMapSrc(metro.id, "sm")}
+                      alt=""
+                      width={96}
+                      height={56}
+                      unoptimized
+                      className="h-14 w-24 shrink-0 rounded-[0.45rem] object-cover"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-[#17211c]">{metro.name}</span>
+                      <span className="block truncate text-xs tabular-nums text-[#60675c]">
+                        {mainZipsText(metro.id, metro.zipCount)}
+                      </span>
+                    </span>
+                    {isSelected ? <Check className="mr-2 h-4 w-4 shrink-0 text-[#10B981]" /> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </div>
 
-      <ul className="max-h-72 overflow-y-auto rounded-[0.9rem] border border-[#ded7ca] bg-white" aria-label="Metros">
-        {results.length === 0 ? (
-          <li className="px-4 py-3 text-sm text-[#60675c]">No metro matches “{query}”.</li>
-        ) : null}
-        {results.map((metro) => {
-          const isSelected = selected.includes(metro.id);
-          const isBlocked = !isSelected && atLimit;
-
-          return (
-            <li key={metro.id} className="border-b border-[#f0ebe2] last:border-b-0">
-              <button
-                type="button"
-                onClick={() => setSelected((current) => toggleMetroSelection(current, metro.id, limit))}
-                disabled={disabled || isBlocked}
-                aria-pressed={isSelected}
-                className={[
-                  "flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#10B981]",
-                  isSelected ? "bg-[#e8f8f1] text-[#116548]" : "text-[#38423b] hover:bg-[#fffdf8]",
-                  isBlocked ? "cursor-not-allowed opacity-45" : "",
-                ].join(" ")}
-              >
-                <span className="min-w-0">
-                  <span className="block font-semibold">{metro.name}</span>
-                  <span className="block truncate text-xs text-[#60675c]">
-                    {metro.market} · {metro.status} · {metro.zipCount} ZIPs
-                  </span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={[
-                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                    isSelected
-                      ? "border-[#10B981] bg-[#10B981] text-white"
-                      : "border-[#d6cdbc] bg-[#fbf8f2] text-transparent",
-                  ].join(" ")}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-
       {selected.length > 0 ? (
-        <div className="rounded-[0.9rem] border border-[#ded7ca] bg-[#fbf8f2] px-4 py-3">
+        <div>
           <button
             type="button"
             onClick={() => setShowZips((value) => !value)}
             aria-expanded={showZips}
-            className="flex w-full items-center justify-between text-sm font-semibold text-[#17211c]"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#60675c] hover:text-[#17211c]"
           >
-            {zipcodes.length} ZIPs selected
-            <ChevronDown className={`h-4 w-4 transition-transform ${showZips ? "rotate-180" : ""}`} />
+            Edit ZIPs
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showZips ? "rotate-180" : ""}`} />
           </button>
           {showZips ? (
-            <div className="mt-3 grid max-h-64 gap-3 overflow-y-auto">
+            <div className="mt-2 grid max-h-64 gap-3 overflow-y-auto rounded-[0.9rem] border border-[#ded7ca] bg-[#fbf8f2] px-4 py-3">
               {selected.map((id) => (
                 <fieldset key={id}>
-                  <legend className="mb-1 text-xs font-semibold text-[#60675c]">
-                    {metros.METROS.find((metro) => metro.id === id)?.name ?? id}
-                  </legend>
+                  <legend className="mb-1 text-xs font-semibold text-[#60675c]">{nameOf(id)}</legend>
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1">
                     {metros.metroZips(id).map((zip) => (
                       <label key={zip} className="flex items-center gap-1 text-xs tabular-nums text-[#38423b]">
