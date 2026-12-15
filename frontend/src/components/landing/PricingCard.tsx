@@ -74,6 +74,25 @@ function CrmBadges() {
   );
 }
 
+function FeatureIcon({ feature }: { feature: string }) {
+  if (crmFeatures.has(feature)) return <CrmBadges />;
+
+  if (feature === "MCP & API integrations")
+    return (
+      <img
+        src="/assets/mcp-logo.png"
+        alt=""
+        aria-hidden="true"
+        width={14}
+        height={14}
+        decoding="async"
+        className="h-3.5 w-3.5 shrink-0 object-contain"
+      />
+    );
+
+  return <Check className="h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />;
+}
+
 // Every CTA on this page routes here: the funnel is sales-led, so no card
 // starts a self-serve checkout.
 const calendlyUrl =
@@ -309,11 +328,7 @@ export default function PricingCard({
               key={feature}
               className="flex items-center gap-2 text-balance text-[0.8rem] leading-5 text-[#424a43]"
             >
-              {crmFeatures.has(feature) ? (
-                <CrmBadges />
-              ) : (
-                <Check className="h-3.5 w-3.5 shrink-0 text-[#2f8f58]" />
-              )}
+              <FeatureIcon feature={feature} />
               <span>{feature}</span>
             </li>
           ))}
