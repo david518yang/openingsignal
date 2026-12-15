@@ -259,11 +259,7 @@ export default function PricingCard({
               <span className="text-[1.75rem] font-semibold leading-none tracking-normal text-[#17211c]">
                 Custom pricing
               </span>
-            </div>
-            <p className="mt-1 text-xs font-medium leading-5 text-[#747b70]">
-              Scoped to your team size and territory
-            </p>
-          </>
+            </div>          </>
         ) : (
           <>
             <div className="flex items-end gap-1.5">
