@@ -60,6 +60,7 @@ import {
   previewSubmitSummary,
   type PreviewPlanValue,
 } from "@/lib/onboarding-preview";
+import { surveyStepsFor, territoryTitle } from "@/lib/onboarding-steps";
 import { isMetroPlanTier, type MetroPlanTier } from "@/lib/plan-limits";
 import { resolveZipLimitTier } from "@/lib/zip-limits";
 import type { Session } from "@supabase/supabase-js";
@@ -81,7 +82,6 @@ type StepId =
 
 type Step = {
   id: StepId;
-  eyebrow: string;
   title: string;
 };
 
@@ -112,37 +112,30 @@ const FORMAT_OPTIONS: Option[] = SERVICE_STYLE_CHOICES;
 const STEPS: Step[] = [
   {
     id: "profile",
-    eyebrow: "Step 1",
     title: "What's your name and job position?",
   },
   {
     id: "company",
-    eyebrow: "Step 2",
     title: "What company do you work at?",
   },
   {
     id: "territory",
-    eyebrow: "Step 3",
     title: "What ZIP codes do you want us to monitor?",
   },
   {
     id: "industry",
-    eyebrow: "Step 4",
     title: "What do you sell?",
   },
   {
     id: "openings",
-    eyebrow: "Step 5",
     title: "Which openings do you sell into?",
   },
   {
     id: "formats",
-    eyebrow: "Step 6",
     title: "Which formats do you sell into?",
   },
   {
     id: "timing",
-    eyebrow: "Final step",
     title: "When do you want to catch leads?",
   },
 ];
@@ -307,10 +300,13 @@ function SurveyContent() {
 
   const parsedZips = coversEveryZip ? [] : metroPlan ? metroPick.zipcodes : typedZips;
   const hasTerritoryAnswer = coversEveryZip || parsedZips.length > 0;
-  const currentStep = STEPS[stepIndex];
-  const isFirstStep = stepIndex === 0;
-  const isLastStep = stepIndex === STEPS.length - 1;
-  const progress = ((stepIndex + 1) / STEPS.length) * 100;
+  const steps = surveyStepsFor(STEPS, metroPlan);
+  // The plan can change mid-survey (admin preview), so clamp the index.
+  const shownIndex = Math.min(stepIndex, steps.length - 1);
+  const currentStep = steps[shownIndex];
+  const isFirstStep = shownIndex === 0;
+  const isLastStep = shownIndex === steps.length - 1;
+  const progress = ((shownIndex + 1) / steps.length) * 100;
   const isEmailValid = EMAIL_REGEX.test(email.trim());
 
   const canSubmit =
@@ -701,11 +697,11 @@ function SurveyContent() {
       }
     }
 
-    setStepIndex((value) => Math.min(value + 1, STEPS.length - 1));
+    setStepIndex((value) => Math.min(Math.min(value, steps.length - 1) + 1, steps.length - 1));
   };
 
   const handleBack = () => {
-    setStepIndex((value) => Math.max(value - 1, 0));
+    setStepIndex((value) => Math.max(Math.min(value, steps.length - 1) - 1, 0));
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -863,14 +859,6 @@ function SurveyContent() {
           </div>
         );
       case "territory":
-        if (coversEveryZip) {
-          return (
-            <p className="rounded-[0.9rem] border border-[#ded7ca] bg-[#fbf8f2] px-4 py-3 text-center text-sm text-[#38423b]">
-              National covers every metro. You will see leads in every ZIP we cover.
-            </p>
-          );
-        }
-
         if (metroPlan) {
           return (
             <MetroPicker
@@ -1010,7 +998,7 @@ function SurveyContent() {
               </div>
             ) : null}
             <p className="shrink-0 text-xs font-semibold text-[#7a7368]">
-              {stepIndex + 1} / {STEPS.length}
+              {shownIndex + 1} / {steps.length}
             </p>
           </div>
 
@@ -1023,14 +1011,12 @@ function SurveyContent() {
 
           <div className="mx-auto mt-7 max-w-[38rem] text-center">
             <p className="text-xs font-semibold uppercase tracking-normal text-[#7b7469]">
-              {currentStep.eyebrow}
+              {isLastStep ? "Final step" : `Step ${shownIndex + 1}`}
             </p>
             <h1 className="mt-2 text-balance text-[1.85rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-[2.18rem]">
-              {currentStep.id !== "territory" || !metroPlan
-                ? currentStep.title
-                : coversEveryZip
-                  ? "Your territory"
-                  : "Which metros do you want us to monitor?"}
+              {currentStep.id === "territory"
+                ? territoryTitle(metroPlan, currentStep.title)
+                : currentStep.title}
             </h1>
           </div>
 
