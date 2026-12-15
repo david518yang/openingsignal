@@ -19,12 +19,15 @@ const PricingAccountMenu = dynamic(() => import("./PricingAccountMenu"), {
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import type { CheckoutPlan } from "@/lib/stripe-plan";
 import {
   CHECKOUT_REQUIRES_DEMO_MESSAGE,
   individualCheckoutTrialPeriodDays,
   profileIsChurnedCanceledIndividual,
 } from "@/lib/checkout-eligibility";
 import { isReferralToken } from "@/lib/referrals";
+
+type IndividualPlan = Exclude<CheckoutPlan, "team">;
 
 function PricingContent() {
   const { isPaid, userTier, billingCycle, subscriptionStatus } = usePaidStatus({
@@ -35,7 +38,7 @@ function PricingContent() {
   });
 
   const [loading, setLoading] = useState(false);
-  const [checkoutTier, setCheckoutTier] = useState<"pro" | "max" | null>(null);
+  const [checkoutTier, setCheckoutTier] = useState<IndividualPlan | null>(null);
   const [error, setError] = useState("");
   const [session, setSession] = useState<Session | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
@@ -236,9 +239,9 @@ function PricingContent() {
     }
   };
 
-  const handleStartCheckout = async (tier: "pro" | "max") => {
+  const handleStartCheckout = async (plan: IndividualPlan) => {
     setLoading(true);
-    setCheckoutTier(tier);
+    setCheckoutTier(plan);
     setError("");
 
     try {
@@ -277,7 +280,7 @@ function PricingContent() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          tier,
+          tier: plan,
           billingCycle: isAnnual ? "annual" : "monthly",
           ref,
         }),
@@ -361,7 +364,7 @@ function PricingContent() {
               <PricingCard
                 tier="pro"
                 isAnnual={isAnnual}
-                loading={loading && checkoutTier === "pro"}
+                loading={loading && checkoutTier === "local"}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
@@ -370,7 +373,7 @@ function PricingContent() {
                 onCheckout={
                   showIndividualCheckout
                     ? () => {
-                        void handleStartCheckout("pro");
+                        void handleStartCheckout("local");
                       }
                     : undefined
                 }
@@ -380,7 +383,7 @@ function PricingContent() {
               <PricingCard
                 tier="max"
                 isAnnual={isAnnual}
-                loading={loading && checkoutTier === "max"}
+                loading={loading && checkoutTier === "regional"}
                 isFeatured={true}
                 isPaid={isPaid}
                 userTier={userTier}
@@ -390,7 +393,7 @@ function PricingContent() {
                 onCheckout={
                   showIndividualCheckout
                     ? () => {
-                        void handleStartCheckout("max");
+                        void handleStartCheckout("regional");
                       }
                     : undefined
                 }
@@ -400,11 +403,21 @@ function PricingContent() {
               <PricingCard
                 tier="national"
                 isAnnual={isAnnual}
-                loading={false}
+                loading={loading && checkoutTier === "national"}
                 isPaid={isPaid}
                 userTier={userTier}
                 currentBillingCycle={billingCycle}
                 subscriptionStatus={subscriptionStatus}
+                onManageSubscription={handleManageSubscription}
+                onCheckout={
+                  showIndividualCheckout
+                    ? () => {
+                        void handleStartCheckout("national");
+                      }
+                    : undefined
+                }
+                offerTrial={showTrialCheckout}
+                trialDays={maxTrialDays}
               />
               <PricingCard
                 tier="team"

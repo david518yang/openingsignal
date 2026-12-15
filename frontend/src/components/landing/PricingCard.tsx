@@ -154,7 +154,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     description: "For reps selling nationwide",
     monthlyPrice: 499,
     annualPerMonth: 399,
-    selfServe: false,
+    selfServe: true,
     details: [
       { label: "Coverage", value: "Nationwide", filled: 18 },
       { label: "Contact enrichments", value: "100", filled: 18 },

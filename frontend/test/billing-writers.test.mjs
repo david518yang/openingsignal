@@ -6,7 +6,7 @@ import { test, mock, beforeEach } from 'node:test';
 import { NextRequest } from 'next/server.js';
 import { fakeSupabase, writes } from './fixtures/fake-supabase.mjs';
 
-process.env.STRIPE_MAX_MONTHLY_PRICE_ID = 'price_max';
+process.env.STRIPE_REGIONAL_MONTHLY_PRICE_ID = 'price_max';
 
 delete process.env.MIXPANEL_TOKEN;
 
