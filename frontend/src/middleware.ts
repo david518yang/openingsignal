@@ -17,6 +17,7 @@ const publicRoutes = [
   "/migrate",
   "/auth/callback",
   "/pricing",
+  "/mcp",
   "/test",
   "/success",
   "/checkout/success",

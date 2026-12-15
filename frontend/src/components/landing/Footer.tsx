@@ -63,6 +63,12 @@ export default function Footer() {
                 Pricing
               </Link>
               <Link
+                href="/mcp"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                MCP
+              </Link>
+              <Link
                 href="/guides"
                 className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
               >
