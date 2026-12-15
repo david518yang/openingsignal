@@ -526,7 +526,7 @@ export default function LandingPage() {
                     the same story; the chip itself already drops its labels to
                     icons on narrow screens. */}
                 <HeroSignalFlow />
-                <div className="mt-5 flex w-full max-w-[44rem] flex-col items-center gap-4 lg:mt-6 lg:flex-row lg:justify-between lg:gap-6">
+                <div className="mt-5 flex w-full max-w-[44rem] flex-col items-center gap-4 lg:mt-6 lg:flex-row lg:justify-center lg:gap-6">
                   <p className="max-w-[27rem] text-center text-[0.9rem] leading-[1.45] text-[#4e584f] sm:text-[0.95rem] lg:text-left lg:text-[1.01rem]">
                     Monitor permits, licenses, social signals, and enriched
                     contacts for pre open and newly opened restaurants.
