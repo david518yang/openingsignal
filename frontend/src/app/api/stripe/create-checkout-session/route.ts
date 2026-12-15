@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { stripeReturnOrigin } from "@/lib/stripe-return-origin";
 import Stripe from "stripe";
 import Mixpanel from "mixpanel";
 import { trackServerEvent } from "@/lib/mixpanel-server";
@@ -124,12 +125,11 @@ export async function POST(req: NextRequest) {
     const finalPriceId = priceId;
     console.log(`Checkout: plan=${plan}, tier=${tier}, billingCycle=${billingCycle}, priceId=${priceId}, finalPriceId=${finalPriceId}`);
 
-    // Prefer the configured public app URL (stable in production environments),
-    // otherwise fall back to the request origin.
-    const origin =
-      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-      req.headers.get("origin") ||
-      req.nextUrl.origin;
+    const origin = stripeReturnOrigin({
+      appUrl: process.env.NEXT_PUBLIC_APP_URL,
+      vercelEnv: process.env.VERCEL_ENV,
+      requestOrigin: req.nextUrl.origin,
+    });
 
     const successPath =
       tier === "team" ? "/checkout/success/team" : "/checkout/success";
