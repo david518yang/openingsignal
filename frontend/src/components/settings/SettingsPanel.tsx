@@ -9,6 +9,7 @@ import { usePaidStatus } from "@/hooks/usePaidStatus";
 import { getSharedClientProfile } from "@/lib/client-profile-cache";
 import { isCrmCandidate } from "@/lib/crm-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { parseViewAsTier, VIEW_AS_OPTIONS, writeViewAsTier } from "@/lib/view-as-tier";
 import { Button } from "@/components/ui/button";
 
 type SettingsPanelProps = {
@@ -37,7 +38,7 @@ function isActiveSubscriptionStatus(value: unknown): boolean {
 export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
   void onClose;
 
-  const { user, isPaid, isLoaded, userTier, teamInfo, subscriptionStatus } =
+  const { user, isPaid, isLoaded, userTier, teamInfo, subscriptionStatus, isAccountAdmin, viewAsTier } =
     usePaidStatus({ includeLookupCount: false });
 
   const [loading, setLoading] = useState(false);
@@ -246,6 +247,36 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
           </div>
           {error && <p role="alert" className="text-red-700">{error}</p>}
         </section>
+
+        {isAccountAdmin && (
+          <section aria-labelledby="view-as-heading" className="space-y-1.5 py-3">
+            <div className="flex items-center justify-between gap-4">
+              <h2 id="view-as-heading" className="font-semibold">
+                <label htmlFor="view-as-tier">View the app as</label>
+              </h2>
+              <select
+                id="view-as-tier"
+                value={viewAsTier ?? "admin"}
+                onChange={(event) => {
+                  const next = parseViewAsTier(event.target.value);
+
+                  if (next) writeViewAsTier(next);
+                }}
+                className="h-8 rounded-md border border-slate-300 bg-white px-2 text-sm"
+              >
+                {VIEW_AS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-xs text-slate-500">
+              Changes only what this browser shows: plan limits, labels and admin tools. Your
+              account stays admin, and the server still applies admin access.
+            </p>
+          </section>
+        )}
 
         {user && isCrmCandidate(directProfile) && (
           <CrmIntegrations key={user.id} />
