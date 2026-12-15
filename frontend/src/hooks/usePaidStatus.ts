@@ -16,6 +16,13 @@ import {
   normalizePlanValue,
 } from "@/lib/plan-access";
 import { monthlyEnrichmentLimit, parsePlanTier, type PlanTier } from "@/lib/plan-limits";
+import {
+  applyViewAsTier,
+  readViewAsTier,
+  VIEW_AS_CHANGE_EVENT,
+  VIEW_AS_STORAGE_KEY,
+  type ViewAsTier,
+} from "@/lib/view-as-tier";
 
 export interface TeamInfo {
   id: string;
@@ -56,9 +63,15 @@ export function usePaidStatus(options?: {
   const includeTeamInfo = options?.includeTeamInfo ?? true;
   const includeLookupCount = options?.includeLookupCount ?? true;
   const [isPaid, setIsPaid] = useState(false);
-  const [userTier, setUserTier] = useState<Tier>(null);
+  const [accountTier, setUserTier] = useState<Tier>(null);
   // From the profile tier itself: team membership overrides userTier to "team".
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAccountAdmin, setIsAdmin] = useState(false);
+  // Admin "view as" (Settings): what this browser shows. The server still
+  // sees an admin.
+  const [viewAsTier, setViewAsTier] = useState<ViewAsTier | null>(null);
+  const viewingAs = isAccountAdmin && viewAsTier !== null && viewAsTier !== "admin";
+  const userTier = viewingAs ? applyViewAsTier("admin", viewAsTier) : accountTier;
+  const isAdmin = viewingAs ? false : isAccountAdmin;
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
@@ -76,9 +89,28 @@ export function usePaidStatus(options?: {
   const [unlimitedEnrichments, setUnlimitedEnrichments] = useState(false);
   const lastCheckedUserRef = useRef<string | null>(null);
 
+  useEffect(() => {
+    const sync = () => setViewAsTier(readViewAsTier());
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === VIEW_AS_STORAGE_KEY) sync();
+    };
+
+    sync();
+    window.addEventListener(VIEW_AS_CHANGE_EVENT, sync);
+    window.addEventListener("storage", onStorage);
+
+    return () => {
+      window.removeEventListener(VIEW_AS_CHANGE_EVENT, sync);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
   // Same caps as the enrich route (plan-limits.ts). userTier is already
   // "team" for team members.
-  const lookupLimit = monthlyEnrichmentLimit(userTier, { unlimited: unlimitedEnrichments });
+  const lookupLimit = monthlyEnrichmentLimit(userTier, {
+    unlimited: unlimitedEnrichments && !viewingAs,
+  });
 
   const lookupLimitReached = lookupCount >= lookupLimit;
 
@@ -367,6 +399,9 @@ export function usePaidStatus(options?: {
     isPaid,
     userTier,
     isAdmin,
+    /** The account itself is admin, whatever tier it is viewing as. */
+    isAccountAdmin,
+    viewAsTier,
     isLoaded,
     user,
     billingCycle,
