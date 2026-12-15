@@ -1,3 +1,5 @@
+import { INDIVIDUAL_PAID_TIERS } from "@/lib/plan-limits";
+
 export interface PlanAccessProfile {
   tier?: string | null;
   team_id?: string | null;
@@ -5,7 +7,7 @@ export interface PlanAccessProfile {
   subscription_cancel_at?: string | null;
 }
 
-export const CURRENT_PAID_PLAN_TIERS = new Set(["pro", "max", "team"]);
+export const CURRENT_PAID_PLAN_TIERS = new Set<string>([...INDIVIDUAL_PAID_TIERS, "team"]);
 export const ACTIVE_PLAN_STATUSES = new Set(["active", "trialing", "past_due"]);
 
 export function normalizePlanValue(value: unknown): string | null {

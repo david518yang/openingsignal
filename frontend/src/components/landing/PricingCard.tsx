@@ -6,6 +6,7 @@ import { SalesforceLogo } from "@/components/integrations/SalesforceLogo";
 import { Button } from "@/components/ui/button";
 import { buildPricingDemoUrl } from "@/lib/demo-links";
 import { cn } from "@/lib/utils";
+import type { PlanTier } from "@/lib/plan-limits";
 
 // Internal keys stay pro/max/team: Stripe prices, profiles and checkout use
 // them. National has no self-serve price yet, so it books a demo.
@@ -18,15 +19,7 @@ interface PricingCardProps {
   featuredLabel?: string;
   loading: boolean;
   isPaid?: boolean;
-  userTier?:
-    | "basic"
-    | "pro"
-    | "max"
-    | "team"
-    | "trial"
-    | "admin"
-    | "free"
-    | null;
+  userTier?: PlanTier | null;
   currentBillingCycle?: "monthly" | "annual" | null;
   subscriptionStatus?: string | null;
   onManageSubscription?: () => void;
@@ -206,8 +199,15 @@ export default function PricingCard({
   const hasBillingMismatch =
     currentBillingCycle && currentBillingCycle !== desiredCycle;
 
-  const tierMatchesProfile =
-    userTier === tier || (tier === "pro" && userTier === "basic");
+  // The Local card is keyed "pro" and the Regional card "max" (see above).
+  const userCardTier =
+    userTier === "basic" || userTier === "local"
+      ? "pro"
+      : userTier === "regional"
+        ? "max"
+        : userTier;
+
+  const tierMatchesProfile = userCardTier === tier;
 
   const isCurrentPlan =
     isPaid &&
@@ -227,12 +227,10 @@ export default function PricingCard({
       ? `Billed $${(tierData.annualPerMonth * 12).toLocaleString()}/yr`
       : "Billed monthly";
 
-  // "basic" is the legacy name for Pro, so it ranks with it.
-  const normalizedUserTier = userTier === "basic" ? "pro" : userTier;
-
   const currentRank =
-    normalizedUserTier && normalizedUserTier in tierRank
-      ? tierRank[normalizedUserTier as PricingTier]
+    userCardTier && userCardTier in tierRank
+      ? // SAFETY: the `in tierRank` check above makes this a PricingTier.
+        tierRank[userCardTier as PricingTier]
       : null;
 
   const planChangeLabel =

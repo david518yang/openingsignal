@@ -21,6 +21,7 @@ import {
 import Header from "@/components/landing/Header";
 import Footer from "@/components/landing/Footer";
 import CompanySelect from "@/components/onboarding/CompanySelect";
+import MetroPicker, { type MetroPickerValue } from "@/components/onboarding/MetroPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,6 +53,8 @@ import {
   toggleAllChoices,
 } from "@/lib/lead-preferences";
 import { getSupabaseClient } from "@/lib/supabase-client";
+import { isMetroPlanTier, type MetroPlanTier } from "@/lib/plan-limits";
+import { resolveZipLimitTier } from "@/lib/zip-limits";
 import type { Session } from "@supabase/supabase-js";
 
 type Option = {
@@ -186,6 +189,8 @@ type SurveyAnswers = {
   jobPosition: string;
   companyName: string;
   zipcodes: string[];
+  /** Metro plans: the metros picked on the territory step. */
+  metroIds?: string[];
   industries: string[];
   timings: string[];
   /** Survey choice ids from OPENING_OPTIONS (expanded to operator types on submit). */
@@ -282,8 +287,12 @@ function SurveyContent() {
   const [hasActiveAccess, setHasActiveAccess] = useState(false);
   const [isDirectCheckout, setIsDirectCheckout] = useState(false);
   const [isDemoTrial, setIsDemoTrial] = useState(false);
+  // Local / Regional / National pick metros instead of typing ZIPs.
+  const [metroPlan, setMetroPlan] = useState<MetroPlanTier | null>(null);
+  const [metroPick, setMetroPick] = useState<MetroPickerValue>({ metroIds: [], zipcodes: [] });
 
-  const parsedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
+  const typedZips = useMemo(() => parseZipCodes(zipCodes), [zipCodes]);
+  const parsedZips = metroPlan ? metroPick.zipcodes : typedZips;
   const currentStep = STEPS[stepIndex];
   const isFirstStep = stepIndex === 0;
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -364,6 +373,7 @@ function SurveyContent() {
         operator_types_wanted: operatorTypesWanted,
         service_styles_wanted: serviceStylesWanted,
         zipcodes: answers.zipcodes,
+        metroIds: answers.metroIds,
         source: options.directCheckout
           ? "direct_checkout_survey"
           : "pre_checkout_survey",
@@ -485,6 +495,14 @@ function SurveyContent() {
       setHasActiveAccess(paidAccess);
       setIsDirectCheckout(profile?.unlimited_zipcodes === true);
       setIsDemoTrial(skipsNewsletterGate(profile));
+
+      const zipTier = resolveZipLimitTier({
+        tier: profile?.tier,
+        hasTeam: Boolean(profile?.team_id),
+        subscriptionStatus: profile?.subscription_status,
+      });
+
+      setMetroPlan(isMetroPlanTier(zipTier) ? zipTier : null);
 
       if (!paidAccess && getPostAuthRedirect(profile) === "/pricing") {
         router.replace("/pricing");
@@ -705,6 +723,7 @@ function SurveyContent() {
           jobPosition: jobPosition.trim(),
           companyName: companyName.trim(),
           zipcodes: parsedZips,
+          metroIds: metroPlan ? metroPick.metroIds : undefined,
           industries: selectedIndustries,
           timings: selectedTimings,
           openings: selectedOpenings,
@@ -802,6 +821,21 @@ function SurveyContent() {
           </div>
         );
       case "territory":
+        if (metroPlan) {
+          return (
+            <MetroPicker
+              plan={metroPlan}
+              initialValue={
+                metroPick.metroIds.length > 0
+                  ? metroPick
+                  : { metroIds: [], zipcodes: typedZips }
+              }
+              disabled={isSubmitting}
+              onChange={setMetroPick}
+            />
+          );
+        }
+
         return (
           <div className="grid gap-2">
             <Label htmlFor="zipcodes" className="font-semibold">
@@ -914,7 +948,9 @@ function SurveyContent() {
               {currentStep.eyebrow}
             </p>
             <h1 className="mt-2 text-balance text-[1.85rem] font-semibold leading-tight tracking-normal text-[#17211c] sm:text-[2.18rem]">
-              {currentStep.title}
+              {currentStep.id === "territory" && metroPlan
+                ? "Which metros do you want us to monitor?"
+                : currentStep.title}
             </h1>
           </div>
 

@@ -4,7 +4,14 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase-server";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
-import { resolveZipLimit } from "@/lib/zip-limits";
+import { checkMetroCap, metroCapMessage } from "@/lib/metro-limits";
+import { isMetroId, zipsForMetros } from "@/lib/metros";
+import { isMetroPlanTier } from "@/lib/plan-limits";
+import {
+  hasUnlimitedZipcodes,
+  resolveZipLimitOverride,
+  resolveZipLimitPolicy,
+} from "@/lib/zip-limits";
 import { getPostAuthRedirect, hasPaidAccess, ONBOARDING_PROFILE_SELECT, skipsNewsletterGate } from "@/lib/onboarding-routing";
 import { isDemoSignupUtm } from "@/lib/signup-access";
 import {
@@ -26,6 +33,8 @@ interface SurveyData {
   current_sourcing?: string[];
   lead_priorities?: string[];
   zipcodes?: string[] | string;
+  /** Metro plans: the metros picked on the territory step (metros.ts ids). */
+  metroIds?: string[];
   intent?: string;
   plan?: string;
   source?: string;
@@ -161,10 +170,15 @@ export async function POST(req: NextRequest) {
         ? [body.industry.trim()]
         : [];
 
-    const zipcodes = normalizeZipcodes(body.zipcodes);
+    let zipcodes = normalizeZipcodes(body.zipcodes);
+    const metroIds = Array.from(new Set(normalizeStringArray(body.metroIds)));
 
     // Validate required fields
-    if (!companyName || industries.length === 0 || zipcodes.length === 0) {
+    if (
+      !companyName ||
+      industries.length === 0 ||
+      (zipcodes.length === 0 && metroIds.length === 0)
+    ) {
       return NextResponse.json(
         { error: "company_name, industry, and at least one ZIP code are required" },
         { status: 400 }
@@ -175,7 +189,7 @@ export async function POST(req: NextRequest) {
       await Promise.all([
         supabase
           .from("profiles")
-          .select(`email, unlimited_zipcodes, ${ONBOARDING_PROFILE_SELECT}`)
+          .select(`email, unlimited_zipcodes, total_zips, ${ONBOARDING_PROFILE_SELECT}`)
           .eq("user_id", user.id)
           .maybeSingle(),
         supabase
@@ -193,17 +207,87 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Choose a plan before completing onboarding" }, { status: 403 });
     }
 
-    const zipLimit = resolveZipLimit({
+    const accountEmail = user.email || existingProfile?.email;
+
+    const { limit: zipLimit, tier: zipLimitTier } = resolveZipLimitPolicy({
       tier: existingProfile?.tier,
       hasTeam: Boolean(existingProfile?.team_id),
       subscriptionStatus: existingProfile?.subscription_status,
-      email: user.email || existingProfile?.email,
+      email: accountEmail,
       unlimitedZipcodes: existingProfile?.unlimited_zipcodes,
     });
 
-    if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {
+    // Local, Regional and National pick metros. The server expands the metros
+    // to ZIPs and counts metros itself; client ZIPs never set the cap.
+    if (isMetroPlanTier(zipLimitTier)) {
+      const capLifted =
+        hasUnlimitedZipcodes(existingProfile?.unlimited_zipcodes) ||
+        resolveZipLimitOverride(accountEmail) === Infinity;
+
+      if (metroIds.length > 0) {
+        if (!metroIds.every(isMetroId)) {
+          return NextResponse.json(
+            { error: "Choose your metros from the list.", code: "UNKNOWN_METRO" },
+            { status: 400 }
+          );
+        }
+
+        const metroZipSet = new Set(zipsForMetros(metroIds));
+        const outsideZips = zipcodes.filter((zip) => !metroZipSet.has(zip));
+
+        if (outsideZips.length > 0) {
+          return NextResponse.json(
+            {
+              error: `These ZIP codes are not in the metros you picked: ${outsideZips.slice(0, 5).join(", ")}.`,
+              code: "ZIP_OUTSIDE_METROS",
+              outsideZips,
+            },
+            { status: 400 }
+          );
+        }
+
+        // No ZIP list = every ZIP of the picked metros.
+        if (zipcodes.length === 0) zipcodes = Array.from(metroZipSet);
+      }
+
+      const metroCap = checkMetroCap({
+        tier: zipLimitTier,
+        currentZips: normalizeZipcodes(existingProfile?.zipcodes),
+        priorTotalZips: normalizeZipcodes(existingProfile?.total_zips),
+        requestedZips: zipcodes,
+        capLifted,
+      });
+
+      // Picking more metros than the plan allows is refused even when the
+      // user unticked every ZIP of the extra ones.
+      const pickedTooMany =
+        !capLifted && metroIds.length > metroCap.metroLimit;
+
+      if (!metroCap.allowed || pickedTooMany) {
+        const code = metroCap.code ?? "METRO_LIMIT_REACHED";
+
+        return NextResponse.json(
+          {
+            error: metroCap.allowed
+              ? `Your plan covers ${metroCap.metroLimit} ${metroCap.metroLimit === 1 ? "metro" : "metros"}.`
+              : metroCapMessage(metroCap),
+            code,
+            metroLimit: metroCap.metroLimit,
+            outsideZips: metroCap.outsideZips,
+          },
+          { status: 400 }
+        );
+      }
+    } else if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {
       return NextResponse.json(
         { error: `Your account can save up to ${zipLimit} ZIP codes.` },
+        { status: 400 }
+      );
+    }
+
+    if (zipcodes.length === 0) {
+      return NextResponse.json(
+        { error: "company_name, industry, and at least one ZIP code are required" },
         { status: 400 }
       );
     }
@@ -267,6 +351,8 @@ export async function POST(req: NextRequest) {
     };
 
     if (fullName) surveyResponses.full_name = fullName;
+
+    if (metroIds.length > 0) surveyResponses.metro_ids = metroIds;
 
     if (jobPosition) surveyResponses.job_position = jobPosition;
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { PLAN_LABELS, isMetroPlanTier, parsePlanTier, type PlanTier } from "@/lib/plan-limits";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
@@ -14,7 +15,7 @@ type SettingsPanelProps = {
   onClose?: () => void;
 };
 
-type Tier = "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
+type Tier = PlanTier | null;
 
 type ProfilePlan = {
   tier: string | null;
@@ -22,23 +23,8 @@ type ProfilePlan = {
   subscription_status: string | null;
 };
 
-function normalizeTier(value: unknown): Tier {
-  if (typeof value !== "string") return null;
-  const normalized = value.trim().toLowerCase();
-
-  if (
-    normalized === "basic" ||
-    normalized === "pro" ||
-    normalized === "max" ||
-    normalized === "team" ||
-    normalized === "trial" ||
-    normalized === "admin" ||
-    normalized === "free"
-  ) {
-    return normalized;
-  }
-
-  return null;
+function normalizeTier(value: string | null | undefined): Tier {
+  return parsePlanTier(value);
 }
 
 function isActiveSubscriptionStatus(value: unknown): boolean {
@@ -71,13 +57,13 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
     normalizedDirectStatus
   );
 
-  const hasDirectPaidTier =
-    normalizedDirectTier === "basic" ||
-    normalizedDirectTier === "pro" ||
-    normalizedDirectTier === "max" ||
-    normalizedDirectTier === "trial" ||
-    normalizedDirectTier === "team" ||
-    normalizedDirectTier === "admin";
+  const hasDirectPaidTier = normalizedDirectTier !== null && normalizedDirectTier !== "free";
+
+  const metroPlanTier = isMetroPlanTier(userTier)
+    ? userTier
+    : isMetroPlanTier(normalizedDirectTier)
+      ? normalizedDirectTier
+      : null;
 
   const hasDisplayPaidAccess =
     isPaid ||
@@ -94,6 +80,8 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
       ? "Team"
       : teamInfo && !teamInfo.isOwner
         ? "Team Member"
+        : metroPlanTier
+          ? PLAN_LABELS[metroPlanTier]
         : userTier === "max" || normalizedDirectTier === "max"
           ? "Max"
           : userTier === "pro" || normalizedDirectTier === "pro" ||

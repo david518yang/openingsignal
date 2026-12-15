@@ -30,6 +30,15 @@ describe("getPostAuthRedirect", () => {
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier: "pro", subscription_status: "canceled" }), "/pricing");
   });
 
+  it("opens the map for Local, Regional and National at once, like Pro", () => {
+    for (const tier of ["local", "regional", "national"]) {
+      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, utm_source: null }), "/restaurantmap", tier);
+      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "active" }), "/restaurantmap", tier);
+      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, zipcodes: [] }), "/onboarding/survey", tier);
+      assert.equal(getPostAuthRedirect({ ...demoMaxTrial, tier, subscription_status: "canceled" }), "/pricing", tier);
+    }
+  });
+
   it("keeps paid Max and non-demo Max trials behind the newsletter gate", () => {
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, subscription_status: "active" }), "/welcome");
     assert.equal(getPostAuthRedirect({ ...demoMaxTrial, utm_source: "referral" }), "/welcome");

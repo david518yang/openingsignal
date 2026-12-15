@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlanTier } from "@/lib/plan-limits";
 import React, { memo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -427,7 +428,7 @@ interface DetailPanelContactsProps {
   onLookupComplete?: (lookupCount: number) => void;
   onEnrichmentResult?: (personName: string, result: ContactEnrichmentResult) => void;
   userContactEnrichments: Map<string, UserContactEnrichment>;
-  contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
+  contactEnrichmentTier?: PlanTier | null;
 }
 
 function getPersonKey(restaurantId: string | number, person: Person, index: number): string {

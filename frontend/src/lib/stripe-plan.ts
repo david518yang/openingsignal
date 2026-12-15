@@ -14,13 +14,12 @@ const checkoutPriceEnvNames: Record<CheckoutPlan, Record<CheckoutBillingCycle, s
   },
 };
 
-// Profiles still store the old plan keys, which set ZIP and enrichment limits.
-// Until those limits move to the new plan names, each new plan is stored as
-// the old key closest to it.
+// The profiles.tier each checkout plan stores. Local, Regional and National
+// are their own keys with their own limits (plan-limits.ts).
 export const profileTierForPlan = {
-  local: "pro",
-  regional: "max",
-  national: "max",
+  local: "local",
+  regional: "regional",
+  national: "national",
   team: "team",
 } as const satisfies Record<CheckoutPlan, string>;
 
@@ -46,18 +45,15 @@ export function checkoutPriceId(plan: CheckoutPlan, cycle: CheckoutBillingCycle)
 // *_LEGACY_PRICE_IDS variables list grandfathered prices, comma separated, so
 // existing Pro and Max subscribers keep their price and their plan.
 const tierPriceEnvNames = {
+  local: ["STRIPE_LOCAL_MONTHLY_PRICE_ID", "STRIPE_LOCAL_ANNUAL_PRICE_ID"],
+  regional: ["STRIPE_REGIONAL_MONTHLY_PRICE_ID", "STRIPE_REGIONAL_ANNUAL_PRICE_ID"],
+  national: ["STRIPE_NATIONAL_MONTHLY_PRICE_ID", "STRIPE_NATIONAL_ANNUAL_PRICE_ID"],
   pro: [
-    "STRIPE_LOCAL_MONTHLY_PRICE_ID",
-    "STRIPE_LOCAL_ANNUAL_PRICE_ID",
     "STRIPE_PRO_LEGACY_PRICE_IDS",
     "NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID",
     "NEXT_PUBLIC_STRIPE_ANNUAL_PRICE_ID",
   ],
   max: [
-    "STRIPE_REGIONAL_MONTHLY_PRICE_ID",
-    "STRIPE_REGIONAL_ANNUAL_PRICE_ID",
-    "STRIPE_NATIONAL_MONTHLY_PRICE_ID",
-    "STRIPE_NATIONAL_ANNUAL_PRICE_ID",
     "STRIPE_MAX_LEGACY_PRICE_IDS",
     "STRIPE_MAX_MONTHLY_PRICE_ID",
     "STRIPE_MAX_ANNUAL_PRICE_ID",

@@ -4,6 +4,7 @@ import {
   hasDirectCurrentPlanAccess,
   normalizePlanValue,
 } from "@/lib/plan-access";
+import { isMetroPlanTier } from "@/lib/plan-limits";
 import { isDemoSignupUtm, MIGRATION_SIGNUP_UTM_SOURCE } from "@/lib/signup-access";
 
 export interface OnboardingProfileSnapshot {
@@ -57,17 +58,20 @@ export function hasMapAccess(
 }
 
 /**
- * Pro has no newsletter, so Pro opens the map at once. Matt's demo Max
- * trials do too. Other Max plans wait for their first newsletter.
+ * Pro, Local, Regional and National have no newsletter, so they open the map
+ * at once. Matt's demo Max trials do too. Other Max plans wait for their
+ * first newsletter.
  */
 export function skipsNewsletterGate(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
   if (isDemoMaxTrial(profile)) return true;
 
+  const tier = normalizePlanValue(profile?.tier);
+
   return Boolean(
     profile &&
-      normalizePlanValue(profile.tier) === "pro" &&
+      (tier === "pro" || isMetroPlanTier(tier)) &&
       hasDirectCurrentPlanAccess(profile)
   );
 }

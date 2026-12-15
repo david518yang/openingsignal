@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlanTier } from "@/lib/plan-limits";
 import { memo, useCallback, useState, useMemo, useEffect, useRef } from "react";
 import { Restaurant, type ContactEnrichmentResult } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
@@ -41,7 +42,7 @@ interface RestaurantDetailPanelProps {
   onRetryHydration?: () => void;
   lookupLimitReached?: boolean;
   onLookupComplete?: (lookupCount: number) => void;
-  contactEnrichmentTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
+  contactEnrichmentTier?: PlanTier | null;
 }
 
 // Session cache of stored contact enrichments keyed by `${userId}:${restaurantId}`

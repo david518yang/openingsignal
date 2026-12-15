@@ -7,6 +7,13 @@ import { trackEvent } from "@/lib/mixpanel";
 import { CheckoutActivateForm } from "@/components/CheckoutActivateForm";
 import { initializeUserProfile } from "@/hooks/useInitializeUserProfile";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
+import { PLAN_LABELS, parsePlanTier } from "@/lib/plan-limits";
+
+function checkoutPlanLabel(tier: string | undefined): string {
+  const plan = parsePlanTier(tier);
+
+  return plan ? PLAN_LABELS[plan] : tier ?? "paid";
+}
 
 type VerifyCheckoutResponse = {
   checkout_session_id: string;
@@ -209,7 +216,7 @@ function CheckoutActivateContent() {
             Create your OpeningSignal account
           </h1>
           <p className="text-sm text-[#60675c]">
-            Your {checkout?.tier === "max" ? "Max" : checkout?.tier ?? "paid"}{" "}
+            Your {checkoutPlanLabel(checkout?.tier)}{" "}
             plan is ready. Use the same email from checkout to activate access.
           </p>
         </div>

@@ -42,6 +42,17 @@ import {
   ZIP_LIMITS,
   type ZipLimitTier,
 } from "@/lib/zip-limits";
+import {
+  METRO_PLAN_LIMITS,
+  PLAN_LABELS,
+  isMetroPlanTier,
+  nextMetroPlan,
+  parsePlanTier,
+  type MetroPlanTier,
+  type PlanTier,
+} from "@/lib/plan-limits";
+
+type MetroLimitsModule = typeof import("@/lib/metro-limits");
 
 /** Chips size to the ZIP, so the popover fits ~7 per row and a phone ~5. */
 const SELECTED_ZIP_GRID_CLASS =
@@ -71,7 +82,7 @@ interface ControlPanelProps {
   onRecentlyAddedChange?: (value: boolean) => void;
   recentlyAddedCount?: number;
   mostRecentDate?: string | null;
-  userTier?: "basic" | "pro" | "max" | "team" | "trial" | "admin" | "free" | null;
+  userTier?: PlanTier | null;
   userEmail?: string | null;
   unlimitedZipcodes?: boolean;
   /** Lifetime set of unique ZIPs the user has ever added (profiles.total_zips). */
@@ -100,28 +111,18 @@ interface ControlPanelProps {
 function resolveTierForZipLimit(
   tier: ControlPanelProps["userTier"],
 ): ZipLimitTier | null {
-  const normalized = typeof tier === "string" ? tier.trim().toLowerCase() : "";
-
-  if (normalized === "pro") return "pro";
-
-  if (normalized === "max") return "max";
-
-  if (normalized === "basic") return "basic";
-
-  if (normalized === "trial") return "trial";
-
-  if (normalized === "team") return "team";
-
-  if (normalized === "admin") return "admin";
+  const normalized = parsePlanTier(tier);
 
   // tier not yet loaded — don't default to basic and penalise paid users
-  return null;
+  return normalized === "free" ? null : normalized;
 }
 
 function tierDisplayName(tier: ZipLimitTier | null): string {
   if (tier === "max") return "OpeningSignal Max";
 
   if (tier === "pro") return "OpeningSignal Pro";
+
+  if (tier && isMetroPlanTier(tier)) return `OpeningSignal ${PLAN_LABELS[tier]}`;
 
   if (tier === "trial") return "your OpeningSignal trial";
 
@@ -227,22 +228,55 @@ function SelectedZipCodeGrid({
   );
 }
 
+/** "Upgrade to …" target and what it unlocks, for the limit notice. */
+interface UpgradeOffer {
+  checkoutTier: string;
+  label: string;
+  unlock: string;
+}
+
+function upgradeOffer(tier: ZipLimitTier | null): UpgradeOffer | null {
+  if (tier === "max" || tier === "national") return null;
+
+  if (tier && isMetroPlanTier(tier)) {
+    const next = nextMetroPlan(tier);
+
+    if (!next) return null;
+
+    const metros = METRO_PLAN_LIMITS[next].metros;
+
+    return {
+      checkoutTier: next,
+      label: `Upgrade to ${PLAN_LABELS[next]}`,
+      unlock: Number.isFinite(metros) ? `${metros} metros` : "every metro",
+    };
+  }
+
+  const currentLimit = tier ? ZIP_LIMITS[tier] : ZIP_LIMITS.pro;
+
+  return {
+    checkoutTier: "max",
+    label: "Upgrade to Max",
+    unlock: Number.isFinite(ZIP_LIMITS.max)
+      ? `${ZIP_LIMITS.max - currentLimit} more ZIP codes`
+      : "unlimited ZIP codes",
+  };
+}
+
 /**
- * Shown when the lifetime unique-ZIP limit is reached.
+ * Shown when the ZIP or metro limit is reached.
  * Pro (and other finite non-Max tiers) upsell Max via Stripe checkout;
- * Max points at sales via Calendly.
+ * Local upsells Regional and Regional upsells National.
+ * Max and National point at sales via Calendly.
  */
 function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
   const [isRedirecting, setIsRedirecting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const isMax = tier === "max";
-  const currentLimit = tier ? ZIP_LIMITS[tier] : ZIP_LIMITS.pro;
+  const offer = upgradeOffer(tier);
 
-  const maxUnlockLabel = Number.isFinite(ZIP_LIMITS.max)
-    ? `${ZIP_LIMITS.max - currentLimit} more ZIP codes`
-    : "unlimited ZIP codes";
+  const handleUpgrade = async () => {
+    if (!offer) return;
 
-  const handleUpgradeToMax = async () => {
     setCheckoutError(null);
     setIsRedirecting(true);
 
@@ -267,7 +301,7 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ tier: "max", billingCycle: "monthly" }),
+        body: JSON.stringify({ tier: offer.checkoutTier, billingCycle: "monthly" }),
       });
 
       const data = await response.json().catch(() => ({}));
@@ -282,7 +316,7 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
 
       window.location.href = data.url;
     } catch (err) {
-      console.error("Max checkout error:", err);
+      console.error("Upgrade checkout error:", err);
       setCheckoutError("Could not start checkout. Please try again.");
       setIsRedirecting(false);
     }
@@ -295,7 +329,7 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
     <div className="space-y-1">
       <p className="text-[11px] leading-relaxed text-amber-700">
         You&apos;ve reached the limit for {tierDisplayName(tier)}.{" "}
-        {isMax ? (
+        {!offer ? (
           <>
             Need more ZIPs?{" "}
             <a
@@ -312,13 +346,13 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
           <>
             <button
               type="button"
-              onClick={handleUpgradeToMax}
+              onClick={handleUpgrade}
               disabled={isRedirecting}
               className={inlineLinkClass}
             >
-              {isRedirecting ? "Redirecting…" : "Upgrade to Max"}
+              {isRedirecting ? "Redirecting…" : offer.label}
             </button>{" "}
-            to unlock {maxUnlockLabel}.
+            to unlock {offer.unlock}.
           </>
         )}
       </p>
@@ -344,15 +378,40 @@ function ZipCodeSection({
   effectiveTier,
   zipLimit,
   totalZips,
+  metroCapLifted,
 }: {
   zipCode: string[];
   onZipCodeChange: (values: string[]) => void;
   effectiveTier: ZipLimitTier | null;
   zipLimit: number;
   totalZips: string[];
+  /** profiles.unlimited_zipcodes: support lifted the metro cap. */
+  metroCapLifted: boolean;
 }) {
   const [zipCodePaste, setZipCodePaste] = useState("");
   const [hitLimitOnAdd, setHitLimitOnAdd] = useState(false);
+  const [outsideZips, setOutsideZips] = useState<string[]>([]);
+
+  // Local and Regional are capped by metros. The ZIP→metro table loads
+  // only for them, so other plans never download it.
+  const metroTier: MetroPlanTier | null =
+    effectiveTier && isMetroPlanTier(effectiveTier) && !metroCapLifted ? effectiveTier : null;
+
+  const [metroLimits, setMetroLimits] = useState<MetroLimitsModule | null>(null);
+
+  useEffect(() => {
+    if (!metroTier || !Number.isFinite(METRO_PLAN_LIMITS[metroTier].metros)) return;
+
+    let cancelled = false;
+
+    void import("@/lib/metro-limits").then((module) => {
+      if (!cancelled) setMetroLimits(module);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [metroTier]);
 
   const lifetimeSet = useMemo(() => {
     const set = new Set(totalZips);
@@ -386,9 +445,27 @@ function ZipCodeSection({
 
     let newUniqueUsed = 0;
     let droppedAtLimit = false;
+    const outside: string[] = [];
 
     for (const zip of pasted) {
       if (selected.has(zip)) continue;
+
+      // Metro plans: the server refuses a new metro past the cap or a ZIP
+      // outside every metro, so drop those here and show the notice.
+      if (metroTier && metroLimits) {
+        const check = metroLimits.checkMetroCap({
+          tier: metroTier,
+          currentZips: zipCode,
+          priorTotalZips: totalZips,
+          requestedZips: [...Array.from(selected), zip],
+        });
+
+        if (check.allowed) selected.add(zip);
+        else if (check.code === "ZIP_OUTSIDE_METROS") outside.push(zip);
+        else droppedAtLimit = true;
+
+        continue;
+      }
 
       if (countedSet.has(zip)) {
         selected.add(zip);
@@ -404,6 +481,7 @@ function ZipCodeSection({
     }
 
     setHitLimitOnAdd(droppedAtLimit);
+    setOutsideZips(outside);
     onZipCodeChange(Array.from(selected));
     setZipCodePaste("");
   };
@@ -446,6 +524,12 @@ function ZipCodeSection({
       </div>
 
       {showLimitNotice && <ZipLimitNotice tier={effectiveTier} />}
+
+      {outsideZips.length > 0 && (
+        <p className="text-[11px] leading-relaxed text-amber-700">
+          Outside our coverage metros: {outsideZips.join(", ")}.
+        </p>
+      )}
 
       {zipCode.length > 0 && (
         <SelectedZipCodeGrid
@@ -792,6 +876,7 @@ export function ControlPanel({
                       effectiveTier={effectiveTier}
                       zipLimit={zipLimit}
                       totalZips={totalZips}
+                      metroCapLifted={unlimitedZipcodes}
                     />
                   </div>
                 )}
@@ -830,6 +915,7 @@ export function ControlPanel({
               effectiveTier={effectiveTier}
               zipLimit={zipLimit}
               totalZips={totalZips}
+              metroCapLifted={unlimitedZipcodes}
             />
           </section>
 

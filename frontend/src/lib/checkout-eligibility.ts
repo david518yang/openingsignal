@@ -1,4 +1,5 @@
 import { isClaimableReferralStatus, isReferralToken } from "./referrals";
+import { INDIVIDUAL_PAID_TIERS } from "@/lib/plan-limits";
 import {
   hasActiveSubscriptionStatus,
   hasDirectCurrentPlanAccess,
@@ -133,7 +134,7 @@ export function profileIsDemoSignupCheckout(profile: {
   return normalizedAttribution(profile.utm_campaign) === "matt_demo";
 }
 
-const CHURNED_INDIVIDUAL_TIERS = new Set(["pro", "max", "basic"]);
+const CHURNED_INDIVIDUAL_TIERS = new Set<string>([...INDIVIDUAL_PAID_TIERS, "basic"]);
 
 export function isCanceledSubscriptionStatus(value: unknown): boolean {
   const normalized = normalizePlanValue(value);
