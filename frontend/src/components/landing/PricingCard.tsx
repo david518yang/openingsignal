@@ -125,7 +125,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     selfServe: true,
     details: [
       { label: "Coverage", value: "1 metro", filled: 1 },
-      { label: "Enrichments", value: "10", filled: 2 },
+      { label: "Contact enrichments", value: "10", filled: 2 },
     ],
     included: [
       "Restaurant & Retail Leads",
@@ -142,7 +142,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     selfServe: true,
     details: [
       { label: "Coverage", value: "5 metros", filled: 5 },
-      { label: "Enrichments", value: "50", filled: 9 },
+      { label: "Contact enrichments", value: "50", filled: 9 },
     ],
     included: [
       "Everything in Local",
@@ -157,7 +157,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     selfServe: false,
     details: [
       { label: "Coverage", value: "Nationwide", filled: 18 },
-      { label: "Enrichments", value: "100", filled: 18 },
+      { label: "Contact enrichments", value: "100", filled: 18 },
     ],
     included: ["Everything in Regional", "Export 250 leads to CSV"],
   },
@@ -167,7 +167,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     selfServe: false,
     details: [
       { label: "Coverage", value: "Nationwide", filled: 18 },
-      { label: "Enrichments", value: "Custom", filled: 18 },
+      { label: "Contact enrichments", value: "Custom", filled: 18 },
     ],
     included: [
       "Team access",
