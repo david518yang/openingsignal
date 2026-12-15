@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { stripeReturnOrigin } from "@/lib/stripe-return-origin";
 import * as Sentry from "@sentry/nextjs";
 import { getStripe } from "@/lib/stripe";
 import { createServerClient } from "@/lib/supabase-server";
@@ -29,10 +30,11 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}));
 
-    const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-      req.headers.get("origin") ||
-      req.nextUrl.origin;
+    const baseUrl = stripeReturnOrigin({
+      appUrl: process.env.NEXT_PUBLIC_APP_URL,
+      vercelEnv: process.env.VERCEL_ENV,
+      requestOrigin: req.nextUrl.origin,
+    });
 
     const returnUrl =
       (body?.return_url as string | undefined) || `${baseUrl}/settings`;
