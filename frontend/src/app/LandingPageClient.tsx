@@ -512,7 +512,7 @@ export default function LandingPage() {
                       </span>
                       <TextPrism
                         align="left"
-                        className="w-[22.2ch] justify-self-start text-[#17211c]"
+                        className="w-[20.8ch] justify-self-start text-[#17211c]"
                         onMaxFaceWidthChange={setLeadMaxPhraseWidth}
                       />
                     </span>

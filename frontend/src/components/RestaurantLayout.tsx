@@ -106,9 +106,6 @@ import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { restaurantHasHydratedEvidence, MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 import { hasAllZipAccess } from "@/lib/zip-limits";
 
-/** CSV export is hidden for now (David, 2026-12-09). Set true to show it again. */
-const CSV_EXPORT_VISIBLE = false;
-
 /** Territory fields RestaurantMapGuard already read from `profiles`. */
 export type MapProfileFields = {
   zipcodes?: unknown;
@@ -2065,6 +2062,8 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const leadCountText =
     displayedLeadCount === null ? "Counting..." : displayedLeadCount.toLocaleString();
 
+  const leadWord = displayedLeadCount === 1 ? "lead" : "leads";
+
   const getLeadId = useCallback((restaurant: Restaurant) => String(restaurant.id), []);
 
   // Phone list: show cards in batches as the user scrolls.
@@ -2425,11 +2424,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                       <span className="truncate text-sm font-medium text-gray-900">
                         {loading
                           ? "Loading leads..."
-                          : `${leadCountText} ${
-                              hasClientSideLeadFilters ? "matching " : ""
-                            }restaurant${
-                              displayedLeadCount !== 1 ? "s" : ""
-                            } on map`}
+                          : `${leadCountText} ${leadWord} on map`}
                       </span>
                     </div>
                     {isMobileLeadSheetExpanded ? (
@@ -2494,19 +2489,17 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
             <div ref={setMobileListScrollEl} className="h-full overflow-y-auto">
               {/* Results Header */}
               <div className="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 z-10">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-gray-700">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="whitespace-nowrap text-sm font-medium text-gray-700">
                     {loading
                       ? "Loading..."
-                      : `${leadCountText} ${
-                          hasClientSideLeadFilters ? "matching " : ""
-                        }restaurants`}
+                      : `${leadCountText} ${leadWord}`}
                   </p>
                   <div className="flex items-center gap-2">
                     <CsvExportButton
                       leads={sortedRestaurants}
                       leadVertical={leadVertical}
-                      canExport={CSV_EXPORT_VISIBLE && (isPaid || isAdmin)}
+                      canExport={quickFilters.saved && (isPaid || isAdmin)}
                       partial={listIsPartial}
                       disabled={loading}
                     />
@@ -2834,18 +2827,15 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                   {/* Results Header */}
                   <div className="flex items-center justify-between gap-2 border-b border-gray-200 pb-2">
                     <p
-                      className="text-lg font-semibold mt-1"
+                      className="mt-1 whitespace-nowrap text-lg font-semibold"
                       style={{ color: "#0B1215" }}
                     >
-                      {leadCountText}{" "}
-                      <span className="text-blue-600">
-                        {hasClientSideLeadFilters ? "matching restaurants" : "restaurants"}
-                      </span>
+                      {leadCountText} <span className="text-blue-600">{leadWord}</span>
                     </p>
                     <CsvExportButton
                       leads={sortedRestaurants}
                       leadVertical={leadVertical}
-                      canExport={CSV_EXPORT_VISIBLE && (isPaid || isAdmin)}
+                      canExport={quickFilters.saved && (isPaid || isAdmin)}
                       partial={listIsPartial}
                       disabled={loading}
                     />

@@ -264,7 +264,7 @@ export function buildLeadsCsv(leads: readonly Restaurant[], options: CsvExportOp
  * `vertical` plus the exact lead ids on screen, so the server file matches
  * the list. Ids ride in the URL, so a longer list exports in the browser.
  */
-export const SERVER_EXPORT_MAX_IDS = 150;
+export const SERVER_EXPORT_MAX_IDS = 250;
 
 const LEAD_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -286,7 +286,7 @@ export function csvExportSearch(query: CsvExportQuery): string | null {
   return params.toString();
 }
 
-/** Server side: accept only a known vertical and 1-150 well-formed lead ids. */
+/** Server side: accept only a known vertical and 1-250 well-formed lead ids (250 = the National monthly cap). */
 export function parseCsvExportSearch(params: URLSearchParams): CsvExportQuery | null {
   const vertical = params.get("vertical") ?? "food";
 
