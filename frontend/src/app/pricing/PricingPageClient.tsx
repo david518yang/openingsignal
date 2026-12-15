@@ -356,7 +356,7 @@ function PricingContent() {
           </div>
 
           {/* Pricing Cards - Grid */}
-          <div className="mt-8 overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
+          <div className="mx-auto mt-8 max-w-[1000px] overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
             <div className="grid grid-cols-1 items-stretch md:grid-cols-2 lg:grid-cols-4">
               <PricingCard
                 tier="pro"
