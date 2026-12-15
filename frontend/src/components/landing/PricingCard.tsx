@@ -80,7 +80,7 @@ const tiers: Record<PricingTier, TierConfig> = {
       { label: "Enrichments", value: "10", meter: 10 },
     ],
     included: [
-      "Restaurant + retail leads with filtering",
+      "Restaurant & Retail Leads",
       "Verified owner contacts",
       "RestaurantMap access",
     ],
