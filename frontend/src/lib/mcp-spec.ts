@@ -44,7 +44,7 @@ export const MCP_SERVER = {
   toolsCount: 9,
   availability: "Enterprise plans only",
   liveZonesCount: 97,
-  grokPluginVersion: "1.1.0",
+  grokPluginVersion: "1.2.0",
   grokSkillName: "crm-lead-sync",
   authHeaders: ["Authorization: Bearer <API_KEY>", "X-API-Key: <API_KEY>"] as const,
   keyScopes: [
@@ -61,11 +61,11 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
     name: "list_territories",
     category: "discover",
     mode: "read",
-    shortSummary: "Discover available market zones, ZIP3 prefixes, verticals, and API key scopes.",
+    shortSummary: "Discover available market zones, ZIP3 prefixes, cuisines, opening scales, and API key scopes.",
     description:
-      "Lists all live market zone slugs (97 zones such as la_county and austin), ZIP3 prefixes, supported verticals, opening statuses, and the calling key's active permission scopes.",
+      "Lists all live market zone slugs (97 zones such as la_county and austin), ZIP3 prefixes, supported verticals, opening statuses, cuisine families, opening/brand scales, and the calling key's active permission scopes.",
     keyParams: [],
-    returns: "zones[], zip3 prefixes, verticals, statuses, key scopes",
+    returns: "zones[], zip3 prefixes, verticals, statuses, cuisines[], opening_scales[], key scopes",
   },
   {
     name: "crm_status",
@@ -81,14 +81,16 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
     name: "query_leads",
     category: "discover",
     mode: "read",
-    shortSummary: "Search and paginate pre-opening leads with territory and contact filters.",
+    shortSummary: "Search and paginate pre-opening leads by territory, cuisine, opening scale, and contact filters.",
     description:
-      "Paginated, filtered lead discovery across zones, states, cities, ZIPs, verticals, statuses, and contact availability. Defaults to sort=\"newest\" when since is omitted and include_evidence=false for compact, low-token agent responses.",
+      "Paginated, filtered lead discovery across zones, states, cities, ZIPs, verticals, cuisines, opening/brand scales, statuses, and contact availability. Defaults to sort=\"newest\" when since is omitted and include_evidence=false for compact, low-token agent responses.",
     keyParams: [
       "zone",
       "state",
       "city",
       "zips",
+      "cuisine",
+      "opening_scale",
       "has_phone",
       "has_email",
       "has_owner",
@@ -99,7 +101,7 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
       "cursor",
       "exclude_already_exported",
     ],
-    returns: "leads[], next_cursor, compact metadata",
+    returns: "leads[] (with cuisines & opening_scale), next_cursor, compact metadata",
   },
   {
     name: "get_lead",
@@ -118,7 +120,18 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
     shortSummary: "Generate an RFC-4180 CSV export matching your filters with attribution tracking.",
     description:
       "Exports filtered leads as RFC-4180 CSV alongside exported_fields, lead_ids, and referral_source: \"OpeningSignal\" logged for downstream attribution.",
-    keyParams: ["zone", "state", "zips", "has_phone", "has_email", "status", "since", "exclude_already_exported"],
+    keyParams: [
+      "zone",
+      "state",
+      "zips",
+      "cuisine",
+      "opening_scale",
+      "has_phone",
+      "has_email",
+      "status",
+      "since",
+      "exclude_already_exported",
+    ],
     returns: "csv, exported_fields[], lead_ids[], referral_source",
   },
   {
@@ -137,8 +150,8 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
     mode: "write",
     shortSummary: "Create new CRM records or enrich only missing fields on 1–50 leads.",
     description:
-      "Selective write and non-destructive enrichment for 1 to 50 lead IDs. Supports dry_run=true|false so agents can verify planned writes before committing.",
-    keyParams: ["lead_ids (1..50)", "dry_run (true|false)"],
+      "Selective write and non-destructive enrichment for 1 to 50 lead IDs. Auto-maps Twenty workspace custom fields (Opportunity Stage, People source, Company AI enrichment analysis & ICP) and supports optional stage override plus dry_run=true|false.",
+    keyParams: ["lead_ids (1..50)", "stage", "dry_run (true|false)"],
     returns: "action, written_fields[], skipped_existing_fields[], attribution_action",
   },
   {
@@ -147,8 +160,8 @@ export const MCP_TOOLS: readonly McpToolSpec[] = [
     mode: "write",
     shortSummary: "Filter leads and run CRM check or sync in a single streamlined tool call.",
     description:
-      "Combines filtered lead querying with CRM duplicate check and selective sync in one call. Supports dry_run=true|false and exclude_already_exported.",
-    keyParams: ["query filters", "dry_run (true|false)", "exclude_already_exported"],
+      "Combines filtered lead querying (including cuisine and opening/brand scale) with CRM duplicate check and selective sync in one call. Supports optional stage override, dry_run=true|false, and exclude_already_exported.",
+    keyParams: ["query filters (incl. cuisine, opening_scale)", "stage", "dry_run (true|false)", "exclude_already_exported"],
     returns: "matched leads + per-lead dry-run or committed sync summary",
   },
   {
@@ -191,6 +204,12 @@ export const MCP_FILTER_GROUPS: readonly McpFilterGroup[] = [
     summary: "Target opening timing and prevent re-exporting leads already worked by your team.",
     params: [
       { name: "vertical", detail: "food (core restaurant feed) or retail (with retail_category / retail_subcategory)" },
+      { name: "cuisine", detail: "Food cuisine family or sub-style (e.g. japanese, sushi, mexican, italian, coffee_tea)" },
+      {
+        name: "opening_scale",
+        detail:
+          "Brand/operator scale (independent_first, independent_expansion, regional_group, national_chain, franchise, unknown; alias: brand_scale)",
+      },
       { name: "status", detail: "pre_open (during buildout) or newly_operational" },
       { name: "since / sort / cursor", detail: "Incremental sync window, newest/oldest sort, and cursor pagination" },
       { name: "exclude_already_exported", detail: "Skip leads already exported or synced to your CRM" },
@@ -210,9 +229,9 @@ export const MCP_SYNC_GUARANTEES = [
       "When a record already exists, OpeningSignal fills only blank fields and updates attribution—never overwriting rep notes or existing CRM values.",
   },
   {
-    title: "Actionable contacts & deep links",
+    title: "Actionable contacts, Twenty custom fields & deep links",
     description:
-      "Creates Companies under the restaurant DBA, synthesizes a Business Contact Person for phone-only leads, attaches clickable openingsignal.com/restaurantmap?id=<lead_id> links, and sets referralSource = \"OpeningSignal\".",
+      "Creates Companies under the restaurant DBA (mapping Website, AI enrichment analysis, and ICP), People contacts with Name, email, title, phone, and source (including a Business Contact for phone-only leads), Opportunities matched to your Twenty workspace Stage options, clickable openingsignal.com/restaurantmap?id=<lead_id> links, and referralSource = \"OpeningSignal\".",
   },
   {
     title: "Durable field-level audit log",
@@ -310,9 +329,9 @@ export function buildAgentSetupGuide(): string {
     ...toolLines,
     "",
     "## Recommended Safe Workflow",
-    "1. Call `list_territories` first to inspect valid `zone` slugs (97 live zones) and this API key's scopes (`allow_contacts`, `allow_brief`, `allow_crm_sync`, `zones`).",
+    "1. Call `list_territories` first to inspect valid `zone` slugs (97 live zones), `cuisines`, `opening_scales`, and this API key's scopes (`allow_contacts`, `allow_brief`, `allow_crm_sync`, `zones`).",
     "2. Call `crm_status` to confirm the team's active CRM workspace before attempting CRM operations.",
-    "3. Call `query_leads` with compact defaults (`include_evidence=false`, `sort=\"newest\"`) and contact hygiene filters (`has_phone`, `has_email`, `has_owner`, `status=\"pre_open\"`, `exclude_already_exported=true`).",
+    "3. Call `query_leads` with compact defaults (`include_evidence=false`, `sort=\"newest\"`), taxonomy filters (`cuisine`, `opening_scale`), and contact hygiene filters (`has_phone`, `has_email`, `has_owner`, `status=\"pre_open\"`, `exclude_already_exported=true`).",
     "4. Call `get_lead` only for specific leads that need full evidence or AI brief inspection.",
     "5. Before writing to CRM, run `crm_check_leads` or call `crm_sync_leads` / `crm_query_and_sync_leads` with `dry_run=true` to review `existed_in_crm`, `missing_fields`, and `would_write_fields`.",
     "6. Commit with `dry_run=false` only after confirming the preview. Sync is non-destructive: existing CRM records only get blank fields filled and attribution updated.",

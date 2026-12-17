@@ -167,6 +167,33 @@ test("HubSpot export body prefers Salesforce-shaped { leadId }", () => {
     leadKind: "retail",
   });
   assert.deepEqual(crmExportBody("lead-1", null), { leadId: "lead-1" });
+  assert.deepEqual(crmExportBody("lead-1", "food", "Meeting booked"), {
+    leadId: "lead-1",
+    leadKind: "food",
+    stage: "Meeting booked",
+  });
+  assert.deepEqual(crmExportBody("lead-1", null, "  "), { leadId: "lead-1" });
+});
+
+test("normalizeCrmExport preserves Twenty opportunity stage when returned", () => {
+  const result = normalizeCrmExport(
+    {
+      ok: true,
+      provider: "twenty",
+      status: "exported",
+      export_id: "exp-tw-1",
+      company_id: "comp-1",
+      record_id: "opp-1",
+      record_url: "https://foodfluence.twenty.com/object/opportunity/opp-1",
+      stage: "NURTURING",
+    },
+    undefined,
+    "twenty",
+  );
+
+  assert.equal(result.provider, "twenty");
+  assert.equal(result.stage, "NURTURING");
+  assert.equal(result.recordId, "opp-1");
 });
 
 test("normalizeCrmExport maps BE {ok, export_id, company_id, contact_id}", () => {

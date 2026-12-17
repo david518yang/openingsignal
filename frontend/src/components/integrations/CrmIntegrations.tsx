@@ -217,7 +217,9 @@ export function TwentyConnect({
     >
       <p className="text-slate-600">
         Sign in to Twenty and approve OpeningSignal. Leads export to the
-        workspace you approve.
+        workspace you approve, mapping Companies (Name, Website, AI Enrichment
+        Analysis, ICP), People (Name, Email, Title, Phone, Source), and
+        Opportunities matched to your workspace stages.
       </p>
       <div className="space-y-1.5">
         <Label htmlFor="twenty-workspace">Workspace URL (optional)</Label>

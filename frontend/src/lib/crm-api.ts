@@ -20,6 +20,8 @@ export type CrmExport = {
   alreadyExported?: boolean;
   exportId?: string;
   companyId?: string;
+  /** Resolved CRM opportunity stage (e.g. Twenty workspace stage). */
+  stage?: string;
   /** HubSpot people not created because HubSpot could not confirm they were new. */
   skippedContacts?: string[];
 };
@@ -199,19 +201,25 @@ export function crmExportTarget(
 /** Prefer `{ leadId }` to match Salesforce FE. BE also accepts `restaurant_id`. */
 export type CrmLeadKind = "food" | "retail";
 
-type CrmExportBody = { leadId: string; leadKind?: CrmLeadKind };
+type CrmExportBody = { leadId: string; leadKind?: CrmLeadKind; stage?: string };
 
 /**
  * Some ids exist as both a food and a retail lead. Sending the kind makes the
- * backend export the lead the user is looking at.
+ * backend export the lead the user is looking at. Optional `stage` overrides
+ * the target CRM opportunity stage (e.g. Twenty workspace stage names).
  */
 export function crmExportBody(
   leadId: string,
   leadKind?: CrmLeadKind | null,
+  stage?: string | null,
 ): CrmExportBody {
-  if (!leadKind) return { leadId };
+  const body: CrmExportBody = { leadId };
 
-  return { leadId, leadKind };
+  if (leadKind) body.leadKind = leadKind;
+  const trimmedStage = typeof stage === "string" ? stage.trim() : "";
+  if (trimmedStage) body.stage = trimmedStage;
+
+  return body;
 }
 
 /**
@@ -299,6 +307,11 @@ export function normalizeCrmExport(
       ? safeSalesforceRecordUrl(`${instanceUrl.replace(/\/$/, "")}/${recordId}`)
       : undefined;
 
+  const stage =
+    typeof data.stage === "string" && data.stage.trim()
+      ? data.stage.trim()
+      : undefined;
+
   return {
     status,
     provider,
@@ -307,6 +320,7 @@ export function normalizeCrmExport(
     alreadyExported: Boolean(data.alreadyExported ?? data.already_exported),
     exportId,
     companyId,
+    ...(stage ? { stage } : {}),
     ...(skippedContacts.length ? { skippedContacts } : {}),
   };
 }
@@ -825,6 +839,7 @@ export async function exportCrmLead(
     activeCrm?: CrmProvider | null;
     portalId?: string;
     leadKind?: CrmLeadKind | null;
+    stage?: string | null;
   },
 ): Promise<CrmExport> {
   const active =
@@ -841,7 +856,10 @@ export async function exportCrmLead(
     );
 
   const exported = normalizeCrmExport(
-    await crmRequest<unknown>(target, crmExportBody(leadId, options?.leadKind)),
+    await crmRequest<unknown>(
+      target,
+      crmExportBody(leadId, options?.leadKind, options?.stage),
+    ),
     options?.portalId,
     active ?? "hubspot",
   );
