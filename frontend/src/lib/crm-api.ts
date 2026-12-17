@@ -216,7 +216,9 @@ export function crmExportBody(
   const body: CrmExportBody = { leadId };
 
   if (leadKind) body.leadKind = leadKind;
+
   const trimmedStage = typeof stage === "string" ? stage.trim() : "";
+
   if (trimmedStage) body.stage = trimmedStage;
 
   return body;
