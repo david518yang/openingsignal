@@ -60,6 +60,7 @@ test("gas, convenience, bottle shops and food markets share one Market group", (
     "candy",
     "produce",
     "specialty_food",
+    "water_ice_store",
     "grocery",
   ]);
   // Pills use short labels; the lead tag keeps the full one.
@@ -136,4 +137,17 @@ test("a hookah lounge is a visible retail kind; smoke and hookah supply shops st
   assert.equal(matchesRetailFilter(lead("Shisha store"), []), false);
   const services = RETAIL_FILTER_GROUPS[2].options.map((option) => option.value);
   assert.ok(services.includes("hookah_lounge"));
+});
+
+test("the stored backend kind wins, including laundry and water/ice stores", () => {
+  // 2026-12-18: these stored values fell back to the keyword rules before.
+  const stored = (kind: string, label: string) =>
+    retailSubcategory({ restaurant_name: "Test", retail_subcategory: kind, lead_analysis_json: { establishment_type_label: label } });
+
+  assert.equal(stored("laundry_dry_cleaning", "Laundromat with snack bar"), "laundry_dry_cleaning");
+  assert.equal(stored("water_ice_store", "Water refill shop"), "water_ice_store");
+  assert.equal(stored("medical", "Adult daycare facility"), "medical");
+  assert.equal(retailSubcategoryLabel("laundry_dry_cleaning"), "Laundry / dry cleaning");
+  assert.equal(retailSubcategory(lead("Coin laundromat")), "laundry_dry_cleaning");
+  assert.equal(retailSubcategory(lead("Purified water store")), "water_ice_store");
 });
