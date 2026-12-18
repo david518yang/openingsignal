@@ -32,6 +32,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
       R("candy", "Candy / chocolate", /\b(candy|chocolat\w*|confection\w*|sweets|pick[- ]and[- ]mix)\b/, "Candy"),
       R("produce", "Produce / farmers market", /\b(produce|farmers?'? market|fruit|farm stand)\b/, "Produce"),
       R("specialty_food", "Specialty food", /\b(specialty food|gourmet|cheese|olive oil|spice|tea shop|provisions|deli)\b/, "Specialty food"),
+      R("water_ice_store", "Water / ice store", /\b(water (store|shop|refill|station|mill)|purified water|alkaline water|shaved ice|ice (shop|store))\b/, "Water & ice"),
       R("grocery", "Grocery", /\b(grocery|groceries|grocer|supermarket|market|food store)\b/, "Grocery"),
     ],
   },
@@ -71,6 +72,7 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
       R("medical", "Medical / wellness", /\b(clinic|medical|dental|dentist|therapy|chiropract\w*|urgent care|emergency|er|pediatric|dermatology|orthopedic|physicians?|health ?care|wellness|pharmacy|optometr\w*|vet(erinary)?|psych\w*|spine|gastro\w*)\b/, "Medical"),
       R("cannabis", "Cannabis dispensary", /\b(cannabis|dispensary|marijuana)\b/, "Cannabis"),
       R("classes", "Classes / education", /\b(martial arts?|taekwondo|karate|jiu[- ]?jitsu|dance|ballet|cheer|music lessons|tutoring|academy|school|ninja)\b/, "Classes"),
+      R("laundry_dry_cleaning", "Laundry / dry cleaning", /\b(laundromats?|laundr(y|ies)|washateria|wash[- ]?(&|and|n)[' ]?fold|dry[- ]?clean(er|ers|ing)?|tailor(s|ing)?|alterations?)\b/, "Laundry"),
       R("other", "Other retail", /(?!)/, "Other"),
     ],
   },
@@ -121,6 +123,7 @@ const EMOJI: Record<string, string> = {
   candy: "🍬",
   produce: "🥕",
   specialty_food: "🧀",
+  water_ice_store: "💧",
   grocery: "🛒",
   jewelry_luggage: "💍",
   shoes: "👟",
@@ -148,6 +151,7 @@ const EMOJI: Record<string, string> = {
   medical: "🩺",
   cannabis: "🌿",
   classes: "🎓",
+  laundry_dry_cleaning: "🧺",
   other: "🏬",
 };
 
