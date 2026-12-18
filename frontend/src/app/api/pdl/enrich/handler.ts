@@ -1258,6 +1258,9 @@ function usageMetadata(row: Record<string, unknown>): JsonRecord {
     lookup_id: row.lookup_id,
     user_id: row.user_id,
     feature: "contact_enrichment",
+    // Our per-match rate card, not a vendor bill. The backend spend rollup
+    // (spend_accounting.classify_cost) reads this key.
+    cost_basis: "rate_card_estimate",
     is_billable: row.is_billable,
     estimated_cost_usd: row.estimated_cost_usd,
     request_strategy: row.request_strategy,
