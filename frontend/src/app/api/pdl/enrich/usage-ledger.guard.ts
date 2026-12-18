@@ -154,6 +154,9 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
     assert.equal(row.unit_type, "requests");
     assert.equal(row.restaurant_id, "lead-1");
     assert.equal(typeof row.usd_cost, "number");
+    // The backend spend rollup (spend_accounting.classify_cost) reads this;
+    // without it every lookup shows as "unclassified" cost.
+    assert.equal((row.meta as Record<string, unknown>).cost_basis, "rate_card_estimate");
 
     // The per-user enrichment log keeps using the user client (it has an
     // INSERT policy for the user), so nothing changes there.
