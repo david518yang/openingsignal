@@ -13,6 +13,17 @@ function lead(overrides: Partial<Restaurant> = {}): Restaurant {
   };
 }
 
+/** An ABC-style `DD-Mon-YYYY` date `daysAgo` days before today. */
+function abcDate(daysAgo: number): string {
+  const date = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000);
+  const month = date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" });
+
+  return `${String(date.getUTCDate()).padStart(2, "0")}-${month}-${date.getUTCFullYear()}`;
+}
+
+// Pending ABC copy needs a filing inside the last year, so fixtures stay recent.
+const RECENT_ABC_DATE = abcDate(30);
+
 function withBrief(brief: string, overrides: Partial<Restaurant> = {}): Restaurant {
   return lead({ lead_analysis_json: { brief } as LeadAnalysisJson, ...overrides });
 }
@@ -100,7 +111,7 @@ describe("buildSummary — negative text never reaches the customer", () => {
             license_number: "123456",
             status: "PENDING",
             license_type_description: "On-Sale Beer & Wine",
-            applied_date: "03-Mar-2026",
+            applied_date: RECENT_ABC_DATE,
           },
         ],
       },
@@ -160,7 +171,7 @@ describe("buildSummary — precedence", () => {
       signal_abc_license: true,
       evidence: {
         abc_licenses: [
-          { license_number: "987654", status: "PENDING", applied_date: "03-Mar-2026" },
+          { license_number: "987654", status: "PENDING", applied_date: RECENT_ABC_DATE },
         ],
       },
     });
@@ -197,7 +208,7 @@ describe("buildSummary — precedence", () => {
         signal_abc_license: true,
         evidence: {
           abc_licenses: [
-            { license_number: "987654", status: "PENDING", applied_date: "03-Mar-2026" },
+            { license_number: "987654", status: "PENDING", applied_date: RECENT_ABC_DATE },
           ],
         },
       } as Partial<Restaurant>)
@@ -352,6 +363,93 @@ describe("establishment type sanitisation", () => {
     );
 
     assert.match(summary, /gelato shop/i);
+  });
+});
+
+describe("buildSummary — a pending ABC filed over a year ago is not a near-term signal", () => {
+  test("Lucky Angel Hotpot: PENDING since 2018 is not called a pending application", () => {
+    // Type 41 #593345 has been PENDING since 26-APR-2018. The card dated the
+    // sentence Apr 26, 2018 and called it a near-term opening signal.
+    const summary = summaryFor(
+      lead({
+        restaurant_name: "Lucky Angel Hotpot",
+        evidence: {
+          abc_licenses: [
+            {
+              license_number: "593345",
+              status: "PENDING",
+              application_status_date: "26-APR-2018",
+              status_date: "26-APR-2018",
+            },
+          ],
+        },
+      })
+    );
+
+    assert.doesNotMatch(summary, /2018/);
+    assert.doesNotMatch(summary, /pending liquor application/);
+    assertCustomerSafe(summary);
+  });
+
+  test("an export report date does not refresh a stale filing", () => {
+    const summary = summaryFor(
+      lead({
+        evidence: {
+          abc_licenses: [
+            {
+              license_number: "593345",
+              status: "PENDING",
+              application_status_date: "26-APR-2018",
+              report_date: abcDate(5),
+              abc_export_report_date: abcDate(5),
+            },
+          ],
+        },
+      })
+    );
+
+    assert.doesNotMatch(summary, /pending liquor application/);
+  });
+
+  test("one recent filing date keeps the row fresh", () => {
+    const summary = summaryFor(
+      lead({
+        evidence: {
+          abc_licenses: [
+            {
+              license_number: "593345",
+              status: "PENDING",
+              application_status_date: abcDate(20),
+              status_date: "26-APR-2018",
+            },
+          ],
+        },
+      })
+    );
+
+    assert.match(summary, /pending liquor application/);
+  });
+
+  test("filed_date and file_date date the sentence", () => {
+    for (const key of ["filed_date", "file_date"]) {
+      const summary = summaryFor(
+        lead({
+          evidence: {
+            abc_licenses: [{ license_number: "987654", status: "PENDING", [key]: abcDate(10) }],
+          },
+        })
+      );
+
+      assert.match(summary, /pending liquor application dated [A-Z][a-z]{2} \d{1,2}, \d{4}\./, key);
+    }
+  });
+
+  test("a pending ABC with no dates stays a pending application", () => {
+    const summary = summaryFor(
+      lead({ evidence: { abc_licenses: [{ license_number: "987654", status: "PENDING" }] } })
+    );
+
+    assert.match(summary, /pending liquor application/);
   });
 });
 
