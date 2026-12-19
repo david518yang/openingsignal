@@ -229,11 +229,12 @@ function getLeadAnalysis(restaurant: Restaurant): Record<string, unknown> | null
 
 function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
   const leadAnalysis = getLeadAnalysis(restaurant);
-  const signalInstagram = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_instagram"));
   const signalFacebook = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_facebook"));
   const signalYelp = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_yelp"));
 
-  const leadInstagram = normalizeInstagramHandle(leadAnalysis?.instagram);
+  const leadInstagram =
+    normalizeInstagramHandle(leadAnalysis?.instagram) ??
+    normalizeInstagramHandle(restaurant.instagram_handle);
 
   const leadFacebook = isString(leadAnalysis?.facebook)
     ? leadAnalysis.facebook.trim() || null
@@ -244,9 +245,10 @@ function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
 
   const socialMedia: Record<string, { url?: string; handle?: string }> = {};
 
-  if (signalInstagram && !leadInstagram) {
-    socialMedia.instagram = { handle: "Instagram" };
-  } else if (leadInstagram) {
+  // A bare `signal_instagram` row flag is not a profile. Lucky Cafe
+  // (cd8ad73a) kept the flag after review rejected its handle and showed an
+  // Instagram chip. Only a real handle counts.
+  if (leadInstagram) {
     socialMedia.instagram = { handle: leadInstagram };
   }
 
@@ -263,14 +265,10 @@ function buildWebPresenceFromRowSignals(restaurant: Restaurant) {
   }
 
   const hasLeadHandleOnly =
-    !Object.keys(socialMedia).length && (signalInstagram || signalFacebook || signalYelp);
+    !Object.keys(socialMedia).length && (signalFacebook || signalYelp);
 
   if (hasLeadHandleOnly) {
     // Preserve intent for visible social indicators even without explicit handles.
-    if (signalInstagram && !socialMedia.instagram) {
-      socialMedia.instagram = { handle: "Instagram" };
-    }
-
     if (signalFacebook && !socialMedia.facebook) {
       socialMedia.facebook = { handle: "Facebook" };
     }
@@ -748,7 +746,6 @@ function evaluateBuildingPermit(restaurant: Restaurant): SignalSource {
 }
 
 function evaluateInstagram(restaurant: Restaurant): SignalSource {
-  const signalInstagram = toBooleanFlag(getSignalValue<boolean>(restaurant, "signal_instagram"));
   const webPresence = getWebPresence(restaurant);
   const social = webPresence?.social_media;
   const instagram = social?.instagram;
@@ -778,19 +775,6 @@ function evaluateInstagram(restaurant: Restaurant): SignalSource {
   const communityPostUrl = isString(igCommunity?.post_url)
     ? (igCommunity!.post_url as string)
     : null;
-
-  if (signalInstagram && (!instagram?.url && !instagram?.handle)) {
-    return {
-      id: 'instagram',
-      name: 'Instagram',
-      icon: 'Instagram',
-      present: true,
-      score: 100,
-      status: 'Found',
-      details: undefined,
-      rawData: undefined,
-    };
-  }
 
   if (!instagram?.url && !instagram?.handle) {
     if (igCommunity) {

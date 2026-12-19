@@ -255,24 +255,66 @@ function getPendingAbcLicense(restaurant: Restaurant): Record<string, unknown> |
     getAbcLicenses(restaurant).find((license) => {
       const status = normalizeToken(license.status ?? license.license_status);
 
-      return (
+      const pending =
         status.includes("pending") ||
         normalizeToken(license.type_status) === "pend" ||
-        normalizeToken(license.lic_or_app) === "app"
-      );
+        normalizeToken(license.lic_or_app) === "app";
+
+      return pending && !abcFilingIsStale(license);
     }) ?? null
   );
+}
+
+/** Filing dates older than this are not a near-term opening signal. */
+const OPENING_SIGNAL_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Filing and status dates only. Report and export dates say when we last saw
+ * the row, not when the operator filed.
+ */
+function abcFilingDates(license: Record<string, unknown>): Date[] {
+  return [
+    license.applied_date,
+    license.application_date,
+    license.filed_date,
+    license.file_date,
+    license.application_status_date,
+    license.status_date,
+  ].flatMap((value) => {
+    const parsed = parseBriefDate(value);
+
+    return parsed ? [parsed] : [];
+  });
+}
+
+/**
+ * Lucky Angel Hotpot: Type 41 #593345 has been PENDING since 26-APR-2018.
+ * A pending row whose every filing date is over a year old is not news.
+ */
+function abcFilingIsStale(license: Record<string, unknown>): boolean {
+  const dates = abcFilingDates(license);
+
+  return dates.length > 0 &&
+    dates.every((date) => Date.now() - date.getTime() > OPENING_SIGNAL_MAX_AGE_MS);
+}
+
+function parseBriefDate(value: unknown): Date | null {
+  const raw = toCleanString(value);
+
+  if (!raw) return null;
+  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
+  const parsed = new Date(abc ? `${abc[2]} ${Number(abc[1])}, ${abc[3]}` : raw);
+
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
 }
 
 function formatBriefDate(value: unknown): string | null {
   const raw = toCleanString(value);
 
   if (!raw) return null;
-  const abc = raw.match(/^(\d{1,2})-([A-Za-z]{3,4})-(\d{4})$/);
-  const normalized = abc ? `${abc[2]} ${Number(abc[1])}, ${abc[3]}` : raw;
-  const parsed = new Date(normalized);
+  const parsed = parseBriefDate(raw);
 
-  if (!Number.isFinite(parsed.getTime())) return raw;
+  if (!parsed) return raw;
 
   return parsed.toLocaleDateString("en-US", {
     month: "short",
@@ -438,6 +480,8 @@ export function buildEvidenceBackedSummary(
     const statusDate = formatBriefDate(
       abcLicense.applied_date ??
         abcLicense.application_date ??
+        abcLicense.filed_date ??
+        abcLicense.file_date ??
         abcLicense.application_status_date ??
         abcLicense.status_date
     );
