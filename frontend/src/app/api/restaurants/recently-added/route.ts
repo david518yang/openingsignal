@@ -3,6 +3,7 @@ import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { filterRowsByZip, getEligiblePinRows } from "@/lib/restaurant-pins";
 import { computeRecentlyAdded } from "@/lib/recently-added";
 import { visibleLeadRowsForAccess } from "@/lib/lead-kind";
+import { leadVerticalForAccess } from "@/lib/retail-access";
 
 export async function GET(request: NextRequest) {
   try {
@@ -13,9 +14,10 @@ export async function GET(request: NextRequest) {
     // Same cached eligible set the pins route serves: one database read per
     // minute per instance instead of three queries on every map load.
     const params = request.nextUrl.searchParams;
+    const vertical = leadVerticalForAccess(access, params.get("vertical"));
 
     const rows = filterRowsByZip(
-      visibleLeadRowsForAccess(await getEligiblePinRows(access.token, Date.now(), params.get("vertical"), params.getAll("zip_code")), { vertical: params.get("vertical") }),
+      visibleLeadRowsForAccess(await getEligiblePinRows(access.token, Date.now(), vertical, params.getAll("zip_code")), { vertical }),
       params.getAll("zip_code")
     );
 

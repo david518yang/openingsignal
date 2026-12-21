@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { proxyCrmBackend } from "@/lib/crm/backend";
 import { csvExportSearch, parseCsvExportSearch } from "@/lib/csv-export";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { canReadRetailLeads } from "@/lib/retail-access";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "invalid_export_query" }, { status: 400, headers: NO_STORE });
 
   // Retail leads are admin-only in the list; the export follows the same rule.
-  if (query.vertical !== "food" && access.tier !== "admin")
+  if (query.vertical !== "food" && !canReadRetailLeads(access))
     return NextResponse.json({ error: "vertical_not_allowed" }, { status: 403, headers: NO_STORE });
 
   const proxied = await proxyCrmBackend(request, "/api/exports/csv", {

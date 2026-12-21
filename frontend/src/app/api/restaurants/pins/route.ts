@@ -9,6 +9,7 @@ import {
 } from "@/lib/restaurant-pins";
 import { isRetailFormatRow, resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { leadVerticalForAccess } from "@/lib/retail-access";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { computeRecentlyAdded } from "@/lib/recently-added";
 
@@ -106,7 +107,13 @@ export async function GET(request: NextRequest) {
 
     if (!access.ok) return access.response;
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, access.token);
+    return handlePinsRequest(
+      zipCode,
+      conceptType,
+      cuisine,
+      leadVerticalForAccess(access, vertical),
+      access.token
+    );
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -137,7 +144,13 @@ export async function POST(request: NextRequest) {
 
     if (!access.ok) return access.response;
 
-    return handlePinsRequest(zipCode, conceptType, cuisine, vertical, access.token);
+    return handlePinsRequest(
+      zipCode,
+      conceptType,
+      cuisine,
+      leadVerticalForAccess(access, vertical),
+      access.token
+    );
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },
@@ -160,8 +173,8 @@ async function handlePinsRequest(
   accessToken: string,
 ) {
   // Eligible rows are cached per table; food requests skip retail. Responses
-  // are food-only by default; `vertical=all` includes retail after map access
-  // verification. Concept-type / cuisine pills are a separate
+  // are food-only by default; `vertical=all` includes retail for admins only
+  // (callers pass `leadVerticalForAccess`). Concept-type / cuisine pills are a separate
   // axis and never widen lead_kind.
   let rows;
 
