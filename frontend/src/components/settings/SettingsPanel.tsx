@@ -1,6 +1,7 @@
 "use client";
 
 import { PLAN_LABELS, isMetroPlanTier, parsePlanTier, type PlanTier } from "@/lib/plan-limits";
+import { isNewsletterAdvocateTier } from "@/lib/plan-access";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
@@ -90,11 +91,13 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps = {}) {
           ? "Pro (Individual)"
           : userTier === "trial" || normalizedDirectTier === "trial"
               ? "Trial"
-              : userTier === "free" || normalizedDirectTier === "free"
-                ? "Free"
-                : hasActiveSubscription || hasDirectActiveSubscription
-                  ? "Pro (Individual)"
-                  : "Free";
+              : isNewsletterAdvocateTier(directProfile?.tier)
+                ? "Newsletter Advocate"
+                : userTier === "free" || normalizedDirectTier === "free"
+                  ? "Free"
+                  : hasActiveSubscription || hasDirectActiveSubscription
+                    ? "Pro (Individual)"
+                    : "Free";
 
   useEffect(() => {
     const loadDirectProfile = async () => {

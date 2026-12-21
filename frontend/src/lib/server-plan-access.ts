@@ -9,6 +9,7 @@ import {
 } from "@/lib/supabase-server";
 import {
   hasDirectCurrentPlanAccess,
+  isNewsletterAdvocateTier,
   normalizePlanValue,
 } from "@/lib/plan-access";
 
@@ -145,6 +146,8 @@ async function lookupPlan(supabase: ServerSupabaseClient, userId: string): Promi
     .maybeSingle();
 
   if (profileError) return "error";
+
+  if (isNewsletterAdvocateTier(profile?.tier)) return "denied";
 
   const teamId = normalizePlanValue(profile?.team_id);
 

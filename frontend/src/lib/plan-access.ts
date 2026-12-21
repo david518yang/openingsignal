@@ -9,12 +9,19 @@ export interface PlanAccessProfile {
 
 export const CURRENT_PAID_PLAN_TIERS = new Set<string>([...INDIVIDUAL_PAID_TIERS, "team"]);
 export const ACTIVE_PLAN_STATUSES = new Set(["active", "trialing", "past_due"]);
+export const NEWSLETTER_ADVOCATE_TIERS = new Set(["newsletter_advocate", "advocate"]);
 
 export function normalizePlanValue(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toLowerCase();
 
   return normalized.length > 0 ? normalized : null;
+}
+
+export function isNewsletterAdvocateTier(value: string | null | undefined): boolean {
+  const normalized = normalizePlanValue(value);
+
+  return Boolean(normalized && NEWSLETTER_ADVOCATE_TIERS.has(normalized));
 }
 
 export function hasActiveSubscriptionStatus(value: unknown): boolean {
@@ -41,6 +48,8 @@ export function hasDirectCurrentPlanAccess(
 
   if (tier === "admin") return true;
 
+  if (isNewsletterAdvocateTier(tier)) return false;
+
   if (hasPlanExpired(profile.subscription_cancel_at)) return false;
 
   return Boolean(
@@ -53,6 +62,8 @@ export function hasDirectCurrentPlanAccess(
 export function hasCurrentPlanAccess(
   profile: PlanAccessProfile | null | undefined
 ): boolean {
+  if (isNewsletterAdvocateTier(profile?.tier)) return false;
+
   if (hasDirectCurrentPlanAccess(profile)) return true;
 
   return Boolean(normalizePlanValue(profile?.team_id));
