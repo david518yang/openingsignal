@@ -3,6 +3,7 @@ import { INDIVIDUAL_PAID_TIERS } from "@/lib/plan-limits";
 import {
   hasActiveSubscriptionStatus,
   hasDirectCurrentPlanAccess,
+  isNewsletterAdvocateTier,
   normalizePlanValue,
 } from "./plan-access";
 
@@ -206,6 +207,10 @@ export function profileHasExistingPaidAccess(profile: {
   subscription_cancel_at?: unknown;
 } | null | undefined): boolean {
   if (!profile) return false;
+
+  if (typeof profile.tier === "string" && isNewsletterAdvocateTier(profile.tier)) {
+    return false;
+  }
 
   if (
     hasDirectCurrentPlanAccess({

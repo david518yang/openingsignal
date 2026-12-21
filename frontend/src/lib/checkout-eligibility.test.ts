@@ -57,6 +57,20 @@ describe("create-checkout-session eligibility", () => {
       }),
       true
     );
+    assert.equal(
+      profileHasExistingPaidAccess({
+        tier: "newsletter_advocate",
+        subscription_status: "inactive",
+      }),
+      false
+    );
+    assert.equal(
+      profileHasExistingPaidAccess({
+        tier: "newsletter_advocate",
+        subscription_status: "active",
+      }),
+      false
+    );
   });
 
   it("allows admins", () => {

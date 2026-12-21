@@ -6,6 +6,7 @@ import {
   seedSharedClientProfile,
 } from "@/lib/client-profile-cache";
 import { getPostAuthRedirectResult } from "@/lib/onboarding-routing";
+import { isNewsletterAdvocateTier } from "@/lib/plan-access";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -131,7 +132,7 @@ export default function RestaurantMapGuard() {
 
       // Race between actual check and timeout
       type AccessResult =
-        | { action: "redirect"; to: string }
+        | { action: "redirect"; to: string; replace?: boolean }
         | { action: "error"; message: string }
         | { action: "grant"; userId: string; profile: MapProfileFields };
 
@@ -173,6 +174,10 @@ export default function RestaurantMapGuard() {
             return { action: "redirect", to: "/pricing" };
           }
 
+          if (isNewsletterAdvocateTier(profile.tier)) {
+            return { action: "redirect", to: "/pricing", replace: true };
+          }
+
           const redirect = getPostAuthRedirectResult(profile).destination;
 
           if (redirect !== "/restaurantmap") {
@@ -187,7 +192,12 @@ export default function RestaurantMapGuard() {
       if (!mountedRef.current) return;
 
       if (result.action === "redirect") {
-        routerRef.current.push(result.to);
+        if (result.replace) {
+          routerRef.current.replace(result.to);
+        } else {
+          routerRef.current.push(result.to);
+        }
+
         setIsLoading(false);
       } else if (result.action === "error") {
         setLoadError(result.message);
@@ -288,7 +298,13 @@ export default function RestaurantMapGuard() {
           }).destination;
 
           if (redirect !== "/restaurantmap") {
-            routerRef.current.push(redirect);
+            setIsAccessGranted(false);
+
+            if (isNewsletterAdvocateTier(payload.new?.tier)) {
+              routerRef.current.replace(redirect);
+            } else {
+              routerRef.current.push(redirect);
+            }
 
             return;
           }

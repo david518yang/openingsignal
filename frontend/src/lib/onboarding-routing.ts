@@ -2,6 +2,7 @@ import {
   hasActiveSubscriptionStatus,
   hasCurrentPlanAccess,
   hasDirectCurrentPlanAccess,
+  isNewsletterAdvocateTier,
   normalizePlanValue,
 } from "@/lib/plan-access";
 import { isMetroPlanTier } from "@/lib/plan-limits";
@@ -54,6 +55,8 @@ export function hasMapAccess(
   if (!profile) return false;
 
   if (normalizePlanValue(profile.tier) === "admin") return true;
+
+  if (isNewsletterAdvocateTier(profile.tier)) return false;
 
   return Boolean(profile.map_access_granted_at) || skipsNewsletterGate(profile);
 }
@@ -168,6 +171,15 @@ export function getPostAuthRedirectResult(
   profile: OnboardingProfileSnapshot | null | undefined,
   options?: { unlockReason?: string | null }
 ): OnboardingRedirectResult {
+  // Newsletter Advocates receive curated email digests only and never get
+  // RestaurantMap access; landing on /restaurantmap sends them to /pricing.
+  if (isNewsletterAdvocateTier(profile?.tier)) {
+    return {
+      destination: "/pricing",
+      reason: "requires_pricing",
+    };
+  }
+
   const migration =
     options?.unlockReason === "migration" || isAccountMigrationProfile(profile);
 

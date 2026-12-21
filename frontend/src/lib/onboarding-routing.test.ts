@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getCheckoutSuccessReturnPath, getPostAuthRedirect } from "./onboarding-routing";
+import {
+  getCheckoutSuccessReturnPath,
+  getPostAuthRedirect,
+  getPostAuthRedirectResult,
+  hasMapAccess,
+  hasPaidAccess,
+} from "./onboarding-routing";
+import {
+  hasCurrentPlanAccess,
+  hasDirectCurrentPlanAccess,
+  isNewsletterAdvocateTier,
+} from "./plan-access";
 
 describe("getPostAuthRedirect", () => {
   const demoMaxTrial = {
@@ -120,6 +131,68 @@ describe("getPostAuthRedirect", () => {
       }),
       "/restaurantmap"
     );
+  });
+
+  it("redirects newsletter_advocate and advocate profiles from /restaurantmap to /pricing", () => {
+    for (const tier of ["newsletter_advocate", "Newsletter_Advocate", " advocate "]) {
+      assert.equal(isNewsletterAdvocateTier(tier), true, tier);
+
+      const seededAdvocate = {
+        tier,
+        industry: ["point-of-sale"],
+        zipcodes: ["57104", "58451"],
+        subscription_status: "inactive",
+        map_access_granted_at: null,
+      };
+
+      assert.deepEqual(getPostAuthRedirectResult(seededAdvocate), {
+        destination: "/pricing",
+        reason: "requires_pricing",
+      });
+      assert.equal(hasPaidAccess(seededAdvocate), false);
+      assert.equal(hasMapAccess(seededAdvocate), false);
+      assert.equal(hasDirectCurrentPlanAccess(seededAdvocate), false);
+      assert.equal(hasCurrentPlanAccess(seededAdvocate), false);
+
+      // Even without survey answers, or with stale status/map grant/team/migration fields,
+      // this tier always redirects to /pricing instead of /onboarding/survey or /restaurantmap.
+      assert.equal(getPostAuthRedirect({ tier, subscription_status: "inactive" }), "/pricing", tier);
+      assert.equal(
+        getPostAuthRedirect({
+          tier,
+          industry: ["point-of-sale"],
+          zipcodes: ["91701"],
+          subscription_status: "active",
+          map_access_granted_at: "2026-12-21T00:00:00Z",
+          team_id: "team-123",
+          utm_source: "migration",
+        }),
+        "/pricing",
+        tier
+      );
+      assert.equal(
+        hasMapAccess({
+          tier,
+          subscription_status: "active",
+          map_access_granted_at: "2026-12-21T00:00:00Z",
+        }),
+        false,
+        tier
+      );
+      assert.equal(
+        hasCurrentPlanAccess({
+          tier,
+          subscription_status: "active",
+          team_id: "team-123",
+        }),
+        false,
+        tier
+      );
+    }
+
+    assert.equal(isNewsletterAdvocateTier("pro"), false);
+    assert.equal(isNewsletterAdvocateTier("free"), false);
+    assert.equal(isNewsletterAdvocateTier(null), false);
   });
 });
 
