@@ -29,7 +29,7 @@ test("the privacy policy says we sell leads and shows how to be removed", () => 
 test("the terms say no refunds and promise none", () => {
   const html = renderToStaticMarkup(<TermsPage />);
 
-  assert.match(html, /We do not offer refunds,<\/strong> so all payments are final/);
+  assert.match(html, /We do not offer refunds<\/strong> unless the law requires one/);
   assert.doesNotMatch(html, /we will refund/i);
 });
 
