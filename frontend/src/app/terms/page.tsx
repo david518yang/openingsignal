@@ -14,7 +14,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of Service"
-      summary="Use leads for your own sales work, follow the law when you contact people, and do not resell the data. Plans renew until you cancel."
+      summary="Use leads for your own sales work, follow the law when you contact people, and do not resell the data. Plans renew until you cancel, and there are no refunds."
       updated="December 21, 2026"
     >
       <LegalSection title="The agreement">
@@ -52,8 +52,8 @@ export default function TermsPage() {
             You keep access until the end of the period you paid for.
           </li>
           <li>
-            <strong>Refunds:</strong> we do not refund part of a month or year, unless the law requires it. If we
-            charged you by mistake, tell us and we will fix it.
+            <strong>No refunds:</strong> all payments are final, unless the law requires a refund. If we charged you
+            by mistake, tell us and we will correct it.
           </li>
           <li>
             <strong>Price changes:</strong> we will email you at least 30 days before a new price applies to you.
@@ -115,8 +115,7 @@ export default function TermsPage() {
       <LegalSection title="Ending your account">
         <p>
           You can stop using OpeningSignal at any time. We may suspend or close an account that breaks these terms,
-          does not pay, or puts others at risk. If we close your account for another reason, we will refund the
-          unused part of what you paid.
+          does not pay, or puts others at risk.
         </p>
       </LegalSection>
 

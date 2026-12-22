@@ -26,11 +26,18 @@ test("the privacy policy says we sell leads and shows how to be removed", () => 
   assert.doesNotMatch(html, /do not collect any information from third parties|not disclosed, sold, or shared/i);
 });
 
+test("the terms say no refunds and promise none", () => {
+  const html = renderToStaticMarkup(<TermsPage />);
+
+  assert.match(html, /No refunds:<\/strong> all payments are final/);
+  assert.doesNotMatch(html, /we will refund/i);
+});
+
 test("both pages name the same company and are in the sitemap", async () => {
   for (const page of [<PrivacyPolicyPage key="privacy" />, <TermsPage key="terms" />]) {
     const html = renderToStaticMarkup(page);
     assert.match(html, /OpeningSignal, Inc\./);
-    assert.doesNotMatch(html, /OpeningSignal,? LLC/);
+    assert.doesNotMatch(html, /OpeningSignal,? LLC|OpeningSignal Inc/);
   }
 
   const urls = (await sitemap()).map((entry) => entry.url);
