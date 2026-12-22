@@ -18,8 +18,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
  * which froze scrolling for up to a quarter second at a time.
  */
 
-// A compact card is about 140 px tall; rows are measured after they render.
-const ESTIMATED_CARD_HEIGHT = 140;
+// A compact card is 95 to 120 px tall; rows are measured after they render.
+const ESTIMATED_CARD_HEIGHT = 105;
 const CARD_GAP = 8;
 
 // Cards rendered above and below the screen, so a fast scroll shows no gaps.
