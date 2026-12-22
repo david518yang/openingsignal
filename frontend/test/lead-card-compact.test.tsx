@@ -38,10 +38,18 @@ test("a lead with a phone shows it once, without a confidence score", () => {
   assert.doesNotMatch(card, /No contact yet|Phone confidence|92%/);
 });
 
-test("the signal count sits on the address line and names its signals on hover", () => {
+test("evidence icons sit on the address line; no signals means no icons", () => {
   const card = render({ ...base, signal_instagram: true, instagram_handle: "marrowandvine" });
-  assert.match(card, /418 Alder St<\/span><span[^>]*title="Instagram"[^>]*> · 1 signal</);
-  assert.doesNotMatch(render(base), /signals?</);
+  assert.match(card, /418 Alder St<\/span><span[^>]*><span role="img" aria-label="Instagram" title="Instagram: [^"]+"/);
+  assert.doesNotMatch(card, /\d+ signals?</);
+  assert.doesNotMatch(render(base), /role="img"/);
+
+  const phoneOnly = render({
+    ...base,
+    phone_numbers: [{ number: "3125550100", contact_type: "business phone" }],
+  });
+
+  assert.doesNotMatch(phoneOnly, /role="img"/);
 });
 
 test("signal chips and fit tags share one row; no chips means no empty row", () => {

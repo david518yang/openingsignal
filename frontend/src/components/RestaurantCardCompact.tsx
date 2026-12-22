@@ -17,7 +17,7 @@ import {
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import { officialFilingLabel } from "@/lib/official-filing-sort";
-import { calculateSignalStrength } from "@/lib/signal-strength";
+import { calculateSignalStrength, type SignalSource } from "@/lib/signal-strength";
 import {
   getRestaurantOperationalStatusPill,
 } from "@/lib/opening-estimate";
@@ -32,8 +32,12 @@ import { Badge } from "./ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import {
   Phone,
+  Building2,
+  Wine,
+  ClipboardCheck,
   CheckCircle2,
   Clock,
+  Gavel,
   Bookmark,
   BookmarkCheck,
   Mail,
@@ -189,6 +193,90 @@ function shortenLabel(value: string | null | undefined, maxLength = 28): string 
   return `${normalized.slice(0, maxLength - 1)}…`;
 }
 
+// Compact signal icons using gmaps.png and other icons
+// Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Social → Google Maps
+function SignalIconsCompact({
+  signals,
+}: {
+  signals: SignalSource[];
+}) {
+  // Define signal order from earliest to latest in the restaurant opening lifecycle
+  // Core business signals first, then web presence signals. The contact row
+  // already shows the phone, so it gets no icon here.
+  const signalOrder = ['caSos', 'buildingPermit', 'cubEntitlement', 'abcLicense', 'healthInspection', 'instagram', 'yelp', 'website', 'facebook'];
+
+  // Signal configuration matching landing page MapSignalCard
+  // For image icons, we use CSS filter to apply amber tint when present
+  const signalIconConfig: Record<string, { icon?: React.ComponentType<{ className?: string }>; iconSrc?: string; amberFilter?: boolean; emoji?: string }> = {
+    caSos: { icon: Building2 },
+    abcLicense: { icon: Wine },
+    healthInspection: { icon: ClipboardCheck },
+    buildingPermit: { iconSrc: "/icons/tools-icon.png", amberFilter: true },
+    cubEntitlement: { icon: Gavel },
+    instagram: { iconSrc: "/icons/Instagram_icon.webp" },
+    yelp: { iconSrc: "/icons/yelp_icon.svg" },
+    website: { emoji: "🌐" },
+    facebook: { emoji: "f" },
+  };
+
+  // Sort signals by chronological order, only include present signals
+  const orderedSignals = signalOrder.flatMap((id) => {
+    const signal = signals.find(s => s.id === id);
+
+    return signal?.present === true ? [signal] : [];
+  });
+
+  if (orderedSignals.length === 0) return null;
+
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      {/* Signal icons in chronological order: SOS → Permits → ABC → Health → Instagram → Yelp → Website → Facebook */}
+      {orderedSignals.map((signal) => {
+        const config = signalIconConfig[signal.id];
+
+        if (!config) return null;
+
+        // Evidence icons stay neutral — card color is reserved for timing.
+        const statusColor = "text-gray-500";
+
+        return (
+          <span
+            key={signal.id}
+            role="img"
+            aria-label={signal.name}
+            title={`${signal.name}: ${signal.status || "N/A"}${
+              signal.details ? ` | ${signal.details}` : ""
+            }`}
+          >
+            {config.emoji ? (
+              <span className={cn("text-xs", signal.id === 'facebook' && "text-blue-600 font-bold")}>
+                {config.emoji}
+              </span>
+            ) : config.iconSrc ? (
+              <img
+                src={config.iconSrc}
+                alt=""
+                width={14}
+                height={14}
+                loading="lazy"
+                decoding="async"
+                className="w-3.5 h-3.5"
+                style={{
+                  filter: config.amberFilter
+                    ? "grayscale(1) opacity(0.65)"
+                    : undefined
+                }}
+              />
+            ) : config.icon ? (
+              <config.icon className={cn("w-3.5 h-3.5", statusColor)} />
+            ) : null}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export const RestaurantCardCompact = memo(function RestaurantCardCompact({
   restaurant,
   showFilingDate = false,
@@ -276,10 +364,6 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
       label: tag.label.length > 18 ? `${tag.label.slice(0, 17)}…` : tag.label,
     }));
 
-    const presentSignals = signalBreakdown.signals.filter((s) => s.present);
-    const presentSignalCount = presentSignals.length;
-    const signalTitle = presentSignals.map((s) => s.name).join(", ");
-
     return {
       phoneDisplay,
       personContact,
@@ -291,8 +375,7 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
       metaLine,
       metaTitle,
       fitTags,
-      presentSignalCount,
-      signalTitle,
+      signals: signalBreakdown.signals,
     };
   }, [restaurant]);
 
@@ -307,8 +390,7 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
     metaLine,
     metaTitle,
     fitTags,
-    presentSignalCount,
-    signalTitle,
+    signals,
   } = derived;
 
   const statusBadgeTooltip = statusPill.tooltip;
@@ -429,17 +511,13 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
           </Tooltip>
         </div>
 
-        {/* Row 2: type · address · signal count (the count never truncates) */}
-        <p className="mt-1 flex min-w-0 text-xs text-gray-500">
+        {/* Row 2: type · address, then evidence icons (the icons never truncate) */}
+        <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-gray-500">
           <span className="truncate" title={metaTitle}>
             {metaLine}
           </span>
-          {presentSignalCount > 0 && (
-            <span className="shrink-0 whitespace-pre tabular-nums" title={signalTitle}>
-              {` · ${presentSignalCount} signal${presentSignalCount === 1 ? "" : "s"}`}
-            </span>
-          )}
-        </p>
+          <SignalIconsCompact signals={signals} />
+        </div>
 
         {showFilingDate && (
           <p className="mt-1 text-[11px] tabular-nums text-gray-600">
