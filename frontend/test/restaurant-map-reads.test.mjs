@@ -14,6 +14,9 @@ let serviceCalls = 0;
 let foodTokens = [];
 let selections = [];
 
+// Profile tier the access check returns. Retail lists are admin-only.
+let tier = 'admin';
+
 // False until the zip5s migration runs; then `overlaps` errors like PostgREST.
 let zipIndexReady = true;
 
@@ -93,15 +96,17 @@ mock.module('@/lib/supabase-server', { namedExports: {
 
 mock.module('@/lib/server-plan-access', { namedExports: {
   requireRestaurantMapAccess: async () => allowed
-    ? { ok: true, token: 'verified-user-session', user: { id: 'user' } }
+    ? { ok: true, token: 'verified-user-session', user: { id: 'user' }, tier }
     : { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) },
 } });
 
 const { GET: pins } = await import('../src/app/api/restaurants/pins/route.ts');
 const { GET: cards } = await import('../src/app/api/restaurants/route.ts');
+const { GET: recentlyAdded } = await import('../src/app/api/restaurants/recently-added/route.ts');
+const { GET: csvExport } = await import('../src/app/api/exports/csv/route.ts');
 const { resetPinRowCache, getEligiblePinRows } = await import('../src/lib/restaurant-pins.ts');
 
-function reset() { resetPinRowCache(); allowed = true; serviceCalls = 0; foodTokens = []; selections = []; zipIndexReady = true; compactColumnsReady = true; zipFilters = []; }
+function reset() { resetPinRowCache(); allowed = true; tier = 'admin'; serviceCalls = 0; foodTokens = []; selections = []; zipIndexReady = true; compactColumnsReady = true; zipFilters = []; }
 
 test('food pins and cards use verified user access; recent IDs include unmappable leads', async () => {
   reset();
@@ -208,5 +213,87 @@ test('default retail pins use the card classifier without collapsing to a loaded
   } finally {
     retail.splice(1);
     reset();
+  }
+});
+
+const retailId = retail[0].id;
+const ask = (path) => new NextRequest(`https://example.test${path}`);
+
+async function retailReads(query) {
+  const pinBody = await (await pins(ask(`/api/restaurants/pins?${query}`))).json();
+  const cardBody = await (await cards(ask(`/api/restaurants?${query}`))).json();
+  const recentBody = await (await recentlyAdded(ask(`/api/restaurants/recently-added?${query}`))).json();
+
+  return {
+    pins: pinBody.pins.some(row => row.id === retailId),
+    cards: cardBody.restaurants.some(row => row.id === retailId),
+    recent: recentBody.restaurant_ids.includes(retailId),
+  };
+}
+
+test('admin gets retail from the list, the pins and recently added', async () => {
+  reset();
+  const all = { pins: true, cards: true, recent: true };
+  assert.deepEqual(await retailReads('vertical=all&zip_code=90001'), all);
+  assert.deepEqual(await retailReads('vertical=retail&zip_code=90001'), all);
+  assert.ok(serviceCalls > 0);
+});
+
+test('a paid non-admin gets no retail row for vertical=retail or vertical=all', async () => {
+  for (const vertical of ['retail', 'all', 'RETAIL', ' All ']) {
+    reset();
+    tier = 'pro';
+    const none = { pins: false, cards: false, recent: false };
+    assert.deepEqual(await retailReads(`vertical=${encodeURIComponent(vertical)}&zip_code=90001`), none, vertical);
+    // The retail table is never read with the service role for a non-admin.
+    assert.equal(serviceCalls, 0, vertical);
+    assert.ok(selections.every(s => s.table !== 'retail_leads_prod'), vertical);
+  }
+
+  reset();
+  tier = 'pro';
+  const posted = await pins(new NextRequest('https://example.test/api/restaurants/pins', { method: 'POST', body: JSON.stringify({ vertical: 'all', zip_code: ['90001'] }) }));
+  assert.ok((await posted.json()).pins.every(row => row.id !== retailId));
+});
+
+test('a non-admin asking for retail gets the food feed, byte for byte', async () => {
+  const bodies = async (query) => {
+    reset();
+    tier = 'pro';
+
+    return Promise.all([
+      pins(ask(`/api/restaurants/pins?${query}`)).then(r => r.text()),
+      cards(ask(`/api/restaurants?${query}`)).then(r => r.text()),
+      recentlyAdded(ask(`/api/restaurants/recently-added?${query}`)).then(r => r.text()),
+    ]);
+  };
+
+  const foodFeed = await bodies('zip_code=90001');
+  assert.deepEqual(await bodies('vertical=retail&zip_code=90001'), foodFeed);
+  assert.deepEqual(await bodies('vertical=all&zip_code=90001'), foodFeed);
+  assert.deepEqual(await bodies('vertical=food&zip_code=90001'), foodFeed);
+
+  // An admin's default (food) feed is the same bytes as a non-admin's.
+  reset();
+  assert.deepEqual(await Promise.all([
+    pins(ask('/api/restaurants/pins?zip_code=90001')).then(r => r.text()),
+    cards(ask('/api/restaurants?zip_code=90001')).then(r => r.text()),
+    recentlyAdded(ask('/api/restaurants/recently-added?zip_code=90001')).then(r => r.text()),
+  ]), foodFeed);
+});
+
+test('the CSV export refuses retail and all to a non-admin', async () => {
+  const exportQuery = (vertical) => `/api/exports/csv?vertical=${vertical}&lead_id=${retailId}`;
+
+  for (const vertical of ['retail', 'all']) {
+    reset();
+    tier = 'pro';
+    const denied = await csvExport(ask(exportQuery(vertical)));
+    assert.equal(denied.status, 403, vertical);
+    assert.deepEqual(await denied.json(), { error: 'vertical_not_allowed' });
+
+    // An admin passes the gate (501 here: no export backend in tests).
+    reset();
+    assert.equal((await csvExport(ask(exportQuery(vertical)))).status, 501, vertical);
   }
 });

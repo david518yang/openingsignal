@@ -21,6 +21,7 @@ import {
 import { collectHeldPersonContacts, collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { leadVerticalForAccess } from "@/lib/retail-access";
 import {
   filterRowsByCategory,
   filterRowsByLeadKind,
@@ -471,7 +472,7 @@ async function handleRestaurantsRequest(
   alcoholStatus: string[],
   zipCode: string[],
   latestFiling: boolean,
-  vertical?: string | null,
+  requestedVertical?: string | null,
   offset?: number,
   sortBy?: string | null,
   includeUserState = true
@@ -483,8 +484,8 @@ async function handleRestaurantsRequest(
 
   if (!access.ok) return access.response;
 
-
-  // Retail is included only when explicitly requested after map access verification.
+  // Retail is admin-only; a non-admin's retail request gets the food feed.
+  const vertical = leadVerticalForAccess(access, requestedVertical);
 
   if (vertical === "retail" && latestFiling) {
     return NextResponse.json(

@@ -1,5 +1,7 @@
 /** Food is the default; vertical=all explicitly includes eligible retail.
- * Route callers must first verify current map access. Shared UUIDs prefer food.
+ * Route callers must first verify current map access, and pass a non-admin's
+ * vertical through `leadVerticalForAccess` (retail lists are admin-only).
+ * Shared UUIDs prefer food.
  */
 
 export type LeadKind = "food" | "retail";
