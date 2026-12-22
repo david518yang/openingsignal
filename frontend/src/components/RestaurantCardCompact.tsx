@@ -17,7 +17,7 @@ import {
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 import { officialFilingLabel } from "@/lib/official-filing-sort";
-import { calculateSignalStrength, type SignalSource } from "@/lib/signal-strength";
+import { calculateSignalStrength } from "@/lib/signal-strength";
 import {
   getRestaurantOperationalStatusPill,
 } from "@/lib/opening-estimate";
@@ -27,17 +27,13 @@ import {
 } from "@/lib/lead-status-style";
 import { PipelineStage } from "@/types/pipeline";
 import { PipelineStageBadge } from "./PipelineStageBadge";
-import { LeadStageBadgeRow } from "./LeadStageBadge";
+import { hasVisibleLeadStageBadges, LeadStageBadgeRow } from "./LeadStageBadge";
 import { Badge } from "./ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
 import {
   Phone,
-  Building2,
-  Wine,
-  ClipboardCheck,
   CheckCircle2,
   Clock,
-  Gavel,
   Bookmark,
   BookmarkCheck,
   Mail,
@@ -193,87 +189,6 @@ function shortenLabel(value: string | null | undefined, maxLength = 28): string 
   return `${normalized.slice(0, maxLength - 1)}…`;
 }
 
-// Compact signal icons using gmaps.png and other icons
-// Ordered from earliest to latest signal: SOS → Permits → ABC → Health → Social → Google Maps
-function SignalIconsCompact({
-  signals,
-}: {
-  signals: SignalSource[];
-}) {
-  // Define signal order from earliest to latest in the restaurant opening lifecycle
-  // Core business signals first, then web presence signals
-  const signalOrder = ['caSos', 'buildingPermit', 'cubEntitlement', 'abcLicense', 'healthInspection', 'instagram', 'yelp', 'website', 'facebook', 'phone'];
-
-  // Signal configuration matching landing page MapSignalCard
-  // For image icons, we use CSS filter to apply amber tint when present
-  const signalIconConfig: Record<string, { icon?: React.ComponentType<{ className?: string }>; iconSrc?: string; amberFilter?: boolean; emoji?: string }> = {
-    caSos: { icon: Building2 },
-    abcLicense: { icon: Wine },
-    healthInspection: { icon: ClipboardCheck },
-    buildingPermit: { iconSrc: "/icons/tools-icon.png", amberFilter: true },
-    cubEntitlement: { icon: Gavel },
-    instagram: { iconSrc: "/icons/Instagram_icon.webp" },
-    yelp: { iconSrc: "/icons/yelp_icon.svg" },
-    website: { emoji: "🌐" },
-    facebook: { emoji: "f" },
-    phone: { icon: Phone },
-  };
-
-  // Sort signals by chronological order, only include present signals
-  const orderedSignals = signalOrder.flatMap((id) => {
-    const signal = signals.find(s => s.id === id);
-
-    return signal?.present === true ? [signal] : [];
-  });
-
-  return (
-    <div className="flex items-center gap-1.5">
-      {/* Signal icons in chronological order: SOS → Permits → ABC → Health → Instagram → Yelp → Website → Facebook → Phone */}
-      {orderedSignals.map((signal) => {
-        const config = signalIconConfig[signal.id];
-
-        if (!config) return null;
-
-        // Evidence icons stay neutral — card color is reserved for timing.
-        const statusColor = "text-gray-500";
-
-        return (
-          <div
-            key={signal.id}
-            title={`${signal.name}: ${signal.status || "N/A"}${
-              signal.details ? ` | ${signal.details}` : ""
-            }`}
-          >
-            {config.emoji ? (
-              <span className={cn("text-xs", signal.id === 'facebook' && "text-blue-600 font-bold")}>
-                {config.emoji}
-              </span>
-            ) : config.iconSrc ? (
-              <img
-                src={config.iconSrc}
-                alt=""
-                width={14}
-                height={14}
-                loading="lazy"
-                decoding="async"
-                className="w-3.5 h-3.5"
-                style={{
-                  filter: config.amberFilter
-                    ? "grayscale(1) opacity(0.65)"
-                    : undefined
-                }}
-              />
-            ) : config.icon ? (
-              <config.icon className={cn("w-3.5 h-3.5", statusColor)} />
-            ) : null}
-          </div>
-        );
-      })}
-
-    </div>
-  );
-}
-
 export const RestaurantCardCompact = memo(function RestaurantCardCompact({
   restaurant,
   showFilingDate = false,
@@ -306,11 +221,6 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
     const fallbackEmail =
       restaurantEmails.find((email) => email.address?.trim())?.address?.trim() ??
       null;
-
-    const phoneConfidence =
-      typeof phoneSnapshot.confidence === "number"
-        ? Math.round(phoneSnapshot.confidence * 100)
-        : null;
 
     const displayName = getDisplayName(restaurant);
     const statusPill = getRestaurantOperationalStatusPill(restaurant);
@@ -366,16 +276,14 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
       label: tag.label.length > 18 ? `${tag.label.slice(0, 17)}…` : tag.label,
     }));
 
-    const presentSignalCount = signalBreakdown.signals.filter(
-      (s: { present?: boolean }) => s.present
-    ).length;
+    const presentSignals = signalBreakdown.signals.filter((s) => s.present);
+    const presentSignalCount = presentSignals.length;
+    const signalTitle = presentSignals.map((s) => s.name).join(", ");
 
     return {
-      signalBreakdown,
       phoneDisplay,
       personContact,
       fallbackEmail,
-      phoneConfidence,
       displayName,
       statusPill,
       leadStatusTone,
@@ -384,15 +292,14 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
       metaTitle,
       fitTags,
       presentSignalCount,
+      signalTitle,
     };
   }, [restaurant]);
 
   const {
-    signalBreakdown,
     phoneDisplay,
     personContact,
     fallbackEmail,
-    phoneConfidence,
     displayName,
     statusPill,
     leadStatusTone,
@@ -401,9 +308,11 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
     metaTitle,
     fitTags,
     presentSignalCount,
+    signalTitle,
   } = derived;
 
   const statusBadgeTooltip = statusPill.tooltip;
+  const hasChips = fitTags.length > 0 || hasVisibleLeadStageBadges(restaurant.display_badges);
 
   const StatusBadgeIcon =
     statusPill.status === "operational" ||
@@ -520,12 +429,16 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
           </Tooltip>
         </div>
 
-        {/* Row 2: type · address */}
-        <p
-          className="mt-1 truncate text-xs text-gray-500"
-          title={metaTitle}
-        >
-          {metaLine}
+        {/* Row 2: type · address · signal count (the count never truncates) */}
+        <p className="mt-1 flex min-w-0 text-xs text-gray-500">
+          <span className="truncate" title={metaTitle}>
+            {metaLine}
+          </span>
+          {presentSignalCount > 0 && (
+            <span className="shrink-0 whitespace-pre tabular-nums" title={signalTitle}>
+              {` · ${presentSignalCount} signal${presentSignalCount === 1 ? "" : "s"}`}
+            </span>
+          )}
         </p>
 
         {showFilingDate && (
@@ -534,96 +447,79 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
           </p>
         )}
 
-        {/* Row 2b: computed signal chips (coverage + up to 3 signals) */}
-        <LeadStageBadgeRow
-          badges={restaurant.display_badges}
-          maxSignals={3}
-          className="mt-2"
-        />
-
-        {/* Row 3: contact — present or honestly absent */}
-        <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {phoneDisplay ? (
-            <>
-              <Phone className="h-3.5 w-3.5 shrink-0 text-gray-500" />
-              <span
-                className="truncate text-[12.5px] font-medium text-gray-900"
-                title={phoneDisplay}
+        {/* Row 2b: computed signal chips (coverage + up to 3 signals) and fit tags */}
+        {hasChips && (
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            <LeadStageBadgeRow
+              badges={restaurant.display_badges}
+              maxSignals={3}
+              className="contents"
+            />
+            {fitTags.map((tag) => (
+              <Badge
+                key={tag.title}
+                variant="outline"
+                title={tag.title}
+                className={cn(
+                  "h-[18px] px-1.5 py-0 text-[10px] font-normal",
+                  tag.tone === "retail"
+                    ? "border-violet-200 bg-violet-50 text-violet-700"
+                    : "border-gray-200 bg-gray-50 text-gray-600"
+                )}
               >
-                {phoneDisplay}
-              </span>
-              {phoneConfidence !== null && (
-                <span
-                  className="shrink-0 text-[10px] font-medium tabular-nums text-gray-400"
-                  title={`Phone confidence ${phoneConfidence}%`}
-                >
-                  {phoneConfidence}%
-                </span>
-              )}
-            </>
-          ) : personContact ? (
-            <>
-              <UserRound className="h-3.5 w-3.5 shrink-0 text-gray-500" />
-              <span
-                className="min-w-0 truncate text-[12.5px] font-medium text-gray-900"
-                title={
-                  personContact.roleText
-                    ? `${personContact.name} · ${personContact.roleText}`
-                    : personContact.name
-                }
-              >
-                {personContact.name}
-              </span>
-              {personContact.roleText && (
-                <span
-                  className="max-w-[40%] shrink truncate text-[10.5px] font-medium text-gray-400"
-                  title={personContact.roleText}
-                >
-                  {personContact.roleText}
-                </span>
-              )}
-            </>
-          ) : fallbackEmail ? (
-            <>
-              <Mail className="h-3.5 w-3.5 shrink-0 text-gray-500" />
-              <span
-                className="truncate text-[12.5px] font-medium text-gray-900"
-                title={fallbackEmail}
-              >
-                {fallbackEmail}
-              </span>
-            </>
-          ) : null}
+                {tag.label}
+              </Badge>
+            ))}
+          </div>
+        )}
 
-          {fitTags.length > 0 && (
-            <span className="ml-auto flex shrink-0 items-center gap-1">
-              {fitTags.map((tag, idx) => (
-                <Badge
-                  key={idx}
-                  variant="outline"
-                  title={tag.title}
-                  className={cn(
-                    "h-[18px] px-1.5 py-0 text-[10px] font-normal",
-                    tag.tone === "retail"
-                      ? "border-violet-200 bg-violet-50 text-violet-700"
-                      : "border-gray-200 bg-gray-50 text-gray-600"
-                  )}
-                >
-                  {tag.label}
-                </Badge>
-              ))}
-            </span>
-          )}
-        </div>
-
-        {/* Footer: evidence summary + workflow actions */}
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-2.5">
+        {/* Row 3: contact (present or honestly absent) + workflow actions */}
+        <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <SignalIconsCompact signals={signalBreakdown.signals} />
-            {presentSignalCount > 0 && (
-              <span className="shrink-0 text-[10.5px] text-gray-400">
-                {presentSignalCount} signal{presentSignalCount === 1 ? "" : "s"}
-              </span>
+            {phoneDisplay ? (
+              <>
+                <Phone className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+                <span
+                  className="truncate text-[12.5px] font-medium text-gray-900"
+                  title={phoneDisplay}
+                >
+                  {phoneDisplay}
+                </span>
+              </>
+            ) : personContact ? (
+              <>
+                <UserRound className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+                <span
+                  className="min-w-0 truncate text-[12.5px] font-medium text-gray-900"
+                  title={
+                    personContact.roleText
+                      ? `${personContact.name} · ${personContact.roleText}`
+                      : personContact.name
+                  }
+                >
+                  {personContact.name}
+                </span>
+                {personContact.roleText && (
+                  <span
+                    className="max-w-[40%] shrink truncate text-[10.5px] font-medium text-gray-400"
+                    title={personContact.roleText}
+                  >
+                    {personContact.roleText}
+                  </span>
+                )}
+              </>
+            ) : fallbackEmail ? (
+              <>
+                <Mail className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+                <span
+                  className="truncate text-[12.5px] font-medium text-gray-900"
+                  title={fallbackEmail}
+                >
+                  {fallbackEmail}
+                </span>
+              </>
+            ) : (
+              <span className="truncate text-xs text-gray-500">No contact yet</span>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -634,7 +530,7 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
               disabled={!onToggleSaved || isSavePending}
               title={isSaved ? "Unsave location" : "Save location"}
               className={cn(
-                "inline-flex h-[22px] items-center gap-1 rounded-md px-1.5 text-[10px] font-medium leading-none transition-colors",
+                "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[10px] font-medium leading-none transition-colors",
                 isSaved
                   ? "text-emerald-700 hover:bg-emerald-50"
                   : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
