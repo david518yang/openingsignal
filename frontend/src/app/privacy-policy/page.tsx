@@ -89,7 +89,7 @@ export default function PrivacyPolicyPage() {
       </LegalSection>
 
       <LegalSection title="Who we share information with">
-        <p>We rely on a small number of trusted companies to help us run OpeningSignal:</p>
+        <p>We rely on the following companies to help us run OpeningSignal:</p>
         <ul>
           <li><strong>Hosting and storage:</strong> Supabase, Vercel and Cloudflare</li>
           <li><strong>Payments:</strong> Stripe</li>
