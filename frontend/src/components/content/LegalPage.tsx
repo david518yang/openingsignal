@@ -40,14 +40,3 @@ export function LegalEmail({ subject }: { subject?: string }) {
 
   return <LegalLink href={`mailto:${LEGAL_EMAIL}${query}`}>{LEGAL_EMAIL}</LegalLink>;
 }
-
-export function LegalAddress() {
-  return (
-    <address className="not-italic">
-      OpeningSignal, Inc.<br />
-      627 Knight Way<br />
-      La Cañada, CA 91011<br />
-      United States
-    </address>
-  );
-}

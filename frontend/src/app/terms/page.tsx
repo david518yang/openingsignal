@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LegalAddress, LegalEmail, LegalLink, LegalPage, LegalSection } from "@/components/content/LegalPage";
+import { LegalEmail, LegalLink, LegalPage, LegalSection } from "@/components/content/LegalPage";
 import { createPageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = createPageMetadata({
@@ -154,8 +154,7 @@ export default function TermsPage() {
           Our <LegalLink href="/privacy-policy">Privacy Policy</LegalLink> explains how we handle personal
           information.
         </p>
-        <p>Questions? Email <LegalEmail /> or write to:</p>
-        <LegalAddress />
+        <p>Questions? Email OpeningSignal, Inc. at <LegalEmail />.</p>
       </LegalSection>
     </LegalPage>
   );

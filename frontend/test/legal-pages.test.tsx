@@ -37,6 +37,7 @@ test("both pages name the same company and are in the sitemap", async () => {
   for (const page of [<PrivacyPolicyPage key="privacy" />, <TermsPage key="terms" />]) {
     const html = renderToStaticMarkup(page);
     assert.match(html, /OpeningSignal, Inc\./);
+    assert.doesNotMatch(html, /<address|write to/i, "no postal address");
     assert.doesNotMatch(html, /OpeningSignal,? LLC|OpeningSignal Inc/);
   }
 

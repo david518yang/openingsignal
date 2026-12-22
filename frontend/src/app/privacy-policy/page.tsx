@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SimpleTable } from "@/components/content/ContentPage";
-import { LegalAddress, LegalEmail, LegalLink, LegalPage, LegalSection } from "@/components/content/LegalPage";
+import { LegalEmail, LegalLink, LegalPage, LegalSection } from "@/components/content/LegalPage";
 import { createPageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = createPageMetadata({
@@ -133,8 +133,7 @@ export default function PrivacyPolicyPage() {
           <li>Stop sending you marketing email</li>
         </ul>
         <p>
-          Email <LegalEmail subject="Privacy request" /> or write to the address below. We will reply within 45
-          days. We may ask for details to confirm who you are, and someone you authorize can ask for you. We will
+          Email <LegalEmail subject="Privacy request" />. We will reply within 45 days. We may ask for details to confirm who you are, and someone you authorize can ask for you. We will
           not treat you differently for asking.
         </p>
         <p>
@@ -153,8 +152,7 @@ export default function PrivacyPolicyPage() {
           If we change this policy, we will update the date at the top. If the change is important, we will also
           email customers or post a notice on the site.
         </p>
-        <p>Questions? Email <LegalEmail /> or write to:</p>
-        <LegalAddress />
+        <p>Questions? Email OpeningSignal, Inc. at <LegalEmail />.</p>
       </LegalSection>
     </LegalPage>
   );
