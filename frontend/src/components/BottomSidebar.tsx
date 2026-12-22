@@ -20,6 +20,7 @@ function isPublicPath(pathname: string | null): boolean {
     pathname === "/demo" ||
     pathname === "/faq" ||
     pathname === "/privacy-policy" ||
+    pathname === "/terms" ||
     pathname === "/welcome" ||
     pathname === "/guides" || pathname.startsWith("/guides/") ||
     pathname === "/compare" || pathname.startsWith("/compare/") ||

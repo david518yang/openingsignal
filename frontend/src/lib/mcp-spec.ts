@@ -404,7 +404,7 @@ export function buildMcpStructuredData() {
       "Stateless Streamable HTTP Model Context Protocol (MCP) server with 9 tools for discovering pre-opening restaurant leads across 97 US market zones, exporting RFC-4180 CSVs, and syncing non-destructively to Twenty, HubSpot, Salesforce, and Freshsales.",
     url: absoluteUrl("/mcp"),
     documentation: absoluteUrl("/mcp.txt"),
-    termsOfService: absoluteUrl("/privacy-policy"),
+    termsOfService: absoluteUrl("/terms"),
     provider: {
       "@type": "Organization" as const,
       name: SITE_NAME,

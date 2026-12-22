@@ -92,6 +92,12 @@ export default function Footer() {
               >
                 Privacy Policy
               </Link>
+              <Link
+                href="/terms"
+                className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
+              >
+                Terms of Service
+              </Link>
               <a
                 href="mailto:support@openingsignal.com"
                 className="text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition"
