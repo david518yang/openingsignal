@@ -89,6 +89,7 @@ mock.module('@/lib/referral-server', { namedExports: {
 const { POST: createCheckout } = await import('../src/app/api/stripe/create-checkout-session/route.ts');
 const { POST: confirmCheckout } = await import('../src/app/api/stripe/confirm-checkout-session/route.ts');
 const { POST: survey } = await import('../src/app/api/onboarding/survey/route.ts');
+const { POST: saveNotifications } = await import('../src/app/api/users/notification-preferences/route.ts');
 const { POST: joinTeam } = await import('../src/app/api/teams/join/route.ts');
 const { POST: invite } = await import('../src/app/api/teams/invite/route.ts');
 const { PATCH: renameTeam } = await import('../src/app/api/teams/settings/route.ts');
@@ -260,8 +261,6 @@ test('survey stamps direct-checkout map access with the service role', async () 
   profile = { ...profile, unlimited_zipcodes: true };
   const res = await quiet(() => survey(request('/api/onboarding/survey', { company_name: 'Acme', industry: 'hvac', zipcodes: ['90012'] })));
   assert.equal(res.status, 200);
-  const userWrites = profileWrites().filter((q) => q.client === 'user');
-  assert.ok(userWrites.every((q) => !('map_access_granted_at' in q.payload)));
   const stamp = profileWrites().find((q) => q.client === 'service' && q.payload.map_access_granted_at);
   assert.deepEqual(stamp.filters, { user_id: 'user-1' });
 });
@@ -506,4 +505,26 @@ test('survey accepts no ZIPs for National only', async () => {
     assert.equal(res.status, 400, tier);
     assert.deepEqual(profileWrites(), [], tier);
   }
+});
+
+test('no route writes profiles with the user token: the database refuses it', async () => {
+  await quiet(() => survey(request('/api/onboarding/survey', {
+    company_name: 'Acme', industry: 'hvac', zipcodes: ['90012'],
+    operator_types_wanted: ['independent'], service_styles_wanted: ['fast_casual'],
+  })));
+
+  const saved = await quiet(() => saveNotifications(request('/api/users/notification-preferences', {
+    cadences: { morning_lead_brief: false }, email: 'other@example.com', tier: 'admin',
+  })));
+
+  assert.equal(saved.status, 200);
+  const writes = profileWrites();
+  assert.ok(writes.length >= 3);
+  assert.deepEqual(writes.filter((q) => q.client !== 'service'), []);
+
+  // The body cannot choose the address or any other column.
+  const { payload } = writes.at(-1);
+  assert.deepEqual(Object.keys(payload).sort(), ['email', 'notification_preferences', 'notification_preferences_completed_at', 'user_id']);
+  assert.equal(payload.email, 'u@example.com');
+  assert.equal(payload.notification_preferences.cadences.morning_lead_brief, false);
 });
