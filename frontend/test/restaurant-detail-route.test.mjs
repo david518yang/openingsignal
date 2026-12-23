@@ -62,10 +62,12 @@ function fakeServiceRole() {
   };
 }
 
+mock.module('server-only', { namedExports: {} });
+
 mock.module('@/lib/supabase-server', { namedExports: { createServiceRoleClient: fakeServiceRole } });
 
 mock.module('@/lib/server-plan-access', { namedExports: {
-  requireRestaurantMapAccess: async () => ({ ok: true, supabase: { viewer: true } }),
+  requireRestaurantMapAccess: async () => ({ ok: true, supabase: { viewer: true }, leads: fakeServiceRole(), zipScope: null }),
 } });
 
 // Viewer hydration only ever returns display-eligible prod rows.

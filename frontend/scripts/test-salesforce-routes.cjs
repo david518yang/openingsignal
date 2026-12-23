@@ -73,7 +73,7 @@ class Query {
 
   if (this.table.startsWith('crm_') || this.table === 'teams') assert.equal(this.service, true, 'private store must use service role');
 
-  if (this.table === 'restaurants_prod' || this.table === 'restaurant_evidence_prod') assert.equal(this.userId, ADMIN, 'canonical lead must use authenticated user client');
+  if (this.table === 'restaurants_prod' || this.table === 'restaurant_evidence_prod') assert.ok(this.service, 'lead tables are closed to user tokens');
   let rows = tables[this.table].filter(row => this.filters.every(f => f(row)));
 
   if (this.mode === 'insert') {

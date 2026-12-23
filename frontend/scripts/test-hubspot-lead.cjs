@@ -19,7 +19,7 @@ const { build } = require('esbuild');
     const calls = [];
     let failed = false;
 
-    const access = async () => ({ ok: true, supabase: { from(table) {
+    const access = async () => ({ ok: true, zipScope: null, leads: { from(table) {
       calls.push(table);
 
       const query = {

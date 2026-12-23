@@ -3,14 +3,21 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { canReadLeads, normalizePlanValue } from "@/lib/plan-access";
+import { resolvePlanZipScope, type LeadScopeAccess } from "@/lib/plan-lead-scope";
+import type { PlanZipScope } from "@/lib/plan-zip-scope";
 
 type ServerSupabaseClient = ReturnType<typeof createServerClient>;
 
-export type RestaurantMapAccessSuccess = {
+/**
+ * Read lead tables with `leads`, never with `supabase`: the database refuses a
+ * user's token there. Then cut the rows to `zipScope`.
+ */
+export type RestaurantMapAccessSuccess = LeadScopeAccess & {
   ok: true;
   token: string;
+  /** The user's own token: their profile, saved leads and pipeline. */
   supabase: ServerSupabaseClient;
   user: User;
   /** Normalized profile tier ("admin", "pro", ...) — null when unknown. */
@@ -26,13 +33,16 @@ export type RestaurantMapAccessResult =
   | RestaurantMapAccessSuccess
   | RestaurantMapAccessFailure;
 
-type PlanLookup = { tier: string | null } | "denied" | "error";
+type PlanGrant = { tier: string | null; zipScope: PlanZipScope | null };
+
+type PlanLookup = PlanGrant | "denied" | "error";
 
 // Short TTL on purpose: a plan or team change applies within 30 s. Only
-// grants are cached; errors and denials re-check on every request.
+// grants are cached; errors and denials re-check on every request. A plan with
+// a metro cap is not cached: the metros a user just saved must open at once.
 const PLAN_GRANT_TTL_MS = 30_000;
 const TOKEN_USER_TTL_MS = 15_000;
-const planGrants = new Map<string, { tier: string | null; at: number }>();
+const planGrants = new Map<string, { grant: PlanGrant; at: number }>();
 const planLookups = new Map<string, Promise<PlanLookup>>();
 const verifiedTokenUsers = new Map<string, { user: User; expiresAt: number }>();
 const inflightTokenUsers = new Map<string, Promise<User | null>>();
@@ -104,33 +114,41 @@ async function cachedVerifiedUser(
   return req;
 }
 
-async function lookupPlan(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
+async function lookupPlan(supabase: ServerSupabaseClient, user: User): Promise<PlanLookup> {
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("tier, team_id, subscription_status, subscription_cancel_at")
-    .eq("user_id", userId)
+    .select(
+      "tier, team_id, subscription_status, subscription_cancel_at, unlimited_zipcodes, zipcodes, total_zips"
+    )
+    .eq("user_id", user.id)
     .maybeSingle();
 
   if (profileError) return "error";
 
-  return (await canReadLeads(supabase, profile)) ? { tier: normalizePlanValue(profile?.tier) } : "denied";
+  if (!(await canReadLeads(supabase, profile))) return "denied";
+
+  return {
+    tier: normalizePlanValue(profile?.tier),
+    zipScope: await resolvePlanZipScope(createServiceRoleClient, profile, user.email),
+  };
 }
 
 /** Per-user, single-flight plan check. Call only after the token is
  *  validated, so the user id is trusted. */
-function cachedPlanLookup(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
-  const grant = planGrants.get(userId);
+function cachedPlanLookup(supabase: ServerSupabaseClient, user: User): Promise<PlanLookup> {
+  const userId = user.id;
+  const cached = planGrants.get(userId);
 
-  if (grant && Date.now() - grant.at < PLAN_GRANT_TTL_MS) return Promise.resolve({ tier: grant.tier });
+  if (cached && Date.now() - cached.at < PLAN_GRANT_TTL_MS) return Promise.resolve(cached.grant);
   const pending = planLookups.get(userId);
 
   if (pending) return pending;
 
-  const request = lookupPlan(supabase, userId)
+  const request = lookupPlan(supabase, user)
     .then((lookup) => {
-      if (typeof lookup === "object") {
+      if (typeof lookup === "object" && lookup.zipScope === null) {
         if (planGrants.size > 5_000) planGrants.clear();
-        planGrants.set(userId, { tier: lookup.tier, at: Date.now() });
+        planGrants.set(userId, { grant: lookup, at: Date.now() });
       } else {
         planGrants.delete(userId);
       }
@@ -168,7 +186,7 @@ export async function requireRestaurantMapAccess(
     };
   }
 
-  const lookup = await cachedPlanLookup(supabase, user.id);
+  const lookup = await cachedPlanLookup(supabase, user);
 
   if (lookup === "error") {
     return {
@@ -194,7 +212,9 @@ export async function requireRestaurantMapAccess(
     ok: true,
     token,
     supabase,
+    leads: createServiceRoleClient(),
     user,
     tier: lookup.tier,
+    zipScope: lookup.zipScope,
   };
 }

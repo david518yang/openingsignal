@@ -43,6 +43,8 @@ const respond = (q) => {
   return { data: null, error: null };
 };
 
+mock.module('server-only', { namedExports: {} });
+
 mock.module('@/lib/supabase-server', { namedExports: {
   createServerClient: () => fakeSupabase('user', log, respond),
   createServiceRoleClient: () => fakeSupabase('service', log, respond),
@@ -365,6 +367,47 @@ test('update-zipcodes: Local lifetime blocks a metro swap but allows ZIPs of its
   const grow = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: BOSTON.slice(1, 8) })));
   assert.equal(grow.status, 200);
   assert.deepEqual(profile.zipcodes, BOSTON.slice(1, 8));
+  assert.deepEqual([...profile.total_zips].sort(), BOSTON.slice(0, 8));
+});
+
+test('only the service role writes zipcodes and total_zips: they decide what a metro plan reads', async () => {
+  profile = { user_id: 'user-1', tier: 'local', subscription_status: 'active' };
+  await quiet(() => survey(request('/api/onboarding/survey', surveyBody({ metroIds: ['ma-boston'], zipcodes: BOSTON.slice(0, 3) }))));
+  await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: BOSTON.slice(0, 4) })));
+  const zipWrites = profileWrites().filter((q) => 'zipcodes' in q.payload || 'total_zips' in q.payload);
+  assert.equal(zipWrites.length, 2);
+
+  for (const write of zipWrites) {
+    assert.equal(write.client, 'service');
+    assert.equal(write.payload.user_id, 'user-1');
+    assert.ok(write.payload.total_zips.length >= 3);
+  }
+});
+
+test('an older plan with two metros picks one for Local, once', async () => {
+  const held = [...BOSTON.slice(0, 3), ...CHICAGO.slice(0, 2)];
+
+  const local = () => ({ user_id: 'user-1', tier: 'local', subscription_status: 'active', zipcodes: held, total_zips: held });
+
+  const saves = {
+    survey: (zipcodes) => survey(request('/api/onboarding/survey', surveyBody({ zipcodes }))),
+    update: (zipcodes) => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes })),
+  };
+
+  for (const [name, save] of Object.entries(saves)) {
+    profile = local();
+    assert.equal((await quiet(() => save([CHICAGO[0]]))).status, 200, name);
+    assert.deepEqual([...profile.total_zips].sort(), CHICAGO.slice(0, 2), name);
+    assert.equal((await quiet(() => save([BOSTON[0]]))).status, 400, `${name}: back to the first metro`);
+    assert.deepEqual(profile.zipcodes, [CHICAGO[0]], name);
+  }
+});
+
+test('a Local plan keeps its metro cap in a team that is not Enterprise', async () => {
+  const held = BOSTON.slice(0, 3);
+  profile = { user_id: 'user-1', tier: 'local', subscription_status: 'active', team_id: 'team-1', zipcodes: held, total_zips: held };
+  const swap = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: [CHICAGO[0]] })));
+  assert.equal((await swap.json()).code, 'METRO_LIMIT_REACHED');
 });
 
 test('update-zipcodes: National holds any ZIPs; Max keeps no cap', async () => {

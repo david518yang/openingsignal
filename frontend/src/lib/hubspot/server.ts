@@ -5,6 +5,7 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { exportOutsidePlan } from "@/lib/plan-lead-scope";
 import { canonicalLead } from "@/lib/salesforce/lead";
 import { CrmError, parseCrmExportBody } from "@/lib/salesforce/core";
 import { SupabaseStore } from "@/lib/salesforce/store";
@@ -34,6 +35,10 @@ export async function handleHubSpot(
     const access = await requireRestaurantMapAccess(request);
 
     if (!access.ok) return access.response;
+
+    const refused = await exportOutsidePlan(request, access);
+
+    if (refused) return refused;
   }
 
   const backendPath =

@@ -10,6 +10,7 @@ import {
 import { isRetailFormatRow, resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { leadVerticalForAccess } from "@/lib/retail-access";
+import { filterRowsToPlan, type PlanZipScope } from "@/lib/plan-zip-scope";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { computeRecentlyAdded } from "@/lib/recently-added";
 
@@ -112,7 +113,8 @@ export async function GET(request: NextRequest) {
       conceptType,
       cuisine,
       leadVerticalForAccess(access, vertical),
-      access.token
+      access.token,
+      access.zipScope
     );
   } catch (e) {
     return NextResponse.json(
@@ -149,7 +151,8 @@ export async function POST(request: NextRequest) {
       conceptType,
       cuisine,
       leadVerticalForAccess(access, vertical),
-      access.token
+      access.token,
+      access.zipScope
     );
   } catch (e) {
     return NextResponse.json(
@@ -171,6 +174,7 @@ async function handlePinsRequest(
   cuisine: string[],
   vertical: string | null | undefined,
   accessToken: string,
+  zipScope: PlanZipScope | null,
 ) {
   // Eligible rows are cached per table; food requests skip retail. Responses
   // are food-only by default; `vertical=all` includes retail for admins only
@@ -188,7 +192,7 @@ async function handlePinsRequest(
   }
 
   const leadKind = resolveVisibleLeadKind(vertical);
-  const filterKey = JSON.stringify({ leadKind, zipCode, conceptType, cuisine });
+  const filterKey = JSON.stringify({ leadKind, zipCode, conceptType, cuisine, plan: zipScope?.metroIds ?? null });
   let byFilter = serializedPinsCache.get(rows);
   const cachedJson = byFilter?.get(filterKey);
 
@@ -202,9 +206,12 @@ async function handlePinsRequest(
     });
   }
 
-  const matched = filterRowsByZip(
-    filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
-    zipCode
+  const matched = filterRowsToPlan(
+    filterRowsByZip(
+      filterRowsByCategory(filterRowsByLeadKind(rows, leadKind), conceptType, cuisine),
+      zipCode
+    ),
+    zipScope
   ).filter((row) => matchesRetailFilter(row, []));
 
   const normalizedRows = matched.map(normalizePinRow);

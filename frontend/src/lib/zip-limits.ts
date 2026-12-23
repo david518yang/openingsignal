@@ -74,14 +74,19 @@ export function resolveZipLimitTier(opts: {
   hasTeam?: boolean;
   subscriptionStatus?: unknown;
 }): ZipLimitTier {
+  const normalized = parsePlanTier(normalizePlanValue(opts.tier));
+
+  // A Local or Regional plan keeps its metro cap in a team. Only a current
+  // Enterprise team lifts it, and only the server can check that
+  // (plan-lead-scope.ts).
+  if (normalized === "local" || normalized === "regional") return normalized;
+
   if (opts.hasTeam) return "team";
 
   // The purchased plan decides the cap. Stripe marks a paid plan that is in
   // its trial period as subscription_status = "trialing" while profiles.tier
   // already holds the plan (e.g. tier=max) — such a user gets that plan's
   // cap. Only accounts without a paid plan fall back to the trial cap.
-  const normalized = parsePlanTier(normalizePlanValue(opts.tier));
-
   if (normalized && normalized !== "free") return normalized;
 
   if (isTrialingStatus(opts.subscriptionStatus)) return "trial";

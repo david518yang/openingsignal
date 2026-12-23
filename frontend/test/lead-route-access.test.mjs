@@ -52,6 +52,7 @@ const ALLOWED = {
 let profile = null;
 let userId = null;
 let serviceLeadReads = [];
+let userLeadReads = [];
 let databaseAnswer = { data: false, error: null };
 
 const lead = {
@@ -78,7 +79,7 @@ function client(service) {
       return databaseAnswer;
     },
     from(table) {
-      if (service && LEAD_TABLES.test(table)) serviceLeadReads.push(table);
+      if (LEAD_TABLES.test(table)) (service ? serviceLeadReads : userLeadReads).push(table);
       const rows = rowsFor(table);
       const result = { data: rows, error: null, count: rows.length };
 
@@ -143,6 +144,7 @@ async function call([route, method, search, body], account) {
   databaseAnswer = database;
   profile = account ? { user_id: userId, ...row } : null;
   serviceLeadReads = [];
+  userLeadReads = [];
   const init = body ? post(body) : { method: 'GET', headers: {} };
 
   if (userId) init.headers.authorization = `Bearer token-${serial}`;
@@ -164,6 +166,8 @@ for (const route of ROUTES) {
       const { status, text } = await call(route, account);
       const planRefusal = status === 401 || /current plan is required|requires a current plan/i.test(text);
       assert.ok(!planRefusal, `${name}: ${status} ${text.slice(0, 200)}`);
+      // The database refuses a user's token on every lead table.
+      assert.deepEqual(userLeadReads.filter((table) => !table.startsWith('user_')), [], name);
     }
   });
 }

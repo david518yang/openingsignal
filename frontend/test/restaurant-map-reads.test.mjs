@@ -85,6 +85,8 @@ function client() {
   } };
 }
 
+mock.module('server-only', { namedExports: {} });
+
 mock.module('@/lib/supabase-server', { namedExports: {
   createServerClient(token) { foodTokens.push(token);
 
@@ -96,7 +98,7 @@ mock.module('@/lib/supabase-server', { namedExports: {
 
 mock.module('@/lib/server-plan-access', { namedExports: {
   requireRestaurantMapAccess: async () => allowed
-    ? { ok: true, token: 'verified-user-session', user: { id: 'user' }, tier }
+    ? { ok: true, token: 'verified-user-session', user: { id: 'user' }, tier, supabase: client(), leads: client(), zipScope: null }
     : { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) },
 } });
 
@@ -123,8 +125,8 @@ test('shared pins never read with one user token; recent IDs include unmappable 
   const cardResponse = await cards(new NextRequest('https://example.test/api/restaurants?zip_code=90001'));
   assert.equal(cardResponse.status, 200);
   assert.equal((await cardResponse.json()).restaurants.length, 2);
-  // The cards of one user are read by id, with that user's own token.
-  assert.ok(foodTokens.every(token => token === 'verified-user-session'));
+  // The cards too: the database refuses a user's token on lead tables.
+  assert.deepEqual(foodTokens, []);
   assert.ok(selections.filter(s => s.table === 'restaurants_prod').every(s => s.columns.includes('opening_estimate_json:pin_estimate')));
 });
 

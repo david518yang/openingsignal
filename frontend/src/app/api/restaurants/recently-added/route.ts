@@ -4,6 +4,7 @@ import { filterRowsByZip, getEligiblePinRows } from "@/lib/restaurant-pins";
 import { computeRecentlyAdded } from "@/lib/recently-added";
 import { visibleLeadRowsForAccess } from "@/lib/lead-kind";
 import { leadVerticalForAccess } from "@/lib/retail-access";
+import { filterRowsToPlan } from "@/lib/plan-zip-scope";
 
 export async function GET(request: NextRequest) {
   try {
@@ -16,9 +17,12 @@ export async function GET(request: NextRequest) {
     const params = request.nextUrl.searchParams;
     const vertical = leadVerticalForAccess(access, params.get("vertical"));
 
-    const rows = filterRowsByZip(
-      visibleLeadRowsForAccess(await getEligiblePinRows(access.token, Date.now(), vertical, params.getAll("zip_code")), { vertical }),
-      params.getAll("zip_code")
+    const rows = filterRowsToPlan(
+      filterRowsByZip(
+        visibleLeadRowsForAccess(await getEligiblePinRows(access.token, Date.now(), vertical, params.getAll("zip_code")), { vertical }),
+        params.getAll("zip_code")
+      ),
+      access.zipScope
     );
 
     return NextResponse.json({

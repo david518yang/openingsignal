@@ -7,6 +7,7 @@ import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { checkMetroCap, metroCapMessage } from "@/lib/metro-limits";
 import { isMetroId, zipsForMetros } from "@/lib/metros";
 import { isMetroPlanTier } from "@/lib/plan-limits";
+import { isEnterpriseTeam } from "@/lib/plan-lead-scope";
 import {
   hasUnlimitedZipcodes,
   resolveZipLimitOverride,
@@ -217,12 +218,15 @@ export async function POST(req: NextRequest) {
       unlimitedZipcodes: existingProfile?.unlimited_zipcodes,
     });
 
+    let metroTotalZips: string[] | null = null;
+
     // Local, Regional and National pick metros. The server expands the metros
     // to ZIPs and counts metros itself; client ZIPs never set the cap.
     if (isMetroPlanTier(zipLimitTier)) {
       const capLifted =
         hasUnlimitedZipcodes(existingProfile?.unlimited_zipcodes) ||
-        resolveZipLimitOverride(accountEmail) === Infinity;
+        resolveZipLimitOverride(user.email) === Infinity ||
+        (await isEnterpriseTeam(createServiceRoleClient(), existingProfile?.team_id));
 
       if (metroIds.length > 0) {
         if (!metroIds.every(isMetroId)) {
@@ -278,6 +282,8 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+
+      metroTotalZips = metroCap.totalZips;
     } else if (Number.isFinite(zipLimit) && zipcodes.length > zipLimit) {
       return NextResponse.json(
         { error: `Your account can save up to ${zipLimit} ZIP codes.` },
@@ -336,6 +342,8 @@ export async function POST(req: NextRequest) {
 
     updateData.zipcodes = zipcodes;
 
+    if (metroTotalZips) updateData.total_zips = metroTotalZips;
+
     const surveyResponses: Record<string, unknown> = {
       ...normalizeSurveyResponseObject(
         normalizeSurveyResponseObject(user.user_metadata)
@@ -385,7 +393,9 @@ export async function POST(req: NextRequest) {
       updateData.email = user.email;
     }
 
-    const { data, error: upsertError } = await supabase
+    // Service role: the database refuses a user's own write of zipcodes and
+    // total_zips. updateData holds only the checked fields above.
+    const { data, error: upsertError } = await createServiceRoleClient()
       .from("profiles")
       .upsert(updateData, { onConflict: "user_id" })
       .select(

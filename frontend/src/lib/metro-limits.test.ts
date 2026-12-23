@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkMetroCap } from "@/lib/metro-limits";
+import { checkMetroCap, planMetroIds } from "@/lib/metro-limits";
 import { metroZips } from "@/lib/metros";
 
 const SIX_METROS = [
@@ -105,8 +105,42 @@ test("unlimited_zipcodes lifts the Local cap", () => {
   assert.equal(check("local", firstZips(SIX_METROS), { capLifted: true }).allowed, true);
 });
 
-test("an account already over its cap can still remove ZIPs", () => {
-  const three = firstZips(SIX_METROS.slice(0, 3));
+test("an account over its cap chooses once, and only among the metros it held", () => {
+  const boston = metroZips("ma-boston").slice(0, 4);
+  const cook = metroZips("il-cook-county").slice(0, 2);
+  const held = { current: [...boston, ...cook], prior: [...boston, ...cook, "99999"] };
 
-  assert.equal(check("local", three.slice(0, 2), { current: three, prior: three }).allowed, true);
+  assert.deepEqual(planMetroIds(1, held.current, held.prior), ["ma-boston"]);
+
+  const choice = check("local", cook.slice(0, 1), held);
+  assert.equal(choice.allowed, true);
+  assert.deepEqual([...choice.totalZips].sort(), [...cook].sort());
+
+  assert.equal(check("local", boston, { current: cook, prior: choice.totalZips }).allowed, false);
+  assert.equal(check("local", [zipOf("wa-king-county")], held).allowed, false);
+
+  // ZIPs outside every metro are no choice: the old metros still count.
+  const unknown = check("local", ["99999"], held);
+  assert.deepEqual([...unknown.totalZips].sort(), [...held.prior].sort());
+});
+
+test("an account over its cap cannot move its plan by dropping some ZIPs", () => {
+  const boston = metroZips("ma-boston").slice(0, 4);
+  const cook = metroZips("il-cook-county").slice(0, 2);
+  const held = { current: [...boston, ...cook], prior: [...boston, ...cook] };
+
+  assert.equal(check("local", [...boston.slice(0, 3), ...cook], held).allowed, true);
+  assert.equal(check("local", [boston[0], ...cook], held).allowed, false);
+});
+
+test("an account already over its cap can still remove ZIPs outside its plan metro", () => {
+  const three = firstZips(SIX_METROS.slice(0, 3));
+  const held = { current: three, prior: three };
+  const [plan] = planMetroIds(1, three, three);
+  const others = SIX_METROS.slice(0, 3).filter((id) => id !== plan);
+
+  assert.equal(check("local", [zipOf(plan), zipOf(others[0])], held).allowed, true);
+  // Two metros left and the plan metro gone: the account must pick one.
+  assert.equal(check("local", firstZips(others), held).allowed, false);
+  assert.equal(check("local", [zipOf(others[0])], held).allowed, true);
 });

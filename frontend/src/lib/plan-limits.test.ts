@@ -45,7 +45,9 @@ test("metro plans have no ZIP count cap; the metro cap applies instead", () => {
   assert.deepEqual(resolveZipLimitPolicy({ tier: "local" }), { limit: Infinity, basis: "lifetime", tier: "local" });
   assert.deepEqual(resolveZipLimitPolicy({ tier: " Regional " }), { limit: Infinity, basis: "lifetime", tier: "regional" });
   assert.deepEqual(resolveZipLimitPolicy({ tier: "national" }), { limit: Infinity, basis: "current", tier: "national" });
-  assert.equal(resolveZipLimitPolicy({ tier: "local", hasTeam: true }).tier, "team");
+  // A team does not lift the metro cap; the server lifts it for a current Enterprise team.
+  assert.equal(resolveZipLimitPolicy({ tier: "local", hasTeam: true }).tier, "local");
+  assert.equal(resolveZipLimitPolicy({ tier: "pro", hasTeam: true }).tier, "team");
 });
 
 test("plan keys parse case-insensitively and reject unknown values", () => {

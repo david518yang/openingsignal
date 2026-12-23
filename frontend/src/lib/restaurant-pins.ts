@@ -9,12 +9,10 @@
  * batch-lane load that query hit the 8 s `authenticated` statement timeout
  * and the map showed nothing.
  *
- * Food rows are identical for every signed-in user (the RLS policy on
- * `restaurants_prod` is `authenticated -> true`; the only filter is
- * `display_eligible`). `retail_leads_prod` has no authenticated policy, so
- * this cache reads food with the verified user's JWT and retail with the
- * service role, and tags each row with
- * `lead_kind`. Routes always narrow the cached union via
+ * The rows are identical for every plan holder (the only filter is
+ * `display_eligible`). The cache reads both lead tables with the service role
+ * and tags each row with `lead_kind`. It holds every metro: routes cut the rows
+ * of a Local or Regional plan with `filterRowsToPlan`. Routes always narrow the cached union via
  * `resolveVisibleLeadKind`: food-only by default, food + retail for explicit
  * `vertical=all`, retail-only for `vertical=retail`. Store-format food rows
  * (`isRetailFormatRow`, e.g. grocery) count as retail, not food. Up to 100

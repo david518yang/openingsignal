@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceRoleClient } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { leadVerticalForAccess } from "@/lib/retail-access";
+import { filterRowsToPlan } from "@/lib/plan-zip-scope";
 import { hydrateRestaurantsByIds } from "@/lib/restaurant-evidence-server";
 import { MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
@@ -15,27 +16,22 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const ids = Array.isArray(body.ids) ? body.ids : [];
 
-    const vertical =
-      typeof body.vertical === "string" ? body.vertical.trim().toLowerCase() : null;
-
     const access = await requireRestaurantMapAccess(request);
 
     if (!access.ok) return access.response;
     const accessMs = performance.now() - started;
 
-    const isRetail = vertical === "retail";
+    // Same card rule as the list: shop leads go to admins only.
+    const vertical = leadVerticalForAccess(access, typeof body.vertical === "string" ? body.vertical : null);
 
-    // Retail fallback is opt-in and follows the verified map-access check.
-    const retailSupabase = vertical === "retail" || vertical === "all"
-      ? createServiceRoleClient()
-      : undefined;
-
-    const restaurants = await hydrateRestaurantsByIds({
-      supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
+    const hydrated = await hydrateRestaurantsByIds({
+      supabase: access.leads,
       ids,
-      isRetail,
-      retailSupabase,
+      isRetail: vertical === "retail",
+      retailSupabase: vertical === "retail" || vertical === "all" ? access.leads : undefined,
     });
+
+    const restaurants = filterRowsToPlan(hydrated, access.zipScope);
 
     const response = NextResponse.json({
       restaurants,

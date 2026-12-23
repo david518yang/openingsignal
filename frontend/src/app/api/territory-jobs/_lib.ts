@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import type { PlanZipScope } from "@/lib/plan-zip-scope";
 
 type AuthSuccess = {
   ok: true;
   userId: string;
+  /** Metros of a Local or Regional plan; null = every ZIP. */
+  zipScope: PlanZipScope | null;
 };
 
 type AuthFailure = {
@@ -75,6 +78,7 @@ export async function authenticateTerritoryRequest(
   return {
     ok: true,
     userId: access.user.id,
+    zipScope: access.zipScope,
   };
 }
 

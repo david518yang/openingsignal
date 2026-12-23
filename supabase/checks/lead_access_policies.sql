@@ -1,6 +1,6 @@
--- Read-only. Returns one row per problem; no rows = the database opens lead data
--- only through public.can_read_leads(). Run it against prod after
--- 20261223200000_enterprise_lead_access.sql, for example each night.
+-- Read-only. Returns one row per problem; no rows = users reach lead data only
+-- through the website. Run it against prod after
+-- 20261223210000_server_only_lead_reads.sql, for example each night.
 with lead_tables as (
   select c.oid, c.relname, c.relkind, c.relrowsecurity, c.reloptions
   from pg_class c
@@ -8,22 +8,11 @@ with lead_tables as (
     and c.relkind in ('r', 'p', 'v', 'm')
     and c.relname ~ '^(restaurants|restaurant_evidence|restaurant_watchlist|retail_|lead_|killed_leads|synthesis_evidence|outbound_leads|contact_enrichment_results|prod_evidence)'
 ),
-expected (tablename, policyname) as (
-  values
-    ('restaurants_prod', 'authenticated_read'),
-    ('restaurant_evidence_prod', 'authenticated_read'),
-    ('lead_photos_prod', 'authenticated_read'),
-    ('lead_photo_occurrences_prod', 'lead_photo_occurrences_prod_authenticated_read'),
-    ('lead_classifications', 'lead_classifications_authenticated_visible_read')
-),
-user_policies as (
-  select p.tablename, p.policyname, p.cmd, p.roles,
-    regexp_replace(coalesce(p.qual, ''), '\s+', ' ', 'g') as qual
-  from pg_policies p
-  join lead_tables t on t.relname = p.tablename
-  where p.schemaname = 'public'
-    and p.permissive = 'PERMISSIVE'
-    and p.roles && array['public', 'anon', 'authenticated']::name[]
+-- Tables whose rights the migration removed. Other lead tables may keep an old
+-- grant: row security without a policy already returns no rows there.
+closed (relname) as (
+  values ('restaurants_prod'), ('restaurant_evidence_prod'), ('lead_photos_prod'),
+    ('lead_photo_occurrences_prod'), ('lead_classifications'), ('restaurants_with_latest_filing')
 ),
 gate as (
   select p.oid, p.prosecdef, p.proconfig, p.provolatile, lower(p.prosrc) as src
@@ -34,29 +23,19 @@ select 'row security is off' as problem, relname::text as object
 from lead_tables where relkind in ('r', 'p') and not relrowsecurity
 
 union all
-select 'policy for users that is not on the list', tablename || '.' || policyname
-from user_policies u
-where not exists (
-  select 1 from expected e where e.tablename = u.tablename and e.policyname = u.policyname
-)
+select 'policy for users on a lead table', p.tablename || '.' || p.policyname
+from pg_policies p
+join lead_tables t on t.relname = p.tablename
+where p.schemaname = 'public'
+  and p.permissive = 'PERMISSIVE'
+  and p.roles && array['public', 'anon', 'authenticated']::name[]
 
 union all
-select 'policy does not follow the plan rule', tablename || '.' || policyname
-from user_policies
-where cmd <> 'SELECT'
-  or roles <> array['authenticated']::name[]
-  or not (
-    qual ~ '^\( ?SELECT (public\.)?can_read_leads\(\) AS can_read_leads\)$'
-    or (tablename = 'lead_classifications'
-      and qual ~ '^\(\( ?SELECT (public\.)?can_read_leads\(\) AS can_read_leads\) AND \(EXISTS \(')
-  )
-
-union all
-select 'expected policy is missing', e.tablename || '.' || e.policyname
-from expected e
-where not exists (
-  select 1 from user_policies u where u.tablename = e.tablename and u.policyname = e.policyname
-)
+select 'users have rights on this lead table', c.relname || ' ' || r.role
+from closed c
+cross join (values ('anon'), ('authenticated')) r (role)
+where has_table_privilege(r.role, format('public.%I', c.relname), 'select, insert, update, delete, truncate')
+  or has_any_column_privilege(r.role, format('public.%I', c.relname), 'select, insert, update')
 
 union all
 select 'users can read this view with its owner''s rights', relname::text
@@ -64,6 +43,20 @@ from lead_tables
 where (relkind = 'm' or (relkind = 'v'
     and not coalesce(reloptions, '{}') && array['security_invoker=true', 'security_invoker=on', 'security_invoker=1']))
   and (has_table_privilege('anon', oid, 'select') or has_table_privilege('authenticated', oid, 'select'))
+
+union all
+select 'users can write the ZIPs that set their metros', 'profiles'
+where not exists (
+  select 1
+  from pg_trigger t
+  join pg_proc p on p.oid = t.tgfoid
+  where t.tgrelid = 'public.profiles'::regclass
+    and t.tgname = 'protect_plan_zips'
+    and t.tgenabled in ('O', 'A')
+    and not p.prosecdef
+    and p.prosrc ~ 'new\.zipcodes := old\.zipcodes'
+    and p.prosrc ~ 'new\.total_zips := old\.total_zips'
+)
 
 union all
 select 'can_read_leads() is missing', 'can_read_leads'

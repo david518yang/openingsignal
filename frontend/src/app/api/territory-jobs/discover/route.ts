@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { zipsOutsidePlanResponse } from "@/lib/plan-lead-scope";
+import { zipInScope } from "@/lib/plan-zip-scope";
 import {
   authenticateTerritoryRequest,
   getDiscoverEndpointCandidates,
@@ -20,9 +22,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
     }
 
-    const zipcodes = normalizeZipcodes(
+    const requestedZips = normalizeZipcodes(
       payload.zipcodes ?? payload.zip_codes ?? payload.zipCodes
     );
+
+    const zipcodes = requestedZips.filter((zip) => zipInScope(auth.zipScope, zip));
+
+    if (requestedZips.length > 0 && zipcodes.length === 0) return zipsOutsidePlanResponse();
 
     if (zipcodes.length === 0) {
       return NextResponse.json({ error: "zipcodes is required" }, { status: 400 });

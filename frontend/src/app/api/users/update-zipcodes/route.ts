@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { checkMetroCap, metroCapMessage } from "@/lib/metro-limits";
 import { isMetroPlanTier } from "@/lib/plan-limits";
+import { isEnterpriseTeam } from "@/lib/plan-lead-scope";
 import {
   checkZipCap,
   hasUnlimitedZipcodes,
@@ -130,6 +131,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The saved ZIPs decide which leads a metro plan can read, so the database
+    // lets only the service role write them (after the checks below).
+    const serviceClient = createServiceRoleClient();
+
     // Use existing email or auth user email, but don't set null
     const existing = existingProfile as ExistingProfileRow | null;
     const email = user.email || existing?.email || null;
@@ -160,7 +165,7 @@ export async function POST(req: NextRequest) {
       requestedZips: zipcodes,
     });
 
-    const totalZips = cap.totalZips;
+    let totalZips = cap.totalZips;
 
     if (!cap.allowed) {
       return NextResponse.json(
@@ -187,7 +192,8 @@ export async function POST(req: NextRequest) {
         requestedZips: zipcodes,
         capLifted:
           hasUnlimitedZipcodes(existing?.unlimited_zipcodes) ||
-          resolveZipLimitOverride(email) === Infinity,
+          resolveZipLimitOverride(user.email) === Infinity ||
+          (await isEnterpriseTeam(serviceClient, existing?.team_id)),
       });
 
       if (!metroCap.allowed) {
@@ -202,6 +208,8 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+
+      totalZips = metroCap.totalZips;
     }
 
     const upsertData: ProfileUpsertRow = {
@@ -218,7 +226,7 @@ export async function POST(req: NextRequest) {
       upsertData.email = email;
     }
 
-    let { data, error: upsertError } = await supabase
+    let { data, error: upsertError } = await serviceClient
       .from("profiles")
       .upsert(upsertData, { onConflict: "user_id" })
       .select("user_id, zipcodes, email")
@@ -227,7 +235,7 @@ export async function POST(req: NextRequest) {
     if (upsertError && isMissingColumnError(upsertError)) {
       delete upsertData.total_zips;
 
-      const retry = await supabase
+      const retry = await serviceClient
         .from("profiles")
         .upsert(upsertData, { onConflict: "user_id" })
         .select("user_id, zipcodes, email")
