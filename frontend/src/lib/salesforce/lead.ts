@@ -1,6 +1,4 @@
-import type { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { TeamContext } from "./service";
 import { CrmError } from "./core";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -82,22 +80,4 @@ export async function canonicalLead(
   }
 
   return { lead: data };
-}
-
-/** Pilot admins bypass billing only; queries still run under their verified user JWT. */
-export function leadAccessForContext(
-  context: TeamContext,
-  createUserClient: (token: string) => SupabaseClient,
-  requireMapAccess: typeof requireRestaurantMapAccess,
-) {
-  return async (request: Request) => {
-    if (!context.pilotAdmin || !context.canManage)
-      return requireMapAccess(request);
-    const header = request.headers.get("authorization");
-
-    if (!header?.startsWith("Bearer "))
-      throw new CrmError("unauthorized", "Unauthorized", 401);
-
-    return { ok: true as const, supabase: createUserClient(header.slice(7)) };
-  };
 }

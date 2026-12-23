@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { getResendClient } from "@/lib/resend";
-import { hasCurrentPlanAccess } from "@/lib/plan-access";
+import { hasDirectCurrentPlanAccess } from "@/lib/plan-access";
 import { escapeIlikeExact, normalizeToastMigrationEmail } from "@/lib/toast-migration-transfer";
 
 export const runtime = "nodejs";
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
 
     if (lookupError) return unavailable();
 
-    if (!source || source.tier === "admin" || source.is_internal || !hasCurrentPlanAccess(source)) return sent();
+    if (!source || source.tier === "admin" || source.is_internal || !hasDirectCurrentPlanAccess(source)) return sent();
 
     // Profile email is editable: only the verified Auth email establishes ownership.
     const [sourceAuth, sourceAttempts] = await Promise.all([

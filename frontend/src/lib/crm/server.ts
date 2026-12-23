@@ -5,7 +5,7 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
-import { canonicalLead, leadAccessForContext } from "@/lib/salesforce/lead";
+import { canonicalLead } from "@/lib/salesforce/lead";
 import {
   config as salesforceConfig,
   CrmError,
@@ -160,6 +160,14 @@ export async function handleCrm(
         ? "/api/integrations/crm/active"
         : "/api/integrations/crm/export";
 
+  // An export sends lead data out, so it needs the same plan as the map, also
+  // when the backend CRM service answers.
+  if (action === "export") {
+    const access = await requireRestaurantMapAccess(request);
+
+    if (!access.ok) return access.response;
+  }
+
   const proxied = await proxyCrmBackend(
     request.clone(),
     backendPath,
@@ -276,18 +284,13 @@ export async function handleCrm(
         409,
       );
 
-    const requireLeadAccess = leadAccessForContext(
-      context,
-      createServerClient,
-      requireRestaurantMapAccess,
-    );
 
     const parsed = parseCrmExportBody(body);
 
     const loaded = await canonicalLead(
       request,
       parsed.leadId,
-      requireLeadAccess,
+      requireRestaurantMapAccess,
       active === "hubspot",
     );
 

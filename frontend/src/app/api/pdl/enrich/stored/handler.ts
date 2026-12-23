@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { canReadLeads } from "@/lib/plan-access";
 import {
   readSavedEmails,
   readSavedPhones,
@@ -78,7 +79,8 @@ export interface StoredEnrichmentRouteDependencies {
 
 /**
  * GET ?restaurantId= : the stored paid contacts this user already unlocked on
- * a lead. Reads only; never charges a lookup. A user without an unlock row
+ * a lead, for a
+ * current plan. Reads only; never charges a lookup. A user without an unlock row
  * gets nothing here and must go through POST /api/pdl/enrich.
  */
 export function createStoredEnrichmentGetHandler(
@@ -104,6 +106,21 @@ export function createStoredEnrichmentGetHandler(
 
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("tier, subscription_status, subscription_cancel_at")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      return NextResponse.json({ error: "Failed to verify plan access" }, { status: 500 });
+    }
+
+    // Unlocks stay on the account, but open again only with a current plan.
+    if (!canReadLeads(profile)) {
+      return NextResponse.json({ error: "A current plan is required" }, { status: 403 });
     }
 
     const restaurantId = request.nextUrl.searchParams.get("restaurantId");

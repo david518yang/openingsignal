@@ -25,7 +25,7 @@
  * requests share one fetch, and a failed refresh serves the last good copy
  * for a bounded window rather than a 500.
  */
-import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { createServiceRoleClient } from "@/lib/supabase-server";
 import {
   COMPACT_FOOD_PIN_CATEGORY_PROJECTION,
   COMPACT_PIN_JSON_PROJECTIONS,
@@ -76,7 +76,7 @@ const COMPACT_PIN_CACHE_SELECT = `${RESTAURANT_COMPACT_PIN_SELECT}, tags`;
 const COMPACT_FOOD_PIN_CACHE_SELECT = `${COMPACT_PIN_CACHE_SELECT}, latest_official_filing_date, ${projectedJsonSelect(COMPACT_FOOD_PIN_CATEGORY_PROJECTION)}`;
 const COMPACT_RETAIL_PIN_CACHE_SELECT = `${COMPACT_PIN_CACHE_SELECT}, retail_category, ${projectedJsonSelect(COMPACT_RETAIL_PIN_CATEGORY_PROJECTION)}`;
 
-type PinReadContext = { accessToken: string; zips: string[] };
+type PinReadContext = { zips: string[] };
 
 // Tables whose database lacks the `zip5s` field; checked once per instance.
 const zipIndexMissing = new Set<string>();
@@ -98,13 +98,11 @@ async function fetchEligibleRowsFrom(
   compactSelect: string,
   context: PinReadContext | undefined,
 ): Promise<PinRow[]> {
-  if (!context?.accessToken) throw new Error("A verified map session is required");
-
-  // Food RLS is authenticated -> true, so every verified user sees the same
-  // eligible set. Only retail needs privileged access. Never cache user state.
-  const supabase = table === "restaurants_prod"
-    ? createServerClient(context.accessToken)
-    : createServiceRoleClient();
+  // The cache is shared by every plan holder, so it never reads with one
+  // user's token: a plan that just ended would cache an empty map for all.
+  // Routes call requireRestaurantMapAccess first. Never cache user state.
+  const supabase = createServiceRoleClient();
+  const zips = context?.zips ?? [];
 
   const retail = table === "retail_leads_prod";
 
@@ -125,16 +123,16 @@ async function fetchEligibleRowsFrom(
       else if (range.gte !== null) query = query.gte("id", range.gte);
 
       if (range.lt !== null) query = query.lt("id", range.lt);
-      const useZipIndex = context.zips.length > 0 && !zipIndexMissing.has(table);
+      const useZipIndex = zips.length > 0 && !zipIndexMissing.has(table);
 
       if (useZipIndex) {
         // `zip5s` is a computed field over a GIN index (migration
         // 20261125120000_lead_zip_index.sql): reads only the territory's rows.
-        query = query.overlaps("zip5s", context.zips);
-      } else if (context.zips.length) {
+        query = query.overlaps("zip5s", zips);
+      } else if (zips.length) {
         // Same substring rule as filterRowsByZip, including comma-separated and
         // ZIP+4 values. No count or created_at sort: only matching JSON is read.
-        query = query.or(context.zips.map(zip => `zip_code.like.*${zip}*`).join(","));
+        query = query.or(zips.map(zip => `zip_code.like.*${zip}*`).join(","));
       }
 
       const { data, error } = await query;
@@ -151,7 +149,7 @@ async function fetchEligibleRowsFrom(
       return (data ?? []) as unknown as PinRow[];
     };
 
-    return context.zips.length
+    return zips.length
       ? await collectPinPages(fetchPage)
       : await collectPinPagesByIdRange(fetchPage);
   };
@@ -195,7 +193,7 @@ const cache = createPinRowCache<PinReadContext>((table, context) => fetchEligibl
 export async function getEligiblePinRows(accessToken: string, now = Date.now(), vertical?: string | null, zips?: string[]): Promise<PinRow[]> {
   if (!accessToken) throw new Error("A verified map session is required");
 
-  return cache.get(now, vertical, { accessToken, zips: boundedPinZipScope(zips) });
+  return cache.get(now, vertical, { zips: boundedPinZipScope(zips) });
 }
 
 /** Test seam. */

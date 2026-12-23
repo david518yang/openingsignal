@@ -7,7 +7,6 @@ import {
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import {
   canonicalLead,
-  leadAccessForContext,
   verifyCanonicalLeadExists,
 } from "./lead";
 import { config, CrmError, exportLeadId } from "./core";
@@ -35,6 +34,14 @@ export async function handleSalesforce(
   action: SalesforceBackendAction,
   request: NextRequest,
 ) {
+  // An export sends lead data out, so it needs the same plan as the map, also
+  // when the backend CRM service answers.
+  if (action === "export") {
+    const access = await requireRestaurantMapAccess(request);
+
+    if (!access.ok) return access.response;
+  }
+
   // CRM_BACKEND_URL is the Salesforce cutover flag. Keep the local handler as
   // a review/dev fallback until FastAPI parity is deployed.
   const proxied = await proxyCrmBackend(
@@ -105,11 +112,6 @@ export async function handleSalesforce(
       );
     }
 
-    const requireLeadAccess = leadAccessForContext(
-      context,
-      createServerClient,
-      requireRestaurantMapAccess,
-    );
 
     const store = new SupabaseStore(createCrmClient());
 
@@ -118,7 +120,7 @@ export async function handleSalesforce(
 
       const [leadCheck, connection] = await Promise.all([
         leadId
-          ? verifyCanonicalLeadExists(request, leadId, requireLeadAccess)
+          ? verifyCanonicalLeadExists(request, leadId, requireRestaurantMapAccess)
           : Promise.resolve(null),
         store.connection(context.teamId),
       ]);
@@ -168,7 +170,7 @@ export async function handleSalesforce(
     const loaded = await canonicalLead(
       request,
       exportLeadId(body),
-      requireLeadAccess,
+      requireRestaurantMapAccess,
     );
 
     if (loaded.response) return loaded.response;

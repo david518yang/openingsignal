@@ -30,7 +30,7 @@ const pass = (name) => { checks++; console.log(`PASS ${name}`); };
 
 const tables = {
  teams: [{ id: TEAM, owner_id: ADMIN }],
- profiles: [{ user_id: NORMAL, tier: 'admin', team_id: TEAM }],
+ profiles: [{ user_id: ADMIN, tier: 'admin', team_id: null }, { user_id: NORMAL, tier: 'admin', team_id: TEAM }],
  restaurants_prod: [{ id: LEAD, display_eligible: true, restaurant_name: 'Canonical Restaurant', business_entity_name: 'Canonical LLC', emails: [{address:'hello@example.com'}], operational_status: 'pre_open', people: [{name: 'Maria Garcia', role: 'owner'}], lead_analysis_json: {concept: {cuisine: ['mexican']}}, address: '1 Test St', city: 'Example', state: 'CA', zip_code: '90001', phone_numbers: [{ number: '5551234567' }] }],
  restaurant_evidence_prod: [], crm_connections: [], crm_exports: [], crm_oauth_states: [], crm_settings: [],
 };
@@ -140,7 +140,6 @@ function client(token, service = false) {
   builder.onLoad({ filter: /.*/, namespace: 'fixture' }, () => ({ contents: '', loader: 'js' }));
   builder.onResolve({ filter: /^next\/server$/ }, () => ({ path: require.resolve('next/server', { paths: [base] }), external: true }));
   builder.onLoad({ filter: /supabase-server\.ts$/ }, () => ({ contents: 'export const createServerClient = token => globalThis.__salesforceRouteTest.user(token); export const createServiceRoleClient = () => globalThis.__salesforceRouteTest.service();', loader: 'js' }));
-  builder.onLoad({ filter: /server-plan-access\.ts$/ }, () => ({ contents: 'export const requireRestaurantMapAccess = () => { throw new Error("Pilot unexpectedly entered billing gate"); };', loader: 'js' }));
  } };
 
  const buildOptions = { bundle: true, platform: 'node', format: 'cjs', tsconfig: path.join(base, 'tsconfig.json'), plugins: [fixturePlugin] };

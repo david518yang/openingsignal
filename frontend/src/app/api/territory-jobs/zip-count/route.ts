@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServiceRoleClient } from "@/lib/supabase-server";
 import { RETAIL_FORMAT_RESTAURANT_TYPE } from "@/lib/lead-kind";
 import { authenticateTerritoryRequest } from "../_lib";
 
-// Food RLS is `authenticated -> true`, so ZIP counts are identical across
-// verified users. Cache per ZIP for 60s to avoid redundant scans.
+// The count is the same for every plan holder. Cache per ZIP for 60s to avoid
+// redundant scans. Read with the service role, after the plan gate: with a
+// user's token, one plan that just ended would cache a zero for everybody.
 const ZIP_COUNT_TTL_MS = 60_000;
 const zipCountCache = new Map<string, { count: number; at: number }>();
 
@@ -29,8 +30,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const token = request.headers.get("authorization")?.replace("Bearer ", "");
-    const supabase = createServerClient(token);
+    const supabase = createServiceRoleClient();
 
     // The food map hides store-format rows (isRetailFormatRow), so the count
     // does too. Only restaurant_type is checked here; tag-only rows are rare.

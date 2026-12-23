@@ -8,7 +8,7 @@ import {
   hasPaidAccess,
 } from "./onboarding-routing";
 import {
-  hasCurrentPlanAccess,
+  canReadLeads,
   hasDirectCurrentPlanAccess,
   isNewsletterAdvocateTier,
 } from "./plan-access";
@@ -152,7 +152,7 @@ describe("getPostAuthRedirect", () => {
       assert.equal(hasPaidAccess(seededAdvocate), false);
       assert.equal(hasMapAccess(seededAdvocate), false);
       assert.equal(hasDirectCurrentPlanAccess(seededAdvocate), false);
-      assert.equal(hasCurrentPlanAccess(seededAdvocate), false);
+      assert.equal(canReadLeads(seededAdvocate), false);
 
       // Even without survey answers, or with stale status/map grant/team/migration fields,
       // this tier always redirects to /pricing instead of /onboarding/survey or /restaurantmap.
@@ -180,10 +180,9 @@ describe("getPostAuthRedirect", () => {
         tier
       );
       assert.equal(
-        hasCurrentPlanAccess({
+        canReadLeads({
           tier,
           subscription_status: "active",
-          team_id: "team-123",
         }),
         false,
         tier
@@ -193,6 +192,22 @@ describe("getPostAuthRedirect", () => {
     assert.equal(isNewsletterAdvocateTier("pro"), false);
     assert.equal(isNewsletterAdvocateTier("free"), false);
     assert.equal(isNewsletterAdvocateTier(null), false);
+  });
+});
+
+describe("team members", () => {
+  it("need their own plan: a team membership goes to pricing, not the map", () => {
+    const member = {
+      tier: "free",
+      team_id: "team-123",
+      industry: ["point-of-sale"],
+      zipcodes: ["91701"],
+      subscription_status: "inactive",
+      map_access_granted_at: "2026-12-21T00:00:00Z",
+    };
+
+    assert.equal(getPostAuthRedirect(member), "/pricing");
+    assert.equal(getPostAuthRedirect({ ...member, tier: "pro", subscription_status: "active" }), "/restaurantmap");
   });
 });
 

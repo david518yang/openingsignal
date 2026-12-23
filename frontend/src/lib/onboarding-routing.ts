@@ -1,6 +1,6 @@
 import {
+  canReadLeads,
   hasActiveSubscriptionStatus,
-  hasCurrentPlanAccess,
   hasDirectCurrentPlanAccess,
   isNewsletterAdvocateTier,
   normalizePlanValue,
@@ -43,10 +43,11 @@ export { hasActiveSubscriptionStatus };
 export const ONBOARDING_PROFILE_SELECT =
   "tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at, utm_source";
 
+/** The user's own plan opens the map. A team membership does not. */
 export function hasPaidAccess(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
-  return hasCurrentPlanAccess(profile);
+  return canReadLeads(profile);
 }
 
 export function hasMapAccess(

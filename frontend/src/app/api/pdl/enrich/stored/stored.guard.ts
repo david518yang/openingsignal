@@ -17,12 +17,15 @@ function fakeDb() {
     userId: "user-a" as string | null,
     unlocks: [] as Row[],
     results: [] as Row[],
+    profile: { user_id: "user-a", tier: "pro", subscription_status: "active", subscription_cancel_at: null } as Row,
     resultsError: null as { message: string } | null,
     serviceCalls: 0,
     selects: [] as string[],
   };
 
   function run(table: string, ops: Op[]) {
+    if (table === "profiles") return { data: db.profile, error: null };
+
     const rows = table === "user_contact_enrichments" ? db.unlocks : db.results;
 
     if (table === "contact_enrichment_results" && db.resultsError) {
@@ -242,5 +245,26 @@ describe("GET /api/pdl/enrich/stored (FM-OS-241-B)", () => {
     const { status, body } = await get();
     assert.equal(status, 200);
     assert.deepEqual(body.enrichments, [{ person_name: "Sadie Newman", has_direct_contact: true }]);
+  });
+
+  it("403s without a current plan, also when the user unlocked the contact before", async () => {
+    const denied: Row[] = [
+      { tier: "free", subscription_status: "inactive" },
+      { tier: "pro", subscription_status: "canceled" },
+      { tier: "pro", subscription_status: "active", subscription_cancel_at: "2020-01-01T00:00:00Z" },
+      { tier: "free", team_id: "team-1", subscription_status: "inactive" },
+    ];
+
+    for (const profile of denied) {
+      const { db, get } = fakeDb();
+      db.profile = profile;
+      db.unlocks.push({ user_id: "user-a", restaurant_id: "lead-1", person_name: "Sadie Newman" });
+      db.results.push(verifiedRow);
+
+      const { status, body } = await get();
+      assert.equal(status, 403, JSON.stringify(profile));
+      assert.equal(body.enrichments, undefined);
+      assert.equal(db.serviceCalls, 0);
+    }
   });
 });

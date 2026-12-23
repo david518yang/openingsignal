@@ -11,7 +11,7 @@ import {
   seedSharedClientProfile,
 } from "@/lib/client-profile-cache";
 import {
-  hasCurrentPlanAccess,
+  hasDirectCurrentPlanAccess,
   hasUnlimitedEnrichmentTier,
   normalizePlanValue,
 } from "@/lib/plan-access";
@@ -224,7 +224,7 @@ export function usePaidStatus(options?: {
         }
 
         setUnlimitedEnrichments(hasUnlimitedEnrichmentTier(profile.enrichment_tier));
-        setIsPaid(hasCurrentPlanAccess(profile));
+        setIsPaid(hasDirectCurrentPlanAccess(profile));
 
         if (includeTeamInfo && effectiveTier === "team") {
           await fetchTeamInfo(session.access_token);
@@ -316,6 +316,8 @@ export function usePaidStatus(options?: {
                 (payload.new?.billing_cycle as "monthly" | "annual" | null) ?? null,
               subscription_status:
                 (payload.new?.subscription_status as string | null) ?? null,
+              subscription_cancel_at:
+                (payload.new?.subscription_cancel_at as string | null) ?? null,
               enrichment_tier:
                 (payload.new?.enrichment_tier as string | null) ?? null,
             });
@@ -331,11 +333,12 @@ export function usePaidStatus(options?: {
               hasUnlimitedEnrichmentTier(payload.new?.enrichment_tier)
             );
             setIsPaid(
-              hasCurrentPlanAccess({
+              hasDirectCurrentPlanAccess({
                 tier,
-                team_id: (payload.new?.team_id as string | null) ?? null,
                 subscription_status:
                   (payload.new?.subscription_status as string | null) ?? null,
+                subscription_cancel_at:
+                  (payload.new?.subscription_cancel_at as string | null) ?? null,
               })
             );
 
