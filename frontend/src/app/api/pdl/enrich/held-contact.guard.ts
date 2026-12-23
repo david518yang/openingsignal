@@ -19,6 +19,13 @@ function routeClient(people: readonly unknown[]) {
       if (table === "profiles") return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { tier: "pro", subscription_status: "active" } }) }) }) };
 
       if (table === "restaurants_prod") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { people }, error: null }) }) }) }) };
+
+      if (table === "contact_enrichment_results") {
+        const noRow = { eq: () => noRow, maybeSingle: async () => ({ data: null, error: null }) };
+
+        return { select: () => noRow };
+      }
+
       throw new Error(`Unexpected table: ${table}`);
     },
   };
@@ -35,6 +42,7 @@ function request(personName: string) {
 function handlerFor(people: readonly unknown[], onQuota: () => Promise<number>) {
   return createEnrichmentPostHandler({
     createServerClient: (() => routeClient(people)) as never,
+    createServiceRoleClient: (() => routeClient(people)) as never,
     getMonthlyEnrichmentCount: onQuota as never,
   });
 }

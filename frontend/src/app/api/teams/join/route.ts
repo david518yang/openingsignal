@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { hasDirectCurrentPlanAccess } from "@/lib/plan-access";
+import { countSeatsUsed } from "@/lib/team-seats";
 
 export const runtime = "nodejs";
 
@@ -57,7 +58,7 @@ export async function POST(req: NextRequest) {
           .maybeSingle(),
         serviceClient
           .from("teams")
-          .select("id, name, owner_id, seat_count, owner_uses_seat")
+          .select("id, name, owner_id, seat_count")
           .eq("id", teamId)
           .single(),
       ]);
@@ -90,56 +91,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Count current members (excluding owner unless owner_uses_seat)
-    const { count: memberCount } = await serviceClient
-      .from("profiles")
-      .select("user_id", { count: "exact", head: true })
-      .eq("team_id", team.id)
-      .neq("user_id", team.owner_id);
+    // Counts the seats and joins under one lock, so two people cannot take the
+    // last seat together.
+    const { data: outcome, error: joinError } = await serviceClient.rpc("join_team", {
+      p_team_id: team.id,
+      p_user_id: userId,
+      p_email: user.email ?? null,
+    });
 
-    const membersCount = memberCount || 0;
-    const seatsUsed = membersCount + (team.owner_uses_seat ? 1 : 0);
-    const seatsAvailable = team.seat_count - seatsUsed;
-
-    if (seatsAvailable <= 0) {
+    if (outcome === "team_full") {
       return NextResponse.json(
         { error: "No seats available - contact your team admin" },
         { status: 400 }
       );
     }
 
-    // Join the team - reuse the profile fetched above instead of re-querying.
-    if (profile) {
-      const { error: updateError } = await serviceClient
-        .from("profiles")
-        .update({ team_id: team.id })
-        .eq("user_id", userId);
+    if (outcome === "already_in_team") {
+      return NextResponse.json(
+        { error: "You are already a member of a team" },
+        { status: 400 }
+      );
+    }
 
-      if (updateError) {
-        console.error("Error joining team:", updateError);
+    if (joinError || outcome !== "joined") {
+      console.error("Error joining team:", joinError ?? outcome);
 
-        return NextResponse.json(
-          { error: "Failed to join team" },
-          { status: 500 }
-        );
-      }
-    } else {
-      const { error: insertError } = await serviceClient
-        .from("profiles")
-        .insert({
-          user_id: userId,
-          email: user.email,
-          team_id: team.id,
-        });
-
-      if (insertError) {
-        console.error("Error creating profile and joining team:", insertError);
-
-        return NextResponse.json(
-          { error: "Failed to join team" },
-          { status: 500 }
-        );
-      }
+      return NextResponse.json(
+        { error: "Failed to join team" },
+        { status: 500 }
+      );
     }
 
     console.log(`User ${userId} joined team ${team.id}`);
@@ -185,7 +165,7 @@ export async function GET(req: NextRequest) {
     // Find team by ID (including owner_id so we don't re-query teams)
     const { data: team, error: teamError } = await supabase
       .from("teams")
-      .select("id, name, owner_id, seat_count, owner_uses_seat")
+      .select("id, name, owner_id, seat_count")
       .eq("id", teamId)
       .single();
 
@@ -196,15 +176,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { count: nonOwnerMembers } = await supabase
-      .from("profiles")
-      .select("user_id", { count: "exact", head: true })
-      .eq("team_id", team.id)
-      .neq("user_id", team.owner_id || "");
-
-    const membersCount = nonOwnerMembers || 0;
-    const seatsUsed = membersCount + (team.owner_uses_seat ? 1 : 0);
-    const seatsAvailable = team.seat_count - seatsUsed;
+    const seatsAvailable = team.seat_count - (await countSeatsUsed(supabase, team));
 
     return NextResponse.json({
       team: {

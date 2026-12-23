@@ -136,6 +136,7 @@ function quotaRouteClient(profile: Record<string, unknown>) {
 async function postWithMonthlyCount(profile: Record<string, unknown>, monthlyCount: number) {
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => quotaRouteClient(profile)) as never,
+    createServiceRoleClient: (() => quotaRouteClient(profile)) as never,
     getMonthlyEnrichmentCount: (async () => monthlyCount) as never,
   });
 

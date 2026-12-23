@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import Mixpanel from "mixpanel";
 import { trackServerEvent } from "@/lib/mixpanel-server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { countSeatsUsed } from "@/lib/team-seats";
 import { render } from "@react-email/components";
 import { getResendClient } from "@/lib/resend";
 import TeamInvite from "@/emails/team-invite";
@@ -40,7 +41,6 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const teamName = typeof body.teamName === "string" ? body.teamName.trim() : "";
     const emails: string[] = Array.isArray(body.emails) ? body.emails : [];
-    const ownerUsesSeat = typeof body.ownerUsesSeat === "boolean" ? body.ownerUsesSeat : true;
 
     if (!teamName) {
       return NextResponse.json({ error: "Team name is required" }, { status: 400 });
@@ -60,10 +60,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Update team name and owner_uses_seat
-    const { error: updateError } = await supabase
+    // Users cannot write teams; ownership is proven above.
+    const serviceClient = createServiceRoleClient();
+
+    const { error: updateError } = await serviceClient
       .from("teams")
-      .update({ name: teamName, owner_uses_seat: ownerUsesSeat })
+      .update({ name: teamName })
       .eq("id", team.id);
 
     if (updateError) {
@@ -75,16 +77,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Count current members (excluding owner)
-    const { count: memberCount } = await supabase
-      .from("profiles")
-      .select("*", { count: "exact", head: true })
-      .eq("team_id", team.id)
-      .neq("user_id", team.owner_id);
-
-    const membersCount = memberCount || 0;
-    const seatsUsed = membersCount + (ownerUsesSeat ? 1 : 0);
-    const seatsAvailable = team.seat_count - seatsUsed;
+    const seatsAvailable = team.seat_count - (await countSeatsUsed(serviceClient, team));
 
     // Validate email count
     if (emails.length > seatsAvailable) {
@@ -155,7 +148,6 @@ export async function POST(req: NextRequest) {
         invite_count: emails.length,
         sent,
         failed,
-        owner_uses_seat: ownerUsesSeat,
       });
     }
 

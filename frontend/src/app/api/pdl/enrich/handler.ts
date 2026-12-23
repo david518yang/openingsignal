@@ -294,13 +294,17 @@ async function getPriorContactAccess(
   };
 }
 
+/**
+ * Record a contact unlock, with the service role: the rows are the monthly
+ * limit, so users cannot write this table.
+ */
 async function upsertUserContactAccess(
-  supabase: SupabaseClient,
+  serviceClient: SupabaseClient,
   row: Record<string, unknown>,
   schemaState: EnrichmentSchemaState
 ) {
   if (schemaState.uceHasPayloadColumns) {
-    const { error } = await supabase
+    const { error } = await serviceClient
       .from("user_contact_enrichments")
       .upsert(row, { onConflict: "user_id,restaurant_id,person_name" });
 
@@ -319,9 +323,8 @@ async function upsertUserContactAccess(
     person_name: row.person_name,
   };
 
-  // The key-only row has nothing to update. DO NOTHING also needs no UPDATE
-  // policy, which prod lacks: DO UPDATE threw an RLS error on every repeat.
-  const { error: fallbackError } = await supabase
+  // The key-only row has nothing to update.
+  const { error: fallbackError } = await serviceClient
     .from("user_contact_enrichments")
     .upsert(fallback, {
       onConflict: "user_id,restaurant_id,person_name",
@@ -1588,6 +1591,14 @@ export function createEnrichmentPostHandler(
     const searchKey = normalizeNameForMatch(resolvedSearchName.display);
     const serviceClient = serviceClientOrNull(routeCreateServiceRoleClient);
 
+    // Without it the unlock cannot be recorded, so stop before a paid lookup.
+    if (!serviceClient) {
+      return NextResponse.json(
+        { error: "Contact lookup is unavailable. Please try again later." },
+        { status: 503 }
+      );
+    }
+
     // Source of truth for quota: count direct contact unlocks from
     // user_contact_enrichments. Provider matches without a phone/email are
     // logged for cost analytics, but do not consume the user's visible quota.
@@ -1666,7 +1677,7 @@ export function createEnrichmentPostHandler(
         }
 
         await upsertUserContactAccess(
-          supabase,
+          serviceClient,
           buildUserContactAccessRow({
             userId: user.id,
             restaurantId,
@@ -1690,7 +1701,7 @@ export function createEnrichmentPostHandler(
         await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
       } else if (priorAccess.exists && schemaState.uceHasPayloadColumns) {
         await upsertUserContactAccess(
-          supabase,
+          serviceClient,
           buildUserContactAccessRow({
             userId: user.id,
             restaurantId,
@@ -1760,7 +1771,7 @@ export function createEnrichmentPostHandler(
 
       if (shouldBill || schemaState.uceHasPayloadColumns) {
         await upsertUserContactAccess(
-          supabase,
+          serviceClient,
           buildUserContactAccessRow({
             userId: user.id,
             restaurantId: String(restaurantId),
@@ -2668,7 +2679,7 @@ export function createEnrichmentPostHandler(
       }
 
       await upsertUserContactAccess(
-        supabase,
+        serviceClient,
         buildUserContactAccessRow({
           userId: user.id,
           restaurantId,

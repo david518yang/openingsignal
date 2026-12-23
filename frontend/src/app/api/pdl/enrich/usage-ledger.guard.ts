@@ -166,9 +166,9 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
     );
   });
 
-  it("skips the ledger, without failing the lookup, when the service client is unavailable", async (t) => {
+  it("stops before the paid lookup when the service client is unavailable", async (t) => {
     const c = clients(lead);
-    mockSearchbug(t as never);
+    const provider = t.mock.method(globalThis, "fetch", async () => new Response("{}"));
 
     const handler = createEnrichmentPostHandler({
       createServerClient: (() => c.user) as never,
@@ -178,8 +178,9 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
       getMonthlyEnrichmentCount: (async () => 0) as never,
     });
 
-    assert.equal(await enrich(handler), 200);
-    assert.equal(c.userInserts.filter((i) => i.table === "api_calls").length, 0);
+    assert.equal(await enrich(handler), 503);
+    assert.equal(provider.mock.callCount(), 0);
+    assert.equal(c.userInserts.length, 0);
     assert.equal(c.serviceInserts.length, 0);
   });
 });
