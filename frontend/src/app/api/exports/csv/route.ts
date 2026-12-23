@@ -3,6 +3,7 @@ import { proxyCrmBackend } from "@/lib/crm/backend";
 import { csvExportSearch, parseCsvExportSearch } from "@/lib/csv-export";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { canReadRetailLeads } from "@/lib/retail-access";
+import { leadIdsInPlan, leadOutsidePlanResponse } from "@/lib/plan-lead-scope";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,8 +32,18 @@ export async function GET(request: NextRequest) {
   if (query.vertical !== "food" && !canReadRetailLeads(access))
     return NextResponse.json({ error: "vertical_not_allowed" }, { status: 403, headers: NO_STORE });
 
+  let leadIds: string[];
+
+  try {
+    leadIds = await leadIdsInPlan(access, query.leadIds);
+  } catch {
+    return NextResponse.json({ error: "Failed to verify plan access" }, { status: 500, headers: NO_STORE });
+  }
+
+  if (leadIds.length === 0) return leadOutsidePlanResponse();
+
   const proxied = await proxyCrmBackend(request, "/api/exports/csv", {
-    search: `?${csvExportSearch(query) ?? ""}`,
+    search: `?${csvExportSearch({ ...query, leadIds }) ?? ""}`,
   });
 
   if (proxied) return proxied;

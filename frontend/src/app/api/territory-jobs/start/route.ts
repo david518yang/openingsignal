@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { zipsOutsidePlanResponse } from "@/lib/plan-lead-scope";
+import { zipInScope } from "@/lib/plan-zip-scope";
 import {
   authenticateTerritoryRequest,
   getStartEndpointCandidates,
@@ -35,9 +37,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const zipcodes = normalizeZipcodes(
+    const requestedZips = normalizeZipcodes(
       body.zipcodes ?? body.zip_codes ?? body.zipCodes
     );
+
+    const zipcodes = requestedZips.filter((zip) => zipInScope(auth.zipScope, zip));
+
+    if (requestedZips.length > 0 && zipcodes.length === 0) return zipsOutsidePlanResponse();
 
     if (!jobId && zipcodes.length === 0) {
       return NextResponse.json(

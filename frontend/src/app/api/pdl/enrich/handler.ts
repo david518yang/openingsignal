@@ -36,6 +36,8 @@ import {
   parsePersonNameForSearch,
 } from "@/lib/people-search-match";
 import type { SavedContactPhone } from "@/lib/contact-enrichment-access";
+import { leadOutsidePlanResponse, resolvePlanZipScope } from "@/lib/plan-lead-scope";
+import { zipInScope } from "@/lib/plan-zip-scope";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -79,6 +81,9 @@ type EnrichmentAccessProfile = {
   subscription_status?: string | null;
   enrichment_tier?: string | null;
   subscription_cancel_at?: string | null;
+  unlimited_zipcodes?: boolean | null;
+  zipcodes?: string[] | null;
+  total_zips?: string[] | null;
 } | null;
 
 const ADMIN_LOOKUP_LIMIT = Number.MAX_SAFE_INTEGER;
@@ -361,20 +366,23 @@ export function readLeadKind(value: unknown): LeadKind | null {
 }
 
 /**
- * The visible lead the user clicked. Food leads are in restaurants_prod (read
- * as the user); retail leads are in retail_leads_prod (read with the service
- * role, like the lead list). The client sends the kind it shows, because a few
+ * The visible lead the user clicked, read with the service role after the plan
+ * gate. Food leads are in restaurants_prod; retail leads are in
+ * retail_leads_prod. The client sends the kind it shows, because a few
  * ids exist in both tables with different people. Old clients send no kind:
  * food first, then retail.
  */
 async function loadLead(
-  supabase: SupabaseClient,
   createServiceClient: () => SupabaseClient,
   leadId: string,
   kind: LeadKind | null
 ): Promise<{ lead: LeadRow; kind: LeadKind } | null> {
+  const client = serviceClientOrNull(createServiceClient);
+
+  if (!client) return null;
+
   if (kind !== "retail") {
-    const { data: food } = await supabase
+    const { data: food } = await client
       .from("restaurants_prod")
       // Only the fields this handler reads; the full row carries ~9 KB of analysis JSON.
       .select(LEAD_SELECT)
@@ -386,10 +394,6 @@ async function loadLead(
 
     if (kind === "food") return null;
   }
-
-  const client = serviceClientOrNull(createServiceClient);
-
-  if (!client) return null;
 
   const { data: retail } = await client
     .from("retail_leads_prod")
@@ -1469,23 +1473,13 @@ export function createEnrichmentPostHandler(
     const requestedLeadKind = readLeadKind(body.leadKind);
     const hasLeadRequest = Boolean(restaurantId && personName);
 
-    // Speculatively read user-scoped food lead alongside profile to save a round trip;
-    // retail leads (service-role) are only read after plan access is confirmed below.
-    const [{ data: profile }, foodLookup] = await Promise.all([
-      supabase
-        .from("profiles")
-        .select("tier, team_id, subscription_status, subscription_cancel_at, enrichment_tier")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-      hasLeadRequest && requestedLeadKind !== "retail"
-        ? supabase
-            .from("restaurants_prod")
-            .select(LEAD_SELECT)
-            .eq("id", String(restaurantId))
-            .eq("display_eligible", true)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select(
+        "tier, team_id, subscription_status, subscription_cancel_at, enrichment_tier, unlimited_zipcodes, zipcodes, total_zips"
+      )
+      .eq("user_id", user.id)
+      .maybeSingle();
 
     if (!(await canReadLeads(supabase, profile as EnrichmentAccessProfile))) {
       return NextResponse.json(
@@ -1504,20 +1498,10 @@ export function createEnrichmentPostHandler(
       );
     }
 
-    // Food leads are in restaurants_prod; retail leads are in retail_leads_prod,
-    // which (like the lead list) is read with the service role.
-    let loaded: { lead: LeadRow; kind: LeadKind } | null = foodLookup.data
-      ? { lead: foodLookup.data as LeadRow, kind: "food" }
-      : null;
-
-    if (!loaded && requestedLeadKind !== "food") {
-      loaded = await loadLead(
-        supabase,
-        routeCreateServiceRoleClient,
-        String(restaurantId),
-        "retail"
-      );
-    }
+    const [loaded, zipScope] = await Promise.all([
+      loadLead(routeCreateServiceRoleClient, restaurantId, requestedLeadKind),
+      resolvePlanZipScope(routeCreateServiceRoleClient, profile as EnrichmentAccessProfile, user.email),
+    ]);
 
     const restaurant = loaded?.lead ?? null;
     const leadKind = loaded?.kind ?? null;
@@ -1525,6 +1509,8 @@ export function createEnrichmentPostHandler(
     if (!restaurant) {
       return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
     }
+
+    if (!zipInScope(zipScope, restaurant.zip_code)) return leadOutsidePlanResponse();
 
     if (isExactHeldPersonName(restaurant.people, String(personName))) {
       return NextResponse.json(

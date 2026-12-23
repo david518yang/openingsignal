@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceRoleClient } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { hydrateRestaurantById } from "@/lib/restaurant-evidence-server";
 import { resolveMergedLeadId } from "@/lib/merged-lead-alias";
 import { findInactiveLead } from "@/lib/inactive-lead";
+import { leadIdsInPlan, leadOutsidePlanResponse } from "@/lib/plan-lead-scope";
+import { zipInScope } from "@/lib/plan-zip-scope";
 
 // Lead repairs and withdrawn evidence must be visible on the next request.
 export const dynamic = "force-dynamic";
@@ -27,13 +28,11 @@ export async function GET(
     const isRetail = vertical === "retail";
 
     // Retail fallback is opt-in and follows the verified map-access check.
-    const retailSupabase = vertical === "retail" || vertical === "all"
-      ? createServiceRoleClient()
-      : undefined;
+    const retailSupabase = vertical === "retail" || vertical === "all" ? access.leads : undefined;
 
     const hydrate = (leadId: string) =>
       hydrateRestaurantById({
-        supabase: isRetail && retailSupabase ? retailSupabase : access.supabase,
+        supabase: access.leads,
         id: leadId,
         isRetail,
         retailSupabase,
@@ -42,11 +41,9 @@ export async function GET(
     let restaurant = await hydrate(id);
 
     // A newsletter link may point at a lead that duplicate cleanup merged
-    // into a sibling. Follow the merge pointer (service role reads only the
-    // pointer) and hydrate the survivor through the viewer's own access.
+    // into a sibling. Follow the merge pointer and hydrate the survivor.
     if (!restaurant && !isRetail) {
-      const serviceRole = createServiceRoleClient();
-      const survivorId = await resolveMergedLeadId(serviceRole, id);
+      const survivorId = await resolveMergedLeadId(access.leads, id);
 
       if (survivorId) restaurant = await hydrate(survivorId);
 
@@ -54,7 +51,9 @@ export async function GET(
       // prod row. Say so instead of a bare 404, with only the name and a
       // plain reason. Ids with no prod row stay 404 and reveal nothing.
       if (!restaurant) {
-        const inactive = await findInactiveLead(serviceRole, id);
+        const inactive = await findInactiveLead(access.leads, id);
+
+        if (inactive && (await leadIdsInPlan(access, [id])).length === 0) return leadOutsidePlanResponse();
 
         if (inactive) return NextResponse.json(inactive, { status: 410 });
       }
@@ -63,6 +62,8 @@ export async function GET(
     if (!restaurant) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
+
+    if (!zipInScope(access.zipScope, restaurant.zip_code)) return leadOutsidePlanResponse();
 
     return NextResponse.json(restaurant);
   } catch (e) {

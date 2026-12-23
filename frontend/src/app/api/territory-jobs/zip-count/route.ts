@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { RETAIL_FORMAT_RESTAURANT_TYPE } from "@/lib/lead-kind";
+import { zipsOutsidePlanResponse } from "@/lib/plan-lead-scope";
+import { zipInScope } from "@/lib/plan-zip-scope";
 import { authenticateTerritoryRequest } from "../_lib";
 
 // The count is the same for every plan holder. Cache per ZIP for 60s to avoid
@@ -20,6 +22,8 @@ export async function GET(request: NextRequest) {
     if (!/^\d{5}$/.test(zip)) {
       return NextResponse.json({ error: "zip must be a 5-digit ZIP code" }, { status: 400 });
     }
+
+    if (!zipInScope(auth.zipScope, zip)) return zipsOutsidePlanResponse();
 
     const cached = zipCountCache.get(zip);
 

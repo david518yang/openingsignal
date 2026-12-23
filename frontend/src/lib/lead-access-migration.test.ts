@@ -11,8 +11,14 @@ const LEAD_TABLE =
 
 const GATE = "public.can_read_leads()";
 
-/** Policies that let users read or write a lead table without the plan rule. */
-function openLeadPolicies(sql: string): string[] {
+/** From this file on, users have no rights on lead tables: the website reads them. */
+const SERVER_ONLY = "20261223210000_server_only_lead_reads.sql";
+
+/**
+ * Policies that let users read or write a lead table. With `allowGate`, a policy
+ * that uses the plan rule is fine.
+ */
+function openLeadPolicies(sql: string, allowGate = true): string[] {
   const code = sql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ");
 
   const statements =
@@ -28,7 +34,7 @@ function openLeadPolicies(sql: string): string[] {
 
     if (!/\b(anon|authenticated|public)\b/i.test(roles)) return false;
 
-    return !statement.toLowerCase().includes(GATE);
+    return !allowGate || !statement.toLowerCase().includes(GATE);
   });
 }
 
@@ -37,6 +43,20 @@ describe("lead read access in migrations", () => {
     for (const file of readdirSync(MIGRATIONS).filter((name) => name.endsWith(".sql"))) {
       assert.deepEqual(openLeadPolicies(readFileSync(`${MIGRATIONS}${file}`, "utf8")), [], file);
     }
+  });
+
+  it("no later migration opens a lead table to user tokens again, also not with the plan rule", () => {
+    const later = readdirSync(MIGRATIONS)
+      .filter((name) => /^\d+_.*\.sql$/.test(name) && name >= SERVER_ONLY);
+
+    assert.ok(later.includes(SERVER_ONLY));
+
+    for (const file of later) {
+      assert.deepEqual(openLeadPolicies(readFileSync(`${MIGRATIONS}${file}`, "utf8"), false), [], file);
+    }
+
+    const gated = "create policy p on public.lead_x for select to authenticated using ((select public.can_read_leads()));";
+    assert.equal(openLeadPolicies(gated, false).length, 1);
   });
 
   it("the check catches each way to open a table", () => {

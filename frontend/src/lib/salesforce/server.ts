@@ -5,6 +5,7 @@ import {
   createServiceRoleClient,
 } from "@/lib/supabase-server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import { exportOutsidePlan } from "@/lib/plan-lead-scope";
 import {
   canonicalLead,
   verifyCanonicalLeadExists,
@@ -40,6 +41,10 @@ export async function handleSalesforce(
     const access = await requireRestaurantMapAccess(request);
 
     if (!access.ok) return access.response;
+
+    const refused = await exportOutsidePlan(request, access);
+
+    if (refused) return refused;
   }
 
   // CRM_BACKEND_URL is the Salesforce cutover flag. Keep the local handler as

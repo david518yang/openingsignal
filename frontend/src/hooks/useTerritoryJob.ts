@@ -28,13 +28,6 @@ interface RecentRestaurant {
   status?: 'researching' | 'found';
 }
 
-interface RestaurantRow {
-  restaurant_name?: string | null;
-  dba_name?: string | null;
-  llc_name?: string | null;
-  created_at: string;
-}
-
 interface UseTerritoryJobState {
   jobId: string | null;
   status: 'idle' | 'creating' | 'running' | 'completed' | 'failed';
@@ -382,21 +375,6 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           return;
         }
 
-        // Fetch recent restaurants for this job (job_id column may not exist)
-        const { data: restaurants } = await supabase
-          .from('restaurants_prod')
-          .select('restaurant_name, dba_name, llc_name, created_at')
-          .eq('job_id', jobId)
-          .eq('display_eligible', true)
-          .order('created_at', { ascending: false })
-          .limit(20)
-          .then(res => {
-            // Silently ignore if job_id column doesn't exist
-            if (res.error) return { data: null, error: res.error };
-
-            return res;
-          });
-
         if (job) {
           const jobStatus = (job.status || 'running') as 'running' | 'completed' | 'failed';
 
@@ -407,13 +385,6 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
           const processedCount =
             (Array.isArray(job.restaurant_ids) ? job.restaurant_ids.length : null) ??
             job.processed_count ?? job.processed_restaurants ?? 0;
-
-          // Build recent restaurants list from database
-          const recentRestaurants: RecentRestaurant[] = ((restaurants || []) as RestaurantRow[]).map((r) => ({
-            name: r.restaurant_name || r.dba_name || r.llc_name || 'Unknown',
-            timestamp: r.created_at,
-            status: 'found' as const,
-          })).reverse();
 
           setState((prev) => ({
             ...prev,
@@ -426,7 +397,6 @@ export function useTerritoryJob(): UseTerritoryJobReturn {
             error: job.error ?? clearTransientRealtimeError(prev.error),
             isLoading: jobStatus === 'running',
             startedAt: job.created_at ?? null,
-            recentRestaurants,
           }));
 
           // If job is already completed or failed, no need to subscribe to realtime

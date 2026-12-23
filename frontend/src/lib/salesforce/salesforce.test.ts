@@ -24,6 +24,7 @@ import {
 import { authenticatedTeam } from "./access";
 import { canonicalLead } from "./lead";
 import type { requireRestaurantMapAccess } from "@/lib/server-plan-access";
+import type { PlanZipScope } from "@/lib/plan-zip-scope";
 import type { Connection, ExportRow, OAuthState, Store } from "./store";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -904,7 +905,7 @@ test("OAuth callback rejects a reconfigured pilot team", async () => {
   assert.equal(http.calls.length, 0);
 });
 
-function leadAccess(row: unknown) {
+function leadAccess(row: unknown, zipScope: PlanZipScope | null = null) {
   const calls: unknown[] = [];
 
   const db = {
@@ -932,7 +933,8 @@ function leadAccess(row: unknown) {
     calls,
     access: (async () => ({
       ok: true,
-      supabase: db,
+      leads: db,
+      zipScope,
       user: { id: "member" },
       token: "valid",
     })) as unknown as typeof requireRestaurantMapAccess,
@@ -965,7 +967,7 @@ test("lead export preserves existing plan denial", async () => {
   assert.equal(result.response, denied);
 });
 
-test("RLS-inaccessible or invisible lead returns not found, with no privileged fallback", async () => {
+test("an invisible lead returns not found, with no second lookup", async () => {
   const f = leadAccess(null);
   await assert.rejects(
     canonicalLead(new Request("http://localhost"), lead.id, f.access),
@@ -978,7 +980,17 @@ test("RLS-inaccessible or invisible lead returns not found, with no privileged f
   ]);
 });
 
-test("export loads canonical visible lead through authenticated client", async () => {
+test("a lead outside the metros of the plan is refused", async () => {
+  const scope = (zip: string) => ({ metroIds: ["test"], zips: new Set([zip]) });
+
+  const load = (zip: string) =>
+    canonicalLead(new Request("http://localhost"), lead.id, leadAccess({ ...lead, zip_code: "90001" }, scope(zip)).access);
+
+  await assert.rejects(load("02108"), rejectsCode("LEAD_OUTSIDE_PLAN"));
+  assert.equal((await load("90001")).lead?.zip_code, "90001");
+});
+
+test("export loads the canonical visible lead", async () => {
   const f = leadAccess(lead);
 
   const result = await canonicalLead(

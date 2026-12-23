@@ -166,14 +166,19 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
     );
   });
 
-  it("skips the ledger, without failing the lookup, when the service client is unavailable", async (t) => {
+  it("skips the ledger, without failing the lookup, when the service client fails after the lead read", async (t) => {
     const c = clients(lead);
+    let created = 0;
     mockSearchbug(t as never);
 
     const handler = createEnrichmentPostHandler({
       createServerClient: (() => c.user) as never,
       createServiceRoleClient: (() => {
-        throw new Error("service client unavailable in test");
+        created += 1;
+
+        if (created > 1) throw new Error("service client unavailable in test");
+
+        return c.service;
       }) as never,
       getMonthlyEnrichmentCount: (async () => 0) as never,
     });

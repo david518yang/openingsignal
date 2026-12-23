@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { canReadLeads } from "@/lib/plan-access";
+import { leadIdsInPlan, leadOutsidePlanResponse, resolvePlanZipScope } from "@/lib/plan-lead-scope";
 import {
   readSavedEmails,
   readSavedPhones,
@@ -109,7 +110,9 @@ export function createStoredEnrichmentGetHandler(
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("tier, team_id, subscription_status, subscription_cancel_at")
+      .select(
+        "tier, team_id, subscription_status, subscription_cancel_at, unlimited_zipcodes, zipcodes, total_zips"
+      )
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -126,6 +129,19 @@ export function createStoredEnrichmentGetHandler(
 
     if (!restaurantId) {
       return NextResponse.json({ error: "restaurantId is required" }, { status: 400 });
+    }
+
+    const zipScope = await resolvePlanZipScope(routeCreateServiceRoleClient, profile, user.email);
+
+    // Contacts stay on the account, but a metro plan opens them only in its metros.
+    if (zipScope) {
+      try {
+        const inPlan = await leadIdsInPlan({ leads: routeCreateServiceRoleClient(), zipScope }, [restaurantId]);
+
+        if (inPlan.length === 0) return leadOutsidePlanResponse();
+      } catch {
+        return NextResponse.json({ error: "Failed to verify plan access" }, { status: 500 });
+      }
     }
 
     // Prod has only id/user_id/restaurant_id/person_name/created_at here.

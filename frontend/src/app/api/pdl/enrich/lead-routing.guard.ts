@@ -67,7 +67,6 @@ function fakeClient(
 async function enrich(opts: {
   leadKind?: "food" | "retail";
   personName: string;
-  userTables?: Record<string, unknown>;
   serviceTables?: Record<string, unknown>;
   profile?: Record<string, unknown> | null;
   /** What the database answers to `can_read_leads()`. */
@@ -75,7 +74,7 @@ async function enrich(opts: {
 }) {
   const calls: Call[] = [];
   const profile = opts.profile === undefined ? { tier: "pro", subscription_status: "active" } : opts.profile;
-  const tables = fakeClient("user", calls, opts.userTables ?? {}, profile);
+  const tables = fakeClient("user", calls, {}, profile);
   const user = { ...tables, rpc: async () => ({ data: opts.databaseOpens === true, error: null }) };
   const service = fakeClient("service", calls, opts.serviceTables ?? {}, profile);
 
@@ -146,7 +145,7 @@ describe("POST /api/pdl/enrich lead routing (food vs retail)", () => {
 
   it("uses the table the client names when an id exists in both tables", async (t) => {
     t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(searchbugHit)));
-    const both = { userTables: { restaurants_prod: foodLead }, serviceTables: { retail_leads_prod: retailLead } };
+    const both = { serviceTables: { restaurants_prod: foodLead, retail_leads_prod: retailLead } };
 
     const retail = await enrich({ ...both, leadKind: "retail", personName: "Lenore Jiao" });
     assert.equal(retail.response.status, 200);
@@ -183,7 +182,7 @@ describe("POST /api/pdl/enrich lead routing (food vs retail)", () => {
     });
 
     assert.equal(response.status, 200);
-    assert.deepEqual(reads.map((r) => `${r.client}:${r.table}`), ["user:restaurants_prod", "service:retail_leads_prod"]);
+    assert.deepEqual(reads.map((r) => `${r.client}:${r.table}`), ["service:restaurants_prod", "service:retail_leads_prod"]);
     assert.equal((stored?.args[0] as { person_patch: { lead_kind: string } }).person_patch.lead_kind, "retail");
   });
 });
@@ -215,7 +214,7 @@ describe("POST /api/pdl/enrich plan access", () => {
       const { response, body } = await enrich({
         leadKind: "food",
         personName: "Food Owner",
-        userTables: { restaurants_prod: foodLead },
+        serviceTables: { restaurants_prod: foodLead },
         profile,
         databaseOpens: true,
       });
@@ -239,7 +238,7 @@ describe("POST /api/pdl/enrich plan access", () => {
       const { response, body } = await enrich({
         leadKind: "food",
         personName: "Food Owner",
-        userTables: { restaurants_prod: foodLead },
+        serviceTables: { restaurants_prod: foodLead },
         profile,
       });
 

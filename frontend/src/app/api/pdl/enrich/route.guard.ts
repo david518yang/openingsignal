@@ -58,6 +58,7 @@ describe("POST /api/pdl/enrich organization guard", () => {
 
     const handler = createEnrichmentPostHandler({
       createServerClient: (() => organizationRouteClient()) as never,
+      createServiceRoleClient: (() => organizationRouteClient()) as never,
       getMonthlyEnrichmentCount: (async () => {
         quotaReads += 1;
 
@@ -136,6 +137,7 @@ function quotaRouteClient(profile: Record<string, unknown>) {
 async function postWithMonthlyCount(profile: Record<string, unknown>, monthlyCount: number) {
   const handler = createEnrichmentPostHandler({
     createServerClient: (() => quotaRouteClient(profile)) as never,
+    createServiceRoleClient: (() => quotaRouteClient(profile)) as never,
     getMonthlyEnrichmentCount: (async () => monthlyCount) as never,
   });
 

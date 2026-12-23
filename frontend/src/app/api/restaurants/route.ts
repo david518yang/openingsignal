@@ -1,7 +1,7 @@
 import { contactQuality } from "@/lib/contact-quality";
 import { NextRequest, NextResponse } from "next/server";
 import { compareOfficialFilings, isOfficialFilingSort } from "@/lib/official-filing-sort";
-import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import type { createServiceRoleClient } from "@/lib/supabase-server";
 import { isResidentialLead, type ZoningBearing } from "@/lib/residential-zoning";
 import {
   COMPACT_LIST_JSON_PROJECTIONS,
@@ -22,6 +22,7 @@ import { collectHeldPersonContacts, collectNormalizedPersonContacts } from "@/li
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { leadVerticalForAccess } from "@/lib/retail-access";
+import { filterRowsToPlan } from "@/lib/plan-zip-scope";
 import {
   filterRowsByCategory,
   filterRowsByLeadKind,
@@ -287,7 +288,8 @@ const compactListSupported: Record<"restaurants_prod" | "retail_leads_prod", boo
 };
 
 async function fetchListRowsByIds(opts: {
-  foodClient: ReturnType<typeof createServerClient>;
+  /** Service role, after the plan gate: lead tables are closed to user tokens. */
+  leads: ReturnType<typeof createServiceRoleClient>;
   foodIds: string[];
   retailIds: string[];
   latestFiling: boolean;
@@ -301,7 +303,6 @@ async function fetchListRowsByIds(opts: {
     : RESTAURANT_COMPACT_LIST_SELECT;
 
   const load = async (
-    client: ReturnType<typeof createServerClient>,
     table: "restaurants_prod" | "retail_leads_prod",
     select: string,
     compactSelect: string,
@@ -317,7 +318,7 @@ async function fetchListRowsByIds(opts: {
       // Chunks are independent; run them together instead of one after another.
       const pages = await Promise.all(
         chunks.map(async (chunk) => {
-          const { data, error } = await client
+          const { data, error } = await opts.leads
             .from(table)
             .select(activeSelect)
             .in("id", chunk)
@@ -357,10 +358,10 @@ async function fetchListRowsByIds(opts: {
 
   const [food, retail] = await Promise.all([
     opts.foodIds.length
-      ? load(opts.foodClient, "restaurants_prod", foodSelect, compactFoodSelect, opts.foodIds)
+      ? load("restaurants_prod", foodSelect, compactFoodSelect, opts.foodIds)
       : Promise.resolve([]),
     opts.retailIds.length
-      ? load(createServiceRoleClient(), "retail_leads_prod", RESTAURANT_LIST_SELECT, RESTAURANT_COMPACT_LIST_SELECT, opts.retailIds)
+      ? load("retail_leads_prod", RESTAURANT_LIST_SELECT, RESTAURANT_COMPACT_LIST_SELECT, opts.retailIds)
       : Promise.resolve([]),
   ]);
 
@@ -499,7 +500,7 @@ async function handleRestaurantsRequest(
   // The user's saved/pipeline state does not depend on the lead rows; start
   // it now so it overlaps the pin and row loads. Wave-2 pagination calls that
   // already loaded user state on wave 1 can pass `include_user_state: false`.
-  const supabaseAuth = access.supabase ?? createServerClient(token);
+  const supabaseAuth = access.supabase;
 
   const userStatePromise = includeUserState
     ? Promise.all([
@@ -527,12 +528,15 @@ async function handleRestaurantsRequest(
 
   const leadKind = resolveVisibleLeadKind(vertical);
 
-  let matched = filterRowsByZip(
-    filterRowsByAlcohol(
-      filterRowsByCategory(filterRowsByLeadKind(pinRows, leadKind), conceptType, cuisine),
-      alcoholStatus
+  let matched = filterRowsToPlan(
+    filterRowsByZip(
+      filterRowsByAlcohol(
+        filterRowsByCategory(filterRowsByLeadKind(pinRows, leadKind), conceptType, cuisine),
+        alcoholStatus
+      ),
+      zipCode
     ),
-    zipCode
+    access.zipScope
   );
 
   if (latestFiling) {
@@ -575,7 +579,7 @@ async function handleRestaurantsRequest(
 
   try {
     const fetched = await fetchListRowsByIds({
-      foodClient: supabaseAuth,
+      leads: access.leads,
       foodIds,
       retailIds,
       latestFiling,
