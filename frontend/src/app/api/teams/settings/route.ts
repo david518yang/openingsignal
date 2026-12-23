@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
 
 /**
- * PATCH - Update team settings (owner only)
- * Body: { name?: string, ownerUsesSeat?: boolean }
+ * PATCH - Rename the team (owner only)
+ * Body: { name: string }
  */
 export async function PATCH(req: NextRequest) {
   try {
@@ -30,12 +30,12 @@ export async function PATCH(req: NextRequest) {
 
     const userId = user.id;
     const body = await req.json();
-    const { name, ownerUsesSeat } = body;
+    const name = typeof body.name === "string" ? body.name.trim() : "";
 
     // Find team owned by user
     const { data: team, error: teamError } = await supabase
       .from("teams")
-      .select("*")
+      .select("id")
       .eq("owner_id", userId)
       .single();
 
@@ -46,52 +46,19 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    // Build update object
-    const updates: Record<string, any> = {
-      updated_at: new Date().toISOString(),
-    };
-
-    if (name !== undefined) {
-      if (typeof name !== "string" || name.trim().length === 0) {
-        return NextResponse.json(
-          { error: "Team name cannot be empty" },
-          { status: 400 }
-        );
-      }
-
-      updates.name = name.trim();
+    if (!name) {
+      return NextResponse.json(
+        { error: "Team name cannot be empty" },
+        { status: 400 }
+      );
     }
 
-    if (ownerUsesSeat !== undefined) {
-      // If turning on ownerUsesSeat, validate it won't exceed seat limit
-      if (ownerUsesSeat && !team.owner_uses_seat) {
-        // Count current members (excluding owner)
-        const { count: memberCount } = await supabase
-          .from("profiles")
-          .select("*", { count: "exact", head: true })
-          .eq("team_id", team.id)
-          .neq("user_id", team.owner_id);
-
-        const membersCount = memberCount || 0;
-        const newSeatsUsed = membersCount + 1; // +1 for owner
-
-        if (newSeatsUsed > team.seat_count) {
-          return NextResponse.json(
-            { error: "Cannot enable owner seat: would exceed seat limit. Remove a team member first or increase seats." },
-            { status: 400 }
-          );
-        }
-      }
-
-      updates.owner_uses_seat = ownerUsesSeat;
-    }
-
-    // Update team
-    const { data: updatedTeam, error: updateError } = await supabase
+    // Users cannot write teams; ownership is proven above.
+    const { data: updatedTeam, error: updateError } = await createServiceRoleClient()
       .from("teams")
-      .update(updates)
+      .update({ name, updated_at: new Date().toISOString() })
       .eq("id", team.id)
-      .select()
+      .select("id, name")
       .single();
 
     if (updateError) {
@@ -110,7 +77,6 @@ export async function PATCH(req: NextRequest) {
       team: {
         id: updatedTeam.id,
         name: updatedTeam.name,
-        ownerUsesSeat: updatedTeam.owner_uses_seat,
       },
     });
   } catch (error) {

@@ -20,10 +20,14 @@ let checkoutSession;
 let subscription;
 let stripeUpdates;
 let ownsTeam;
+let joinOutcome;
+let memberCount;
 
 const respond = (q) => {
+  if (q.table === 'join_team') return { data: joinOutcome, error: null };
+
   if (q.table === 'profiles' && q.op === 'select') {
-    if (q.filters['not.user_id'] !== undefined) return { data: null, count: 0, error: null };
+    if (q.filters['not.user_id'] !== undefined) return { data: null, count: memberCount, error: null };
 
     return { data: profile, error: null };
   }
@@ -35,10 +39,10 @@ const respond = (q) => {
   }
 
   if (q.table === 'teams' && q.filters.owner_id) {
-    return ownsTeam ? { data: { id: 'team-1', owner_id: 'user-1' }, error: null } : { data: null, error: { code: 'PGRST116' } };
+    return ownsTeam ? { data: { id: 'team-1', name: 'Crew', owner_id: 'user-1', seat_count: 5 }, error: null } : { data: null, error: { code: 'PGRST116' } };
   }
 
-  if (q.table === 'teams') return { data: { id: 'team-1', owner_id: 'owner', seat_count: 5, owner_uses_seat: false }, error: null };
+  if (q.table === 'teams') return { data: { id: 'team-1', owner_id: 'owner', seat_count: 5 }, error: null };
 
   return { data: null, error: null };
 };
@@ -67,6 +71,8 @@ mock.module('@/lib/stripe', { namedExports: { getStripe: () => ({
   },
 }) } });
 
+mock.module('@/lib/resend', { namedExports: { getResendClient: () => null } });
+
 mock.module('@sentry/nextjs', { namedExports: { captureException: () => {} } });
 
 mock.module('@/lib/marketing-events', { namedExports: { recordMarketingLeadEvent: async () => {} } });
@@ -84,6 +90,9 @@ const { POST: createCheckout } = await import('../src/app/api/stripe/create-chec
 const { POST: confirmCheckout } = await import('../src/app/api/stripe/confirm-checkout-session/route.ts');
 const { POST: survey } = await import('../src/app/api/onboarding/survey/route.ts');
 const { POST: joinTeam } = await import('../src/app/api/teams/join/route.ts');
+const { POST: invite } = await import('../src/app/api/teams/invite/route.ts');
+const { PATCH: renameTeam } = await import('../src/app/api/teams/settings/route.ts');
+const { GET: readTeam } = await import('../src/app/api/teams/route.ts');
 const { DELETE: removeMember } = await import('../src/app/api/teams/members/[userId]/route.ts');
 const { syncProfileFromCheckout } = await import('../src/lib/stripe-checkout-sync.ts');
 const { POST: updateZipcodes } = await import('../src/app/api/users/update-zipcodes/route.ts');
@@ -111,6 +120,8 @@ beforeEach(() => {
   log = [];
   stripeUpdates = [];
   ownsTeam = false;
+  joinOutcome = 'joined';
+  memberCount = 0;
   profile = { user_id: 'user-1', stripe_customer_id: null, stripe_subscription_id: null, tier: 'free', subscription_status: 'inactive' };
   subscription = activeSub();
   checkoutSession = {
@@ -262,12 +273,73 @@ test('teams/join refuses a user with direct plan access', async () => {
   assert.deepEqual(profileWrites(), []);
 });
 
-test('teams/join links the profile with the service role', async () => {
+test('teams/join joins through the locked database function, with the service role', async () => {
   const res = await quiet(() => joinTeam(request('/api/teams/join', { teamId: 'team-1' })));
   assert.equal(res.status, 200);
-  const [write] = profileWrites();
-  assert.equal(write.client, 'service');
-  assert.deepEqual(write.payload, { team_id: 'team-1' });
+  const joins = log.filter((q) => q.table === 'join_team');
+  assert.deepEqual(joins.map((q) => [q.client, q.payload]), [
+    ['service', { p_team_id: 'team-1', p_user_id: 'user-1', p_email: 'u@example.com' }],
+  ]);
+  assert.deepEqual(writes(log), []);
+});
+
+test('teams/join refuses every answer except joined', async () => {
+  for (const [outcome, status, message] of [
+    ['team_full', 400, /No seats available/],
+    ['already_in_team', 400, /already a member/],
+    ['team_not_found', 500, /Failed to join/],
+    [null, 500, /Failed to join/],
+  ]) {
+    joinOutcome = outcome;
+    const res = await quiet(() => joinTeam(request('/api/teams/join', { teamId: 'team-1' })));
+    assert.equal(res.status, status, String(outcome));
+    assert.match((await res.json()).error, message);
+  }
+});
+
+test('the team routes ask only for columns that prod has', async () => {
+  ownsTeam = true;
+  await quiet(() => readTeam(request('/api/teams', undefined, 'GET')));
+  await quiet(() => joinTeam(request('/api/teams/join', { teamId: 'team-1' })));
+  const columns = log.filter((q) => q.table === 'teams').flatMap((q) => q.columns.split(',').map((c) => c.trim()));
+  const onProd = ['id', 'name', 'owner_id', 'seat_count', 'stripe_subscription_id', 'stripe_customer_id', 'created_at', 'updated_at', 'members_emails'];
+  assert.ok(columns.length > 0);
+  assert.deepEqual(columns.filter((c) => !onProd.includes(c)), []);
+});
+
+test('the owner sees the members and the seats, read with the service role', async () => {
+  ownsTeam = true;
+  memberCount = 2;
+  const { team } = await (await quiet(() => readTeam(request('/api/teams', undefined, 'GET')))).json();
+  assert.deepEqual([team.seatCount, team.seatsUsed, team.seatsAvailable], [5, 2, 3]);
+  const lists = log.filter((q) => q.table === 'profiles' && q.filters.team_id === 'team-1');
+  assert.ok(lists.length === 2 && lists.every((q) => q.client === 'service'));
+});
+
+test('an owner changes the team name only, through the service role', async () => {
+  ownsTeam = true;
+  const rename = await quiet(() => renameTeam(request('/api/teams/settings', { name: ' New ', seat_count: 99 }, 'PATCH')));
+  assert.equal(rename.status, 200);
+  const invited = await quiet(() => invite(request('/api/teams/invite', { teamName: 'New', emails: [], seat_count: 99 })));
+  assert.equal(invited.status, 200);
+  const teamWrites = writes(log).filter((q) => q.table === 'teams');
+  assert.equal(teamWrites.length, 2);
+  assert.ok(teamWrites.every((q) => q.client === 'service' && q.filters.id === 'team-1' && q.payload.name === 'New' && !('seat_count' in q.payload)));
+});
+
+test('a person who owns no team changes nothing', async () => {
+  const rename = await quiet(() => renameTeam(request('/api/teams/settings', { name: 'Mine' }, 'PATCH')));
+  const invited = await quiet(() => invite(request('/api/teams/invite', { teamName: 'Mine', emails: [] })));
+  assert.deepEqual([rename.status, invited.status], [403, 403]);
+  assert.deepEqual(writes(log), []);
+});
+
+test('an owner cannot invite more people than there are free seats', async () => {
+  ownsTeam = true;
+  memberCount = 4;
+  const res = await quiet(() => invite(request('/api/teams/invite', { teamName: 'Crew', emails: ['a@example.com', 'b@example.com'] })));
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /Only 1 seats/);
 });
 
 test('team owner removes a member with the service role', async () => {

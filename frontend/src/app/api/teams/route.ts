@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
+import { countSeatsUsed } from "@/lib/team-seats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     const userId = user.id;
 
     const TEAM_SELECT =
-      "id, name, owner_id, seat_count, owner_uses_seat, stripe_subscription_id";
+      "id, name, owner_id, seat_count, stripe_subscription_id";
 
     // Profile (for team_id) and owned team both key only on userId
     const [{ data: profile, error: profileError }, { data: ownedTeam }] = await Promise.all([
@@ -73,30 +74,23 @@ export async function GET(req: NextRequest) {
 
     const isOwner = team.owner_id === userId;
 
-    // Owners already need the member list, so derive the non-owner count from it
-    // instead of issuing a second count query on profiles.
-    let membersCount = 0;
+    // Row security shows the caller only their own profile. The caller owns or
+    // belongs to this team, so the server may count it, and list it for the owner.
+    const serviceClient = createServiceRoleClient();
+    const seatsUsed = await countSeatsUsed(serviceClient, team);
     let members: TeamMember[] = [];
 
     if (isOwner) {
-      const { data: memberProfiles } = await supabase
+      const { data: memberProfiles, error: membersError } = await serviceClient
         .from("profiles")
         .select("user_id, email, created_at")
         .eq("team_id", team.id);
 
-      members = memberProfiles || [];
-      membersCount = members.filter((m) => m.user_id !== team.owner_id).length;
-    } else {
-      const { count: memberCount } = await supabase
-        .from("profiles")
-        .select("user_id", { count: "exact", head: true })
-        .eq("team_id", team.id)
-        .neq("user_id", team.owner_id);
+      if (membersError) throw membersError;
 
-      membersCount = memberCount || 0;
+      members = memberProfiles || [];
     }
 
-    const seatsUsed = membersCount + (team.owner_uses_seat ? 1 : 0);
     const seatsAvailable = team.seat_count - seatsUsed;
 
     // Build invite URL using team ID
@@ -111,7 +105,6 @@ export async function GET(req: NextRequest) {
         seatCount: team.seat_count,
         seatsUsed,
         seatsAvailable,
-        ownerUsesSeat: team.owner_uses_seat,
         inviteUrl: isOwner ? inviteUrl : undefined,
         members: isOwner ? members : undefined,
         stripeSubscriptionId: isOwner ? team.stripe_subscription_id : undefined,

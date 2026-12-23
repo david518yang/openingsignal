@@ -20,7 +20,12 @@ function routeClient(people: readonly unknown[]) {
 
       if (table === "restaurants_prod") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { people }, error: null }) }) }) }) };
 
-      if (table === "contact_enrichment_results") return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) }) };
+      if (table === "contact_enrichment_results") {
+        const noRow = { eq: () => noRow, maybeSingle: async () => ({ data: null, error: null }) };
+
+        return { select: () => noRow };
+      }
+
       throw new Error(`Unexpected table: ${table}`);
     },
   };

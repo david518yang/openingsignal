@@ -32,7 +32,6 @@ export interface TeamInfo {
   seatsUsed: number;
   seatsAvailable: number;
   inviteUrl?: string;
-  ownerUsesSeat: boolean;
   members?: Array<{
     user_id: string;
     email: string;

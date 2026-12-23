@@ -4,7 +4,12 @@
 export function fakeSupabase(client, log, respond = () => undefined, user = { id: 'user-1', email: 'u@example.com' }) {
   return {
     auth: { getUser: async (token) => ({ data: { user: token === 'valid' ? user : null }, error: null }) },
-    rpc: async () => ({ data: null, error: null }),
+    rpc: async (name, args) => {
+      const query = { client, table: name, op: 'rpc', payload: args, filters: {} };
+      log.push(query);
+
+      return respond(query) ?? { data: null, error: null };
+    },
     from(table) {
       const query = { client, table, op: 'select', payload: null, filters: {} };
 
@@ -13,7 +18,9 @@ export function fakeSupabase(client, log, respond = () => undefined, user = { id
  return respond(query) ?? { data: null, error: null }; };
 
       const builder = {
-        select: () => builder,
+        select: (columns) => { query.columns = columns;
+
+ return builder; },
         update: (payload) => { query.op = 'update'; query.payload = payload;
 
  return builder; },
@@ -46,4 +53,4 @@ export function fakeSupabase(client, log, respond = () => undefined, user = { id
   };
 }
 
-export const writes = (log) => log.filter((q) => q.op !== 'select');
+export const writes = (log) => log.filter((q) => q.op !== 'select' && q.op !== 'rpc');

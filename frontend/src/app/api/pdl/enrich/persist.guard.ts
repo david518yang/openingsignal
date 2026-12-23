@@ -11,8 +11,8 @@ type Result = { data: unknown; error: { code?: string; message: string } | null 
 /**
  * In-memory Supabase that behaves like prod on 2026-10-24 (FM-OS-241):
  * - restaurants_prod is read-only to users: an update matches 0 rows, no error.
- * - user_contact_enrichments has only its key columns, and no UPDATE policy,
- *   so ON CONFLICT DO UPDATE on an existing row fails RLS.
+ * - user_contact_enrichments has only its key columns. Users cannot write it
+ *   (20261223220000_team_rights); only the service role records an unlock.
  * - contact_enrichment_results is the service-role results table.
  */
 function prodLikeDb(lead: Record<string, unknown>) {
@@ -23,7 +23,7 @@ function prodLikeDb(lead: Record<string, unknown>) {
     leadUpdates: 0,
   };
 
-  function run(table: string, ops: Op[]): Result {
+  function run(table: string, ops: Op[], role: "user" | "service"): Result {
     const eqs = Object.fromEntries(
       ops.flatMap((op) => (op.method === "eq" ? [[String(op.args[0]), op.args[1]]] : []))
     );
@@ -56,6 +56,10 @@ function prodLikeDb(lead: Record<string, unknown>) {
       if (write?.method === "upsert") {
         const row = write.args[0] as Record<string, unknown>;
 
+        if (role === "user") {
+          return { data: null, error: { code: "42501", message: "permission denied for table user_contact_enrichments" } };
+        }
+
         if ("phone" in row) {
           return { data: null, error: { code: "PGRST204", message: "Could not find the 'carrier' column of 'user_contact_enrichments' in the schema cache" } };
         }
@@ -84,31 +88,31 @@ function prodLikeDb(lead: Record<string, unknown>) {
     return { data: null, error: null };
   }
 
-  function chain(table: string, ops: Op[]): unknown {
+  function chain(table: string, ops: Op[], role: "user" | "service"): unknown {
     return new Proxy(() => undefined, {
       get(_target, prop) {
         if (prop === "then") {
           return (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) =>
-            Promise.resolve(run(table, ops)).then(resolve, reject);
+            Promise.resolve(run(table, ops, role)).then(resolve, reject);
         }
 
         return (...args: unknown[]) => {
           const next = [...ops, { method: String(prop), args }];
 
-          if (prop === "maybeSingle" || prop === "single") return Promise.resolve(run(table, next));
+          if (prop === "maybeSingle" || prop === "single") return Promise.resolve(run(table, next, role));
 
-          return chain(table, next);
+          return chain(table, next, role);
         };
       },
     });
   }
 
-  const client = {
+  const client = (role: "user" | "service") => ({
     auth: { getUser: async () => ({ data: { user: { id: db.userId } } }) },
-    from: (table: string) => chain(table, []),
-  };
+    from: (table: string) => chain(table, [], role),
+  });
 
-  return { db, client };
+  return { db, user: client("user"), service: client("service") };
 }
 
 const lead = {
@@ -144,7 +148,7 @@ function setup(
   person: Record<string, unknown>,
   rawBody?: Record<string, unknown>
 ) {
-  const { db, client } = prodLikeDb(lead);
+  const { db, user, service } = prodLikeDb(lead);
   const providerUrls: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: unknown) => {
     providerUrls.push(String(url));
@@ -153,8 +157,8 @@ function setup(
   });
 
   const handler = createEnrichmentPostHandler({
-    createServerClient: (() => client) as never,
-    createServiceRoleClient: (() => client) as never,
+    createServerClient: (() => user) as never,
+    createServiceRoleClient: (() => service) as never,
     getMonthlyEnrichmentCount: (async () => 0) as never,
   });
 
