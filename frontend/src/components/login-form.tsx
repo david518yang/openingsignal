@@ -26,6 +26,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getPublicAppUrl } from "@/lib/utils";
 import { getCheckoutSuccessReturnPath, getPostAuthRedirect, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
+import { withTeamAccess } from "@/lib/plan-access";
 import { linkCheckoutAndRedirect } from "@/lib/checkout-activation-client";
 
 import Image from "next/image";
@@ -107,7 +108,7 @@ export function LoginForm({
         router.push(
           migrationSource ? "/migrate" : getCheckoutSuccessReturnPath(
             new URLSearchParams(window.location.search).get("next")
-          ) ?? getPostAuthRedirect(profile, {
+          ) ?? getPostAuthRedirect(await withTeamAccess(supabase, profile), {
             unlockReason: readReusableSignupUnlockFromClient(),
           })
         );

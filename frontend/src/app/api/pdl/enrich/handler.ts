@@ -1487,7 +1487,7 @@ export function createEnrichmentPostHandler(
         : Promise.resolve({ data: null }),
     ]);
 
-    if (!canReadLeads(profile as EnrichmentAccessProfile)) {
+    if (!(await canReadLeads(supabase, profile as EnrichmentAccessProfile))) {
       return NextResponse.json(
         {
           error: "Contact enrichment requires a current plan",

@@ -424,7 +424,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
   const zipcodeSaveRequestVersionRef = useRef(0);
 
   // Plan/tier info for zip code limits (RestaurantLayout never reads teamInfo)
-  const { isPaid, userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } =
+  const { userTier, isAdmin, lookupCount, setLookupCount, lookupLimit, lookupLimitReached } =
     usePaidStatus({ includeTeamInfo: false });
 
   // Non-admins always get the default food feed.
@@ -2499,7 +2499,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                     <CsvExportButton
                       leads={sortedRestaurants}
                       leadVertical={leadVertical}
-                      canExport={quickFilters.saved && (isPaid || isAdmin)}
+                      canExport={quickFilters.saved}
                       partial={listIsPartial}
                       disabled={loading}
                     />
@@ -2835,7 +2835,7 @@ const RestaurantLayout = ({ jobId, deepLinkId, initialProfile }: RestaurantLayou
                     <CsvExportButton
                       leads={sortedRestaurants}
                       leadVertical={leadVertical}
-                      canExport={quickFilters.saved && (isPaid || isAdmin)}
+                      canExport={quickFilters.saved}
                       partial={listIsPartial}
                       disabled={loading}
                     />

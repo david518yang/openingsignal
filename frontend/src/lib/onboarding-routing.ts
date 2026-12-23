@@ -1,5 +1,4 @@
 import {
-  canReadLeads,
   hasActiveSubscriptionStatus,
   hasDirectCurrentPlanAccess,
   isNewsletterAdvocateTier,
@@ -18,6 +17,8 @@ export interface OnboardingProfileSnapshot {
   subscription_cancel_at?: string | null;
   map_access_granted_at?: string | null;
   utm_source?: string | null;
+  /** Set by `withTeamAccess`: an Enterprise team opens the map for this member. */
+  team_access?: boolean;
 }
 
 export type OnboardingRedirectReason =
@@ -43,11 +44,11 @@ export { hasActiveSubscriptionStatus };
 export const ONBOARDING_PROFILE_SELECT =
   "tier, zipcodes, team_id, industry, subscription_status, map_access_granted_at, subscription_cancel_at, utm_source";
 
-/** The user's own plan opens the map. A team membership does not. */
+/** The user's own plan opens the map, or the Enterprise plan of the team. */
 export function hasPaidAccess(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
-  return canReadLeads(profile);
+  return hasDirectCurrentPlanAccess(profile) || profile?.team_access === true;
 }
 
 export function hasMapAccess(
@@ -63,20 +64,20 @@ export function hasMapAccess(
 }
 
 /**
- * Pro, Local, Regional and National have no newsletter, so they open the map
- * at once. Matt's demo Max trials do too. Other Max plans wait for their
- * first newsletter.
+ * Pro, Local, Regional, National and Enterprise (owner and members) have no
+ * newsletter, so they open the map at once. Matt's demo Max trials do too.
+ * Other Max plans wait for their first newsletter.
  */
 export function skipsNewsletterGate(
   profile: OnboardingProfileSnapshot | null | undefined
 ): boolean {
-  if (isDemoMaxTrial(profile)) return true;
+  if (isDemoMaxTrial(profile) || profile?.team_access === true) return true;
 
   const tier = normalizePlanValue(profile?.tier);
 
   return Boolean(
     profile &&
-      (tier === "pro" || isMetroPlanTier(tier)) &&
+      (tier === "pro" || tier === "team" || isMetroPlanTier(tier)) &&
       hasDirectCurrentPlanAccess(profile)
   );
 }

@@ -10,6 +10,7 @@ import {
   getCheckoutSuccessReturnPath,
   ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
+import { withTeamAccess } from "@/lib/plan-access";
 import {
   captureSignUpUnlockFromWindow,
   readOAuthSignupUnlock,
@@ -154,7 +155,7 @@ export default function AuthCallbackClient() {
 
       const unlockReason = captureSignUpUnlockFromWindow();
 
-      const { destination } = getPostAuthRedirectResult(profile, {
+      const { destination } = getPostAuthRedirectResult(await withTeamAccess(supabase, profile), {
         unlockReason,
       });
 

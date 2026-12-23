@@ -7,6 +7,7 @@ import {
   ONBOARDING_PROFILE_SELECT,
   type OnboardingProfileSnapshot,
 } from "@/lib/onboarding-routing";
+import { withTeamAccess } from "@/lib/plan-access";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SignUpForm } from "@/components/signup-form";
@@ -133,7 +134,7 @@ function SignUpContent() {
       .eq("user_id", session.user.id)
       .single();
 
-    await handlePostSignupRedirect(profile, reason);
+    await handlePostSignupRedirect(await withTeamAccess(supabase, profile), reason);
   };
 
   useEffect(() => {

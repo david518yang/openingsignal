@@ -8,7 +8,6 @@ import {
   hasPaidAccess,
 } from "./onboarding-routing";
 import {
-  canReadLeads,
   hasDirectCurrentPlanAccess,
   isNewsletterAdvocateTier,
 } from "./plan-access";
@@ -152,7 +151,6 @@ describe("getPostAuthRedirect", () => {
       assert.equal(hasPaidAccess(seededAdvocate), false);
       assert.equal(hasMapAccess(seededAdvocate), false);
       assert.equal(hasDirectCurrentPlanAccess(seededAdvocate), false);
-      assert.equal(canReadLeads(seededAdvocate), false);
 
       // Even without survey answers, or with stale status/map grant/team/migration fields,
       // this tier always redirects to /pricing instead of /onboarding/survey or /restaurantmap.
@@ -180,7 +178,7 @@ describe("getPostAuthRedirect", () => {
         tier
       );
       assert.equal(
-        canReadLeads({
+        hasDirectCurrentPlanAccess({
           tier,
           subscription_status: "active",
         }),
@@ -195,19 +193,33 @@ describe("getPostAuthRedirect", () => {
   });
 });
 
-describe("team members", () => {
-  it("need their own plan: a team membership goes to pricing, not the map", () => {
-    const member = {
-      tier: "free",
-      team_id: "team-123",
-      industry: ["point-of-sale"],
-      zipcodes: ["91701"],
-      subscription_status: "inactive",
-      map_access_granted_at: "2026-12-21T00:00:00Z",
-    };
+describe("Enterprise teams", () => {
+  const member = {
+    tier: "free",
+    team_id: "team-123",
+    industry: ["point-of-sale"],
+    zipcodes: ["91701"],
+    subscription_status: "inactive",
+  };
 
-    assert.equal(getPostAuthRedirect(member), "/pricing");
+  it("send a member to the map only when the database opened it for the team", () => {
+    assert.equal(getPostAuthRedirect({ ...member, team_access: true }), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...member, team_access: true, industry: null }), "/onboarding/survey");
+    assert.equal(getPostAuthRedirect({ ...member, team_access: false }), "/pricing");
+    assert.equal(getPostAuthRedirect({ ...member, map_access_granted_at: "2026-12-21T00:00:00Z" }), "/pricing");
     assert.equal(getPostAuthRedirect({ ...member, tier: "pro", subscription_status: "active" }), "/restaurantmap");
+  });
+
+  it("send a newsletter advocate to pricing, also from an Enterprise team", () => {
+    assert.equal(getPostAuthRedirect({ ...member, tier: "newsletter_advocate", team_access: true }), "/pricing");
+  });
+
+  it("send the owner to the map at once, while the plan is current", () => {
+    const owner = { ...member, tier: "team", subscription_status: "active" };
+
+    assert.equal(getPostAuthRedirect(owner), "/restaurantmap");
+    assert.equal(getPostAuthRedirect({ ...owner, subscription_status: "canceled" }), "/pricing");
+    assert.equal(getPostAuthRedirect({ ...owner, subscription_cancel_at: "2020-01-01" }), "/pricing");
   });
 });
 

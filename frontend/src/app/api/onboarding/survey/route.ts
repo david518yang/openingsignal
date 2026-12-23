@@ -13,6 +13,7 @@ import {
   resolveZipLimitPolicy,
 } from "@/lib/zip-limits";
 import { getPostAuthRedirect, hasPaidAccess, ONBOARDING_PROFILE_SELECT, skipsNewsletterGate } from "@/lib/onboarding-routing";
+import { withTeamAccess } from "@/lib/plan-access";
 import { isDemoSignupUtm } from "@/lib/signup-access";
 import {
   isMissingColumnError,
@@ -182,7 +183,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const [{ data: existingProfile, error: profileError }, { data: responseProfile }] =
+    const [{ data: ownProfile, error: profileError }, { data: responseProfile }] =
       await Promise.all([
         supabase
           .from("profiles")
@@ -195,6 +196,8 @@ export async function POST(req: NextRequest) {
           .eq("user_id", user.id)
           .maybeSingle(),
       ]);
+
+    const existingProfile = await withTeamAccess(supabase, ownProfile);
 
     if (profileError || !existingProfile) {
       return NextResponse.json({ error: "Could not load your account" }, { status: 500 });

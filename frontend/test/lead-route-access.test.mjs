@@ -16,6 +16,10 @@ const LEAD_NAME = 'Hidden Cafe';
 const PAST = '2020-01-01T00:00:00Z';
 const LEAD_TABLES = /restaurants|evidence|retail_leads|photo|lead_classifications|contact_enrichment_results/;
 
+// `database` is what can_read_leads() answers. supabase/tests/lead_read_access.sql
+// proves which team members get a yes.
+const MEMBER = { tier: 'free', team_id: 'team-1', subscription_status: 'inactive' };
+
 const DENIED = {
   'signed out': null,
   'no profile row': undefined,
@@ -26,8 +30,11 @@ const DENIED = {
   newsletter_advocate: { tier: 'newsletter_advocate', subscription_status: 'active' },
   'active basic': { tier: 'basic', subscription_status: 'active' },
   'active trial tier': { tier: 'trial', subscription_status: 'trialing' },
-  'team tier': { tier: 'team', subscription_status: 'active' },
-  'team member without a plan': { tier: 'free', team_id: 'team-1', subscription_status: 'inactive' },
+  'expired team tier': { tier: 'team', team_id: 'team-1', subscription_status: 'active', subscription_cancel_at: PAST },
+  'free without a team, database says yes': { tier: 'free', subscription_status: 'inactive', database: { data: true, error: null } },
+  'team member, database says no': { ...MEMBER, database: { data: false, error: null } },
+  'team member, database fails': { ...MEMBER, database: { data: null, error: { message: 'down' } } },
+  'team member, error with a stale yes': { ...MEMBER, database: { data: true, error: { message: 'down' } } },
 };
 
 const ALLOWED = {
@@ -36,6 +43,8 @@ const ALLOWED = {
   local: { tier: 'local', subscription_status: 'past_due' },
   regional: { tier: 'regional', subscription_status: 'active' },
   national: { tier: 'national', subscription_status: 'active' },
+  'team tier': { tier: 'team', team_id: 'team-1', subscription_status: 'active' },
+  'member of an Enterprise team': { ...MEMBER, database: { data: true, error: null } },
   'team member with a pro plan': { tier: 'pro', team_id: 'team-1', subscription_status: 'active' },
   admin: { tier: 'admin' },
 };
@@ -43,6 +52,7 @@ const ALLOWED = {
 let profile = null;
 let userId = null;
 let serviceLeadReads = [];
+let databaseAnswer = { data: false, error: null };
 
 const lead = {
   id: LEAD_ID, display_eligible: true, zip_code: '90001', restaurant_name: LEAD_NAME,
@@ -52,9 +62,6 @@ const lead = {
 function rowsFor(table) {
   if (table === 'profiles') return profile ? [profile] : [];
 
-  // The team owner has a live plan: it must not open anything for a member.
-  if (table === 'teams') return [{ id: 'team-1', owner_id: 'owner' }];
-
   if (table === 'user_contact_enrichments') return [{ person_name: 'Maya Chen' }];
 
   return LEAD_TABLES.test(table) ? [lead] : [];
@@ -63,7 +70,13 @@ function rowsFor(table) {
 function client(service) {
   return {
     auth: { getUser: async () => ({ data: { user: userId ? { id: userId, email: 'a@example.test' } : null }, error: null }) },
-    rpc: async () => ({ data: 0, error: null }),
+    rpc: async (name) => {
+      if (name !== 'can_read_leads') return { data: 0, error: null };
+      // The service role has no signed-in user: only the caller's token can ask.
+      assert.ok(!service);
+
+      return databaseAnswer;
+    },
     from(table) {
       if (service && LEAD_TABLES.test(table)) serviceLeadReads.push(table);
       const rows = rowsFor(table);
@@ -126,7 +139,9 @@ async function call([route, method, search, body], account) {
   // A new user id each time: the gate caches a grant for 30 seconds.
   serial += 1;
   userId = account === null ? null : `user-${serial}`;
-  profile = account ? { user_id: userId, ...account } : null;
+  const { database = { data: false, error: null }, ...row } = account ?? {};
+  databaseAnswer = database;
+  profile = account ? { user_id: userId, ...row } : null;
   serviceLeadReads = [];
   const init = body ? post(body) : { method: 'GET', headers: {} };
 

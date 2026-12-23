@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { ACTIVE_PLAN_STATUSES, LEAD_ACCESS_TIERS } from "./plan-access";
+import { ACTIVE_PLAN_STATUSES, CURRENT_PAID_PLAN_TIERS, NEWSLETTER_ADVOCATE_TIERS } from "./plan-access";
 
 const MIGRATIONS = fileURLToPath(new URL("../../../supabase/migrations/", import.meta.url));
-const RULE_MIGRATION = "20261223180000_lead_read_access.sql";
 
 const LEAD_TABLE =
   /^(restaurants|restaurant_evidence|restaurant_watchlist|retail_|lead_|killed_leads|synthesis_evidence|outbound_leads|contact_enrichment_results|prod_evidence)/;
@@ -62,15 +61,24 @@ describe("lead read access in migrations", () => {
   });
 
   it("the database function and canReadLeads list the same tiers and statuses", () => {
-    const sql = readFileSync(`${MIGRATIONS}${RULE_MIGRATION}`, "utf8");
+    // The newest migration that defines the function is the one that counts.
+    const sql =
+      readdirSync(MIGRATIONS)
+        .filter((name) => /^\d+_.*\.sql$/.test(name))
+        .sort()
+        .map((name) => readFileSync(`${MIGRATIONS}${name}`, "utf8"))
+        .findLast((text) => text.includes("function public.can_read_leads()\nreturns")) ?? "";
 
     const listAfter = (column: string) =>
-      (sql.match(new RegExp(`p\\.${column}\\)\\) in \\(([^)]*)\\)`))?.[1] ?? "")
+      (sql.match(new RegExp(`\\b${column}\\)\\) in \\(([^)]*)\\)`))?.[1] ?? "")
         .split(",")
         .map((value) => value.trim().replaceAll("'", ""))
         .sort();
 
-    assert.deepEqual(listAfter("tier"), Array.from(LEAD_ACCESS_TIERS).sort());
-    assert.deepEqual(listAfter("subscription_status"), Array.from(ACTIVE_PLAN_STATUSES).sort());
+    assert.deepEqual(listAfter("p\\.tier"), Array.from(CURRENT_PAID_PLAN_TIERS).sort());
+    assert.deepEqual(listAfter("p\\.subscription_status"), Array.from(ACTIVE_PLAN_STATUSES).sort());
+    assert.deepEqual(listAfter("me\\.tier"), Array.from(NEWSLETTER_ADVOCATE_TIERS).sort());
+    // A team opens leads only through an owner on the Enterprise plan.
+    assert.match(sql, /p\.user_id = t\.owner_id\s+and lower\(btrim\(p\.tier\)\) = 'team'/);
   });
 });

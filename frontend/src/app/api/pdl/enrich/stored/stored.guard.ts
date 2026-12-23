@@ -20,6 +20,8 @@ function fakeDb() {
     profile: { user_id: "user-a", tier: "pro", subscription_status: "active", subscription_cancel_at: null } as Row,
     resultsError: null as { message: string } | null,
     serviceCalls: 0,
+    /** What the database answers to `can_read_leads()`. */
+    opens: false,
     selects: [] as string[],
   };
 
@@ -68,6 +70,7 @@ function fakeDb() {
   }
 
   const userClient = {
+    rpc: async () => ({ data: db.opens, error: null }),
     auth: { getUser: async () => ({ data: { user: db.userId ? { id: db.userId } : null } }) },
     from: (table: string) => {
       assert.notEqual(table, "contact_enrichment_results", "user client must not read results");
@@ -245,6 +248,14 @@ describe("GET /api/pdl/enrich/stored (FM-OS-241-B)", () => {
     const { status, body } = await get();
     assert.equal(status, 200);
     assert.deepEqual(body.enrichments, [{ person_name: "Sadie Newman", has_direct_contact: true }]);
+  });
+
+  it("opens for a member of an Enterprise team", async () => {
+    const { db, get } = fakeDb();
+    db.profile = { tier: "free", team_id: "team-1", subscription_status: "inactive" };
+    db.opens = true;
+
+    assert.equal((await get()).status, 200);
   });
 
   it("403s without a current plan, also when the user unlocked the contact before", async () => {
