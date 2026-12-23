@@ -21,7 +21,6 @@ interface TeamData {
   seatCount: number;
   seatsUsed: number;
   seatsAvailable: number;
-  ownerUsesSeat: boolean;
 }
 
 function TeamInviteShell({ children }: { children: ReactNode }) {
@@ -97,7 +96,6 @@ function TeamOnboardingContent() {
           seatCount: 5,
           seatsUsed: 0,
           seatsAvailable: 5,
-          ownerUsesSeat: false,
         };
 
         setTeamData(previewTeam);
@@ -224,7 +222,6 @@ function TeamOnboardingContent() {
         body: JSON.stringify({
           teamName: teamName.trim(),
           emails: normalizedEmails,
-          ownerUsesSeat: false,
         }),
       });
 
@@ -238,7 +235,6 @@ function TeamOnboardingContent() {
         team_name: teamName.trim(),
         invites_sent: result.sent,
         invites_failed: result.failed,
-        owner_uses_seat: false,
       });
 
       router.push("/settings/team");

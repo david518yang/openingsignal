@@ -100,53 +100,6 @@ export default function TeamManagementPage() {
     }
   };
 
-  const toggleOwnerSeat = async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const supabase = getSupabaseClient();
-
-      if (!supabase) {
-        setError("Configuration error");
-
-        return;
-      }
-
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session) {
-        setError("Please sign in");
-
-        return;
-      }
-
-      const response = await fetch("/api/teams/settings", {
-        method: "PATCH",
-        headers: {
-          Authorization: `Bearer ${session.access_token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ownerUsesSeat: !teamInfo?.ownerUsesSeat }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        setError(data.error || "Failed to update setting");
-
-        return;
-      }
-
-      await refreshTeamInfo();
-    } catch (err) {
-      setError("An error occurred");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const removeMember = async (memberId: string) => {
     if (!confirm("Remove this team member?")) {
       return;
@@ -382,33 +335,9 @@ export default function TeamManagementPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2">
-                  <div>
-                    <label className="text-sm font-medium text-slate-700">
-                      Use one seat for my account
-                    </label>
-                    <p className="text-xs text-slate-500">
-                      {teamInfo.ownerUsesSeat
-                        ? "You count toward the seat limit"
-                        : "You're admin-only, all seats are for team members"}
-                    </p>
-                  </div>
-                  <button
-                    onClick={toggleOwnerSeat}
-                    disabled={loading}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                      teamInfo.ownerUsesSeat ? "bg-primary" : "bg-slate-300"
-                    } disabled:opacity-50`}
-                  >
-                    <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                        teamInfo.ownerUsesSeat
-                          ? "translate-x-6"
-                          : "translate-x-1"
-                      }`}
-                    />
-                  </button>
-                </div>
+                <p className="text-xs text-slate-500">
+                  You&apos;re admin-only, all seats are for team members
+                </p>
 
                 <button
                   onClick={handleManageBilling}
