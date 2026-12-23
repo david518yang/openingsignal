@@ -3,15 +3,8 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
-import {
-  createServerClient,
-  createServiceRoleClient,
-} from "@/lib/supabase-server";
-import {
-  hasDirectCurrentPlanAccess,
-  isNewsletterAdvocateTier,
-  normalizePlanValue,
-} from "@/lib/plan-access";
+import { createServerClient } from "@/lib/supabase-server";
+import { canReadLeads, normalizePlanValue } from "@/lib/plan-access";
 
 type ServerSupabaseClient = ReturnType<typeof createServerClient>;
 
@@ -33,36 +26,9 @@ export type RestaurantMapAccessResult =
   | RestaurantMapAccessSuccess
   | RestaurantMapAccessFailure;
 
-async function hasVerifiedTeamAccess(teamId: string): Promise<boolean> {
-  try {
-    const serviceSupabase = createServiceRoleClient();
-
-    const { data: team, error: teamError } = await serviceSupabase
-      .from("teams")
-      .select("owner_id")
-      .eq("id", teamId)
-      .maybeSingle();
-
-    if (teamError || !team?.owner_id) return false;
-
-    const { data: ownerProfile, error: ownerProfileError } =
-      await serviceSupabase
-        .from("profiles")
-        .select("tier, subscription_status, subscription_cancel_at")
-        .eq("user_id", team.owner_id)
-        .maybeSingle();
-
-    if (ownerProfileError) return false;
-
-    return hasDirectCurrentPlanAccess(ownerProfile);
-  } catch {
-    return false;
-  }
-}
-
 type PlanLookup = { tier: string | null } | "denied" | "error";
 
-// Short TTL on purpose: a plan or team change applies within 30 s. Only
+// Short TTL on purpose: a plan change applies within 30 s. Only
 // grants are cached; errors and denials re-check on every request.
 const PLAN_GRANT_TTL_MS = 30_000;
 const TOKEN_USER_TTL_MS = 15_000;
@@ -141,24 +107,16 @@ async function cachedVerifiedUser(
 async function lookupPlan(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("tier, team_id, subscription_status, subscription_cancel_at")
+    .select("tier, subscription_status, subscription_cancel_at")
     .eq("user_id", userId)
     .maybeSingle();
 
   if (profileError) return "error";
 
-  if (isNewsletterAdvocateTier(profile?.tier)) return "denied";
-
-  const teamId = normalizePlanValue(profile?.team_id);
-
-  const hasAccess =
-    hasDirectCurrentPlanAccess(profile) ||
-    (teamId ? await hasVerifiedTeamAccess(teamId) : false);
-
-  return hasAccess ? { tier: normalizePlanValue(profile?.tier) } : "denied";
+  return canReadLeads(profile) ? { tier: normalizePlanValue(profile?.tier) } : "denied";
 }
 
-/** Per-user, single-flight profile + team check. Call only after the token is
+/** Per-user, single-flight plan check. Call only after the token is
  *  validated, so the user id is trusted. */
 function cachedPlanLookup(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
   const grant = planGrants.get(userId);
@@ -226,7 +184,7 @@ export async function requireRestaurantMapAccess(
     return {
       ok: false,
       response: NextResponse.json(
-        { error: "A current paid plan or trial is required" },
+        { error: "A current plan is required" },
         { status: 403 }
       ),
     };

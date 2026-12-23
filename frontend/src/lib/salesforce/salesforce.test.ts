@@ -22,7 +22,7 @@ import {
   connectionMetadata,
 } from "./service";
 import { authenticatedTeam } from "./access";
-import { canonicalLead, leadAccessForContext } from "./lead";
+import { canonicalLead } from "./lead";
 import type { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import type { Connection, ExportRow, OAuthState, Store } from "./store";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -1057,81 +1057,6 @@ test("status response uses explicit safe metadata and excludes all tokens", () =
   });
   assert.ok(!JSON.stringify(status).includes("encrypted"));
   assert.ok(!JSON.stringify(status).includes("secret"));
-});
-
-test("verified pilot admin reads canonical leads without a paid plan using only user RLS", async () => {
-  const f = leadAccess(lead);
-
-  const userDb = (
-    (await f.access(new Request("http://localhost"))) as {
-      ok: true;
-      supabase: SupabaseClient;
-    }
-  ).supabase;
-
-  let mapChecks = 0;
-
-  const requireMap = (async () => {
-    mapChecks++;
-    throw new Error("paid gate must not run for pilot admin");
-  }) as typeof requireRestaurantMapAccess;
-
-  const seen: string[] = [];
-
-  const access = leadAccessForContext(
-    context,
-    (token) => {
-      seen.push(token);
-
-      return userDb;
-    },
-    requireMap,
-  );
-
-  const result = await canonicalLead(
-    new Request("http://localhost", {
-      headers: { authorization: "Bearer verified-user-token" },
-    }),
-    lead.id,
-    access,
-  );
-
-  assert.equal(result.lead, lead);
-  assert.equal(mapChecks, 0);
-  assert.deepEqual(seen, ["verified-user-token"]);
-  assert.deepEqual(f.calls.slice(0, 3), [
-    "restaurants_prod",
-    ["id", lead.id],
-    ["display_eligible", true],
-  ]);
-});
-
-test("nonpilot context cannot bypass existing paid map gate", async () => {
-  const denied = new Response("denied", { status: 403 });
-  let mapChecks = 0;
-
-  const requireMap = (async () => {
-    mapChecks++;
-
-    return { ok: false, response: denied };
-  }) as unknown as typeof requireRestaurantMapAccess;
-
-  const access = leadAccessForContext(
-    { ...context, pilotAdmin: false },
-    () => {
-      throw Error("no privileged bypass");
-    },
-    requireMap,
-  );
-
-  const result = await canonicalLead(
-    new Request("http://localhost"),
-    lead.id,
-    access,
-  );
-
-  assert.equal(result.response, denied);
-  assert.equal(mapChecks, 1);
 });
 
 test("organization contacts do not populate Salesforce owner names while named humans do", () => {

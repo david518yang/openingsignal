@@ -2,11 +2,9 @@ import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
-import { hasActiveSubscriptionStatus } from "@/lib/onboarding-routing";
 import { monthlyEnrichmentLimit, parsePlanTier, type PlanTier } from "@/lib/plan-limits";
 import {
-  hasCurrentPlanAccess,
-  hasPlanExpired,
+  canReadLeads,
   hasUnlimitedEnrichmentTier,
 } from "@/lib/plan-access";
 import { contactEnrichmentRefusal, getContactEnrichmentEligibility } from "@/lib/contact-enrichment-eligibility";
@@ -337,22 +335,6 @@ async function upsertUserContactAccess(
 
 function normalizeTier(value: string | null | undefined): EnrichmentAccessTier {
   return parsePlanTier(value);
-}
-
-// Pro, Max and Team with a live subscription, team members, and admins.
-// Same rule as the rest of the app (plan-access.ts); legacy "basic" and
-// "trial" tiers keep access while their subscription is live.
-function hasContactEnrichmentAccess(profile: EnrichmentAccessProfile): boolean {
-  if (!profile) return false;
-
-  if (hasCurrentPlanAccess(profile)) return true;
-  const tier = normalizeTier(profile.tier);
-
-  return (
-    (tier === "basic" || tier === "trial") &&
-    hasActiveSubscriptionStatus(profile.subscription_status) &&
-    !hasPlanExpired(profile.subscription_cancel_at)
-  );
 }
 
 const LEAD_SELECT =
@@ -1505,10 +1487,10 @@ export function createEnrichmentPostHandler(
         : Promise.resolve({ data: null }),
     ]);
 
-    if (!hasContactEnrichmentAccess(profile as EnrichmentAccessProfile)) {
+    if (!canReadLeads(profile as EnrichmentAccessProfile)) {
       return NextResponse.json(
         {
-          error: "Contact enrichment requires an active Pro, Max or Team plan",
+          error: "Contact enrichment requires a current plan",
           code: "CONTACT_ENRICHMENT_REQUIRES_PRO",
         },
         { status: 403 }

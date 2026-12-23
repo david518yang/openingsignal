@@ -92,6 +92,7 @@ export default function RestaurantMapGuard() {
       industry?: unknown;
       zipcodes?: unknown;
       subscription_status?: string | null;
+      subscription_cancel_at?: string | null;
       map_access_granted_at?: string | null;
       utm_source?: string | null;
     } | null;
@@ -282,6 +283,7 @@ export default function RestaurantMapGuard() {
               industry: typeof payload.new.industry === "string" ? payload.new.industry : null,
               zipcodes: Array.isArray(payload.new.zipcodes) ? (payload.new.zipcodes as string[]) : null,
               subscription_status: payload.new.subscription_status ?? null,
+              subscription_cancel_at: payload.new.subscription_cancel_at ?? null,
               map_access_granted_at: payload.new.map_access_granted_at ?? null,
               utm_source: payload.new.utm_source ?? null,
             });
@@ -293,6 +295,7 @@ export default function RestaurantMapGuard() {
             industry: payload.new?.industry,
             zipcodes: payload.new?.zipcodes,
             subscription_status: payload.new?.subscription_status,
+            subscription_cancel_at: payload.new?.subscription_cancel_at,
             map_access_granted_at: payload.new?.map_access_granted_at,
             utm_source: payload.new?.utm_source,
           }).destination;

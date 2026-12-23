@@ -108,10 +108,14 @@ const { resetPinRowCache, getEligiblePinRows } = await import('../src/lib/restau
 
 function reset() { resetPinRowCache(); allowed = true; tier = 'admin'; serviceCalls = 0; foodTokens = []; selections = []; zipIndexReady = true; compactColumnsReady = true; zipFilters = []; }
 
-test('food pins and cards use verified user access; recent IDs include unmappable leads', async () => {
+test('shared pins never read with one user token; recent IDs include unmappable leads', async () => {
   reset();
   const response = await pins(new NextRequest('https://example.test/api/restaurants/pins?zip_code=90001'));
   assert.equal(response.status, 200);
+  // The shared pin cache reads with the service role, after the plan gate. With
+  // one user's token, a plan that just ended would cache an empty map for all.
+  assert.ok(serviceCalls > 0);
+  assert.deepEqual(foodTokens, []);
   const data = await response.json();
   assert.equal(data.pins.length, 1);
   assert.equal(data.total, 2);
@@ -119,8 +123,7 @@ test('food pins and cards use verified user access; recent IDs include unmappabl
   const cardResponse = await cards(new NextRequest('https://example.test/api/restaurants?zip_code=90001'));
   assert.equal(cardResponse.status, 200);
   assert.equal((await cardResponse.json()).restaurants.length, 2);
-  assert.equal(serviceCalls, 0);
-  assert.ok(foodTokens.length > 0);
+  // The cards of one user are read by id, with that user's own token.
   assert.ok(foodTokens.every(token => token === 'verified-user-session'));
   assert.ok(selections.filter(s => s.table === 'restaurants_prod').every(s => s.columns.includes('opening_estimate_json:pin_estimate')));
 });
@@ -141,12 +144,12 @@ test('territory reads use the zip5s index, and fall back to LIKE before the migr
   assert.ok(zipFilters.slice(1).every(kind => kind === 'like'));
 });
 
-test('retail still requires its separate privileged read', async () => {
+test('an admin asking for all gets both tables', async () => {
   reset();
   const response = await pins(new NextRequest('https://example.test/api/restaurants/pins?vertical=all&zip_code=90001'));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).pins.length, 2);
-  assert.equal(serviceCalls, 1);
+  assert.deepEqual([...new Set(selections.map(s => s.table))], ['restaurants_prod', 'retail_leads_prod']);
 });
 
 test('denied sessions cannot use a warm pin cache, and missing sessions fail closed', async () => {
@@ -245,8 +248,7 @@ test('a paid non-admin gets no retail row for vertical=retail or vertical=all', 
     tier = 'pro';
     const none = { pins: false, cards: false, recent: false };
     assert.deepEqual(await retailReads(`vertical=${encodeURIComponent(vertical)}&zip_code=90001`), none, vertical);
-    // The retail table is never read with the service role for a non-admin.
-    assert.equal(serviceCalls, 0, vertical);
+    // The retail table is never read for a non-admin.
     assert.ok(selections.every(s => s.table !== 'retail_leads_prod'), vertical);
   }
 

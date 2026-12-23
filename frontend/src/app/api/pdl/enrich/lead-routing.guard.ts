@@ -200,7 +200,7 @@ describe("POST /api/pdl/enrich plan access", () => {
     ["max, active", { tier: "max", subscription_status: "active" }],
     ["max, trialing", { tier: "max", subscription_status: "trialing" }],
     ["admin, any status", { tier: "admin", subscription_status: "inactive" }],
-    ["team member", { tier: "free", subscription_status: "inactive", team_id: "team-1" }],
+    ["national, active", { tier: "national", subscription_status: "active" }],
   ];
 
   for (const [label, profile] of allowed) {
@@ -223,6 +223,8 @@ describe("POST /api/pdl/enrich plan access", () => {
     ["pro, canceled", { tier: "pro", subscription_status: "canceled" }],
     ["max, canceled", { tier: "max", subscription_status: "canceled" }],
     ["max, past its cancel date", { tier: "max", subscription_status: "active", subscription_cancel_at: "2026-01-01T00:00:00Z" }],
+    ["team member without a plan", { tier: "free", subscription_status: "inactive", team_id: "team-1" }],
+    ["basic, active", { tier: "basic", subscription_status: "active" }],
     ["no profile", null],
   ];
 
