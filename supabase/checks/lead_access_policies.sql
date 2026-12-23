@@ -1,6 +1,6 @@
 -- Read-only. Returns one row per problem; no rows = the database opens lead data
 -- only through public.can_read_leads(). Run it against prod after
--- 20261223180000_lead_read_access.sql, for example each night.
+-- 20261223200000_enterprise_lead_access.sql, for example each night.
 with lead_tables as (
   select c.oid, c.relname, c.relkind, c.relrowsecurity, c.reloptions
   from pg_class c
@@ -78,6 +78,6 @@ where not prosecdef
   or has_function_privilege('anon', oid, 'execute')
   -- Every quoted word in the body, so an added tier or status shows up.
   or (select array_agg(distinct m[1] order by m[1]) from regexp_matches(src, '''([^'']*)''', 'g') m)
-    <> array['active', 'admin', 'local', 'max', 'national', 'past_due', 'pro', 'regional', 'trialing']
+    <> array['active', 'admin', 'advocate', 'local', 'max', 'national', 'newsletter_advocate', 'past_due', 'pro', 'regional', 'team', 'trialing']
 
 order by 1, 2;

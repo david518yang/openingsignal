@@ -28,7 +28,7 @@ export type RestaurantMapAccessResult =
 
 type PlanLookup = { tier: string | null } | "denied" | "error";
 
-// Short TTL on purpose: a plan change applies within 30 s. Only
+// Short TTL on purpose: a plan or team change applies within 30 s. Only
 // grants are cached; errors and denials re-check on every request.
 const PLAN_GRANT_TTL_MS = 30_000;
 const TOKEN_USER_TTL_MS = 15_000;
@@ -107,13 +107,13 @@ async function cachedVerifiedUser(
 async function lookupPlan(supabase: ServerSupabaseClient, userId: string): Promise<PlanLookup> {
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("tier, subscription_status, subscription_cancel_at")
+    .select("tier, team_id, subscription_status, subscription_cancel_at")
     .eq("user_id", userId)
     .maybeSingle();
 
   if (profileError) return "error";
 
-  return canReadLeads(profile) ? { tier: normalizePlanValue(profile?.tier) } : "denied";
+  return (await canReadLeads(supabase, profile)) ? { tier: normalizePlanValue(profile?.tier) } : "denied";
 }
 
 /** Per-user, single-flight plan check. Call only after the token is

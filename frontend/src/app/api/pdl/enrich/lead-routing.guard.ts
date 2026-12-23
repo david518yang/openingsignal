@@ -70,10 +70,13 @@ async function enrich(opts: {
   userTables?: Record<string, unknown>;
   serviceTables?: Record<string, unknown>;
   profile?: Record<string, unknown> | null;
+  /** What the database answers to `can_read_leads()`. */
+  databaseOpens?: boolean;
 }) {
   const calls: Call[] = [];
   const profile = opts.profile === undefined ? { tier: "pro", subscription_status: "active" } : opts.profile;
-  const user = fakeClient("user", calls, opts.userTables ?? {}, profile);
+  const tables = fakeClient("user", calls, opts.userTables ?? {}, profile);
+  const user = { ...tables, rpc: async () => ({ data: opts.databaseOpens === true, error: null }) };
   const service = fakeClient("service", calls, opts.serviceTables ?? {}, profile);
 
   const handler = createEnrichmentPostHandler({
@@ -201,6 +204,8 @@ describe("POST /api/pdl/enrich plan access", () => {
     ["max, trialing", { tier: "max", subscription_status: "trialing" }],
     ["admin, any status", { tier: "admin", subscription_status: "inactive" }],
     ["national, active", { tier: "national", subscription_status: "active" }],
+    ["team, active", { tier: "team", subscription_status: "active", team_id: "team-1" }],
+    ["member of an Enterprise team", { tier: "free", subscription_status: "inactive", team_id: "team-1" }],
   ];
 
   for (const [label, profile] of allowed) {
@@ -212,6 +217,7 @@ describe("POST /api/pdl/enrich plan access", () => {
         personName: "Food Owner",
         userTables: { restaurants_prod: foodLead },
         profile,
+        databaseOpens: true,
       });
 
       assert.notEqual(response.status, 403, `${label}: ${JSON.stringify(body)}`);
@@ -223,7 +229,7 @@ describe("POST /api/pdl/enrich plan access", () => {
     ["pro, canceled", { tier: "pro", subscription_status: "canceled" }],
     ["max, canceled", { tier: "max", subscription_status: "canceled" }],
     ["max, past its cancel date", { tier: "max", subscription_status: "active", subscription_cancel_at: "2026-01-01T00:00:00Z" }],
-    ["team member without a plan", { tier: "free", subscription_status: "inactive", team_id: "team-1" }],
+    ["team member, when the database says no", { tier: "free", subscription_status: "inactive", team_id: "team-1" }],
     ["basic, active", { tier: "basic", subscription_status: "active" }],
     ["no profile", null],
   ];

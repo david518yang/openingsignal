@@ -34,6 +34,7 @@ import {
   skipsNewsletterGate,
   ONBOARDING_PROFILE_SELECT,
 } from "@/lib/onboarding-routing";
+import { withTeamAccess } from "@/lib/plan-access";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import {
   clearSurveyDraft,
@@ -476,7 +477,7 @@ function SurveyContent() {
 
       setSession(session);
 
-      const [{ data: profile }, { data: responseProfile }, { data: leadFitProfile }] =
+      const [{ data: ownProfile }, { data: responseProfile }, { data: leadFitProfile }] =
         await Promise.all([
           supabase
             .from("profiles")
@@ -499,6 +500,7 @@ function SurveyContent() {
             .maybeSingle(),
         ]);
 
+      const profile = await withTeamAccess(supabase, ownProfile);
       const profileComplete = hasCompletedTrialProfile(profile);
       const paidAccess = hasPaidAccess(profile);
 

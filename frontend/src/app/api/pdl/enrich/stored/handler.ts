@@ -79,9 +79,8 @@ export interface StoredEnrichmentRouteDependencies {
 
 /**
  * GET ?restaurantId= : the stored paid contacts this user already unlocked on
- * a lead, for a
- * current plan. Reads only; never charges a lookup. A user without an unlock row
- * gets nothing here and must go through POST /api/pdl/enrich.
+ * a lead, for a current plan. Reads only; never charges a lookup. A user without
+ * an unlock row gets nothing here and must go through POST /api/pdl/enrich.
  */
 export function createStoredEnrichmentGetHandler(
   dependencies: StoredEnrichmentRouteDependencies = {}
@@ -110,7 +109,7 @@ export function createStoredEnrichmentGetHandler(
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("tier, subscription_status, subscription_cancel_at")
+      .select("tier, team_id, subscription_status, subscription_cancel_at")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -119,7 +118,7 @@ export function createStoredEnrichmentGetHandler(
     }
 
     // Unlocks stay on the account, but open again only with a current plan.
-    if (!canReadLeads(profile)) {
+    if (!(await canReadLeads(supabase, profile))) {
       return NextResponse.json({ error: "A current plan is required" }, { status: 403 });
     }
 

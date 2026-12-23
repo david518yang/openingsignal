@@ -3,6 +3,7 @@
 import React, { Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { getPostAuthRedirectResult, ONBOARDING_PROFILE_SELECT } from "@/lib/onboarding-routing";
+import { withTeamAccess } from "@/lib/plan-access";
 import { getSupabaseClient } from "@/lib/supabase-client";
 
 function WelcomeContent() {
@@ -37,9 +38,11 @@ function WelcomeContent() {
         .eq("user_id", session.user.id)
         .single();
 
+      const routingProfile = await withTeamAccess(supabase, profile);
+
       if (!active) return;
 
-      const destination = getPostAuthRedirectResult(profile).destination;
+      const destination = getPostAuthRedirectResult(routingProfile).destination;
 
       if (destination !== "/welcome") {
         router.replace(destination);

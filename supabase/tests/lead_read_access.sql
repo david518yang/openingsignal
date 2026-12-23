@@ -1,4 +1,5 @@
--- Proof for 20261223180000_lead_read_access.sql. Local, throwaway Postgres 17 only:
+-- Proof for 20261223180000_lead_read_access.sql and
+-- 20261223200000_enterprise_lead_access.sql. Local, throwaway Postgres 17 only:
 --   psql -h <socket dir> -U postgres -f supabase/tests/lead_read_access.sql
 -- Builds the seven tables with the policies and grants prod had on 2026-12-23,
 -- prints who can read what before and after, and stops on the first wrong row.
@@ -24,6 +25,8 @@ create table public.profiles (
   user_id text not null unique, tier text, team_id uuid,
   subscription_status text, subscription_cancel_at timestamptz
 );
+create table public.teams (id uuid primary key default gen_random_uuid(), name text, owner_id text not null, seat_count int);
+alter table public.teams enable row level security;
 alter table public.profiles enable row level security;
 create policy own_profile on public.profiles for select using ((select auth.uid())::text = user_id);
 
@@ -75,8 +78,8 @@ insert into proof.account (n, label, allowed, tier, team, status, cancel_at) val
   (2, 'canceled pro', false, 'pro', null, 'canceled', null),
   (3, 'expired pro (active, cancel date passed)', false, 'pro', null, 'active', now() - interval '1 minute'),
   (4, 'newsletter_advocate, active', false, 'newsletter_advocate', null, 'active', null),
-  (5, 'team member without own plan', false, 'free', gen_random_uuid(), 'inactive', null),
-  (6, 'team tier, active', false, 'team', gen_random_uuid(), 'active', null),
+  (5, 'team_id of a team that does not exist', false, 'free', gen_random_uuid(), 'inactive', null),
+  (6, 'Enterprise owner (team), active', true, 'team', null, 'active', null),
   (7, 'basic, active', false, 'basic', null, 'active', null),
   (8, 'trial tier, trialing', false, 'trial', null, 'trialing', null),
   (9, 'pro, no status', false, 'pro', null, null, null),
@@ -86,8 +89,39 @@ insert into proof.account (n, label, allowed, tier, team, status, cancel_at) val
   (14, 'regional, active, ends tomorrow', true, 'regional', null, 'active', now() + interval '1 day'),
   (15, 'national, active', true, 'national', null, 'active', null),
   (16, 'team member with own pro plan', true, 'pro', gen_random_uuid(), 'active', null),
-  (17, 'admin, no status', true, 'admin', null, null, null);
+  (17, 'admin, no status', true, 'admin', null, null, null),
+  (18, 'Enterprise owner, trialing, ends tomorrow', true, 'team', null, 'trialing', now() + interval '1 day'),
+  (19, 'Enterprise owner, cancel date passed', false, 'team', null, 'active', now() - interval '1 minute'),
+  (20, 'Enterprise owner, canceled', false, 'team', null, 'canceled', null);
 insert into proof.account (n, label, allowed, has_profile) values (10, 'signed in, no profile row', false, false);
+
+-- Members: each joins the team of the owner account given by its number.
+create table proof.member (n int, owner_n int, label text, allowed boolean, tier text, status text);
+insert into proof.member values
+  (30, 6, 'free member, Enterprise owner active', true, 'free', 'inactive'),
+  (31, 18, 'free member, Enterprise owner trialing', true, 'free', 'inactive'),
+  (32, 6, 'member with no tier, Enterprise owner active', true, null, null),
+  (33, 6, 'member with an ended pro plan, Enterprise owner active', true, 'pro', 'canceled'),
+  (34, 6, 'newsletter_advocate, Enterprise owner active', false, 'newsletter_advocate', 'active'),
+  (35, 6, 'advocate, Enterprise owner active', false, ' Advocate ', 'active'),
+  (36, 19, 'free member, Enterprise owner expired', false, 'free', 'inactive'),
+  (37, 20, 'free member, Enterprise owner canceled', false, 'free', 'inactive'),
+  (38, 17, 'free member, owner is admin', false, 'free', 'inactive'),
+  (39, 11, 'free member, owner has pro', false, 'free', 'inactive'),
+  (40, 12, 'free member, owner has max', false, 'free', 'inactive'),
+  (41, 15, 'free member, owner has national', false, 'free', 'inactive'),
+  (42, 1, 'free member, owner is free', false, 'free', 'inactive'),
+  (43, 19, 'member with own max plan, Enterprise owner expired', true, 'max', 'active');
+insert into public.teams (name, owner_id)
+  select 'Team ' || n, uid::text from proof.account where n in (select owner_n from proof.member);
+insert into proof.account (n, label, allowed, tier, team, status)
+  select m.n, m.label, m.allowed, m.tier, t.id, m.status
+  from proof.member m
+  join proof.account o on o.n = m.owner_n
+  join public.teams t on t.owner_id = o.uid::text;
+-- Owners carry the team id too, as the Stripe webhook writes it.
+update proof.account a set team = t.id from public.teams t where t.owner_id = a.uid::text;
+
 insert into public.profiles select uid::text, tier, team, status, cancel_at from proof.account where has_profile;
 
 create table proof.result (phase text, n int, label text, allowed boolean, food bigint, view_ bigint, evidence bigint,
@@ -127,11 +161,20 @@ begin; call proof.measure('before'); commit;
 
 \ir ../migrations/20261223180000_lead_read_access.sql
 
+begin; call proof.measure('first rule'); commit;
+
+\ir ../migrations/20261223200000_enterprise_lead_access.sql
+
 begin; call proof.measure('after'); commit;
 
 \echo '== rows each account can read (-1 = permission denied)'
 select phase, label, allowed, food, view_, evidence, photos, occurrences, classes, staging, retail_photos
-from proof.result order by phase desc, n;
+from proof.result where phase = 'after' order by n;
+
+\echo '== accounts whose access the Enterprise migration changes (all must gain)'
+select a.n, a.label, f.food as first_rule, a.food as after
+from proof.result a join proof.result f on f.n = a.n and f.phase = 'first rule'
+where a.phase = 'after' and a.food <> f.food order by 1;
 
 do $$
 declare bad text;
@@ -145,10 +188,24 @@ end $$;
 
 \echo '== check after the migration (must be empty)'
 \ir ../checks/lead_access_policies.sql
+select :ROW_COUNT = 0 as clean \gset
+\if :clean
+\else
+  do $$ begin raise exception 'the check lists problems'; end $$;
+\endif
 
+\set account 11
 \echo '== a plan holder: one map query; the plan function is InitPlan 1, loops=1'
 begin;
-select set_config('request.jwt.claims', json_build_object('sub', uid)::text, true) as ignore from proof.account where n = 11 \gset
+select set_config('request.jwt.claims', json_build_object('sub', uid)::text, true) as ignore from proof.account where n = :account \gset
+set local role authenticated;
+explain (analyze, costs off, timing off, summary off) select id, restaurant_name from public.restaurants_prod where display_eligible and zip_code like '%99912%' order by id limit 1000;
+rollback;
+
+\set account 30
+\echo '== an Enterprise member: the same, InitPlan 1, loops=1'
+begin;
+select set_config('request.jwt.claims', json_build_object('sub', uid)::text, true) as ignore from proof.account where n = :account \gset
 set local role authenticated;
 explain (analyze, costs off, timing off, summary off) select id, restaurant_name from public.restaurants_prod where display_eligible and zip_code like '%99912%' order by id limit 1000;
 rollback;
