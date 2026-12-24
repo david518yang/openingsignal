@@ -14,6 +14,10 @@ const PUBLIC_TAGS: ReadonlySet<string> = new Set([
   "grand opening",
   "soft opening",
   "now open",
+  // The home-based labels, and the city line that replaces the street (home-based-lead.ts).
+  "home_based",
+  "mobile_food",
+  "home_concept_proven",
 ]);
 
 export function filterPublicTags(tags: unknown): string[] {

@@ -70,6 +70,9 @@ function normalizePinRow(row: any) {
     address: computedAddress,
     zip_code: row.zip_code || zip || null,
     city: row.city ?? city ?? null,
+    state: row.state ?? state ?? null,
+    // `toPublicLead` reads the home labels here to keep a home lead's street back.
+    tags: row.tags ?? null,
     estimated_opening_start: legacyEstimate.estimated_opening_start,
     estimated_opening_end: legacyEstimate.estimated_opening_end,
     location_start_date:

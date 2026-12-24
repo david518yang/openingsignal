@@ -1,12 +1,14 @@
 import { plainSourceFromText } from "@/lib/contact-presentation";
+import { withoutHomeStreet } from "@/lib/home-lead-street";
 import { publicHandleSource } from "@/lib/instagram-verification";
 import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { isOperatorProfileBasis } from "@/lib/lead-category-filters";
-import { OPENING_ESTIMATE_READ_KEYS } from "@/lib/opening-estimate";
+import { deriveLegacyOpeningEstimate, OPENING_ESTIMATE_READ_KEYS } from "@/lib/opening-estimate";
 import { PRESENCE_ONLY_FIELDS, PUBLIC_EVIDENCE_FIELDS } from "@/lib/public-lead-evidence-fields";
 import { LIST_LEAD_ANALYSIS_KEYS } from "@/lib/restaurant-db";
 import { filterPublicTags } from "@/lib/restaurant-tags";
 import { provesStatedOpenDay } from "@/lib/stated-open-day";
+import { statedWindow, type StatedWindow } from "@/lib/stated-window";
 
 /**
  * The one gate between a lead row and the browser.
@@ -18,9 +20,9 @@ import { provesStatedOpenDay } from "@/lib/stated-open-day";
  * starts to write it tomorrow. Add a name here when a card starts to read it.
  */
 
-type Json = string | number | boolean | null | undefined | Json[] | { [key: string]: Json };
+export type Json = string | number | boolean | null | undefined | Json[] | { [key: string]: Json };
 
-type JsonObject = { [key: string]: Json };
+export type JsonObject = { [key: string]: Json };
 
 /** `true` = a plain value or a list of plain values; an object there is dropped.
  *  A function = what the browser gets for that text. */
@@ -49,6 +51,7 @@ const OPENING_ESTIMATE_FIELDS: Allowed = {
   opening_date_kind: methodName,
   opening_date_source: linkOnly,
   opening_date_source_url: true,
+  opening_window_source_url: linkOnly,
   source_url: true,
   // The date helpers also read a nested estimate or window under these names.
   opening_estimate: DATE_RANGE_FIELDS,
@@ -278,6 +281,19 @@ function pickColumn(column: string, value: Json): Json {
   return PLAIN_COLUMNS.has(column) ? pickAllowed(value, true) : undefined;
 }
 
+/** A quote can hold a private name or address, so the browser gets only whose date it is. */
+function statedWindowOf(lead: JsonObject): StatedWindow | null {
+  const estimate = lead.opening_estimate_json;
+
+  if (!isObject(estimate)) return null;
+  const { opening_window_quote: quote, opening_window_basis: basis, opening_window_source_url: url } = estimate;
+
+  if (typeof quote !== "string" || typeof basis !== "string" || typeof url !== "string") return null;
+  const { estimated_opening_start: start, estimated_opening_end: end } = deriveLegacyOpeningEstimate(lead, estimate);
+
+  return statedWindow({ quote, basis, start, end }, url);
+}
+
 /** The lead as the browser may see it. Call it on every lead a route returns. */
 export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
   const out: JsonObject = {};
@@ -295,8 +311,12 @@ export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
   if (isObject(out.opening_estimate_json) && isObject(estimate) && provesStatedOpenDay(estimate)) {
     out.opening_estimate_json.opening_date_stated = true;
   }
+  // SAFETY: a lead is a row of JSON columns.
+  const stated = statedWindowOf(lead as JsonObject);
+
+  if (stated && isObject(out.opening_estimate_json)) out.opening_estimate_json.opening_window_stated = stated;
 
   // SAFETY: `out` holds the same columns with the same types; the ones left
   // out are optional for every reader in the browser.
-  return out as T;
+  return withoutHomeStreet(out) as T;
 }

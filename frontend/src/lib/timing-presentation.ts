@@ -2,12 +2,9 @@ import type { Restaurant, RestaurantPin } from "@/lib/api";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { asRecord, toCleanString } from "@/lib/lead-summary";
 
-const TIMING_SOURCE_FIELDS = ["source_url", "opening_date_source_url", "opening_date_source"];
+const DATE_SOURCE_FIELDS = ["source_url", "opening_date_source_url", "opening_date_source"];
 
-function publicSourceUrl(
-  estimate: Record<string, unknown>,
-  fields = TIMING_SOURCE_FIELDS
-): string | null {
+function publicSourceUrl(estimate: Record<string, unknown>, fields = DATE_SOURCE_FIELDS): string | null {
   for (const field of fields) {
     try {
       const value = toCleanString(estimate[field]);
@@ -73,6 +70,10 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   const sourceUrl = publicSourceUrl(estimate);
   const announced = Boolean(sourceUrl && ["web_announcement", "grand_opening_announcement"].includes(token));
   const sourceReported = Boolean(sourceUrl && token === "direct_source");
+  // The server read the stored quote and it names this window (stated-window.ts).
+  const statedAs = announced || sourceReported ? null : estimate.opening_window_stated;
+  const statedUrl = statedAs === "source" ? publicSourceUrl(estimate, ["opening_window_source_url"]) : null;
+  const stated = statedUrl !== null;
   const start = derived.estimated_opening_start;
   const end = derived.estimated_opening_end;
   const hasEstimatedDate = Boolean(start || end);
@@ -91,7 +92,11 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
 
   const today = now.toISOString().slice(0, 10);
   const future = [start, end].some(date => date !== null && date > today);
-  const conflictingFuture = model && operating && future;
+  const conflictingFuture = (model || stated) && operating && future;
+  // A coming-soon place that is past its stated time has no window we can stand behind.
+  const current = !operating && (end ?? start ?? "") >= today;
+  const showsStated = stated && current;
+  const showsEstimate = model || (statedAs === "estimate" && current);
   const evidence = asRecord(restaurant.evidence);
   // 2026-10-04 audit: primary_basis has 70+ spellings from older writers
   // (review_based, web_research, press_announcement, operator_announcement…)
@@ -101,7 +106,8 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   // A chip we cannot explain is better left off than worded as a doubt.
   let basis: string | null = null;
 
-  if (token === "permit_based") basis = "Permit / plan-review estimate";
+  if (showsStated) basis = "Source-reported timing";
+  else if (token === "permit_based") basis = "Permit / plan-review estimate";
   else if (["routine_inspection", "inspection_based"].includes(token)) {
     const inspection = asRecord(evidence.health_inspection);
     basis = Object.keys(inspection).length > 0 && inspection.found !== false
@@ -109,7 +115,8 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   } else if (token === "license_based") basis = "Licence-based estimate";
   else if (announced) basis = "Source-linked announcement";
   else if (sourceReported) basis = "Source-reported timing";
-  else if (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement") {
+  else if (statedAs !== "estimate"
+    && (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement")) {
     basis = "Reported in press or by the operator";
   }
 
@@ -119,18 +126,19 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   // FM-FE-242: an unverified window is not shown at all; the status badge stands alone.
   // An open lead shows `openDay` or nothing. Only a linked event that is still to
   // come, such as a grand opening after a soft opening, keeps its window.
-  const hidden = (open && !future) || conflictingFuture || !(announced || sourceReported || model);
+  const verified = announced || sourceReported || showsStated || (showsEstimate && (!stated || operating));
+  const hidden = (open && !future) || conflictingFuture || !verified;
 
   return {
     start: hidden ? null : start,
     end: hidden ? null : end,
     label: announced ? (token === "grand_opening_announcement" ? "Announced grand opening" : "Announced opening")
-      : sourceReported ? "Source-reported timing" : model ? "Estimated opening" : "Opening timing",
+      : sourceReported || showsStated ? "Source-reported timing" : showsEstimate ? "Estimated opening" : "Opening timing",
     detail: announced ? "Date reported in the linked announcement"
-      : sourceReported ? "Timing reported in the linked source"
-      : model ? "Estimated from available records; not an announced opening date"
+      : sourceReported || showsStated ? "Timing reported in the linked source"
+      : showsEstimate ? "Estimated from available records; not an announced opening date"
       : "Timing origin has not been verified",
-    sourceUrl: announced || sourceReported ? sourceUrl : null,
+    sourceUrl: announced || sourceReported ? sourceUrl : showsStated ? statedUrl : null,
     // The basis explains an estimated window, which an open lead does not have.
     basis: open && hidden ? null : basis,
     conflictingFuture,

@@ -4,6 +4,7 @@ import { contactRolePresentation } from "@/lib/contact-presentation";
 import { selectLeadPhone } from "@/lib/lead-phone-selection";
 
 import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { homeLead } from "@/lib/home-based-lead";
 import { isRetailDisplay } from "@/lib/lead-kind";
 import { operatorLabel, retailSubcategory, retailSubcategoryLabel } from "@/lib/retail-subcategory";
 import {
@@ -314,8 +315,9 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
     const statusPill = getRestaurantOperationalStatusPill(restaurant);
     const leadStatusTone = getLeadStatusTone(restaurant, statusPill.status);
     const leadStatusAccent = LEAD_STATUS_CARD_ACCENTS[leadStatusTone];
-    const truncatedAddress = truncateAddress(restaurant.address, restaurant);
-    const homeBasedBusiness = isHomeBased(restaurant);
+    const home = homeLead(restaurant);
+    const truncatedAddress = home?.locationLine ?? truncateAddress(restaurant.address, restaurant);
+    const homeBasedBusiness = !home && isHomeBased(restaurant);
     const leadAnalysis = restaurant.lead_analysis_json ?? null;
 
     const cuisineLabel =
@@ -331,13 +333,16 @@ export const RestaurantCardCompact = memo(function RestaurantCardCompact({
 
     const metaTitle = [
       cuisineLabel,
-      restaurant.address ||
+      home?.locationLine ||
+        restaurant.address ||
         (homeBasedBusiness ? "Mobile / Home-Based" : "Address pending"),
     ]
       .filter(Boolean)
       .join(" · ");
 
-    const tags: Array<{ label: string; title: string; tone?: "retail" }> = [];
+    // Home labels come first: only three tags fit, and these say why there is no street.
+    const tags: Array<{ label: string; title: string; tone?: "retail" }> =
+      home?.labels.map((label) => ({ label, title: label })) ?? [];
 
     if (isRetailDisplay(restaurant)) {
       const category = retailSubcategoryLabel(retailSubcategory(restaurant));
