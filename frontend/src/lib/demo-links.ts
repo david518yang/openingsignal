@@ -5,15 +5,16 @@ import {
   DEMO_SIGNUP_UTM_SOURCE,
 } from "./signup-access";
 
+/** Fallback when our own booking modal cannot reach Matt's calendar. */
 export const CALENDLY_DEMO_URL =
   "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
 
+/** Our booking page, as a full URL for emails and other places off the site. */
+export const DEMO_URL = absoluteUrl("/demo");
+
 /** Demo link from a pricing card, tagged with the plan the prospect clicked. */
 export function buildPricingDemoUrl(plan: string): string {
-  const url = new URL(CALENDLY_DEMO_URL);
-  url.searchParams.set("plan", plan.toLowerCase());
-
-  return url.toString();
+  return `/demo?${new URLSearchParams({ plan: plan.toLowerCase() })}`;
 }
 
 /**
@@ -22,7 +23,7 @@ export function buildPricingDemoUrl(plan: string): string {
  * (the referred person no longer lands on /sign-up?ref=…).
  */
 export function buildReferralDemoUrl(referralToken: string): string {
-  const url = new URL(CALENDLY_DEMO_URL);
+  const url = new URL(DEMO_URL);
   url.searchParams.set("utm_source", "referral");
   url.searchParams.set("utm_medium", "email");
   url.searchParams.set("utm_campaign", "referral_invite");

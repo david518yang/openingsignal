@@ -45,10 +45,10 @@ describe("demo / signup link builders", () => {
     );
   });
 
-  it("builds referral Calendly and referral signup URLs", () => {
+  it("builds referral demo and referral signup URLs", () => {
     const token = "abcd1234abcd1234";
     const demo = new URL(buildReferralDemoUrl(token));
-    assert.ok(demo.hostname.includes("calendly.com"));
+    assert.equal(demo.pathname, "/demo");
     assert.equal(demo.searchParams.get("utm_content"), token);
 
     const signup = new URL(buildReferralSignupUrl(token));
@@ -62,7 +62,7 @@ describe("pricing demo links", () => {
   it("names the plan the prospect clicked", () => {
     assert.equal(
       buildPricingDemoUrl("National"),
-      "https://calendly.com/matt-openingsignal/openingsignal-demo-remote?plan=national",
+      "/demo?plan=national",
     );
   });
 

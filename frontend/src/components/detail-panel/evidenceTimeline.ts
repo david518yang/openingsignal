@@ -283,7 +283,12 @@ export function collectBucketedTimelineEvents(
           : dateType === 'registration' ? 'registered' : status
       );
 
-      const headline = filingHeadline(BUCKET_LABEL[bucket], datedStatus);
+      // A visit by an inspector is no permit.
+      const title = bucket === "health_permit" && kind && /\binspection\b/i.test(kind)
+        ? "Health inspection"
+        : BUCKET_LABEL[bucket];
+
+      const headline = filingHeadline(title, datedStatus);
       const portal = portalLabel(key, record, url);
 
       const event: BucketedTimelineEvent = {

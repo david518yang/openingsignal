@@ -14,6 +14,8 @@ export interface QuotedWindow {
   basis: string;
   start: string | null;
   end: string | null;
+  /** The day of the source page (`opening_window_source_date`). */
+  pageDay?: string | null;
 }
 
 /** Who stands behind a window that its quote names. */
@@ -70,6 +72,9 @@ const LOOK_DAY = new RegExp(
   "gi"
 );
 
+/** "This spring, the Park Board selected them to open a restaurant" dates the choice, not the opening. */
+const PAST_EVENT = /\b(?:this|last) (?:spring|summer|fall|autumn|winter),[^.;]*?\b(?:selected|chose|approved|signed|filed|announced)\b/gi;
+
 /**
  * A site belongs here when its pages give a date that the site worked out from filings or
  * building work, or that an applicant typed on a state form. A site that names the
@@ -77,7 +82,7 @@ const LOOK_DAY = new RegExp(
  */
 const ESTIMATE_HOSTS = [
   "bloomfinch.com", "celinawatch.com", "comingsoonproject.com", "mypermitleads.com",
-  "pourwire.com", "texas.gov", "texasnewopenings.com", "zabalist.com",
+  "pourwire.com", "sunshinefilings.com", "texas.gov", "texasnewopenings.com", "zabalist.com",
 ];
 
 /** A raw data file holds typed or computed fields, not a statement of an opening. */
@@ -95,6 +100,17 @@ const OWN_ESTIMATE = new RegExp(String.raw`^${WINDOW_WORD}+\(estimated\)\s*$|\bp
 const FORM_DATE = /\b[a-z]+(?:_[a-z]+)+\s*:|\bfirst[ -]sales\b|\bfirst day of sales\b/i;
 
 const OPENING_WORD = /open|debut|coming|launch|arriv|welcom|first_sales/i;
+
+/**
+ * A quote of only "Autumn, 2027" does not say what happens then, so the date is not the source's statement.
+ * Words of plans and arrival count too: "expected in April 2027", "coming to Bellingham in spring".
+ */
+const SPEAKS_OF_OPENING =
+  /\b(?:(?:re-?)?open(?:s|ed|ing|ings)?|comes?|coming|doors|projected|ready|slated|moves?|moving|expand(?:s|ing)?|(?:debut|launch|target|expect|plan|aim|hop|welcom|arriv|schedul|anticipat|join|bring|unveil)(?:e|s|es|ed|ned|ing|ning|efully)?|set (?:to|for))\b/i;
+
+/** A row of a filings list ("Plan Review ... Status: In process") tells the state of a permit, never an opening. */
+const FILINGS_TABLE =
+  /\bplan review\b|\bstatus\s*:\s*(?:in process|in review|under review|issued|pending|approved|active|submitted)\b|\bpermit (?:no|number|type|status)\b/i;
 
 const RELATIVE_TIME = /\b(?:weeks?|months?|year|spring|summer|fall|autumn|winter)\b/i;
 
@@ -149,16 +165,38 @@ function namedSpans(quote: string, openYears: readonly number[]): Span[] {
 
 const WHOLE_YEAR_MONTHS = 10;
 
-export function quoteStatesWindow({ quote, basis, start, end }: QuotedWindow): boolean {
+const YEAR_IN_QUOTE = new RegExp(String.raw`\b${YEAR_NUMBER}\b|\b\d{1,2}/\d{1,2}/\d\d\b`);
+
+/** "This fall" or "in January" beside a page of October: nobody means a time further ahead. */
+const MONTHS_AHEAD = 6;
+
+/**
+ * A quote without a year gets its year from the day of its page. "This fall" on a page of
+ * 14 December 2026 was stored as fall 2027 (Fiesta Bonita): that year is ours, not the source's.
+ */
+function followsFromPageDay(quote: string, from: number, pageDay: string | null | undefined): boolean {
+  const page = monthIndex(pageDay ?? null);
+
+  if (page === null) return false;
+  const yearsAhead = Math.floor(from / 12) - Math.floor(page / 12);
+
+  if (yearsAhead === 0 || (yearsAhead === 1 && /\bnext year\b/i.test(quote))) return true;
+
+  return from > page && from - page <= MONTHS_AHEAD;
+}
+
+export function quoteStatesWindow({ quote, basis, start, end, pageDay }: QuotedWindow): boolean {
   const from = monthIndex(start ?? end);
   const to = monthIndex(end ?? start);
 
   if (!quote.trim() || !STATED_BASIS.test(basis) || from === null || to === null) return false;
 
+  if (!YEAR_IN_QUOTE.test(quote) && !followsFromPageDay(quote, from, pageDay)) return false;
+
   const promise = quote.replace(NO_OPENING_TIME, "");
 
   if (BUILDING_WORK.test(quote) && !OPENING_WORD.test(promise)) return false;
-  const words = promise.replace(LOOK_DAY, "");
+  const words = promise.replace(LOOK_DAY, "").replace(PAST_EVENT, "");
 
   // The backend counted "in six weeks" from the source's own date, not from the day of a look.
   if (basis === "stated_relative") return words === promise && RELATIVE_TIME.test(quote);
@@ -202,6 +240,8 @@ export function statedWindow(window: QuotedWindow, sourceUrl: string): StatedWin
   const isEstimate =
     ESTIMATE_HOSTS.some((site) => host === site || host.endsWith(`.${site}`)) ||
     DATA_FILE.test(sourceUrl) ||
+    !SPEAKS_OF_OPENING.test(window.quote) ||
+    FILINGS_TABLE.test(window.quote) ||
     FORM_DATE.test(window.quote) ||
     OWN_ESTIMATE.test(window.quote);
 

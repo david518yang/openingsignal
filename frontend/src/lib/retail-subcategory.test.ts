@@ -151,3 +151,25 @@ test("the stored backend kind wins, including laundry and water/ice stores", () 
   assert.equal(retailSubcategory(lead("Coin laundromat")), "laundry_dry_cleaning");
   assert.equal(retailSubcategory(lead("Purified water store")), "water_ice_store");
 });
+
+test("hotels, clubs and health centers from food-permit files have their own kinds", () => {
+  // David, 2026-12-24. Same cases as backend tests/test_filing_vertical_routing_20261224.py.
+  for (const [label, kind] of [
+    ["Golf club", "sports_club"],
+    ["Country club", "sports_club"],
+    ["Golf course", "sports_club"],
+    ["Hotel", "hotel"],
+    ["Boutique hotel", "hotel"],
+    ["Pet hotel", "pet"],
+    ["Indoor golf", "recreation"],
+    ["Golf simulator", "recreation"],
+    ["Golf shop", "sporting"],
+    ["Health center", "medical"],
+  ]) {
+    assert.equal(retailSubcategory(lead(label)), kind, label);
+  }
+
+  assert.equal(retailSubcategory({ restaurant_name: "Test", retail_subcategory: "sports_club" }), "sports_club");
+  assert.equal(retailSubcategoryLabel("sports_club"), "Sports / members club");
+  assert.equal(retailSubcategoryLabel("hotel"), "Hotel");
+});

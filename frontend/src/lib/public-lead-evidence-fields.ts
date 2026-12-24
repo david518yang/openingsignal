@@ -110,7 +110,7 @@ export const PUBLIC_EVIDENCE_FIELDS: readonly string[] = `
   phone_numbers phone_type phones photo_id photo_type phrases pinterest place place_id places
   plan_checks plan_reviews planned planner planner_name planner_phone planning planning_entitlement
   plans platform points portal portal_url position post post_date post_url post_urls postal_code
-  posted_at posted_days_ago poster postings postmates posts posts_count pre_open pre_open_signal
+  posted_at posted_days_ago posted_text poster postings postmates posts posts_count pre_open pre_open_signal
   predecessor prefix press press_article press_coverage preview_image_caption preview_image_url
   primary primary_basis primary_document primary_owner primary_phone principal principal_address
   principal_owner_first_name principal_owner_last_name prior_tenant profile profile_url program

@@ -17,6 +17,7 @@ import { isPrivatePressUrl } from "@/lib/private-press";
 import { isWhatsOpeningUrl } from "@/lib/whatsopening-source";
 import { isNoLinkUrl } from "@/lib/customer-source-links";
 import { resolveWebsitePresentation } from "@/lib/web-presence-resolved";
+import { savedEvidenceRecords } from "@/lib/saved-evidence";
 import { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/website-source";
 
 export { firstPartyWebsiteFromMapsRecord, isFirstPartyWebsiteUrl, websiteUrlFromValue } from "@/lib/website-source";
@@ -115,7 +116,10 @@ export function getLeadTopLinks(
     const record = asRecord(payload);
 
     if (base === "web_research") {
-      for (const entry of asArray(record.results)) {
+      // One row, or several rows newest first (see web-research-rows.ts).
+      const rows = savedEvidenceRecords(payload);
+
+      for (const entry of rows.flatMap((row) => asArray(row.results ?? row.sources))) {
         const item = asRecord(entry);
         const url = normalizeUrl(item.url);
 

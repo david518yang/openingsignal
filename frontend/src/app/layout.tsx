@@ -7,6 +7,7 @@ import BottomSidebar from "../components/BottomSidebar";
 import MixpanelProvider from "../components/MixpanelProvider";
 import { ProfileInitializer } from "../components/ProfileInitializer";
 import { TransitionProvider } from "../components/TransitionProvider";
+import DemoModalHost from "../components/demo/DemoModalHost";
 import SettingsModalHost from "../components/settings/SettingsModalHost";
 import { Toaster } from "../components/ui/sonner";
 import { SalesforceSessionProvider } from "../components/integrations/useSalesforceEligibility";
@@ -126,6 +127,7 @@ export default function RootLayout({
               <Suspense fallback={null}>
                 <BottomSidebar />
               </Suspense>
+              <DemoModalHost />
               <Toaster />
               {children}
             </SalesforceSessionProvider>

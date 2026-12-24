@@ -151,6 +151,7 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
 const OPENING_DATE_FMT = new Intl.DateTimeFormat("en-US", {
   month: "short",
   year: "numeric",
+  timeZone: "UTC",
 });
 
 export function formatPinOpeningDate(r: Restaurant | RestaurantPin): string {

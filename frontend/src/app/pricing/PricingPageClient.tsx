@@ -18,7 +18,7 @@ const PricingAccountMenu = dynamic(() => import("./PricingAccountMenu"), {
 
 import type { Session } from "@supabase/supabase-js";
 import { usePathname, useRouter } from "next/navigation";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import DemoLink from "@/components/demo/DemoLink";
 import type { CheckoutPlan } from "@/lib/stripe-plan";
 import {
   CHECKOUT_REQUIRES_DEMO_MESSAGE,
@@ -434,14 +434,11 @@ function PricingContent() {
           {showDemoInsteadOfCheckout && (
             <p className="mt-4 text-center text-sm text-[#5c645c]">
               {CHECKOUT_REQUIRES_DEMO_MESSAGE}{" "}
-              <a
-                href={CALENDLY_DEMO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+              <DemoLink
                 className="font-medium underline underline-offset-2"
               >
                 Book a demo
-              </a>
+              </DemoLink>
             </p>
           )}
 

@@ -28,7 +28,7 @@ import {
 import { useMobile } from "@/hooks/useMobile";
 import { cn } from "@/lib/utils";
 import { getSupabaseClient } from "@/lib/supabase-client";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { DEMO_PATH } from "@/lib/demo-booking/navigation";
 import { CategoryPillRow } from "@/components/CategoryPillRow";
 import {
   CUISINE_FILTER_OPTIONS,
@@ -267,7 +267,7 @@ function upgradeOffer(tier: ZipLimitTier | null): UpgradeOffer | null {
  * Shown when the ZIP or metro limit is reached.
  * Pro (and other finite non-Max tiers) upsell Max via Stripe checkout;
  * Local upsells Regional and Regional upsells National.
- * Max and National point at sales via Calendly.
+ * Max and National point at sales via /demo.
  */
 function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -333,7 +333,7 @@ function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
           <>
             Need more ZIPs?{" "}
             <a
-              href={CALENDLY_DEMO_URL}
+              href={DEMO_PATH}
               target="_blank"
               rel="noopener noreferrer"
               className={inlineLinkClass}

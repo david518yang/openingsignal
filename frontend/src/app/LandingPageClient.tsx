@@ -6,7 +6,7 @@ import HeroMapVideo from "@/components/landing/HeroMapVideo";
 import TextPrism from "@/components/landing/TextPrism";
 import { Button } from "@/components/ui/button";
 import { hasStoredSupabaseSession } from "@/lib/client-profile-cache";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import DemoLink from "@/components/demo/DemoLink";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import { trackEvent } from "@/lib/mixpanel";
 import {
@@ -536,10 +536,7 @@ export default function LandingPage() {
                       asChild
                       className="group inline-flex h-auto min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[0.86rem] bg-[#047857] px-3 py-2.5 text-[0.82rem] font-semibold text-white shadow-[0_16px_26px_rgba(4,120,87,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#065f46] hover:shadow-[0_20px_32px_rgba(4,120,87,0.3)] active:translate-y-0 active:scale-[0.98] lg:w-auto lg:min-w-[9.5rem] lg:flex-none lg:gap-2 lg:px-5 lg:py-3 lg:text-[0.94rem]"
                     >
-                      <a
-                        href={CALENDLY_DEMO_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <DemoLink
                         onClick={() => {
                           trackEvent("CTA Clicked", {
                             cta_text: "Book a Demo",
@@ -558,7 +555,7 @@ export default function LandingPage() {
                       >
                         <Calendar size={16} />
                         Book a Demo
-                      </a>
+                      </DemoLink>
                     </Button>
                   </div>
                 </div>
@@ -580,10 +577,7 @@ export default function LandingPage() {
                 asChild
                 className="group inline-flex h-auto w-full items-center justify-center gap-2 rounded-[0.9rem] bg-[#047857] px-6 py-3 text-sm font-semibold text-white shadow-[0_16px_26px_rgba(4,120,87,0.26)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#065f46] sm:w-auto"
               >
-                <a
-                  href={CALENDLY_DEMO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <DemoLink
                   onClick={() => {
                     trackEvent("CTA Clicked", {
                       cta_text: "Book a Demo",
@@ -602,7 +596,7 @@ export default function LandingPage() {
                 >
                   <Calendar size={16} />
                   Book a Demo
-                </a>
+                </DemoLink>
               </Button>
             </div>
           </div>
