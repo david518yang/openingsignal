@@ -39,6 +39,7 @@ export function LoginForm({
   migrationConfirmation = false,
   migrationSource = false,
   currentEmail,
+  redirectHandledByPage = false,
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div"> & {
@@ -48,6 +49,8 @@ export function LoginForm({
   migrationConfirmation?: boolean;
   migrationSource?: boolean;
   currentEmail?: string;
+  /** The page listens for the new session and redirects, so this form must not. */
+  redirectHandledByPage?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -86,6 +89,8 @@ export function LoginForm({
       if (error) {
         throw error;
       }
+
+      if (redirectHandledByPage) return;
 
       const {
         data: { session },
