@@ -56,24 +56,22 @@ export function slotEnd(start: Date): Date {
   return new Date(start.getTime() + HOST_SCHEDULE.slotMinutes * MINUTE);
 }
 
-/** Every slot Matt's hours allow, before his calendar is checked. */
+/** Every slot in Matt's day (9:00, 9:30, ...), open or not. */
+export function daySlots(day: string): Date[] {
+  const { startHour, endHour, slotMinutes } = HOST_SCHEDULE;
+
+  return Array.from({ length: ((endHour - startHour) * 60) / slotMinutes }, (_, index) =>
+    hostInstant(day, startHour * 60 + index * slotMinutes),
+  );
+}
+
+/** The slots a guest may ask for, before Matt's calendar is checked. */
 export function scheduledSlots(now: Date): Date[] {
   const earliest = now.getTime() + HOST_SCHEDULE.minNoticeHours * 60 * MINUTE;
-  const slots: Date[] = [];
 
-  for (const key of bookingWeekdays(now, HOST_SCHEDULE.timeZone)) {
-    for (
-      let minutes = HOST_SCHEDULE.startHour * 60;
-      minutes + HOST_SCHEDULE.slotMinutes <= HOST_SCHEDULE.endHour * 60;
-      minutes += HOST_SCHEDULE.slotMinutes
-    ) {
-      const slot = hostInstant(key, minutes);
-
-      if (slot.getTime() >= earliest) slots.push(slot);
-    }
-  }
-
-  return slots;
+  return bookingWeekdays(now, HOST_SCHEDULE.timeZone)
+    .flatMap(daySlots)
+    .filter((slot) => slot.getTime() >= earliest);
 }
 
 export function openSlots(now: Date, busy: TimeRange[]): Date[] {

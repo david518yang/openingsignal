@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { shortMeetUrl } from "./meet-url";
-import { bookingWeekdays, formatTimeRange, openSlots, scheduledSlots } from "./schedule";
+import { bookingWeekdays, daySlots, formatTimeRange, openSlots, scheduledSlots } from "./schedule";
 import { parseDemoTimeZone, resolveDemoTimeZone, zoneAbbreviation } from "./time-zones";
 
 const PACIFIC = "America/Los_Angeles";
@@ -61,4 +61,12 @@ test("a range names AM or PM once unless it crosses noon", () => {
 
 test("the Meet link text shows the host and the first five characters", () => {
   assert.equal(shortMeetUrl("https://meet.google.com/abc-defg-hij"), "meet.google.com/abc-d...");
+});
+
+test("a day lists every half hour from 9:00 to 4:30, open or not", () => {
+  const times = daySlots("2027-01-04").map((slot) => slot.toISOString().slice(11, 16));
+
+  assert.equal(times.length, 16);
+  assert.deepEqual(times.slice(0, 4), ["17:00", "17:30", "18:00", "18:30"]);
+  assert.equal(times[15], "00:30");
 });

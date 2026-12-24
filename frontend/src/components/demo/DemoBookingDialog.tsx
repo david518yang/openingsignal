@@ -17,7 +17,7 @@ import {
 import {
   dayFromKey,
   dayKey,
-  formatDay,
+  daySlots,
   formatShortDay,
   formatTime,
   formatTimeRange,
@@ -99,8 +99,8 @@ export default function DemoBookingDialog() {
   }, [slots, timeZone]);
 
   const openDays = useMemo(() => (slotsByDay ? new Set(slotsByDay.keys()) : null), [slotsByDay]);
-  const times = (day && slotsByDay?.get(day)) || [];
-  const showsTimes = !slot && times.length > 0;
+  const openTimes = new Set(((day && slotsByDay?.get(day)) || []).map((start) => start.getTime()));
+  const showsTimes = !slot && openTimes.size > 0;
 
   useEffect(() => {
     // On a phone the times open below the grid; bring them into view.
@@ -191,21 +191,23 @@ export default function DemoBookingDialog() {
       >
         {slot ? (
           <div className="px-5 pb-6 pt-6 duration-300 sm:px-6 animate-in fade-in-0 slide-in-from-right-4 motion-reduce:animate-none">
-            <button
-              type="button"
-              onClick={() => backToTimes(null)}
-              disabled={isScheduling}
-              aria-label="Back to times"
-              className="-ml-2 -mt-1.5 mb-3.5 grid h-9 w-9 place-items-center rounded-lg text-[#4e584f] transition-colors hover:bg-[#f3ede2] hover:text-[#17211c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] disabled:opacity-40"
-            >
-              <ArrowLeft aria-hidden size={18} />
-            </button>
-            <DialogTitle className="text-[1.375rem] font-semibold leading-tight tracking-[-0.015em] text-[#17211c]">
-              {formatDay(slot, timeZone)}
-            </DialogTitle>
-            <p className="mb-6 mt-1 text-[15px] text-[#4e584f]">
-              {formatTimeRange(slot, slotEnd(slot), timeZone)} {zoneAbbreviation(timeZone, slot)}
-            </p>
+            <div className="mb-6 flex min-h-6 items-center gap-1.5 pr-8">
+              <button
+                type="button"
+                onClick={() => backToTimes(null)}
+                disabled={isScheduling}
+                aria-label="Back to times"
+                className="-my-1.5 -ml-2 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#4e584f] transition-colors hover:bg-[#f3ede2] hover:text-[#17211c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] disabled:opacity-40"
+              >
+                <ArrowLeft aria-hidden size={18} />
+              </button>
+              <DialogTitle className="flex flex-wrap items-baseline gap-x-2 text-base font-semibold leading-6 tracking-[-0.01em] text-[#17211c]">
+                {formatShortDay(slot, timeZone)}
+                <span className="whitespace-nowrap text-sm font-normal tracking-normal text-[#4e584f]">
+                  {formatTimeRange(slot, slotEnd(slot), timeZone)} {zoneAbbreviation(timeZone, slot)}
+                </span>
+              </DialogTitle>
+            </div>
             <DemoDetailsForm
               details={details}
               onChange={setDetails}
@@ -255,15 +257,16 @@ export default function DemoBookingDialog() {
               >
                 <h3 className="mb-4 pr-8 text-[15px] font-semibold leading-6 sm:mb-5">{formatShortDay(dayFromKey(day), "UTC")}</h3>
                 <div key={day} className="grid grid-cols-4 gap-1.5 duration-200 animate-in fade-in-0 motion-reduce:animate-none sm:grid-cols-3">
-                  {times.map((start) => (
+                  {daySlots(day).map((start) => (
                     <button
                       key={start.toISOString()}
                       type="button"
+                      disabled={!openTimes.has(start.getTime())}
                       onClick={() => {
                         setSlot(start);
                         setMessage(null);
                       }}
-                      className="h-11 whitespace-nowrap rounded-[0.625rem] border border-[#ded7ca] bg-white text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e9] sm:h-9"
+                      className="h-11 whitespace-nowrap rounded-[0.625rem] border border-[#ded7ca] bg-white text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e9] disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:font-normal disabled:text-[#a79f8e] sm:h-9"
                     >
                       {formatTime(start, timeZone)}
                     </button>

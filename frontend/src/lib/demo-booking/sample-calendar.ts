@@ -10,7 +10,7 @@ export const sampleCalendar: DemoCalendar = {
     return scheduledSlots(new Date()).flatMap((start) => {
       const slot = Math.floor(start.getTime() / (HOST_SCHEDULE.slotMinutes * 60_000));
 
-      return (slot * 7) % 11 < 5 ? [{ start, end: slotEnd(start) }] : [];
+      return (slot * 7) % 11 < 2 ? [{ start, end: slotEnd(start) }] : [];
     });
   },
   async book() {
