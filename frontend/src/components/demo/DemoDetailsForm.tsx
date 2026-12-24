@@ -17,7 +17,7 @@ const FIELDS: { name: FieldName; label: string; type: string; autoComplete: stri
   { name: "email", label: "Email", type: "email", autoComplete: "email" },
   {
     name: "territory",
-    label: "Sales territory",
+    label: "Territory",
     type: "text",
     autoComplete: "off",
     placeholder: "City/ZIP Codes",
@@ -82,7 +82,7 @@ export default function DemoDetailsForm({
 
         return (
           <div key={field.name} className="grid grid-cols-[max-content_1fr] items-center gap-x-3 gap-y-1.5">
-            <label htmlFor={id} className="w-[5.75rem] text-sm font-medium text-[#17211c]">
+            <label htmlFor={id} className="w-[3.875rem] text-right text-sm font-medium text-[#17211c]">
               {field.label}
             </label>
             <input

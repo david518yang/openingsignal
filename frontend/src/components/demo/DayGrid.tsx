@@ -52,9 +52,9 @@ export default function DayGrid({ now, timeZone, openDays, selected, onSelect }:
               aria-label={`${fullDay.format(date)}${isOpen || !openDays ? "" : ", no open times"}`}
               onClick={() => onSelect(day)}
               className={cn(
-                "relative flex h-[3.75rem] items-center justify-center rounded-xl border text-2xl leading-none tracking-[-0.04em] tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] sm:h-16 sm:text-[1.625rem]",
+                "relative flex h-[3.75rem] items-center justify-center rounded-xl border text-lg leading-none tracking-[-0.01em] tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] sm:h-16 sm:text-xl",
                 isOpen
-                  ? "border-[#ded7ca] bg-white font-semibold text-[#17211c] hover:border-[#047857] hover:text-[#065f46]"
+                  ? "border-[#ded7ca] bg-white font-normal text-[#17211c] hover:border-[#047857] hover:text-[#065f46]"
                   : "border-transparent font-normal text-[#c4bcac]",
                 isSelected && "border-[#047857] bg-[#047857] text-[#fffdf8] hover:text-[#fffdf8]",
               )}

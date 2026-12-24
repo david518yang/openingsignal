@@ -10,8 +10,6 @@ import {
   zoneAbbreviation,
   type DemoTimeZone,
 } from "@/lib/demo-booking/time-zones";
-import { cn } from "@/lib/utils";
-import { demoFont } from "./font";
 
 interface TimeZoneSelectProps {
   value: DemoTimeZone;
@@ -41,10 +39,7 @@ export default function TimeZoneSelect({ value, onChange, now }: TimeZoneSelectP
       <SelectContent
         align="end"
         sideOffset={4}
-        className={cn(
-          demoFont.className,
-          "w-[17.5rem] rounded-2xl border-[#e2d8ca] bg-[#fffdf8] text-[#17211c] shadow-[0_18px_46px_rgba(36,42,38,0.18)]",
-        )}
+        className="w-[17.5rem] rounded-2xl border-[#e2d8ca] bg-[#fffdf8] text-[#17211c] shadow-[0_18px_46px_rgba(36,42,38,0.18)]"
       >
         {DEMO_TIME_ZONES.map((zone) => (
           <SelectPrimitive.Item

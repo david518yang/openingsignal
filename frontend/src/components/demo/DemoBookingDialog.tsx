@@ -32,7 +32,6 @@ import {
 import { trackEvent } from "@/lib/mixpanel";
 import DayGrid from "./DayGrid";
 import DemoDetailsForm, { type DemoDetails, type DemoFieldErrors } from "./DemoDetailsForm";
-import { demoFont } from "./font";
 import TimeZoneSelect from "./TimeZoneSelect";
 
 const UNAVAILABLE = "Something went wrong and nothing was booked. Please try again.";
@@ -186,7 +185,6 @@ export default function DemoBookingDialog() {
         overlayClassName="bg-[#17211c]/50"
         className={cn(
           "[&>button]:top-6 sm:[&>button]:right-5 block max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[25rem] gap-0 overflow-y-auto overflow-x-hidden rounded-[1.35rem] border-0 bg-[#fffdf8] p-0 text-[#17211c] transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-          demoFont.className,
           paperShadow,
           slot && "sm:max-w-[27rem]",
           showsTimes && "sm:max-w-[44rem]",
