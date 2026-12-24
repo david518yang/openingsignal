@@ -184,19 +184,19 @@ export default function DemoBookingDialog() {
         aria-describedby={undefined}
         overlayClassName="bg-[#17211c]/50"
         className={cn(
-          "block max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[25rem] gap-0 overflow-y-auto overflow-x-hidden rounded-[1.35rem] border-0 bg-[#fffdf8] p-0 text-[#17211c] transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "[&>button]:top-6 sm:[&>button]:right-5 block max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[25rem] gap-0 overflow-y-auto overflow-x-hidden rounded-[1.35rem] border-0 bg-[#fffdf8] p-0 text-[#17211c] transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           paperShadow,
-          showsTimes && "sm:max-w-[39rem]",
+          showsTimes && "sm:max-w-[40.5rem]",
         )}
       >
         {slot ? (
-          <div className="px-6 pb-6 pt-5 duration-300 animate-in fade-in-0 slide-in-from-right-4 motion-reduce:animate-none">
+          <div className="px-5 pb-6 pt-6 duration-300 sm:px-6 animate-in fade-in-0 slide-in-from-right-4 motion-reduce:animate-none">
             <button
               type="button"
               onClick={() => backToTimes(null)}
               disabled={isScheduling}
               aria-label="Back to times"
-              className="-ml-2 mb-3 grid h-9 w-9 place-items-center rounded-lg text-[#4e584f] transition-colors hover:bg-[#f3ede2] hover:text-[#17211c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] disabled:opacity-40"
+              className="-ml-2 -mt-1.5 mb-3.5 grid h-9 w-9 place-items-center rounded-lg text-[#4e584f] transition-colors hover:bg-[#f3ede2] hover:text-[#17211c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] disabled:opacity-40"
             >
               <ArrowLeft aria-hidden size={18} />
             </button>
@@ -217,8 +217,8 @@ export default function DemoBookingDialog() {
           </div>
         ) : (
           <div className="sm:flex">
-            <div className="w-full shrink-0 sm:w-[25rem]">
-              <div className="flex items-center gap-3 px-5 pb-5 pr-14 pt-5">
+            <div className="w-full shrink-0 px-5 pb-4 pt-6 sm:w-[25rem] sm:px-6 sm:pb-5">
+              <div className="mb-5 flex h-6 items-center gap-3 pr-8">
                 <Image src="/icons/google-meet.webp" alt="Google Meet" width={30} height={24} unoptimized />
                 <DialogTitle className="text-lg font-semibold leading-tight tracking-[-0.01em] text-[#17211c]">
                   Book a demo with Matt
@@ -228,15 +228,15 @@ export default function DemoBookingDialog() {
                 setDay(next);
                 setMessage(null);
               }} />
-              <div className="flex min-h-[3.25rem] items-center justify-between gap-3 px-2 py-2">
+              <div className="mt-3 flex min-h-9 items-center justify-between gap-3">
                 <TimeZoneSelect value={timeZone} onChange={changeTimeZone} now={now} />
                 {message ? (
-                  <p role="alert" className="pr-2.5 text-right text-[13px] text-[#b42318]">
+                  <p role="alert" className="text-right text-[13px] text-[#b42318]">
                     {message}
                   </p>
                 ) : null}
                 {loadFailed ? (
-                  <p role="alert" className="pr-2.5 text-right text-[13px] text-[#4e584f]">
+                  <p role="alert" className="text-right text-[13px] text-[#4e584f]">
                     Times didn&apos;t load.{" "}
                     <button type="button" onClick={() => void loadSlots()} className="font-medium text-[#047857] underline underline-offset-2">
                       Retry
@@ -252,9 +252,9 @@ export default function DemoBookingDialog() {
             {showsTimes && day ? (
               <div
                 ref={timesRef}
-                className="w-full shrink-0 bg-[#f6f1e9] px-4 pb-4 pt-5 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] animate-in fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none sm:w-[14rem] sm:slide-in-from-bottom-0 sm:slide-in-from-right-10"
+                className="w-full shrink-0 bg-[#f6f1e9] px-5 pb-6 pt-5 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] animate-in fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none sm:w-[15.5rem] sm:px-6 sm:pt-6 sm:slide-in-from-bottom-0 sm:slide-in-from-right-10"
               >
-                <h3 className="mb-3 pr-8 text-[15px] font-semibold leading-6">{formatShortDay(dayFromKey(day), "UTC")}</h3>
+                <h3 className="mb-4 pr-8 text-[15px] font-semibold leading-6 sm:mb-5">{formatShortDay(dayFromKey(day), "UTC")}</h3>
                 <div key={day} className="grid grid-cols-4 gap-1.5 duration-200 animate-in fade-in-0 motion-reduce:animate-none sm:grid-cols-2">
                   {times.map((start) => (
                     <button
@@ -264,7 +264,7 @@ export default function DemoBookingDialog() {
                         setSlot(start);
                         setMessage(null);
                       }}
-                      className="h-11 whitespace-nowrap rounded-[0.625rem] border border-[#ded7ca] bg-white text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e9] sm:h-9"
+                      className="h-11 whitespace-nowrap rounded-[0.625rem] border border-[#ded7ca] bg-white text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e9] sm:h-[2.375rem]"
                     >
                       {formatTime(start, timeZone)}
                     </button>

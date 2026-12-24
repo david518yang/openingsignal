@@ -28,8 +28,8 @@ export default function DayGrid({ now, timeZone, openDays, selected, onSelect }:
   const today = dayKey(now, timeZone);
 
   return (
-    <div aria-busy={openDays === null} className="px-4">
-      <div className="grid grid-cols-5 gap-1.5 pb-2 text-center text-xs font-medium text-[#6b7268]" aria-hidden>
+    <div aria-busy={openDays === null}>
+      <div className="grid grid-cols-5 gap-1.5 pb-2 text-center text-xs leading-4 font-medium text-[#6b7268]" aria-hidden>
         {WEEKDAYS.map((weekday) => (
           <span key={weekday}>{weekday}</span>
         ))}
@@ -52,7 +52,7 @@ export default function DayGrid({ now, timeZone, openDays, selected, onSelect }:
               aria-label={`${fullDay.format(date)}${isOpen || !openDays ? "" : ", no open times"}`}
               onClick={() => onSelect(day)}
               className={cn(
-                "relative flex h-[3.75rem] items-center justify-center rounded-xl border text-[2rem] leading-none tracking-[-0.04em] tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] sm:h-[4.25rem] sm:text-[2.375rem]",
+                "relative flex h-[3.75rem] items-center justify-center rounded-xl border text-[2rem] leading-none tracking-[-0.04em] tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] sm:h-16 sm:text-[2.25rem]",
                 isOpen
                   ? "border-[#ded7ca] bg-white font-semibold text-[#17211c] hover:border-[#047857] hover:text-[#065f46]"
                   : "border-transparent font-normal text-[#c4bcac]",
