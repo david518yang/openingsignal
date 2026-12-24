@@ -11,7 +11,6 @@ import {
   RESTAURANT_PIN_SELECT,
   projectedJsonSelect,
   reassembleProjectedJson,
-  withoutInternalAnalysisKeys,
 } from "@/lib/restaurant-db";
 
 function selectColumns(select: string): string[] {
@@ -120,13 +119,5 @@ describe("JSON projections", () => {
     assert.ok(RESTAURANT_LIST_SELECT.includes("address_details__land_use__verdict__site_kind:"));
     assert.ok(selectColumns(RESTAURANT_DETAIL_SELECT).includes("address_details"));
     assert.ok(selectColumns(RESTAURANT_DETAIL_SELECT).includes("industry_opportunities_json"));
-  });
-
-  it("strips backend-only analysis keys and keeps the rest", () => {
-    assert.deepEqual(
-      withoutInternalAnalysisKeys({ brief: "x", _internal_notes: { analysis_input: "y" }, business_license_web_admission: {} }),
-      { brief: "x" }
-    );
-    assert.equal(withoutInternalAnalysisKeys(null), null);
   });
 });

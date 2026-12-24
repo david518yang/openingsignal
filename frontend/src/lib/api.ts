@@ -264,13 +264,6 @@ export interface Restaurant {
   estimated_opening_end?: string;
   opening_estimate_method?: 'weak_signals' | 'review_based' | 'permit_based' | 'filing_based' | 'direct_source' | string;
 
-  // Discovery source — derived from the `pipeline:*` tag on the row and kept
-  // as provenance. Public tag chips are filtered separately at the API level.
-  lead_source?: string | null;
-  // Press-coverage signal (press_coverage_whatnow / name_resolved_via_press /
-  // name_resolved_via_instagram). Preserved as provenance for detail views.
-  lead_press_tag?: string | null;
-
   // Display metadata (computed by scripts/utils/lead_display_metadata.py)
   // Tier: which lane the card lives in (drives sort + filter buckets)
   display_tier?: 'urgent' | 'soon' | 'in_progress' | 'early' | 'radar' | 'name_pending' | null;
