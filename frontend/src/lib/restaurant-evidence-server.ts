@@ -23,6 +23,7 @@ import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { applyMapsWebsiteToWebPresence } from "@/lib/lead-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { visibleWebResearchRows } from "@/lib/web-research-rows";
 import {
   isRevokedEvidencePayload,
   stripRevokedEvidence,
@@ -122,7 +123,6 @@ const SINGLETON_EVIDENCE_SOURCES = new Set([
   "google_maps",
   "health_inspection",
   "web_presence",
-  "web_research",
   "fbn_filing",
   "opening_analysis",
   "planning_entitlement",
@@ -1213,6 +1213,12 @@ export function mergeEvidenceRows(
       // `raw_data.normalized.cards[]` at the expected level. Multi-row leads
       // still get the array form (legacy path handles both shapes).
       merged[source] = payloads.length === 1 ? payloads[0] : payloads;
+
+      return;
+    }
+
+    if (source === "web_research") {
+      merged[source] = visibleWebResearchRows(payloads as Record<string, unknown>[]);
 
       return;
     }
