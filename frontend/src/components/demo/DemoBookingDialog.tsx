@@ -7,12 +7,13 @@ import { ArrowLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { availabilitySchema, bookedDemoSchema, bookingErrorSchema } from "@/lib/demo-booking/contract";
+import { availabilitySchema, bookedDemoSchema, bookingErrorSchema, type BookedDemo } from "@/lib/demo-booking/contract";
 import {
   bookingSource,
-  DEMO_SCHEDULED_PATH,
   demoOpenedFrom,
+  readBookedDemo,
   saveBookedDemo,
+  showDemoScheduled,
 } from "@/lib/demo-booking/navigation";
 import {
   dayFromKey,
@@ -32,6 +33,7 @@ import {
 import { trackEvent } from "@/lib/mixpanel";
 import DayGrid from "./DayGrid";
 import DemoDetailsForm, { type DemoDetails, type DemoFieldErrors } from "./DemoDetailsForm";
+import ScheduledCard from "./ScheduledCard";
 import TimeZoneSelect from "./TimeZoneSelect";
 
 const UNAVAILABLE = "Something went wrong and nothing was booked. Please try again.";
@@ -40,7 +42,7 @@ const SLOT_TAKEN = "That time was just taken. Please pick another.";
 
 const paperShadow = "shadow-[0_26px_76px_rgba(23,33,28,0.28)]";
 
-export default function DemoBookingDialog() {
+export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolean }) {
   const router = useRouter();
   const [now] = useState(() => new Date());
 
@@ -48,6 +50,7 @@ export default function DemoBookingDialog() {
     resolveDemoTimeZone(document.cookie, Intl.DateTimeFormat().resolvedOptions().timeZone),
   );
 
+  const [booked, setBooked] = useState<BookedDemo | null>(() => (isScheduled ? readBookedDemo() : null));
   const [slots, setSlots] = useState<Date[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [day, setDay] = useState<string | null>(null);
@@ -82,8 +85,8 @@ export default function DemoBookingDialog() {
   }, []);
 
   useEffect(() => {
-    void loadSlots();
-  }, [loadSlots]);
+    if (!isScheduled) void loadSlots();
+  }, [isScheduled, loadSlots]);
 
   const slotsByDay = useMemo(() => {
     if (!slots) return null;
@@ -100,7 +103,7 @@ export default function DemoBookingDialog() {
 
   const openDays = useMemo(() => (slotsByDay ? new Set(slotsByDay.keys()) : null), [slotsByDay]);
   const openTimes = new Set(((day && slotsByDay?.get(day)) || []).map((start) => start.getTime()));
-  const showsTimes = !slot && openTimes.size > 0;
+  const showsTimes = !isScheduled && !slot && openTimes.size > 0;
 
   useEffect(() => {
     // On a phone the times open below the grid; bring them into view.
@@ -147,13 +150,14 @@ export default function DemoBookingDialog() {
       });
 
       if (response.ok) {
-        const booked = bookedDemoSchema.parse(await response.json());
-        saveBookedDemo(booked);
+        const demo = bookedDemoSchema.parse(await response.json());
+        saveBookedDemo(demo);
+        setBooked(demo);
 
-        if (!booked.sample) void trackEvent("Demo Booked", { from: bookingSource() });
+        if (!demo.sample) void trackEvent("Demo Booked", { from: bookingSource() });
 
-        // Stay in the loading state until the next page replaces the modal.
-        router.replace(DEMO_SCHEDULED_PATH);
+        setIsScheduling(false);
+        showDemoScheduled();
 
         return;
       }
@@ -186,11 +190,13 @@ export default function DemoBookingDialog() {
         className={cn(
           "[&>button]:top-6 sm:[&>button]:right-5 block max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[25rem] gap-0 overflow-y-auto overflow-x-hidden rounded-[1.35rem] border-0 bg-[#fffdf8] p-0 text-[#17211c] transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           paperShadow,
-          slot && "sm:max-w-[27rem]",
+          (slot || isScheduled) && "sm:max-w-[27rem]",
           showsTimes && "sm:max-w-[44rem]",
         )}
       >
-        {slot ? (
+        {isScheduled ? (
+          <ScheduledCard demo={booked} />
+        ) : slot ? (
           <div className="px-5 pb-6 pt-6 duration-300 sm:px-6 animate-in fade-in-0 slide-in-from-right-4 motion-reduce:animate-none">
             <div className="mb-6 flex min-h-6 items-center gap-1.5 pr-8">
               <button

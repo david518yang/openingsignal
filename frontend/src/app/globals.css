@@ -439,7 +439,7 @@
   }
 }
 
-/* /demo/scheduled: the disc lands, then the check draws. */
+/* Booked demo: the disc lands, then the check draws. */
 @media (prefers-reduced-motion: no-preference) {
   .demo-check-disc {
     transform-origin: center;

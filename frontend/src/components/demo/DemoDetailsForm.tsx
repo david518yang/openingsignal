@@ -141,13 +141,10 @@ export default function DemoDetailsForm({
               isScheduling && "translate-x-2 opacity-0 group-hover:translate-x-2",
             )}
           />
-          <Loader2
-            size={18}
-            className={cn(
-              "absolute inset-0 transition-opacity duration-200",
-              isScheduling ? "animate-spin opacity-100" : "opacity-0",
-            )}
-          />
+          {/* The fade sits on a wrapper: duration-* also sets the speed of an animation on the same element. */}
+          <span className={cn("absolute inset-0 transition-opacity duration-200", isScheduling ? "opacity-100" : "opacity-0")}>
+            <Loader2 size={18} className="animate-[spin_1.2s_linear_infinite]" />
+          </span>
         </span>
       </button>
       {message ? (

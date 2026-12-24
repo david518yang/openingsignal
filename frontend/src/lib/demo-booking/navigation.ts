@@ -20,6 +20,11 @@ export function demoOpenedFrom(): string | null {
   return state.success ? state.data.demoFrom : null;
 }
 
+/** Marks the open modal as booked: only the URL changes, and closing still returns to the same page. */
+export function showDemoScheduled(): void {
+  window.history.replaceState({ demoFrom: demoOpenedFrom() ?? undefined }, "", DEMO_SCHEDULED_PATH);
+}
+
 /** Where a booking came from, with the plan or campaign on the /demo link. */
 export function bookingSource(): string {
   const url = new URL(demoOpenedFrom() ?? DEMO_PATH, window.location.origin);
@@ -31,12 +36,12 @@ export function bookingSource(): string {
   return `${url.pathname}${url.search}`.slice(0, 500);
 }
 
-/** Kept per tab, so the page survives a refresh and the URL holds no email. */
+/** Kept per tab, so the confirmation survives a refresh and the URL holds no email. */
 export function saveBookedDemo(demo: BookedDemo): void {
   try {
     window.sessionStorage.setItem(BOOKED_KEY, JSON.stringify(demo));
   } catch {
-    // Private mode can refuse storage; the page then shows its short form.
+    // Private mode can refuse storage; a refresh then shows the short form.
   }
 }
 
