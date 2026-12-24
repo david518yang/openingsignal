@@ -1,4 +1,4 @@
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import { DEMO_URL } from "@/lib/demo-links";
 import { absoluteUrl, SITE_NAME } from "@/lib/site-metadata";
 
 export type McpToolCategory = "discover" | "export" | "crm" | "audit";
@@ -354,7 +354,7 @@ export function renderMcpSpecMarkdown(): string {
     `- Site summary: ${absoluteUrl("/llms.txt")}`,
     "",
     "## 1. Remote MCP Server",
-    `- **Availability:** ${MCP_SERVER.availability}. Talk to sales: ${CALENDLY_DEMO_URL}`,
+    `- **Availability:** ${MCP_SERVER.availability}. Talk to sales: ${DEMO_URL}`,
     `- **Endpoint:** \`POST ${MCP_SERVER.endpoint}\``,
     `- **Health Check:** \`GET ${MCP_SERVER.healthEndpoint}\` (\`ready: true\`, \`tools_count: ${MCP_SERVER.toolsCount}\`)`,
     `- **Transport & Protocol:** ${MCP_SERVER.transport}, MCP \`${MCP_SERVER.protocolVersion}\``,

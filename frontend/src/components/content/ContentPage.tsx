@@ -3,7 +3,7 @@ import Link from "next/link";
 import Footer from "@/components/landing/Footer";
 import IndustryHeader from "@/components/industry/IndustryHeader";
 import JsonLd from "@/components/industry/JsonLd";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import DemoLink from "@/components/demo/DemoLink";
 
 /** Shell for guides, comparisons and the FAQ: landing cream, header, footer. */
 export function ContentShell({ children, structuredData }: { children: ReactNode; structuredData?: unknown }) {
@@ -101,9 +101,9 @@ export function EndCta() {
         <Link href="/pricing" className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
           See pricing
         </Link>
-        <a href={CALENDLY_DEMO_URL} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">
+        <DemoLink className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-50">
           Book a demo
-        </a>
+        </DemoLink>
       </div>
     </section>
   );

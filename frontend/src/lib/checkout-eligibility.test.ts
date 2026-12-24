@@ -28,7 +28,7 @@ describe("create-checkout-session eligibility", () => {
     assert.equal(decision.allowed, false);
     assert.equal(decision.reason, "denied");
     assert.equal(decision.error, CHECKOUT_REQUIRES_DEMO_MESSAGE);
-    assert.ok(decision.calendlyUrl?.includes("calendly.com"));
+    assert.ok(decision.demoUrl?.endsWith("/demo"));
   });
 
   it("allows a user with persisted demo_completed=true", () => {

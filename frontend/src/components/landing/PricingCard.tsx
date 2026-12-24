@@ -4,6 +4,7 @@ import { ArrowUpRight, Check } from "lucide-react";
 import { HubSpotLogo } from "@/components/integrations/HubSpotLogo";
 import { SalesforceLogo } from "@/components/integrations/SalesforceLogo";
 import { Button } from "@/components/ui/button";
+import DemoLink from "@/components/demo/DemoLink";
 import { buildPricingDemoUrl } from "@/lib/demo-links";
 import { cn } from "@/lib/utils";
 import type { PlanTier } from "@/lib/plan-limits";
@@ -360,10 +361,10 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={buildPricingDemoUrl(tierData.name)} target="_blank" rel="noopener noreferrer">
+            <DemoLink href={buildPricingDemoUrl(tierData.name)}>
               Talk to Sales
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
-            </a>
+            </DemoLink>
           </Button>
         ) : isPaid && tierData.selfServe ? (
           // Subscribers change tier through the billing portal; there is no
@@ -395,10 +396,10 @@ export default function PricingCard({
             asChild
             className="w-full rounded-[0.7rem] bg-[#17211c] py-2 text-sm font-semibold text-white hover:bg-[#26342c]"
           >
-            <a href={buildPricingDemoUrl(tierData.name)} target="_blank" rel="noopener noreferrer">
+            <DemoLink href={buildPricingDemoUrl(tierData.name)}>
               Book a demo
               <ArrowUpRight className="h-4 w-4 text-[#67d391]" />
-            </a>
+            </DemoLink>
           </Button>
         )}
       </div>
