@@ -40,21 +40,22 @@ export const time: CSSProperties = {
 };
 
 export const button: CSSProperties = {
-  backgroundColor: "#047857",
+  backgroundColor: "#f6f1e9",
   borderRadius: 12,
-  color: "#fffdf8",
+  color: "#17211c",
   display: "inline-block",
   fontSize: 15,
   fontWeight: 600,
-  padding: "13px 22px",
+  margin: "0 8px 8px 0",
+  padding: "13px 18px",
   textDecoration: "none",
+  whiteSpace: "nowrap",
 };
 
-export const meetLink: CSSProperties = {
-  color: "#4e584f",
-  fontSize: 13,
-  lineHeight: "1.5",
-  margin: "10px 0 0",
+export const buttonIcon: CSSProperties = {
+  display: "inline-block",
+  marginRight: 10,
+  verticalAlign: "middle",
 };
 
 export const anchor: CSSProperties = { color: "#047857", textDecoration: "none" };

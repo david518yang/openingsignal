@@ -1,7 +1,7 @@
 import React from "react";
-import { shortMeetUrl } from "@/lib/demo-booking/meet-url";
-import { Body, Button, Container, Head, Html, Link, Preview, Text } from "@react-email/components";
-import { anchor, body, button, container, day as dayStyle, meetLink, paragraph, time as timeStyle } from "./demo-styles";
+import { Body, Container, Head, Html, Link, Preview, Text } from "@react-email/components";
+import { DemoButtons } from "./demo-buttons";
+import { anchor, body, container, day as dayStyle, paragraph, time as timeStyle } from "./demo-styles";
 
 export interface DemoBookedHostProps {
   name?: string;
@@ -42,18 +42,11 @@ export default function DemoBookedHost({
           </Text>
           <Text style={{ ...paragraph, margin: "4px 0 0" }}>Sells in {territory}</Text>
           <Text style={{ ...paragraph, margin: "4px 0 24px" }}>Booked from {from}</Text>
-          {calendarUrl ? (
-            <Button href={calendarUrl} style={button}>
-              Open in Google Calendar
-            </Button>
-          ) : null}
-          {meetUrl ? (
-            <Text style={meetLink}>
-              <Link href={meetUrl} style={anchor}>
-                {shortMeetUrl(meetUrl)}
-              </Link>
-            </Text>
-          ) : null}
+          <DemoButtons
+            calendarLabel="Open event"
+            calendarUrl={calendarUrl}
+            meetUrl={meetUrl}
+          />
         </Container>
       </Body>
     </Html>

@@ -15,12 +15,14 @@ export const CALENDAR_SCOPES = [
 
 export type DemoGuest = { name: string; email: string; territory: string };
 
-export type DemoEvent = { meetUrl: string | null; calendarUrl: string | null };
+export type DemoEvent = { id: string; meetUrl: string | null; calendarUrl: string | null };
 
 export interface DemoCalendar {
   busy(range: TimeRange): Promise<TimeRange[]>;
   /** Null when another booking already holds this slot. */
   book(start: Date, guest: DemoGuest): Promise<DemoEvent | null>;
+  /** Sets the guest's reply to Yes. Does nothing if the demo is canceled or they are not on it. */
+  accept(eventId: string, email: string): Promise<void>;
 }
 
 export type GoogleCredentials = {
@@ -48,6 +50,10 @@ const eventSchema = z.object({
   htmlLink: z.string().optional(),
   hangoutLink: z.string().optional(),
   start: z.object({ dateTime: z.string().optional() }).optional(),
+  // Google replaces the whole list on a change, so every field must survive the round trip.
+  attendees: z
+    .array(z.object({ email: z.string().optional(), responseStatus: z.string().optional() }).passthrough())
+    .default([]),
 });
 
 type GoogleEvent = z.infer<typeof eventSchema>;
@@ -59,6 +65,13 @@ type GoogleEvent = z.infer<typeof eventSchema>;
  */
 export function slotEventId(start: Date, attempt: number): string {
   return createHash("sha256").update(`demo:${start.toISOString()}:${attempt}`).digest("hex").slice(0, 40);
+}
+
+/** Opens the event on the guest's own calendar, in the format of Google's own event links. */
+export function guestEventUrl(eventId: string, email: string): string {
+  const eid = Buffer.from(`${eventId} ${email}`).toString("base64").replace(/=+$/, "");
+
+  return `https://www.google.com/calendar/event?${new URLSearchParams({ eid })}`;
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -88,9 +101,14 @@ export function createGoogleCalendar(
     return tokenSchema.parse(await response.json()).access_token;
   }
 
-  async function call(token: string, url: string, body?: string): Promise<Response> {
+  async function call(
+    token: string,
+    url: string,
+    body?: string,
+    method = body ? "POST" : "GET",
+  ): Promise<Response> {
     return request(url, {
-      method: body ? "POST" : "GET",
+      method,
       cache: "no-store",
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -121,7 +139,11 @@ export function createGoogleCalendar(
       }
     }
 
-    return { meetUrl: event.hangoutLink ?? null, calendarUrl: created.htmlLink ?? null };
+    return {
+      id: created.id,
+      meetUrl: event.hangoutLink ?? null,
+      calendarUrl: created.htmlLink ?? null,
+    };
   }
 
   return {
@@ -184,6 +206,28 @@ export function createGoogleCalendar(
       }
 
       return null;
+    },
+
+    async accept(eventId, email) {
+      const token = await accessToken();
+      const event = await readEvent(token, eventId);
+      const isGuest = (address?: string) => address?.toLowerCase() === email.toLowerCase();
+      const guest = event.attendees.find((attendee) => isGuest(attendee.email));
+
+      if (event.status === "cancelled" || !guest || guest.responseStatus === "accepted") return;
+
+      const attendees = event.attendees.map((attendee) =>
+        isGuest(attendee.email) ? { ...attendee, responseStatus: "accepted" } : attendee,
+      );
+
+      const response = await call(
+        token,
+        `${events}/${eventId}?conferenceDataVersion=1&sendUpdates=none`,
+        JSON.stringify({ attendees }),
+        "PATCH",
+      );
+
+      if (!response.ok) throw new Error(`Google invite accept failed (${response.status})`);
     },
   };
 }

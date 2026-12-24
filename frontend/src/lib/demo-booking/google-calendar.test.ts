@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { bookDemo } from "./book-demo";
 import { openRefreshToken, sealRefreshToken } from "./calendar-token";
-import { createGoogleCalendar, slotEventId } from "./google-calendar";
+import { createGoogleCalendar, guestEventUrl, slotEventId } from "./google-calendar";
+import { acceptInviteUrl, openInvite } from "./invite-link";
 
 const now = new Date("2027-01-04T04:00:00Z");
 const start = new Date("2027-01-04T18:00:00Z");
@@ -120,4 +121,54 @@ test("the sealed refresh token opens only with the same client secret", () => {
   assert.ok(!sealed.includes("refresh-value"));
   assert.equal(openRefreshToken(sealed, secret), "refresh-value");
   assert.throws(() => openRefreshToken(sealed, "another"));
+});
+
+test("accepting sets only that guest to Yes and keeps the rest of the list", async () => {
+  const matt = { email: "matt@example.com", organizer: true, responseStatus: "accepted" };
+  const other = { email: "lee@example.com", responseStatus: "declined" };
+  const dana = { email: "Dana@example.com", displayName: "Dana Reyes", responseStatus: "needsAction" };
+
+  const { calls, calendar } = fakeGoogle([
+    { body: { id: "e1", status: "confirmed", attendees: [matt, other, dana] } },
+    { body: { id: "e1" } },
+  ]);
+
+  await calendar.accept("e1", "dana@example.com");
+
+  assert.equal(calls[1].method, "PATCH");
+  assert.match(calls[1].url, /\/events\/e1\?.*sendUpdates=none$/);
+  assert.deepEqual(JSON.parse(calls[1].body), {
+    attendees: [matt, other, { ...dana, responseStatus: "accepted" }],
+  });
+});
+
+test("accepting changes nothing on a canceled demo or for someone who is not a guest", async () => {
+  const attendees = [{ email: "dana@example.com", responseStatus: "needsAction" }];
+  const canceled = fakeGoogle([{ body: { id: "e1", status: "cancelled", attendees } }]);
+  const stranger = fakeGoogle([{ body: { id: "e1", status: "confirmed", attendees } }]);
+
+  await canceled.calendar.accept("e1", "dana@example.com");
+  await stranger.calendar.accept("e1", "someone@example.com");
+
+  assert.equal(canceled.calls.length, 1);
+  assert.equal(stranger.calls.length, 1);
+});
+
+test("an accept link opens only with our secret and when unchanged", () => {
+  const invite = { eventId: "e1", email: "dana@example.com" };
+  const url = new URL(acceptInviteUrl("https://www.openingsignal.com", invite, "secret"));
+  const sealed = url.searchParams.get("invite") ?? "";
+
+  assert.equal(url.pathname, "/api/demo/accept");
+  assert.doesNotMatch(url.toString(), /dana/);
+  assert.deepEqual(openInvite(sealed, "secret"), invite);
+  assert.equal(openInvite(sealed, "other"), null);
+  assert.equal(openInvite("junk", "secret"), null);
+});
+
+test("the event link matches Google's own format", () => {
+  const eid = new URL(guestEventUrl("e1", "dana@example.com")).searchParams.get("eid") ?? "";
+
+  assert.equal(Buffer.from(eid, "base64").toString(), "e1 dana@example.com");
+  assert.doesNotMatch(eid, /=/);
 });

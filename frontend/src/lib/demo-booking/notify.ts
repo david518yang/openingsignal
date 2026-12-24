@@ -4,9 +4,11 @@ import { render } from "@react-email/components";
 import DemoBookedHost from "@/emails/demo-booked-host";
 import DemoConfirmation from "@/emails/demo-confirmation";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
+import { CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT } from "@/emails/google-icons";
 import { getResendClient } from "@/lib/resend";
 import type { BookingRequest } from "./contract";
 import type { DemoEvent } from "./google-calendar";
+import { acceptInviteUrl } from "./invite-link";
 import { formatDay, formatTime, formatTimeRange, HOST_SCHEDULE } from "./schedule";
 import { DEMO_BOOKED_EVENT } from "./server";
 import { zoneAbbreviation } from "./time-zones";
@@ -26,6 +28,7 @@ export async function sendDemoEmails(
   start: Date,
   end: Date,
   event: DemoEvent,
+  origin: string,
 ): Promise<boolean> {
   const resend = getResendClient();
 
@@ -40,9 +43,19 @@ export async function sendDemoEmails(
   const hostTime = describeTime(start, end, HOST_SCHEDULE.timeZone);
   const host = process.env.DEMO_HOST_EMAIL || MATT_EMAIL;
 
+  const secret = process.env.GOOGLE_CALENDAR_CLIENT_SECRET;
+
+  if (!secret) throw new Error("GOOGLE_CALENDAR_CLIENT_SECRET is not set");
+
+  const acceptUrl = acceptInviteUrl(origin, { eventId: event.id, email: request.email }, secret);
+
+  const attachments = event.meetUrl
+    ? [CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT]
+    : [CALENDAR_ICON_ATTACHMENT];
+
   // Rendered here, like the site's other emails: Resend's own `react` option fails in this build.
   const [guestHtml, hostHtml] = await Promise.all([
-    render(DemoConfirmation({ name: request.name, ...guestTime, meetUrl: event.meetUrl })),
+    render(DemoConfirmation({ name: request.name, ...guestTime, meetUrl: event.meetUrl, acceptUrl })),
     render(
       DemoBookedHost({
         name: request.name,
@@ -61,8 +74,9 @@ export async function sendDemoEmails(
       from,
       to: request.email,
       replyTo: host,
-      subject: `Your OpeningSignal demo: ${guestTime.day} at ${formatTime(start, request.timeZone)}`,
+      subject: `OpeningSignal Demo : ${guestTime.day} at ${formatTime(start, request.timeZone)}`,
       html: guestHtml,
+      attachments,
     }),
     resend.emails.send({
       from,
@@ -70,6 +84,7 @@ export async function sendDemoEmails(
       replyTo: request.email,
       subject: `New demo: ${request.name}, ${hostTime.day} at ${formatTime(start, HOST_SCHEDULE.timeZone)}`,
       html: hostHtml,
+      attachments,
     }),
   ]);
 
