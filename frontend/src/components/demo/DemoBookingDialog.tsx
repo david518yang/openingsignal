@@ -154,7 +154,7 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
         saveBookedDemo(demo);
         setBooked(demo);
 
-        if (!demo.sample) void trackEvent("Demo Booked", { from: bookingSource() });
+        void trackEvent("Demo Booked", { from: bookingSource() });
 
         setIsScheduling(false);
         showDemoScheduled();

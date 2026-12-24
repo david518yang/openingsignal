@@ -30,11 +30,9 @@ function BookedDetails({ demo }: { demo: BookedDemo }) {
       </p>
       {demo.meetUrl ? <MeetLink url={demo.meetUrl} /> : null}
       <p className="mt-6 max-w-[20rem] text-pretty text-sm leading-relaxed text-[#4e584f]">
-        {demo.sample
-          ? "This is a preview. Nothing was booked and no email was sent."
-          : demo.emailSent
-            ? `We sent a calendar invite and a confirmation to ${demo.email}.`
-            : `We sent a calendar invite to ${demo.email}.`}
+        {demo.emailSent
+          ? `We sent a calendar invite and a confirmation to ${demo.email}.`
+          : `We sent a calendar invite to ${demo.email}.`}
       </p>
     </>
   );

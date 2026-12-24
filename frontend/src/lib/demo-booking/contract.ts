@@ -32,8 +32,6 @@ export const bookedDemoSchema = z.object({
   email: z.string(),
   meetUrl: z.url().nullable(),
   emailSent: z.boolean(),
-  /** True outside production when no calendar is connected: nothing was booked. */
-  sample: z.boolean(),
 });
 
 export type BookedDemo = z.infer<typeof bookedDemoSchema>;

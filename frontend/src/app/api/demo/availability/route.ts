@@ -7,16 +7,16 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const configured = getDemoCalendar();
+    const calendar = getDemoCalendar();
 
-    if (!configured) return NextResponse.json({ code: "unavailable" }, { status: 503 });
+    if (!calendar) return NextResponse.json({ code: "unavailable" }, { status: 503 });
 
     const now = new Date();
     const candidates = scheduledSlots(now);
     const last = candidates[candidates.length - 1];
 
     const busy = last
-      ? await configured.calendar.busy({ start: now, end: slotEnd(last) })
+      ? await calendar.busy({ start: now, end: slotEnd(last) })
       : [];
 
     return NextResponse.json(

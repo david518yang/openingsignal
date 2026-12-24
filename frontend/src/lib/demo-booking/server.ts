@@ -3,33 +3,26 @@ import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { openRefreshToken } from "./calendar-token";
 import { createGoogleCalendar, type DemoCalendar } from "./google-calendar";
-import { sampleCalendar } from "./sample-calendar";
 
 export const DEMO_BOOKED_EVENT = "demo.booked";
 
 const MAX_PER_EMAIL_PER_DAY = 2;
 const MAX_PER_HOUR = 15;
 
-export type ConfiguredCalendar = { calendar: DemoCalendar; sample: boolean };
-
-/** Matt's calendar; a sample one on previews; null in production until it is connected. */
-export function getDemoCalendar(): ConfiguredCalendar | null {
+/** Matt's calendar, or null until it is connected. The modal then offers Calendly. */
+export function getDemoCalendar(): DemoCalendar | null {
   const clientId = process.env.GOOGLE_CALENDAR_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CALENDAR_CLIENT_SECRET;
   const sealedToken = process.env.GOOGLE_CALENDAR_REFRESH_TOKEN;
 
-  if (clientId && clientSecret && sealedToken) {
-    const calendar = createGoogleCalendar({
-      clientId,
-      clientSecret,
-      refreshToken: openRefreshToken(sealedToken, clientSecret),
-      calendarId: process.env.DEMO_CALENDAR_ID || "primary",
-    });
+  if (!clientId || !clientSecret || !sealedToken) return null;
 
-    return { calendar, sample: false };
-  }
-
-  return process.env.VERCEL_ENV === "production" ? null : { calendar: sampleCalendar, sample: true };
+  return createGoogleCalendar({
+    clientId,
+    clientSecret,
+    refreshToken: openRefreshToken(sealedToken, clientSecret),
+    calendarId: process.env.DEMO_CALENDAR_ID || "primary",
+  });
 }
 
 /** Stops a script from filling Matt's calendar or mailing strangers through it. */

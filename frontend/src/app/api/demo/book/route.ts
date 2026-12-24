@@ -36,34 +36,31 @@ export async function POST(request: Request) {
   if (booking.website) return fail(400, { code: "invalid" });
 
   try {
-    const configured = getDemoCalendar();
+    const calendar = getDemoCalendar();
 
-    if (!configured) return fail(503, { code: "unavailable" });
+    if (!calendar) return fail(503, { code: "unavailable" });
 
-    if (!configured.sample && (await isBookingRateLimited(booking.email))) {
+    if (await isBookingRateLimited(booking.email)) {
       return fail(429, { code: "rate_limited" });
     }
 
-    const outcome = await bookDemo(configured.calendar, booking);
+    const outcome = await bookDemo(calendar, booking);
 
     if (outcome.status === "slot_taken") return fail(409, { code: "slot_taken" });
 
     const { start, end, event } = outcome;
-    let emailSent = false;
 
-    if (!configured.sample) {
-      // The event exists now. A failed email or CRM sync must not undo it.
-      const [emails, record] = await Promise.allSettled([
-        sendDemoEmails(booking, start, end, event),
-        recordDemoBooking(booking, start),
-      ]);
+    // The event exists now. A failed email or CRM sync must not undo it.
+    const [emails, record] = await Promise.allSettled([
+      sendDemoEmails(booking, start, end, event),
+      recordDemoBooking(booking, start),
+    ]);
 
-      emailSent = emails.status === "fulfilled" && emails.value;
+    const emailSent = emails.status === "fulfilled" && emails.value;
 
-      if (emails.status === "rejected") console.error("Demo emails failed:", emails.reason);
+    if (emails.status === "rejected") console.error("Demo emails failed:", emails.reason);
 
-      if (record.status === "rejected") console.error("Demo record failed:", record.reason);
-    }
+    if (record.status === "rejected") console.error("Demo record failed:", record.reason);
 
     const booked: BookedDemo = {
       start: start.toISOString(),
@@ -72,7 +69,6 @@ export async function POST(request: Request) {
       email: booking.email,
       meetUrl: event.meetUrl,
       emailSent,
-      sample: configured.sample,
     };
 
     return NextResponse.json(booked);
