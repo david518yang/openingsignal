@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { EvidenceFeed } from "../src/components/detail-panel/EvidenceFeed";
 import type { Restaurant } from "../src/lib/api";
 import { getLeadTopLinks } from "../src/lib/lead-links";
+import { sourceRecordUrl } from "../src/components/detail-panel/sourceUrls";
 import type { RestaurantEvidenceRow } from "../src/lib/restaurant-evidence-server";
 
 let mergeEvidenceRows: typeof import("../src/lib/restaurant-evidence-server").mergeEvidenceRows;
@@ -89,7 +90,9 @@ test("the newest reviewed row gives its links to the top row: results, sources o
   const url = "https://gazette.example.org/story";
 
   for (const raw of [{ results: saved }, { sources: saved }, { sources: saved, results: [] }, { url }]) {
-    assert.deepEqual(topOf(row("newest", "web_research:manual_overlay", "19", raw), research), [url], JSON.stringify(raw));
+    const newest = row("newest", "web_research:manual_overlay", "19", raw);
+    assert.deepEqual(topOf(newest, research), [url], JSON.stringify(raw));
+    assert.equal(sourceRecordUrl("web_research", evidenceOf(newest)?.web_research as Record<string, unknown>), url, JSON.stringify(raw));
   }
 });
 

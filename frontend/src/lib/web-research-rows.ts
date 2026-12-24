@@ -45,8 +45,9 @@ function reviewedLinks(row: WebRow): WebRow[] {
 function withReviewedLinks(row: WebRow): WebRow {
   const address = (value: unknown) => typeof value === "string" && isGoogleDetour(value) ? null : value;
 
+  // No empty lists: a reader that asks `results ?? sources` must reach the sources.
   return {
-    ...row, signals: [], results: [], links: [], items: [], sources: reviewedLinks(row),
+    ...row, signals: undefined, results: undefined, links: undefined, items: undefined, sources: reviewedLinks(row),
     source_url: address(row.source_url), url: address(row.url), website: address(row.website),
   };
 }
