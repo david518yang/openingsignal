@@ -1,14 +1,10 @@
 -- Read-only. Returns one row per problem; no rows = users can write only the
 -- tables listed here, and the team and unlock functions are closed. Run it
--- against prod after 20261223220000_team_rights.sql.
+-- against prod after 20261224180000_default_rights.sql.
 with allowed (tablename, cmd) as (
   values
-    -- protect_* triggers pin the billing and rights columns of profiles.
-    ('profiles', 'INSERT'), ('profiles', 'UPDATE'),
     ('user_restaurant_pipeline', 'INSERT'), ('user_restaurant_pipeline', 'UPDATE'), ('user_restaurant_pipeline', 'DELETE'),
-    ('user_saved_restaurants', 'INSERT'), ('user_saved_restaurants', 'UPDATE'), ('user_saved_restaurants', 'DELETE'),
-    -- Logs that decide nothing.
-    ('contact_enrichment_api_calls', 'INSERT'), ('territory_jobs', 'INSERT')
+    ('user_saved_restaurants', 'INSERT'), ('user_saved_restaurants', 'UPDATE'), ('user_saved_restaurants', 'DELETE')
 )
 select 'users can write this table' as problem, p.tablename || ': ' || p.policyname as object
 from pg_policies p

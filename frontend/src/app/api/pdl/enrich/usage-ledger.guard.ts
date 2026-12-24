@@ -158,12 +158,11 @@ describe("POST /api/pdl/enrich usage ledger (FM-OS-241-B)", () => {
     // without it every lookup shows as "unclassified" cost.
     assert.equal((row.meta as Record<string, unknown>).cost_basis, "rate_card_estimate");
 
-    // The per-user enrichment log keeps using the user client (it has an
-    // INSERT policy for the user), so nothing changes there.
     assert.equal(
-      c.userInserts.filter((i) => i.table === "contact_enrichment_api_calls").length,
+      c.serviceInserts.filter((i) => i.table === "contact_enrichment_api_calls").length,
       1
     );
+    assert.deepEqual(c.userInserts, [], "user tokens cannot write any usage table");
   });
 
   it("stops before the paid lookup when the service client is unavailable", async (t) => {

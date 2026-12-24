@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServerClient } from "@/lib/supabase-server";
+import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { normalizePlanValue } from "@/lib/plan-access";
 
 const PREFERENCE_KEYS = [
@@ -112,7 +112,7 @@ async function getAuthedProfile(req: NextRequest) {
     };
   }
 
-  return { supabase, user, profile };
+  return { user, profile };
 }
 
 export async function GET(req: NextRequest) {
@@ -158,7 +158,8 @@ export async function POST(req: NextRequest) {
     version: 1,
   };
 
-  const { data, error } = await result.supabase
+  // User tokens cannot write profiles; the user is checked above.
+  const { data, error } = await createServiceRoleClient()
     .from("profiles")
     .upsert(
       {

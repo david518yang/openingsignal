@@ -442,7 +442,7 @@ export async function POST(req: NextRequest) {
         leadFitUpdate.service_styles_wanted = serviceStylesWanted;
       }
 
-      const { error: leadFitError } = await supabase
+      const { error: leadFitError } = await createServiceRoleClient()
         .from("profiles")
         .update(leadFitUpdate)
         .eq("user_id", user.id);
@@ -460,7 +460,7 @@ export async function POST(req: NextRequest) {
 
     let responseStorage: "profile" | "auth_metadata" = "profile";
 
-    const { error: responseUpdateError } = await supabase
+    const { error: responseUpdateError } = await createServiceRoleClient()
       .from("profiles")
       .update({ onboarding_survey_responses: surveyResponses })
       .eq("user_id", user.id);

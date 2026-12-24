@@ -1159,11 +1159,11 @@ async function getMonthlyEnrichmentCount(
  * Not load-bearing — the RPC counts from user_contact_enrichments directly.
  */
 async function syncEnrichmentCountCache(
-  supabase: SupabaseClient,
+  serviceClient: SupabaseClient,
   userId: string,
   count: number
 ) {
-  const { error } = await supabase
+  const { error } = await serviceClient
     .from("profiles")
     .update({ monthly_enrichment_count: count })
     .eq("user_id", userId);
@@ -1344,9 +1344,9 @@ function toFeatureApiCallRows(rows: Array<Record<string, unknown>>) {
 }
 
 async function insertUsageLogs(
-  supabase: SupabaseClient,
+  // Both usage tables are closed to user tokens.
+  serviceClient: SupabaseClient,
   rows: Array<Record<string, unknown>>,
-  ledgerClient: SupabaseClient | null,
   schemaState: EnrichmentSchemaState
 ) {
   if (rows.length === 0) return;
@@ -1354,7 +1354,7 @@ async function insertUsageLogs(
   const writeContactUsage = async () => {
     if (!schemaState.hasContactEnrichmentApiCallsTable) return;
 
-    const { error } = await supabase
+    const { error } = await serviceClient
       .from("contact_enrichment_api_calls")
       .insert(toContactEnrichmentApiCallRows(rows));
 
@@ -1381,19 +1381,9 @@ async function insertUsageLogs(
   };
 
   const writeLedgerUsage = async () => {
-    // api_calls is the shared cost ledger the backend agents write with the
-    // service role. In prod it has RLS on, no policies, and no grants for
-    // anon/authenticated, so a user-JWT insert fails with 42501 and enrichment
-    // spend never reached the ledger. Write it with the service role instead.
-    if (!ledgerClient) {
-      console.warn("[Lookup] Service client unavailable; skipping api_calls ledger rows.");
-
-      return;
-    }
-
     if (!schemaState.hasApiCallsTable) return;
 
-    const { error } = await ledgerClient
+    const { error } = await serviceClient
       .from("api_calls")
       .insert(toAgentLedgerApiCallRows(rows));
 
@@ -1406,7 +1396,7 @@ async function insertUsageLogs(
       return;
     }
 
-    await insertRowsBestEffort(ledgerClient, "api_calls", toFeatureApiCallRows(rows));
+    await insertRowsBestEffort(serviceClient, "api_calls", toFeatureApiCallRows(rows));
   };
 
   await Promise.all([writeContactUsage(), writeLedgerUsage()]);
@@ -1682,7 +1672,7 @@ export function createEnrichmentPostHandler(
           schemaState
         );
         nextLookupCount = currentCount + 1;
-        await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+        await syncEnrichmentCountCache(serviceClient, user.id, nextLookupCount);
       } else if (priorAccess.exists && schemaState.uceHasPayloadColumns) {
         await upsertUserContactAccess(
           serviceClient,
@@ -1778,7 +1768,7 @@ export function createEnrichmentPostHandler(
 
       if (shouldBill) {
         nextLookupCount = currentCount + 1;
-        await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+        await syncEnrichmentCountCache(serviceClient, user.id, nextLookupCount);
       }
 
       return NextResponse.json({
@@ -2452,7 +2442,7 @@ export function createEnrichmentPostHandler(
       row.response_summary = { ...summary, lead_kind: leadKind };
     }
 
-    await insertUsageLogs(supabase, usageRows, serviceClient, schemaState);
+    await insertUsageLogs(serviceClient, usageRows, schemaState);
 
     // A failed provider call is not "no contact found". Say so, so the user
     // is not told the owner has no phone when the lookup never ran.
@@ -2685,7 +2675,7 @@ export function createEnrichmentPostHandler(
       );
 
       if (shouldCountDirectUnlock) {
-        await syncEnrichmentCountCache(supabase, user.id, nextLookupCount);
+        await syncEnrichmentCountCache(serviceClient, user.id, nextLookupCount);
       }
     }
 
