@@ -12,7 +12,7 @@ import {
   reassembleProjectedJson,
 } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
-import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
+import { filterPublicTags } from "@/lib/restaurant-tags";
 import { formatDisplayAddress } from "@/lib/location-quality";
 import {
   formatRestaurantSignalLabel,
@@ -23,6 +23,7 @@ import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { leadVerticalForAccess } from "@/lib/retail-access";
 import { filterRowsToPlan } from "@/lib/plan-zip-scope";
+import { toPublicLead } from "@/lib/public-lead";
 import {
   filterRowsByCategory,
   filterRowsByLeadKind,
@@ -132,11 +133,8 @@ function normalizeRestaurantRow(
     phone_numbers: row.phone_numbers,
   });
 
-  // Hide internal system/provenance tags from the user-facing API. See
-  // src/lib/restaurant-tags.ts for the full hide list.
+  // Only the tags on the allow-list in src/lib/restaurant-tags.ts.
   const tags = filterPublicTags(row.tags);
-  const lead_source = deriveLeadSource(row.tags);
-  const lead_press_tag = deriveLeadPressTag(row.tags);
 
   const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
   const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
@@ -180,8 +178,6 @@ function normalizeRestaurantRow(
     emails: Array.isArray(emails) ? emails : [],
     phone_numbers: phoneNumbers,
     tags,
-    lead_source,
-    lead_press_tag,
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
         ? row.has_alcohol_license
@@ -654,7 +650,7 @@ async function handleRestaurantsRequest(
   const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   return NextResponse.json({
-    restaurants: normalizedRestaurants,
+    restaurants: normalizedRestaurants.map(toPublicLead),
     total,
     non_residential_total: nonResidentialTotal,
     page,

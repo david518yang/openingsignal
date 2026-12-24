@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { leadVerticalForAccess } from "@/lib/retail-access";
 import { filterRowsToPlan } from "@/lib/plan-zip-scope";
+import { toPublicLead } from "@/lib/public-lead";
 import { hydrateRestaurantsByIds } from "@/lib/restaurant-evidence-server";
 import { MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
       retailSupabase: vertical === "retail" || vertical === "all" ? access.leads : undefined,
     });
 
-    const restaurants = filterRowsToPlan(hydrated, access.zipScope);
+    const restaurants = filterRowsToPlan(hydrated, access.zipScope).map(toPublicLead);
 
     const response = NextResponse.json({
       restaurants,

@@ -146,26 +146,10 @@ export function reassembleProjectedJson<T extends Record<string, unknown>>(
   return out as T;
 }
 
-/** Backend-only keys in `lead_analysis_json` / `opening_estimate_json`. No UI
- *  code reads them, and together they are most of each column's size. */
-const INTERNAL_ANALYSIS_KEYS = ["_internal_notes", "business_license_web_admission"];
-
-export function withoutInternalAnalysisKeys<T>(json: T): T {
-  if (!json || typeof json !== "object" || Array.isArray(json)) return json;
-  const record = json as Record<string, unknown>;
-
-  if (!INTERNAL_ANALYSIS_KEYS.some((key) => key in record)) return json;
-  const out = { ...record };
-
-  for (const key of INTERNAL_ANALYSIS_KEYS) delete out[key];
-
-  return out as T;
-}
-
 /** `lead_analysis_json` keys the list card, filters and sort read
  *  (lead-category-filters, signal-strength, RestaurantCardCompact). The full
  *  column is mostly `_internal_notes` (LLM input), which the UI never reads.
- *  Hydrate and detail return the whole object. */
+ *  Hydrate and detail pass more keys through `toPublicLead`. */
 export const LIST_LEAD_ANALYSIS_KEYS = [
   "establishment_type_label",
   "establishment_type",

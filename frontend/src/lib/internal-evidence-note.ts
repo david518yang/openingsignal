@@ -25,6 +25,9 @@ const INTERNAL_ONLY =
 const AGENT_MARKER =
   /\b(?:claude|gemini|codex|grok|sonnet|haiku|lead_ops|blind[- ]check|verified by|web-verified|live-verified|live-gated|live-checked|copy polish|applied by|coordinator|docket|backfill|dry[- ]run|wave\d+|hc\d+[\w-]*|te11\d\d|nov\d\d[a-z]?(?:-[a-z0-9]+)?|align-promote|review-resolve|card copy|verify-\d{8}|verifier|live check|per live web|door[_ ]check|(?:prod|staging)(?: still)? says|lead says|brief itself says|manually read the venue source|checked against existing lead|no opening date inferred)\b/i;
 
+/** "… is the CFO per David." cites one of us, not a source. "per David Chang" is a guest. */
+const OWN_WORD = /\bper (?:David|Matt)\b(?! [A-Z])/;
+
 /** A sentence that is only a stored status code, such as "OPEN_UNKNOWN_DATE;". */
 const BARE_ENUM = /^[A-Z]{2,}(?:_[A-Z0-9]+)+[.;]?$/;
 
@@ -49,7 +52,7 @@ export function customerEvidenceNote(value: unknown): string | null {
   // Drop whole sentences that carry agent bookkeeping.
   const kept = text
     .split(/(?<=[.;])\s+/)
-    .filter((sentence) => !AGENT_MARKER.test(sentence) && !BARE_ENUM.test(sentence))
+    .filter((sentence) => !AGENT_MARKER.test(sentence) && !OWN_WORD.test(sentence) && !BARE_ENUM.test(sentence))
     .join(" ")
     .trim()
     .replace(/;$/, "");

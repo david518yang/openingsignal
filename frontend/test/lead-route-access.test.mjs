@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { NextRequest } from 'next/server.js';
 
 const LEAD_ID = '10000000-0000-0000-0000-000000000001';
+const SHOP_ID = '20000000-0000-0000-0000-000000000002';
 const LEAD_NAME = 'Hidden Cafe';
 const PAST = '2020-01-01T00:00:00Z';
 const LEAD_TABLES = /restaurants|evidence|retail_leads|photo|lead_classifications|contact_enrichment_results/;
@@ -55,15 +56,36 @@ let serviceLeadReads = [];
 let userLeadReads = [];
 let databaseAnswer = { data: false, error: null };
 
+// Fields of the kinds the backend adds freely. None may reach the browser.
+const INTERNAL_WORDS = 'internal words of a colleague';
+
+const INTERNAL = {
+  lead_status_reason: INTERNAL_WORDS,
+  manual_edit: { actor: INTERNAL_WORDS },
+  a_field_written_next_month: [{ deep: INTERNAL_WORDS }],
+};
+
 const lead = {
+  ...INTERNAL,
+  tags: [`batch:${INTERNAL_WORDS}`],
+  restaurant_id: LEAD_ID,
+  source: 'building_permits',
+  retail_category: 'gift_shop',
+  raw_data: { ...INTERNAL, permit_number: 'B-1', records: [{ ...INTERNAL, permit_number: 'B-1' }] },
+  opening_estimate_json: { ...INTERNAL, lead_status: 'pre_open' },
+  pin_estimate: { ...INTERNAL, lead_status: 'pre_open' },
+  lead_analysis_json: { ...INTERNAL, brief: 'A new cafe.', operator_profile: { ...INTERNAL, operator_scale: 'independent' } },
+  address_details: { ...INTERNAL, zoning: { ...INTERNAL, classification: 'C-2' } },
   id: LEAD_ID, display_eligible: true, zip_code: '90001', restaurant_name: LEAD_NAME,
-  created_at: '2026-11-05T00:00:00Z', address: '1 Main St', city: 'Los Angeles', state: 'CA',
+  created_at: '2026-11-05T00:00:00Z', address: '1 Main St', city: 'Los Angeles', state: 'CA', latitude: 34.05, longitude: -118.24, lat: 34.05, lon: -118.24,
 };
 
 function rowsFor(table) {
   if (table === 'profiles') return profile ? [profile] : [];
 
   if (table === 'user_contact_enrichments') return [{ person_name: 'Maya Chen' }];
+
+  if (/^retail_/.test(table)) return [{ ...lead, id: SHOP_ID, restaurant_id: SHOP_ID }];
 
   return LEAD_TABLES.test(table) ? [lead] : [];
 }
@@ -80,16 +102,20 @@ function client(service) {
     },
     from(table) {
       if (LEAD_TABLES.test(table)) (service ? serviceLeadReads : userLeadReads).push(table);
-      const rows = rowsFor(table);
-      const result = { data: rows, error: null, count: rows.length };
+      let rows = rowsFor(table);
 
       const query = new Proxy(() => undefined, {
         get(_target, prop) {
-          if (prop === 'then') return (ok, fail) => Promise.resolve(result).then(ok, fail);
+          if (prop === 'then') return (ok, fail) => Promise.resolve({ data: rows, error: null, count: rows.length }).then(ok, fail);
 
           if (prop === 'maybeSingle' || prop === 'single') return async () => ({ data: rows[0] ?? null, error: null });
 
-          return () => query;
+          return (column) => {
+            // The next page after the only lead is empty.
+            if (prop === 'gt' && column === 'id') rows = [];
+
+            return query;
+          };
         },
       });
 
@@ -110,8 +136,6 @@ global.fetch = async () => new Response('{}', { status: 200, headers: { 'content
 delete process.env.CRM_BACKEND_URL;
 
 delete process.env.OPENINGSIGNAL_BACKEND_URL;
-
-const params = { params: Promise.resolve({ id: LEAD_ID }) };
 
 const post = (body) => ({ method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } });
 
@@ -135,7 +159,7 @@ const ROUTES = [
 
 let serial = 0;
 
-async function call([route, method, search, body], account) {
+async function call([route, method, search, body, id = LEAD_ID], account) {
   const module = await import(`../src/app/api/${route}/route.ts`);
   // A new user id each time: the gate caches a grant for 30 seconds.
   serial += 1;
@@ -148,7 +172,7 @@ async function call([route, method, search, body], account) {
   const init = body ? post(body) : { method: 'GET', headers: {} };
 
   if (userId) init.headers.authorization = `Bearer token-${serial}`;
-  const response = await module[method](new NextRequest(`https://example.test/api/${route}${search}`, init), params);
+  const response = await module[method](new NextRequest(`https://example.test/api/${route}${search}`, init), { params: { id } });
 
   return { status: response.status, text: await response.text() };
 }
@@ -168,6 +192,30 @@ for (const route of ROUTES) {
       assert.ok(!planRefusal, `${name}: ${status} ${text.slice(0, 200)}`);
       // The database refuses a user's token on every lead table.
       assert.deepEqual(userLeadReads.filter((table) => !table.startsWith('user_')), [], name);
+    }
+  });
+}
+
+// The map routes also serve shops, to admins.
+const MAP_ROUTES = ROUTES.filter(([route]) => route.startsWith('restaurants'));
+
+/** These answer with the lead itself, so an empty or failed answer proves nothing. */
+const SENDS_THE_LEAD = new Set(['restaurants', 'restaurants/pins', 'restaurants/hydrate', 'restaurants/[id]']);
+
+const RETAIL_ROUTES = MAP_ROUTES.map(([route, method, search, body]) => [
+  route, method, `${search ? `${search}&` : '?'}vertical=retail`,
+  body && { ids: [SHOP_ID], restaurant_ids: [SHOP_ID], vertical: 'retail' }, SHOP_ID,
+]);
+
+for (const [kind, routes] of [['restaurant', ROUTES], ['shop', RETAIL_ROUTES]]) {
+  test(`no route sends an internal field of a ${kind}`, async () => {
+    for (const route of routes) {
+      const { text } = await call(route, ALLOWED.admin);
+      assert.ok(!text.includes(INTERNAL_WORDS), `${route[0]}: ${text.slice(0, 600)}`);
+
+      for (const field of Object.keys(INTERNAL)) assert.ok(!text.includes(field), `${route[0]}: ${field}`);
+
+      if (SENDS_THE_LEAD.has(route[0])) assert.ok(text.includes(LEAD_NAME) && text.includes(kind === 'shop' ? SHOP_ID : LEAD_ID), `${route[0]}: ${text.slice(0, 300)}`);
     }
   });
 }

@@ -73,6 +73,14 @@ export function instagramHandleWasCleared(source: unknown): boolean {
   return typeof source === "string" && /(^|_)(user_cleared|cleared|false_positive|rejected)(_|$)/i.test(source);
 }
 
+/** The parts of the handle source that the panel acts on. The column itself
+ *  holds the name of our tool or work batch, so the browser gets only these. */
+export function publicHandleSource(source: string): string {
+  if (VERIFIED_COLUMN_SOURCES.has(source)) return source;
+
+  return instagramHandleWasCleared(source) ? "cleared" : "other";
+}
+
 export interface InstagramVerification {
   /** Accounts the panel may show as the lead's own. */
   verified: ReadonlySet<string>;
