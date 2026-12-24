@@ -96,6 +96,7 @@ import {
   coerceEvidenceDate,
   collectBucketRecords,
   evidenceTrustTier,
+  isInspectionVisit,
   isNonDisplaySource,
   isPlainRecord,
   lookupAliasRaw,
@@ -1865,7 +1866,7 @@ function normalizeBucketedRecord(
   // The card is titled by department ("Building Permit"), not by city. The
   // jurisdiction belongs on the portal link, where it tells the reader where
   // the record actually lives.
-  const title = departmentLabelForSource(source);
+  const departmentTitle = departmentLabelForSource(source);
   const portal = portalLabel(source, record, recordUrl);
 
   const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
@@ -1947,6 +1948,8 @@ function normalizeBucketedRecord(
 
   const kind =
     official?.licenseType ?? facts.kind ?? lookupAlias(fields, aliases.kind);
+
+  const title = isInspectionVisit(bucket, kind) ? "Health Inspection" : departmentTitle;
 
   const kindIsDisposition = Boolean(kind && indianaAtcDispositionLabel(kind));
 

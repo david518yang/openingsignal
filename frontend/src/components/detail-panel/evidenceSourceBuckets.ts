@@ -850,6 +850,11 @@ export function departmentLabelForSource(source: string): string {
   return BUCKET_LABEL[bucketForSource(source)];
 }
 
+/** A visit by an inspector is no permit, though the same department files both. */
+export function isInspectionVisit(bucket: EvidenceBucket, kind: string | null | undefined): boolean {
+  return bucket === "health_permit" && /(^|[^a-z])inspection([^a-z]|$)/i.test(kind ?? "");
+}
+
 function departmentSuffixForSource(source: string, bucket: EvidenceBucket): string {
   const base = baseSource(source);
 
