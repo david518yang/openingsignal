@@ -4,8 +4,8 @@ import { quoteStatesWindow, statedWindow } from "./stated-window";
 
 type Case = readonly [quote: string, basis: string, start: string, end: string];
 
-const states = ([quote, basis, start, end]: Case) =>
-  quoteStatesWindow({ quote, basis, start, end });
+const states = ([quote, basis, start, end]: Case, pageDay: string | null = "2026-12-10") =>
+  quoteStatesWindow({ quote, basis, start, end, pageDay });
 
 test("a quote that names the window's own time states it", () => {
   const cases: Case[] = [
@@ -145,4 +145,28 @@ test("an estimate is known by its site, by our own note or by a data file, never
 
   const lateYear = { quote: "projected to open in late 2027", basis: "stated_season", start: "2027-09-01", end: "2027-12-31" };
   assert.equal(statedWindow(lateYear, news), "source");
+});
+
+test("a quote without a year is stated only when the window follows from the day of its page", () => {
+  const fiestaBonita = "Fiesta Bonita Mexican Bar & Grill is slated to open this fall with authentic Mexican cuisine and a lineup of live entertainment.";
+  const hometownSubs = "Hometown Subs is set to open this fall at 11 S.E.";
+
+  const cases: (readonly [example: Case, pageDay: string | null, expected: boolean])[] = [
+    // Two live cards of 2026-12-24: the page says fall 2026, the stored window was a year late.
+    [[fiestaBonita, "stated_relative", "2027-09-01", "2027-11-30"], "2026-12-14", false],
+    [[hometownSubs, "stated_relative", "2027-09-01", "2027-11-30"], "2026-12-11", false],
+    [[hometownSubs, "stated_relative", "2026-09-01", "2026-11-30"], "2026-08-11", true],
+    [["plans to open in six weeks", "stated_relative", "2027-01", "2027-01"], "2026-11-28", true],
+    [["opening early next year", "lead_ops_quote", "2027-01", "2027-03"], "2026-03-02", true],
+    [["targeting a December opening", "lead_ops_quote", "2027-12", "2027-12"], "2026-12-10", false],
+    // No page day: the card stays as it is.
+    [["targeting a December opening", "lead_ops_quote", "2026-12", "2026-12"], null, false],
+    [["opening this winter", "stated_relative", "2026-12", "2027-02"], "undated", false],
+    // A year in the quote needs no page day.
+    [["opening in spring 2027", "stated_season", "2027-03", "2027-05"], null, true],
+  ];
+
+  for (const [example, pageDay, expected] of cases) {
+    assert.equal(states(example, pageDay), expected, `${example.join(" | ")} | ${pageDay}`);
+  }
 });

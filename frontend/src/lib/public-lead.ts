@@ -287,11 +287,12 @@ function statedWindowOf(lead: JsonObject): StatedWindow | null {
 
   if (!isObject(estimate)) return null;
   const { opening_window_quote: quote, opening_window_basis: basis, opening_window_source_url: url } = estimate;
+  const pageDay = typeof estimate.opening_window_source_date === "string" ? estimate.opening_window_source_date : null;
 
   if (typeof quote !== "string" || typeof basis !== "string" || typeof url !== "string") return null;
   const { estimated_opening_start: start, estimated_opening_end: end } = deriveLegacyOpeningEstimate(lead, estimate);
 
-  return statedWindow({ quote, basis, start, end }, url);
+  return statedWindow({ quote, basis, start, end, pageDay }, url);
 }
 
 /** The lead as the browser may see it. Call it on every lead a route returns. */

@@ -14,6 +14,8 @@ export interface QuotedWindow {
   basis: string;
   start: string | null;
   end: string | null;
+  /** The day of the source page (`opening_window_source_date`). */
+  pageDay?: string | null;
 }
 
 /** Who stands behind a window that its quote names. */
@@ -149,11 +151,33 @@ function namedSpans(quote: string, openYears: readonly number[]): Span[] {
 
 const WHOLE_YEAR_MONTHS = 10;
 
-export function quoteStatesWindow({ quote, basis, start, end }: QuotedWindow): boolean {
+const YEAR_IN_QUOTE = new RegExp(String.raw`\b${YEAR_NUMBER}\b|\b\d{1,2}/\d{1,2}/\d\d\b`);
+
+/** "This fall" or "in January" beside a page of October: nobody means a time further ahead. */
+const MONTHS_AHEAD = 6;
+
+/**
+ * A quote without a year gets its year from the day of its page. "This fall" on a page of
+ * 14 December 2026 was stored as fall 2027 (Fiesta Bonita): that year is ours, not the source's.
+ */
+function followsFromPageDay(quote: string, from: number, pageDay: string | null | undefined): boolean {
+  const page = monthIndex(pageDay ?? null);
+
+  if (page === null) return false;
+  const yearsAhead = Math.floor(from / 12) - Math.floor(page / 12);
+
+  if (yearsAhead === 0 || (yearsAhead === 1 && /\bnext year\b/i.test(quote))) return true;
+
+  return from > page && from - page <= MONTHS_AHEAD;
+}
+
+export function quoteStatesWindow({ quote, basis, start, end, pageDay }: QuotedWindow): boolean {
   const from = monthIndex(start ?? end);
   const to = monthIndex(end ?? start);
 
   if (!quote.trim() || !STATED_BASIS.test(basis) || from === null || to === null) return false;
+
+  if (!YEAR_IN_QUOTE.test(quote) && !followsFromPageDay(quote, from, pageDay)) return false;
 
   const promise = quote.replace(NO_OPENING_TIME, "");
 
