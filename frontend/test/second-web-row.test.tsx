@@ -143,10 +143,12 @@ test("a Google search or redirect address is never a source", () => {
 
 test("a machine search shows no Google redirect either: its text stays, its real links stay", () => {
   const redirect = { title: "Noodle: scale verification", url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZ", snippet: "Two shops." };
+
   const mixed = row("mixed", "web_research", "20", {
     summary: "Two shops in town.",
     results: [redirect, { title: "Noodle shop signs lease", url: "https://citypaper.example.net/noodle-lease", snippet: "Lease signed." }],
   });
+
   const only = row("only", "web_research", "20", { summary: "Two shops in town.", url: redirect.url, source_urls: [redirect.url], results: [redirect] });
 
   assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(mixed) }).map((item) => item.url), ["https://citypaper.example.net/noodle-lease"]);
