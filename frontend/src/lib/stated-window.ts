@@ -72,6 +72,9 @@ const LOOK_DAY = new RegExp(
   "gi"
 );
 
+/** "This spring, the Park Board selected them to open a restaurant" dates the choice, not the opening. */
+const PAST_EVENT = /\b(?:this|last) (?:spring|summer|fall|autumn|winter),[^.;]*?\b(?:selected|chose|approved|signed|filed|announced)\b/gi;
+
 /**
  * A site belongs here when its pages give a date that the site worked out from filings or
  * building work, or that an applicant typed on a state form. A site that names the
@@ -79,7 +82,7 @@ const LOOK_DAY = new RegExp(
  */
 const ESTIMATE_HOSTS = [
   "bloomfinch.com", "celinawatch.com", "comingsoonproject.com", "mypermitleads.com",
-  "pourwire.com", "texas.gov", "texasnewopenings.com", "zabalist.com",
+  "pourwire.com", "sunshinefilings.com", "texas.gov", "texasnewopenings.com", "zabalist.com",
 ];
 
 /** A raw data file holds typed or computed fields, not a statement of an opening. */
@@ -182,7 +185,7 @@ export function quoteStatesWindow({ quote, basis, start, end, pageDay }: QuotedW
   const promise = quote.replace(NO_OPENING_TIME, "");
 
   if (BUILDING_WORK.test(quote) && !OPENING_WORD.test(promise)) return false;
-  const words = promise.replace(LOOK_DAY, "");
+  const words = promise.replace(LOOK_DAY, "").replace(PAST_EVENT, "");
 
   // The backend counted "in six weeks" from the source's own date, not from the day of a look.
   if (basis === "stated_relative") return words === promise && RELATIVE_TIME.test(quote);

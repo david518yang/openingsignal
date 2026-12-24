@@ -41,6 +41,7 @@ test("a quote that names no time, another time or a wider time does not state it
     ["will march through plan check, seats 2027", "lead_ops_quote", "2027-03", "2027-03"],
     ["completion date of December 20, 2026", "lead_ops_quote", "2026-12", "2026-12"],
     ["construction is expected to finish in December 2026", "lead_ops_quote", "2026-12", "2026-12"],
+    ["This spring, the Park Board selected them to open a new restaurant in the pavilion", "stated_season", "2027-03", "2027-05"],
     ["Interior renovations are planned for Q2 2027, and no opening date has been announced.", "stated_season", "2027-04", "2027-06"],
     ["signed new lease, store not open, with rent starting January 2027", "stated_month", "2027-01", "2027-01"],
     ["opening in spring 2027", "filing_prior", "2027-03", "2027-05"],
@@ -169,4 +170,11 @@ test("a quote without a year is stated only when the window follows from the day
   for (const [example, pageDay, expected] of cases) {
     assert.equal(states(example, pageDay), expected, `${example.join(" | ")} | ${pageDay}`);
   }
+});
+
+test("the day of a filings list is not the source's opening day", () => {
+  const quote = "2026-12-16 Pre-Opening Hospitality Plan Review, Status: In process";
+  const window = { quote, basis: "stated_date", start: "2026-12-16", end: "2026-12-31" };
+
+  assert.equal(statedWindow(window, "https://sunshinefilings.com/florida/tampa"), "estimate");
 });
