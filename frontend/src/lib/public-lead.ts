@@ -311,6 +311,7 @@ export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
   if (isObject(out.opening_estimate_json) && isObject(estimate) && provesStatedOpenDay(estimate)) {
     out.opening_estimate_json.opening_date_stated = true;
   }
+
   // SAFETY: a lead is a row of JSON columns.
   const stated = statedWindowOf(lead as JsonObject);
 

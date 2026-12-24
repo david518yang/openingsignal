@@ -41,11 +41,11 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
     rules: [
       R("jewelry_luggage", "Jewelry / luggage", /\b(jewel\w*|diamonds?|watch(es)?|luggage|handbags?)\b/, "Jewelry"),
       R("shoes", "Shoes", /\b(shoes?|footwear|sneakers?|sandals?|boots)\b/),
-      R("clothing", "Clothing", /\b(apparel|cloth\w*|fashion|boutique|wear|streetwear|vintage|formalwear|bridal|denim|lingerie|thrift)\b/),
+      R("clothing", "Clothing", /\b(apparel|cloth\w*|fashion|boutique(?! hotels?\b)|wear|streetwear|vintage|formalwear|bridal|denim|lingerie|thrift)\b/),
       R("beauty", "Beauty / cosmetics", /\b(beauty supply|beauty (store|retail|products)|cosmetic\w*|makeup|perfume\w*|fragrance|skin ?care (products|store|retail))\b/, "Beauty"),
       R("cards_games", "Trading cards / video games", /\b(trading cards?|cards and collectibles|tcg|collectibles|video games?|gaming|game store|pok[eé]mon)\b/, "Cards & games"),
       R("gifts_toys", "Gifts / toys / hobby", /\b(gifts?|toys?|hobby|novelty|candles?|souvenir|party supply|pop culture|stationery|crafts?)\b/, "Gifts & toys"),
-      R("florist", "Florist / garden", /\b(florist|flowers?|floral|garden|nursery|plants?)\b/, "Florist"),
+      R("florist", "Florist / garden", /\b(florist|flowers?|floral|garden(?! (hotel|inn)\b)|nursery|plants?)\b/, "Florist"),
       R("pet", "Pet", /\b(pets?|dog|cat|puppy|pups|canine|feline|grooming|feed (&|and) pets?)\b/),
       R("sporting", "Sporting goods", /\b(sporting goods|sports? (store|shop|equipment)|bicycles?|bikes?|cyclery|golf (equipment|shop|store)|outdoor (gear|store)|running company|gear)\b/),
       R("books_office", "Books / office", /\b(books?|bookshop|bookstore|office supply|stationer)\b/, "Books"),
@@ -66,10 +66,14 @@ const GROUPS: Array<{ title: string; rules: Rule[] }> = [
     rules: [
       R("salon_spa", "Salon / spa", /\b(salon|nails?|lash\w*|brows?|barber\w*|hair|spa|med ?spa|aesthetic\w*|wax\w*|massage|tanning|beauty|skin ?care|skin)\b/, "Salon & spa"),
       R("fitness", "Fitness studio / gym", /\b(fitness|gym|pilates|yoga|barre|crossfit|boxing|cycling studio|training (facility|studio|club)|athletic club|athletics|lagree|bootcamp)\b/, "Fitness"),
-      R("recreation", "Entertainment / recreation", /\b(entertainment|arcade|escape room|pickleball|golf|cinema|theater|theatre|bowling|trampoline|playground|playhouse|claw|vr|virtual reality|sim racing|paint(ing)? studio|pottery studio|recreation)\b/, "Recreation"),
+      // Hotels and clubs come from food-permit files (David, 2026-12-24). Same words as the backend rules;
+      // before recreation, so a tie on "golf club" is the club.
+      R("sports_club", "Sports / members club", /\b((golf|country|tennis|racquet|yacht|polo|swim|members|private) club|golf (course|links))\b/, "Sports club"),
+      R("hotel", "Hotel", /\b(boutique hotels?|garden (hotel|inn)|hotels?(?! (chocolat|gift|supply))|motels?|inns? (&|and) suites)\b/),
+      R("recreation", "Entertainment / recreation", /\b(entertainment|arcade|escape room|pickleball|(indoor|virtual|sim) golf|golf|cinema|theater|theatre|bowling|trampoline|playground|playhouse|claw|vr|virtual reality|sim racing|paint(ing)? studio|pottery studio|recreation)\b/, "Recreation"),
       // A hookah lounge is a visible retail kind (David, 2026-12-02); a hookah supply shop stays hidden.
       R("hookah_lounge", "Hookah lounge", /\b(hookah|hooka|shisha|narghile|nargile|argileh)\b/),
-      R("medical", "Medical / wellness", /\b(clinic|medical|dental|dentist|therapy|chiropract\w*|urgent care|emergency|er|pediatric|dermatology|orthopedic|physicians?|health ?care|wellness|pharmacy|optometr\w*|vet(erinary)?|psych\w*|spine|gastro\w*)\b/, "Medical"),
+      R("medical", "Medical / wellness", /\b(clinic|health cent(er|re)|medical|dental|dentist|therapy|chiropract\w*|urgent care|emergency|er|pediatric|dermatology|orthopedic|physicians?|health ?care|wellness|pharmacy|optometr\w*|vet(erinary)?|psych\w*|spine|gastro\w*)\b/, "Medical"),
       R("cannabis", "Cannabis dispensary", /\b(cannabis|dispensary|marijuana)\b/, "Cannabis"),
       R("classes", "Classes / education", /\b(martial arts?|taekwondo|karate|jiu[- ]?jitsu|dance|ballet|cheer|music lessons|tutoring|academy|school|ninja)\b/, "Classes"),
       R("laundry_dry_cleaning", "Laundry / dry cleaning", /\b(laundromats?|laundr(y|ies)|washateria|wash[- ]?(&|and|n)[' ]?fold|dry[- ]?clean(er|ers|ing)?|tailor(s|ing)?|alterations?)\b/, "Laundry"),
@@ -147,6 +151,8 @@ const EMOJI: Record<string, string> = {
   salon_spa: "💅",
   fitness: "🏋️",
   recreation: "🎳",
+  sports_club: "⛳",
+  hotel: "🏨",
   hookah_lounge: "💨",
   medical: "🩺",
   cannabis: "🌿",
