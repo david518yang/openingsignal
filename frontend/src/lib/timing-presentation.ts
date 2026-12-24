@@ -1,4 +1,4 @@
-import type { Restaurant } from "@/lib/api";
+import type { Restaurant, RestaurantPin } from "@/lib/api";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
 import { asRecord, toCleanString } from "@/lib/lead-summary";
 
@@ -81,4 +81,30 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
     basis,
     conflictingFuture,
   };
+}
+
+// Hoisted formatter: avoids constructing a locale DateTimeFormat per pin across 1,000+ pins.
+const OPENING_DATE_FMT = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+});
+
+export function formatPinOpeningDate(r: Restaurant | RestaurantPin): string {
+  // Same rule as the detail panel: no window unless its timing is verified.
+  // SAFETY: a pin carries every field that timingPresentation reads.
+  const timing = timingPresentation(r as Restaurant);
+
+  const date = timing.start || timing.end;
+
+  if (!date) return "";
+
+  try {
+    const parsed = new Date(date);
+
+    if (!Number.isFinite(parsed.getTime())) return "";
+
+    return OPENING_DATE_FMT.format(parsed);
+  } catch {
+    return "";
+  }
 }
