@@ -26,6 +26,7 @@ import {
   lookupAliasRaw,
   lowercaseFieldIndex,
 } from "@/components/detail-panel/evidenceSourceBuckets";
+import { healthRowFacts } from "@/components/detail-panel/healthRowFacts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -172,9 +173,11 @@ describe("production evidence shapes render", () => {
 
     const fields = resolvedFields("health_inspection", scc);
 
-    for (const expected of ["headline", "status", "date", "description", "phone"]) {
+    for (const expected of ["headline", "status", "date", "phone"]) {
       assert.ok(fields.includes(expected), `expected ${expected}, got ${fields.join(",")}`);
     }
+
+    assert.equal(healthRowFacts(record), "Follow-up inspection on Aug 14, 2026");
   });
 
   it("reads ABC licences out of `licenses`, not just `license_rows`", () => {

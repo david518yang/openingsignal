@@ -80,6 +80,7 @@ import {
   evidenceAge,
   filingHeadline,
 } from "@/lib/evidence-phrasing";
+import { healthRowFacts, healthVisitType } from "./healthRowFacts";
 import { austinPermitEventPresentation } from "./austinPermitPresentation";
 import { isEmptyResearchSummary, isLeadStreetAddress, isOpaqueRecordId, monthTokenDisplay } from "./evidenceCardText";
 import {
@@ -96,6 +97,7 @@ import {
   coerceEvidenceDate,
   collectBucketRecords,
   evidenceTrustTier,
+  isInspectionVisit,
   isNonDisplaySource,
   isPlainRecord,
   lookupAliasRaw,
@@ -1865,7 +1867,7 @@ function normalizeBucketedRecord(
   // The card is titled by department ("Building Permit"), not by city. The
   // jurisdiction belongs on the portal link, where it tells the reader where
   // the record actually lives.
-  const title = departmentLabelForSource(source);
+  const departmentTitle = departmentLabelForSource(source);
   const portal = portalLabel(source, record, recordUrl);
 
   const official = bucket === "alcohol_license" ? officialAbcFields(record) : null;
@@ -1906,7 +1908,11 @@ function normalizeBucketedRecord(
     officialCardDate(record, bucket, official?.issued ?? facts.issued)
   );
 
-  const description = customerEvidenceNote(lookupAlias(fields, aliases.description));
+  const isHealth = bucket === "health_permit";
+  const ownNote = lookupAlias(fields, aliases.description);
+
+  const description = customerEvidenceNote(
+    isHealth ? [healthRowFacts(record), ownNote].filter(Boolean).join(" · ") : ownNote);
 
   const actor =
     lookupAlias(fields, aliases.actor) ??
@@ -1947,6 +1953,9 @@ function normalizeBucketedRecord(
 
   const kind =
     official?.licenseType ?? facts.kind ?? lookupAlias(fields, aliases.kind);
+
+  const visitType = isHealth ? healthVisitType(record) : null;
+  const title = isInspectionVisit(bucket, visitType ?? kind) ? "Health Inspection" : departmentTitle;
 
   const kindIsDisposition = Boolean(kind && indianaAtcDispositionLabel(kind));
 

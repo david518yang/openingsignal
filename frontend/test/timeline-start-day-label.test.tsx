@@ -2,6 +2,7 @@ import React from "react";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { buildEvidenceFeed } from "../src/components/detail-panel/EvidenceFeed";
 import { RestaurantTimeline } from "../src/components/RestaurantTimeline";
 import type { Restaurant } from "../src/lib/api";
 
@@ -110,4 +111,18 @@ test("a health permit that is no inspection keeps its name", () => {
 
   assert.match(html, /Health permit/);
   assert.doesNotMatch(html, /Health inspection/);
+});
+
+test("the source list calls an inspection an inspection and a licence a health permit", () => {
+  const titles = (record: Partial<typeof floridaInspection>) =>
+    // SAFETY: the feed reads only the fields each case names.
+    buildEvidenceFeed({ ...lead, evidence: { opening_confirmation: { ...floridaInspection, ...record } } } as unknown as Restaurant)
+      .map((card) => renderToStaticMarkup(<>{card.render()}</>))
+      .join("");
+
+  assert.match(titles({}), /Health inspection/i);
+  assert.doesNotMatch(titles({}), /Health permit/i);
+  const licence = titles({ record_type: "food_service_license", record_subtype: "Food Service License", status: "20" });
+  assert.match(licence, /Health permit/i);
+  assert.doesNotMatch(licence, /Health inspection/i);
 });

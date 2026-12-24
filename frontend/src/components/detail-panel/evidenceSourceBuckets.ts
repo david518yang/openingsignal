@@ -526,7 +526,11 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
       "source_event_date",
       "issue_date",
       "date_issued",
+      // The only day of a New York place that waits for its first inspection.
+      "filing_date",
     ],
+    // The facts of the visit come from healthRowFacts.
+    description: BASE_ALIASES.description.filter((field) => field !== OPENING_SIGNAL),
     actorLabel: "Operator",
   },
   building_permit: {
@@ -684,15 +688,21 @@ export function aliasCandidates(
     : [index.get(lower)];
 }
 
+/** Registers write 1900-01-01 or 1970-01-01 for "no day": New York dates a
+ *  place it has not inspected yet 1900-01-01. */
+const isNoDay = (value: unknown): boolean =>
+  typeof value === "string" && /^\s*19[07]0-01-01/.test(value);
+
 /** First alias present on the record, as a raw value — date coercion needs to
- *  see numbers, so stringification happens at the call site. */
+ *  see numbers, so stringification happens at the call site. A "no day" value
+ *  counts as empty, so a real day under a later alias still shows. */
 export function lookupAliasRaw(
   index: Map<string, unknown>,
   keys: string[]
 ): unknown {
   for (const key of keys) {
     for (const value of aliasCandidates(index, key)) {
-      if (value !== null && value !== undefined && value !== "") return value;
+      if (value !== null && value !== undefined && value !== "" && !isNoDay(value)) return value;
     }
   }
 
@@ -781,10 +791,13 @@ export function collectBucketRecords(payload: unknown): Record<string, unknown>[
 
     if (Array.isArray(rows) && rows.some(isPlainRecord)) {
       const { [key]: _rows, ...parent } = merged;
+      // San Francisco lists the newest visit first. The parent holds that
+      // visit's day, and the older ones can be an earlier tenant's.
+      const limit = key === "permit_history" ? 1 : 3;
 
       return rows
         .filter(isPlainRecord)
-        .slice(0, 3)
+        .slice(0, limit)
         .map((row) => ({ ...parent, ...row }));
     }
   }
@@ -848,6 +861,11 @@ export function departmentLabelForSource(source: string): string {
   }
 
   return BUCKET_LABEL[bucketForSource(source)];
+}
+
+/** A visit by an inspector is no permit, though the same department files both. */
+export function isInspectionVisit(bucket: EvidenceBucket, kind: string | null | undefined): boolean {
+  return bucket === "health_permit" && /(^|[^a-z])inspection([^a-z]|$)/i.test(kind ?? "");
 }
 
 function departmentSuffixForSource(source: string, bucket: EvidenceBucket): string {
@@ -1091,7 +1109,7 @@ export function coerceEvidenceDate(value: unknown): string | null {
   if (typeof value === "string") {
     const text = value.trim();
 
-    if (!text) return null;
+    if (!text || isNoDay(text)) return null;
 
     if (!/^\d+$/.test(text)) return text;
 
