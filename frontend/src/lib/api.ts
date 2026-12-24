@@ -9,6 +9,8 @@ const API_URL = "";
 export interface OpeningEstimateJson {
   estimate_range_start: string | null;
   estimate_range_end: string | null;
+  /** The stored opening day; `primary_basis` says what kind of source it is from. */
+  opening_date?: string | null;
   confidence: string;
   primary_basis: string | null;
   reasoning: string;
