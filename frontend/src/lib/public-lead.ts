@@ -45,6 +45,7 @@ const OPENING_ESTIMATE_FIELDS: Allowed = {
   ...plain(OPENING_ESTIMATE_READ_KEYS),
   basis: methodName,
   primary_basis: methodName,
+  opening_date_kind: methodName,
   opening_date_source: linkOnly,
   opening_date_source_url: true,
   source_url: true,

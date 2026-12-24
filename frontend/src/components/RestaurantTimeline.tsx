@@ -1707,7 +1707,17 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
   // Keep inferred timing separate from independently sourced announcements.
   const timing = timingPresentation(restaurant);
 
-  if (timing.start || timing.end) {
+  if (timing.openDay) {
+    events.push({
+      id: "opening",
+      label: timing.openDay.label,
+      date: timing.openDay.date,
+      detail: timing.openDay.detail,
+      href: timing.openDay.sourceUrl || undefined,
+      icon: Calendar,
+      status: "completed",
+    });
+  } else if (timing.start || timing.end) {
     const openingDate = timing.start || timing.end;
     let dateDisplay = formatTimelineDate(openingDate!);
 

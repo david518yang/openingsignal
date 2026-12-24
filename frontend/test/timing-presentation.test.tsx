@@ -83,3 +83,26 @@ test("raw source-linked announcement timing remains visible beside operating sta
   assert.doesNotMatch(t,/not an announced opening date|Estimated opening/);
  }
 });
+
+test("the header and timeline of an open lead name only a day that proves trade", () => {
+  const open = (opening_date_kind: string) => ({
+    ...prepared("Bagels With Deli"),
+    operational_status: "newly_operational",
+    opening_estimate_json: { lead_status: "operational", primary_basis: "inspection-based", already_open: true, opening_date: "2026-09-12", opening_date_kind },
+  }) as unknown as Restaurant;
+
+  const stated = open("stated_opening");
+  assert.match(header(stated), /Opened Sep 12, 2026/);
+  assert.match(timeline(stated), /Opened/);
+  assert.match(timeline(stated), /Sep 12, 2026/);
+
+  const reviewed = open("first_review");
+  assert.match(header(reviewed), /Open by Sep 2026/);
+  assert.match(timeline(reviewed), /exact opening day is not known/);
+
+  for (const kind of ["inspection", "certificate_of_occupancy", "permit", "registration", "month_guess"]) {
+    const lead = open(kind);
+    assert.doesNotMatch(header(lead), /Sep 2026|Sep 12|Estimated opening|Opened|Open by/, kind);
+    assert.doesNotMatch(timeline(lead), /Sep 2026|Sep 12|Estimated opening|Opened|Open by/, kind);
+  }
+});
