@@ -5,6 +5,7 @@ import { resolveMergedLeadId } from "@/lib/merged-lead-alias";
 import { findInactiveLead } from "@/lib/inactive-lead";
 import { leadIdsInPlan, leadOutsidePlanResponse } from "@/lib/plan-lead-scope";
 import { zipInScope } from "@/lib/plan-zip-scope";
+import { toPublicLead } from "@/lib/public-lead";
 
 // Lead repairs and withdrawn evidence must be visible on the next request.
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export async function GET(
 
     if (!zipInScope(access.zipScope, restaurant.zip_code)) return leadOutsidePlanResponse();
 
-    return NextResponse.json(restaurant);
+    return NextResponse.json(toPublicLead(restaurant));
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : "Unknown error" },

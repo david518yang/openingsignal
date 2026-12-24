@@ -1,114 +1,25 @@
+import { isCategoryTag } from "@/lib/lead-category-filters";
+
 /**
- * Tag visibility helper — strips internal pipeline/process tags so only
- * informative concept / signal tags reach the client.
+ * Tags that may reach the browser: the ones the list filters read (concept,
+ * cuisine, scale, service type), the retail markers and an opening notice.
  *
- * Internal tags (hidden):
- *   - sys_* / sync:* — backend agent state
- *   - pipeline:* — discovery source/provenance, not a user-facing signal
- *   - resolver_* / audit_* / queue_lane_* / enriched_via_* — agent process
- *   - name_resolved_via_* / address_corrected_* / lead_brand_per_* — process
- *   - user_verified_genuine, user_reviewed_*, manually_recovered_*,
- *     researcher_verified_*, restored_from_*, do_not_* — provenance/locks
- *   - gemini_audit_*, prod_was_source_of_truth, synced_back_from_prod_*
- *   - permit_shell, placeholder_pending_operator_resolution
- *   - instagram_handle_confirmed, instagram_url_resolved
- *
- * Informative tags (kept): casual, italian, coffee, alcohol-pending,
- * chain_expansion, press_coverage_whatnow, closed_predecessor_strong_signal,
- * yelp_predecessor_closed_at_address, popup_active, food_truck_active, etc.
+ * This is an allow-list. The backend also writes tags about its own work
+ * (edits, reviews, locks, batches, sources) and invents new ones every week,
+ * so a list of tags to hide is always out of date.
  */
-
-const INTERNAL_PREFIXES: readonly string[] = [
-  "sys_",
-  "sync:",
-  "pipeline:",
-  "resolver_",
-  "audit_",
-  "queue_lane_",
-  "enriched_via_",
-  "name_resolved_via_",
-  "address_corrected",
-  "lead_brand_per_",
-  "user_reviewed_",
-  "manually_recovered_",
-  "researcher_verified_",
-  "restored_from_",
-  "do_not_",
-  "gemini_audit_",
-  "synced_back_from_",
-  "rescued_by_",
-  "rescued_user_overlay_",
-  "audit_override_",
-];
-
-const INTERNAL_EXACT: ReadonlySet<string> = new Set([
-  "user_verified_genuine",
-  "user_verified_analysis_do_not_reanalyze",
-  "prod_was_source_of_truth",
-  "permit_shell",
-  "placeholder_pending_operator_resolution",
-  "placeholder_name_awaiting_operator",
-  "instagram_handle_confirmed",
-  "instagram_url_resolved",
-  "address_corrected",
-  "manual_audit",
-  "manual_restore",
-  "manual_review",
+const PUBLIC_TAGS: ReadonlySet<string> = new Set([
+  "vertical:retail",
+  "hybrid_retail",
+  "grand opening",
+  "soft opening",
+  "now open",
 ]);
-
-export function isInternalTag(tag: string): boolean {
-  if (!tag) return true;
-
-  if (INTERNAL_EXACT.has(tag)) return true;
-
-  for (const p of INTERNAL_PREFIXES) {
-    if (tag.startsWith(p)) return true;
-  }
-
-  return false;
-}
 
 export function filterPublicTags(tags: unknown): string[] {
   if (!Array.isArray(tags)) return [];
 
-  return tags
-    .filter((t): t is string => typeof t === "string")
-    .filter((t) => !isInternalTag(t));
-}
-
-/**
- * Pull the discovery-pipeline source from the raw tags. This is one of the
- * `pipeline:*` tags, surfaced as a top-level field on the API payload for
- * internal provenance without exposing it as a sales signal chip.
- */
-export function deriveLeadSource(tags: unknown): string | null {
-  if (!Array.isArray(tags)) return null;
-
-  for (const t of tags) {
-    if (typeof t === "string" && t.startsWith("pipeline:")) {
-      return t.slice("pipeline:".length);
-    }
-  }
-
-  return null;
-}
-
-/**
- * True iff the lead has a press-coverage tag worth preserving as structured
- * provenance (e.g., "WhatNow coverage").
- */
-export function deriveLeadPressTag(tags: unknown): string | null {
-  if (!Array.isArray(tags)) return null;
-
-  for (const t of tags) {
-    if (typeof t !== "string") continue;
-
-    if (t === "press_coverage_whatnow") return "press_coverage_whatnow";
-
-    if (t.startsWith("name_resolved_via_press")) return "name_resolved_via_press";
-
-    if (t.startsWith("name_resolved_via_instagram")) return "name_resolved_via_instagram";
-  }
-
-  return null;
+  return tags.filter(
+    (tag): tag is string => typeof tag === "string" && (PUBLIC_TAGS.has(tag.trim().toLowerCase()) || isCategoryTag(tag))
+  );
 }

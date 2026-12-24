@@ -2,9 +2,9 @@ import "server-only";
 import { reviewedWebEvidenceSource } from "@/lib/reviewed-web-evidence";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { RESTAURANT_DETAIL_SELECT, withoutInternalAnalysisKeys } from "@/lib/restaurant-db";
+import { RESTAURANT_DETAIL_SELECT } from "@/lib/restaurant-db";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
-import { filterPublicTags, deriveLeadSource, deriveLeadPressTag } from "@/lib/restaurant-tags";
+import { filterPublicTags } from "@/lib/restaurant-tags";
 import {
   formatDisplayAddress,
   hasStreetAddress,
@@ -1274,8 +1274,6 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
 
   // Hide internal system/provenance tags. See src/lib/restaurant-tags.ts.
   const tags = filterPublicTags(row.tags);
-  const lead_source = deriveLeadSource(row.tags);
-  const lead_press_tag = deriveLeadPressTag(row.tags);
 
   const evidenceAddress =
     evidence && typeof evidence === "object" && "google_maps" in evidence
@@ -1291,13 +1289,9 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
         })()
       : null;
 
-  const openingEstimateJson = withoutInternalAnalysisKeys(
-    parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null
-  );
+  const openingEstimateJson = parseJsonSafe(row.opening_estimate_json) ?? row.opening_estimate_json ?? null;
 
-  const leadAnalysisJson = withoutInternalAnalysisKeys(
-    parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null
-  );
+  const leadAnalysisJson = parseJsonSafe(row.lead_analysis_json) ?? row.lead_analysis_json ?? null;
 
   const industryOpportunitiesJson = parseJsonSafe(row.industry_opportunities_json) ?? row.industry_opportunities_json ?? null;
   const legacyEstimate = deriveLegacyOpeningEstimate(row, openingEstimateJson);
@@ -1356,8 +1350,6 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
     held_people: collectHeldPersonContacts({ people: row.people }),
     phone_numbers: phoneNumbers,
     tags,
-    lead_source,
-    lead_press_tag,
     has_alcohol_license:
       typeof row.has_alcohol_license === "boolean"
         ? row.has_alcohol_license

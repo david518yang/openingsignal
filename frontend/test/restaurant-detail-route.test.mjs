@@ -10,6 +10,9 @@ const MERGED_TO_HIDDEN = 'f75851d3-b6d9-483d-bec4-9b6eed28d456';
 const MISSING = '0b0b0b0b-0000-4000-8000-000000000000';
 const RETAIL = '7c3aed00-1111-4222-8333-444444444444';
 
+// Hydration returns the raw row; the route must drop what no page reads.
+const INTERNAL = { lead_status_reason: 'internal words', a_new_column: 'internal words' };
+
 // restaurants_prod as the service role sees it (hidden rows included).
 const prodRows = [
   { id: LIVE, name: 'Live Taqueria', display_eligible: true, tags: ['newsletter_featured'] },
@@ -77,9 +80,9 @@ mock.module('@/lib/restaurant-evidence-server', { namedExports: {
   hydrateRestaurantById: async ({ id, retailSupabase }) => {
     const row = prodRows.find((r) => r.id === String(id) && r.display_eligible === true);
 
-    if (row) return { id: row.id, name: row.name };
+    if (row) return { id: row.id, restaurant_name: row.name, ...INTERNAL };
 
-    if (retailSupabase && String(id) === RETAIL) return { id: RETAIL, name: 'Corner Boutique', lead_kind: 'retail' };
+    if (retailSupabase && String(id) === RETAIL) return { id: RETAIL, restaurant_name: 'Corner Boutique', lead_kind: 'retail', ...INTERNAL };
 
     return null;
   },
@@ -94,7 +97,7 @@ async function get(id, query = '') {
 }
 
 test('a visible lead hydrates as before', async () => {
-  assert.deepEqual(await get(LIVE), { status: 200, body: { id: LIVE, name: 'Live Taqueria' } });
+  assert.deepEqual(await get(LIVE), { status: 200, body: { id: LIVE, restaurant_name: 'Live Taqueria' } });
 });
 
 test('a retired lead answers 410 with only the name and a plain reason', async () => {
@@ -113,7 +116,7 @@ test('an unknown id stays 404 and reveals nothing', async () => {
 });
 
 test('a retired duplicate still redirects to its live survivor', async () => {
-  assert.deepEqual(await get(MERGED), { status: 200, body: { id: LIVE, name: 'Live Taqueria' } });
+  assert.deepEqual(await get(MERGED), { status: 200, body: { id: LIVE, restaurant_name: 'Live Taqueria' } });
 });
 
 test('a duplicate whose survivor is hidden says it was merged', async () => {
@@ -130,13 +133,13 @@ test('retail lookups skip the restaurant prod notice', async () => {
 test('a deep link (vertical=all) opens a retail lead', async () => {
   assert.deepEqual(await get(RETAIL, '?vertical=all'), {
     status: 200,
-    body: { id: RETAIL, name: 'Corner Boutique', lead_kind: 'retail' },
+    body: { id: RETAIL, restaurant_name: 'Corner Boutique', lead_kind: 'retail' },
   });
   assert.equal((await get(RETAIL)).status, 404);
 });
 
 test('a deep link (vertical=all) keeps the food merge and 410 notices', async () => {
-  assert.deepEqual(await get(LIVE, '?vertical=all'), { status: 200, body: { id: LIVE, name: 'Live Taqueria' } });
-  assert.deepEqual(await get(MERGED, '?vertical=all'), { status: 200, body: { id: LIVE, name: 'Live Taqueria' } });
+  assert.deepEqual(await get(LIVE, '?vertical=all'), { status: 200, body: { id: LIVE, restaurant_name: 'Live Taqueria' } });
+  assert.deepEqual(await get(MERGED, '?vertical=all'), { status: 200, body: { id: LIVE, restaurant_name: 'Live Taqueria' } });
   assert.equal((await get(RETIRED, '?vertical=all')).status, 410);
 });

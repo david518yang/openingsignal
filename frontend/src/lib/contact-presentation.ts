@@ -175,7 +175,7 @@ const PLAIN_SOURCE_RULES: [RegExp, PlainContactSource][] = [
   [/\b(contact search|contact enrichment|web research|web search|web lookup|serper|gemini)\b/, "Web search"],
 ];
 
-function plainSourceFromText(value: string): PlainContactSource | null {
+export function plainSourceFromText(value: string): PlainContactSource | null {
   const text = value.toLowerCase().replace(/[_:/|-]+/g, " ");
 
   return PLAIN_SOURCE_RULES.find(([pattern]) => pattern.test(text))?.[1] ?? null;

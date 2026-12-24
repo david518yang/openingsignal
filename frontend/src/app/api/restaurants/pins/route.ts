@@ -11,6 +11,7 @@ import { isRetailFormatRow, resolveVisibleLeadKind } from "@/lib/lead-kind";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import { leadVerticalForAccess } from "@/lib/retail-access";
 import { filterRowsToPlan, type PlanZipScope } from "@/lib/plan-zip-scope";
+import { toPublicLead } from "@/lib/public-lead";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { computeRecentlyAdded } from "@/lib/recently-added";
 
@@ -218,7 +219,7 @@ async function handlePinsRequest(
 
   const pins = normalizedRows.filter(
     (pin: any) => pin.lat != null && pin.lon != null
-  );
+  ).map(toPublicLead);
 
   // Extract zip code options for filters
   const zip_code_options = Array.from(

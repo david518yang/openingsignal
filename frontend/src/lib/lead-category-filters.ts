@@ -276,6 +276,9 @@ const CHAIN_SCOPES = new Set(["national_chain", "regional_chain", "chain"]);
 const EXPANSION_SCOPES = new Set(["multi_location_expansion", "small_chain", "local_expansion", "second_location", "small_multi"]);
 const PROFILE_BASES = new Set(["brand_registry", "other_sites", "other_sites+llm", "name_ordinal", "web_research", "source_evidence"]);
 
+/** Only these say what the operator class rests on; the filters ignore the rest. */
+export const isOperatorProfileBasis = (value: string): boolean => PROFILE_BASES.has(operatorToken(value));
+
 function operatorToken(value: unknown): string {
   return normalizeToken(value).replace(/[\s-]+/g, "_");
 }
@@ -414,6 +417,18 @@ export function toggleCategoryValue(selected: string[], value: string): string[]
   return selected.includes(value)
     ? selected.filter((item) => item !== value)
     : [...selected, value];
+}
+
+const CATEGORY_TAG = /^(?:concept|cuisine|scale):[a-z0-9][a-z0-9 _&/-]{0,60}$/i;
+
+/** Older rows store the bare value, so `italian` counts like `cuisine:italian`. */
+const BARE_CATEGORY_TAGS = new Set(
+  [...Object.values(TYPE_TAGS), ...Object.values(CUISINE_TAGS)].flat().map((tag) => tag.replace(/^cuisine:/, ""))
+);
+
+/** True for a tag that the filters in this file read. */
+export function isCategoryTag(tag: string): boolean {
+  return CATEGORY_TAG.test(tag) || BARE_CATEGORY_TAGS.has(tag);
 }
 
 function hasAnyTag(tags: string[], wanted: string[]): boolean {
