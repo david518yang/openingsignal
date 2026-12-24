@@ -14,7 +14,7 @@
     "lint:next": "next lint",
     "typecheck": "tsc --noEmit",
     "e2e": "tsx scripts/e2e-smoke.ts",
-    "test": "TSX_TSCONFIG_PATH=test/tsconfig.evidence.json node --experimental-test-module-mocks --import tsx --import ./test/register.mjs --test --test-reporter=spec \"src/**/*.test.ts\" \"test/**/*.test.tsx\" \"test/**/*.test.mjs\"",
+    "test": "node scripts/run-unit-tests.mjs",
     "email:dev": "email dev --dir src/emails --port 3001",
     "audit:pdl": "node scripts/pdl-enrichment-audit.mjs",
     "audit:contacts": "node scripts/audit-backfill-contacts.mjs",
