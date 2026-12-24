@@ -1,4 +1,5 @@
 import { plainSourceFromText } from "@/lib/contact-presentation";
+import { withoutHomeStreet } from "@/lib/home-lead-street";
 import { publicHandleSource } from "@/lib/instagram-verification";
 import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { isOperatorProfileBasis } from "@/lib/lead-category-filters";
@@ -17,9 +18,9 @@ import { filterPublicTags } from "@/lib/restaurant-tags";
  * starts to write it tomorrow. Add a name here when a card starts to read it.
  */
 
-type Json = string | number | boolean | null | undefined | Json[] | { [key: string]: Json };
+export type Json = string | number | boolean | null | undefined | Json[] | { [key: string]: Json };
 
-type JsonObject = { [key: string]: Json };
+export type JsonObject = { [key: string]: Json };
 
 /** `true` = a plain value or a list of plain values; an object there is dropped.
  *  A function = what the browser gets for that text. */
@@ -288,5 +289,5 @@ export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
 
   // SAFETY: `out` holds the same columns with the same types; the ones left
   // out are optional for every reader in the browser.
-  return out as T;
+  return withoutHomeStreet(out) as T;
 }

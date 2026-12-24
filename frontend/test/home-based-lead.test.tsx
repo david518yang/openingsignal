@@ -7,7 +7,7 @@ import { RestaurantCardCompact } from "../src/components/RestaurantCardCompact";
 import { TooltipProvider } from "../src/components/ui/tooltip";
 import type { Restaurant } from "../src/lib/api";
 import { homeLead } from "../src/lib/home-based-lead";
-import { filterPublicTags } from "../src/lib/restaurant-tags";
+import { toPublicLead } from "../src/lib/public-lead";
 
 // The app bundler supplies the classic JSX runtime; mirror it for this fixture.
 (globalThis as { React?: typeof React }).React = React;
@@ -72,6 +72,14 @@ test("one label when only one tag is set; the proof tag alone is not a home lead
   assert.equal(homeLead({ ...leaky, tags: undefined }), null);
 });
 
-test("the API keeps the three tags the card reads", () => {
-  assert.deepEqual(filterPublicTags(leaky.tags), leaky.tags);
+test("the three tags pass the API's allow-list, and the card built from that answer is labelled", () => {
+  const answer = toPublicLead({ ...leaky, tags: [...(leaky.tags ?? []), "internal_review_note"] });
+  assert.deepEqual(answer.tags, leaky.tags);
+
+  for (const html of [card(answer), header(answer)]) {
+    assert.match(html, />Home-based</);
+    assert.match(html, />Mobile food</);
+    assert.match(html, /Springfield, IL 62704/);
+    assert.doesNotMatch(html, /Alder|418/);
+  }
 });
