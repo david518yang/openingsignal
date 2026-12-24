@@ -3,6 +3,7 @@
 import { timingPresentation } from "@/lib/timing-presentation";
 import { memo, useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
+import { homeLead } from "@/lib/home-based-lead";
 import { isRetailDisplay } from "@/lib/lead-kind";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { PipelineStage } from "@/types/pipeline";
@@ -176,12 +177,14 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
     restaurant.zip_code
   );
 
+  const home = homeLead(restaurant);
+
   const addressSearchUrl = hasMappableAddress && restaurant.address
     ? `https://maps.google.com/?q=${encodeURIComponent(restaurant.address)}`
     : null;
 
   const mapsLink = mapsUrl ?? addressSearchUrl;
-  const homeBasedBusiness = (restaurant.zip_code || "").includes(",");
+  const homeBasedBusiness = !home && (restaurant.zip_code || "").includes(",");
 
   const streetAddress = hasMappableAddress
     ? extractStreetAddress(
@@ -300,6 +303,14 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
               {retailChipText}
             </span>
           )}
+          {home?.labels.map((label) => (
+            <span
+              key={label}
+              className="inline-flex shrink-0 items-center rounded-full border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-gray-600"
+            >
+              {label}
+            </span>
+          ))}
         </div>
         {restaurant.updated_at && (
           <span className="flex-shrink-0 whitespace-nowrap text-right text-[10px] font-medium leading-none text-gray-400">
@@ -319,7 +330,12 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
       )}
 
       {/* Row 2: Address */}
-      {homeBasedBusiness ? (
+      {home ? (
+        <div className="mb-1.5 flex items-center gap-1.5 text-xs leading-tight">
+          <MapPin className="h-3.5 w-3.5 flex-shrink-0 text-gray-400" />
+          <span className="font-semibold text-gray-900">{home.locationLine}</span>
+        </div>
+      ) : homeBasedBusiness ? (
         <div className="mb-1.5 flex items-center gap-1.5 text-xs leading-tight text-orange-700">
           <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
           <span className="font-medium">Mobile / Home-Based</span>

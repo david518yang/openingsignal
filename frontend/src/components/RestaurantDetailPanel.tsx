@@ -2,6 +2,7 @@
 
 import type { PlanTier } from "@/lib/plan-limits";
 import { memo, useCallback, useState, useMemo, useEffect, useRef } from "react";
+import { homeLead } from "@/lib/home-based-lead";
 import { Restaurant, type ContactEnrichmentResult } from "@/lib/api";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import {
@@ -238,9 +239,11 @@ export const RestaurantDetailPanel = memo(function RestaurantDetailPanel({
             "Lead details"}
         </SheetTitle>
         <SheetDescription className="sr-only">
-          {[restaurant.address, restaurant.city, restaurant.state]
-            .filter(Boolean)
-            .join(", ") || "Lead detail panel"}
+          {homeLead(restaurant)?.locationLine ||
+            [restaurant.address, restaurant.city, restaurant.state]
+              .filter(Boolean)
+              .join(", ") ||
+            "Lead detail panel"}
         </SheetDescription>
         <button
           type="button"
