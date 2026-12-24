@@ -52,7 +52,7 @@ import {
 import { sourceRecordUrl, sourceLabel, resolvedPublicRecordUrl } from "./sourceUrls";
 import { customerSourceUrl, linkableUrl } from "@/lib/customer-source-links";
 import { fbnFilingDetails } from "./fbnFilingDetails";
-import { isPartTime, jobPostingAge, parseJobPostings } from "./jobPosting";
+import { daysSinceRead, isPartTime, jobPostingAge, jobPostingDays, parseJobPostings } from "./jobPosting";
 import {
   articleHostFromUrl,
   articlePublicationName,
@@ -7421,8 +7421,9 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
     const jobCount = normalizeNumber(evidenceJobPostings.job_count) ?? (jobs.length || postings.length);
     const entityStatus = firstStringValue(evidenceJobPostings.entity_status) ?? undefined;
     const parentGroup = firstStringValue(evidenceJobPostings.parent_group);
-    const mostRecentDay = Math.min(...jobs.map((j) => j.posted_days_ago ?? -1));
     const collectedAt = firstStringValue(evidenceJobPostings.collected_at);
+    const sinceRead = daysSinceRead(collectedAt, Date.now());
+    const mostRecentDay = Math.min(...jobs.map((j) => jobPostingDays(j, sinceRead) ?? -1));
 
     const sortDate = jobs.length > 0 && mostRecentDay >= 0
       ? new Date(Date.now() - mostRecentDay * 86400000).toISOString()
@@ -7507,12 +7508,12 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 )}
               >
                 {job.title}
-                {jobPostingAge(job) && (
+                {jobPostingAge(job, sinceRead) && (
                   <span className={cn(
                     "text-[10px] font-normal",
                     isPartTime(job) ? "text-gray-400" : "text-purple-400"
                   )}>
-                    {jobPostingAge(job)}
+                    {jobPostingAge(job, sinceRead)}
                   </span>
                 )}
               </span>
