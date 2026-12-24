@@ -140,3 +140,22 @@ test("a Google search or redirect address is never a source", () => {
   const site = row("site", "web_research:manual_overlay", "05", { url: "https://sites.google.com/view/noodle" });
   assert.match(cardOf(research, site), /sites\.google\.com/);
 });
+
+test("a machine search shows no Google redirect either: its text stays, its real links stay", () => {
+  const redirect = { title: "Noodle: scale verification", url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZ", snippet: "Two shops." };
+  const mixed = row("mixed", "web_research", "20", {
+    summary: "Two shops in town.",
+    results: [redirect, { title: "Noodle shop signs lease", url: "https://citypaper.example.net/noodle-lease", snippet: "Lease signed." }],
+  });
+  const only = row("only", "web_research", "20", { summary: "Two shops in town.", url: redirect.url, source_urls: [redirect.url], results: [redirect] });
+
+  assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(mixed) }).map((item) => item.url), ["https://citypaper.example.net/noodle-lease"]);
+  assert.match(cardOf(mixed), /citypaper\.example\.net/);
+  assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(only) }), []);
+  assert.match(cardOf(only), /Two shops in town/);
+
+  for (const machine of [mixed, only]) assert.doesNotMatch(cardOf(machine), /vertexai|scale verification/);
+
+  // The reviewed links behind the machine row keep their place.
+  assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(only, reviewed) }).map((item) => item.url), ["https://gazette.example.org/new-noodle-shop"]);
+});

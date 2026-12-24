@@ -41,14 +41,33 @@ function reviewedLinks(row: WebRow): WebRow[] {
     : []);
 }
 
+const LINK_LISTS = ["sources", "signals", "results", "links", "items", "source_urls"] as const;
+
+const isDetourLink = (link: unknown): boolean => typeof link === "string"
+  ? isGoogleDetour(link)
+  : Boolean(link) && typeof link === "object" && "url" in link! && typeof link.url === "string" && isGoogleDetour(link.url);
+
+/** The row without its Google detours. No empty lists: a reader that asks `results ?? sources` must reach the sources. */
+function withoutDetours(row: WebRow): WebRow {
+  const clean = { ...row };
+
+  for (const key of ["source_url", "url", "website"]) if (isDetourLink(row[key])) clean[key] = null;
+
+  for (const key of LINK_LISTS) {
+    const links = row[key];
+
+    if (!Array.isArray(links) || !links.some(isDetourLink)) continue;
+    const kept = links.filter((link) => !isDetourLink(link));
+    clean[key] = kept.length > 0 ? kept : undefined;
+  }
+
+  return clean;
+}
+
 /** The newest reviewed row, with its checked links in place of its own lists and addresses. */
 function withReviewedLinks(row: WebRow): WebRow {
-  const address = (value: unknown) => typeof value === "string" && isGoogleDetour(value) ? null : value;
-
-  // No empty lists: a reader that asks `results ?? sources` must reach the sources.
   return {
-    ...row, signals: undefined, results: undefined, links: undefined, items: undefined, sources: reviewedLinks(row),
-    source_url: address(row.source_url), url: address(row.url), website: address(row.website),
+    ...withoutDetours(row), signals: undefined, results: undefined, links: undefined, items: undefined, sources: reviewedLinks(row),
   };
 }
 
@@ -68,7 +87,7 @@ function linksOnly(row: WebRow): WebRow[] {
  */
 export function visibleWebResearchRows(rows: WebRow[]): WebRow | WebRow[] {
   const [newest, ...older] = rows;
-  const first = isReviewedRow(newest) ? withReviewedLinks(newest) : newest;
+  const first = isReviewedRow(newest) ? withReviewedLinks(newest) : withoutDetours(newest);
   const visible = [first, ...older.filter(isReviewedRow).flatMap(linksOnly)];
 
   return visible.length === 1 ? first : visible;
