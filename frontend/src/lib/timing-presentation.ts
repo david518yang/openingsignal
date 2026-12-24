@@ -19,6 +19,49 @@ function publicSourceUrl(estimate: Record<string, unknown>, fields = DATE_SOURCE
   return null;
 }
 
+/**
+ * The only stored day kinds that prove trade. An inspection, certificate,
+ * permit, registration, guess or missing kind never does, so it shows no day.
+ * A stated day also needs the server's yes (stated-open-day.ts).
+ */
+const OPEN_DAY_KINDS: Readonly<Record<string, {
+  label: string;
+  detail: string;
+  format: Intl.DateTimeFormatOptions;
+}>> = {
+  stated_opening: {
+    label: "Opened",
+    detail: "Opening day stated by a source",
+    format: { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" },
+  },
+  first_review: {
+    label: "Open by",
+    detail: "From an early customer review; the exact opening day is not known",
+    format: { month: "short", year: "numeric", timeZone: "UTC" },
+  },
+};
+
+function openDayPresentation(estimate: Record<string, unknown>, today: string) {
+  const kind = OPEN_DAY_KINDS[toCleanString(estimate.opening_date_kind) || ""];
+  const date = toCleanString(estimate.opening_date) || "";
+
+  if (estimate.opening_date_kind === "stated_opening" && estimate.opening_date_stated !== true) return null;
+
+  if (!kind || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) return null;
+
+  const parsed = new Date(`${date}T00:00:00Z`);
+
+  if (!Number.isFinite(parsed.getTime())) return null;
+
+  return {
+    day: date,
+    label: kind.label,
+    date: parsed.toLocaleDateString("en-US", kind.format),
+    detail: kind.detail,
+    sourceUrl: publicSourceUrl(estimate, ["opening_date_source_url", "opening_date_source"]),
+  };
+}
+
 /** Keep explicit source reports distinct from model windows and unknown timing. */
 export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   const estimate = asRecord(restaurant.opening_estimate_json);
@@ -77,9 +120,14 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
     basis = "Reported in press or by the operator";
   }
 
+  // A pre-open lead keeps its window even if a stale flag calls it open.
+  const open = operating && status !== "pre_open";
+
   // FM-FE-242: an unverified window is not shown at all; the status badge stands alone.
+  // An open lead shows `openDay` or nothing. Only a linked event that is still to
+  // come, such as a grand opening after a soft opening, keeps its window.
   const verified = announced || sourceReported || showsStated || (showsEstimate && (!stated || operating));
-  const hidden = conflictingFuture || !verified;
+  const hidden = (open && !future) || conflictingFuture || !verified;
 
   return {
     start: hidden ? null : start,
@@ -91,8 +139,11 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
       : showsEstimate ? "Estimated from available records; not an announced opening date"
       : "Timing origin has not been verified",
     sourceUrl: announced || sourceReported ? sourceUrl : showsStated ? statedUrl : null,
-    basis,
+    // The basis explains an estimated window, which an open lead does not have.
+    basis: open && hidden ? null : basis,
     conflictingFuture,
+    open,
+    openDay: open ? openDayPresentation(estimate, today) : null,
   };
 }
 

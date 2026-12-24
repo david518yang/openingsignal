@@ -29,6 +29,7 @@ const leadOf = (lead_kind: string) => ({
     ...INTERNAL,
     lead_status: "pre_open",
     opening_date: "2027-03-01",
+    opening_date_kind: "stated_opening",
     opening_date_source: SECRET,
     opening_window: { ...INTERNAL, estimate_range_start: "2027-03-01" },
     primary_basis: "some_tool:batch_7",
@@ -74,6 +75,7 @@ describe("toPublicLead", () => {
         opening_estimate_json: {
           lead_status: "pre_open",
           opening_date: "2027-03-01",
+          opening_date_kind: "stated_opening",
           opening_window: { estimate_range_start: "2027-03-01" },
           primary_basis: "other",
         },

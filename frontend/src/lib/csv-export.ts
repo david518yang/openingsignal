@@ -17,6 +17,7 @@ import {
   normalizeOutreachEmails,
   normalizePhoneNumbers,
 } from "@/lib/restaurant-contacts";
+import { timingPresentation } from "@/lib/timing-presentation";
 
 export const CSV_EXPORT_COLUMNS = [
   "lead_id",
@@ -129,7 +130,14 @@ function uniqueJoin(values: readonly (string | null | undefined)[]): string {
 }
 
 function openingWindow(lead: Restaurant): string {
-  const window = getRestaurantOpeningWindow(lead);
+  const timing = timingPresentation(lead);
+
+  // An open lead exports what its card shows: a proven day, or nothing.
+  if (timing.openDay) {
+    return timing.openDay.label === "Opened" ? timing.openDay.day : `by ${timing.openDay.day.slice(0, 7)}`;
+  }
+
+  const window = timing.open ? timing : getRestaurantOpeningWindow(lead);
   const start = window.start?.slice(0, 10) ?? "";
   const end = window.end?.slice(0, 10) ?? "";
 

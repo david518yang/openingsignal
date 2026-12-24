@@ -89,6 +89,79 @@ test("the map popup never shows a business registration day as the opening windo
   assert.equal(formatPinOpeningDate({ ...estimated, ...window }), "Feb 2099");
 });
 
+const openLead = (kind: string | null, opening_date = "2026-09-12") => ({
+  ...base,
+  operational_status: "newly_operational",
+  opening_estimate_json: {
+    already_open: true,
+    primary_basis: "inspection-based",
+    opening_date,
+    opening_date_kind: kind,
+    opening_date_stated: kind === "stated_opening",
+    opening_date_source_url: "https://example.com/opening",
+  },
+}) as unknown as Restaurant;
+
+test("an open lead names a day only for a stated opening or a first review", () => {
+  assert.deepEqual(timingPresentation(openLead("stated_opening"), now).openDay, {
+    day: "2026-09-12",
+    label: "Opened",
+    date: "Sep 12, 2026",
+    detail: "Opening day stated by a source",
+    sourceUrl: "https://example.com/opening",
+  });
+
+  const review = timingPresentation(openLead("first_review"), now).openDay;
+  assert.equal(review?.label, "Open by");
+  assert.equal(review?.date, "Sep 2026");
+});
+
+for (const kind of [
+  "inspection", "certificate_of_occupancy", "permit", "registration", "month_guess", "publish_date", "unknown", null,
+]) {
+  test(`an open lead whose day is ${kind ?? "without a kind"} shows no day and no window`, () => {
+    const timing = timingPresentation(openLead(kind), now);
+    assert.equal(timing.openDay, null);
+    assert.equal(timing.start, null);
+    assert.equal(timing.end, null);
+    assert.equal(timing.basis, null);
+  });
+}
+
+test("a stated day without the server's yes is not shown", () => {
+  const lead = openLead("stated_opening");
+  Object.assign(lead.opening_estimate_json ?? {}, { opening_date_stated: undefined });
+  assert.equal(timingPresentation(lead, now).openDay, null);
+});
+
+test("a future, partial or impossible day of an open lead is not shown", () => {
+  for (const day of ["2026-10-01", "2026-09", "2026", "2026-02-31x", "2026-13-01"]) {
+    assert.equal(timingPresentation(openLead("stated_opening", day), now).openDay, null, day);
+  }
+});
+
+test("the map popup never shows a day for an open lead", () => {
+  for (const kind of ["stated_opening", "first_review", "inspection", null]) {
+    assert.equal(formatPinOpeningDate(openLead(kind)), "");
+  }
+});
+
+test("a pre-open lead keeps its window, even with a stale open flag or a stored day kind", () => {
+  const window = timingPresentation({ ...base, operational_status: "pre_open" }, now);
+  assert.equal(window.start, "2026-12-01");
+  assert.equal(window.label, "Estimated opening");
+  assert.equal(window.basis, "Permit / plan-review estimate");
+  assert.equal(window.openDay, null);
+
+  const stored = {
+    ...base,
+    operational_status: "pre_open",
+    opening_estimate_json: { ...base.opening_estimate_json, opening_date_kind: "stated_opening" },
+  } as unknown as Restaurant;
+
+  assert.deepEqual(timingPresentation(stored, now), window);
+});
+
 const METHODS = ["unknown", "review-based", "press-based", "permit-based", "mixed-signals"];
 
 const stated = (fields: Partial<OpeningEstimateJson> = {}, operational_status = "pre_open") => ({

@@ -201,14 +201,17 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
 
   const timing = timingPresentation(restaurant);
 
-  const openingEstimateDisplay = (() => {
+  const openingTimingText = (() => {
     if (isPermanentlyClosed) return null;
+
+    if (timing.openDay) return `${timing.openDay.label} ${timing.openDay.date}`;
+
     const start = formatMonthYear(timing.start);
     const end = formatMonthYear(timing.end);
 
-    if (start && end && start !== end) return `${start} - ${end}`;
+    const window = start && end && start !== end ? `${start} - ${end}` : start || end;
 
-    return start || end || null;
+    return window ? `${timing.label}: ${window}` : null;
   })();
 
   const openingPill = getRestaurantOperationalStatusPill(restaurant);
@@ -426,10 +429,10 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
                   <OpeningPillIcon className="h-3 w-3 flex-shrink-0" />
                   <span className="truncate">
                     {openingPill.label}
-                    {openingEstimateDisplay && (
+                    {openingTimingText && (
                       <span className="font-normal opacity-80">
                         {" · "}
-                        {timing.label}: {openingEstimateDisplay}
+                        {openingTimingText}
                       </span>
                     )}
                   </span>
