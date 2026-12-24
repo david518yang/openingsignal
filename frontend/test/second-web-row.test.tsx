@@ -81,3 +81,37 @@ test("the top links read every web row", () => {
   const domains = getLeadTopLinks({ evidence: evidenceOf(research, { ...reviewed, collected_at: "2026-12-05T00:00:00Z" }) }).map((top) => top.domain);
   assert.deepEqual(domains.sort(), ["citypaper.example.net", "gazette.example.org"]);
 });
+
+test("an older reviewed row gives its links, not its sentence, day or phone", () => {
+  const old = row("old", "web_research:manual_overlay", "05", {
+    summary: "Opens in October.", opening_date: "October 2026", phones: ["619-555-0199"],
+    sources: [{ url: "https://gazette.example.org/old", title: "Gazette", snippet: "Opens in October.", published_at: "2026-09-01" }],
+  });
+
+  assert.match(cardOf(research, old), /gazette\.example\.org\/old/);
+  assert.doesNotMatch(JSON.stringify(evidenceOf(research, old)) + cardOf(research, old), /Opens in October|October 2026|555-0199/);
+});
+
+test("a Google search or redirect address is never a source", () => {
+  const google = [
+    "https://www.google.com/url?q=https://a.example.com", "https://www.google.com/search?q=noodle", "https://share.google/abc",
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZ", "https://maps.app.goo.gl/x", "https://www.google.com/maps/search/?api=1&query=noodle",
+  ];
+
+  for (const url of google) {
+    const bad = row("bad", "web_research:manual_overlay", "05", { url });
+    const list = row("list", "web_research:manual_overlay", "05", { sources: [{ url, title: "Search" }, { url: "https://gazette.example.org/ok" }] });
+    assert.equal(Array.isArray(evidenceOf(research, bad)?.web_research), false, url);
+    assert.doesNotMatch(cardOf(bad), /google|goo\.gl/, url);
+    assert.doesNotMatch(cardOf(row("only", "web_research:manual_overlay", "05", { results: [{ url, title: "Search" }] })), /share\.google|goo\.gl|google\.com\/(?:url|search)|vertexai/, url);
+    assert.match(cardOf(research, list), /gazette\.example\.org\/ok/);
+    assert.doesNotMatch(cardOf(research, list), /share\.google|goo\.gl|google\.com\/(?:url|search)|vertexai/, url);
+    assert.doesNotMatch(cardOf(list), /share\.google|goo\.gl|google\.com\/(?:url|search)|vertexai/, url);
+  }
+
+  const listing = row("listing", "web_research:manual_overlay", "19", { items: [{ url: "https://maps.google.com/?cid=2", title: "Google Maps listing" }] });
+  assert.match(cardOf(listing), /cid=2/, "a reviewer's own list keeps its Maps listing");
+
+  const site = row("site", "web_research:manual_overlay", "05", { url: "https://sites.google.com/view/noodle" });
+  assert.match(cardOf(research, site), /sites\.google\.com/);
+});

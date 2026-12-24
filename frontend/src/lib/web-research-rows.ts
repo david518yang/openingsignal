@@ -10,44 +10,65 @@ function isReviewedRow(row: WebRow): boolean {
     /:.*overlay/.test(String(record.source));
 }
 
-const MAPS_LINK = /google\.[a-z.]+\/maps|maps\.google\./i;
+const hostAndPath = (url: string) => {
+  try {
+    const { hostname, pathname } = new URL(url);
 
-function addressOf(row: WebRow): string | null {
-  const url = [row.source_url, row.url, row.website].find((value) => typeof value === "string" && /^https?:\/\//i.test(value));
+    return `${hostname}${pathname}`.toLowerCase();
+  } catch {
+    return "";
+  }
+};
 
-  return typeof url === "string" ? url : null;
-}
+/** A Google search page or redirect is no source: it is not about the lead, or it dies and hides where it goes. */
+const isGoogleDetour = (url: string) =>
+  /^(?:[a-z0-9-]+\.)*(?:share\.google|goo\.gl|g\.co|vertexaisearch\.cloud\.google\.com)\/|^(?:www\.|m\.)?google\.[a-z.]+\/(?:search|url|maps\/search)\b/.test(hostAndPath(url));
+
+const isMapsListing = (url: string) => /^maps\.google\.|^(?:www\.)?google\.[a-z.]+\/maps\b/.test(hostAndPath(url));
 
 /** The host is the only title a bare address can honestly have. */
 const hostOf = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").split(/[/?#]/)[0];
 
-/**
- * A reviewer saves one address, and often no title, so the card had no source
- * to draw. List it as a plain source: only an accepted operator page may be
- * called official. The card has its own place for the Google Maps link.
- */
-function withReviewedLink(row: WebRow): WebRow {
-  if (!isReviewedRow(row)) return row;
+/** The pages a reviewer saved: a list, or one bare address. The card has its own place for a bare Maps link. */
+function reviewedLinks(row: WebRow): WebRow[] {
   const saved = webResearchSourceRows(row);
-  const url = addressOf(row);
+  const bare = [row.source_url, row.url, row.website].find((value) => typeof value === "string" && /^https?:\/\//i.test(value));
+  // A plain source: only an accepted operator page may be called official.
+  const links = saved.length > 0 ? saved : typeof bare === "string" && !isMapsListing(bare) ? [{ url: bare, source_type: "Website" }] : [];
 
-  if (saved.length === 0) {
-    return url && !MAPS_LINK.test(url) ? { ...row, sources: [{ url, title: hostOf(url), source_type: "Website" }] } : row;
-  }
+  return links.flatMap((link) => typeof link.url === "string" && !isGoogleDetour(link.url)
+    ? [{ ...link, title: link.title || hostOf(link.url) }]
+    : []);
+}
 
-  return { ...row, sources: saved.map((source) => typeof source.url === "string" ? { title: hostOf(source.url), ...source } : source) };
+/** The newest reviewed row, with its checked links in place of its own lists and addresses. */
+function withReviewedLinks(row: WebRow): WebRow {
+  const address = (value: unknown) => typeof value === "string" && isGoogleDetour(value) ? null : value;
+
+  return {
+    ...row, signals: [], results: [], links: [], items: [], sources: reviewedLinks(row),
+    source_url: address(row.source_url), url: address(row.url), website: address(row.website),
+  };
+}
+
+/** An older row gives its links and nothing else: its sentence, day or phone can be out of date. */
+function linksOnly(row: WebRow): WebRow[] {
+  const sources = reviewedLinks(row).map(({ url, title, source_type }) => ({ url, title, source_type }))
+    .filter(({ url }) => !isMapsListing(String(url)));
+
+  return sources.length > 0 ? [{ _evidence_record: row._evidence_record, sources }] : [];
 }
 
 /**
  * A new web row used to hide every older one, also the links a reviewer had
- * saved. Keep the newest row and every older reviewed row; an older machine
- * search stays off, because its links can belong to another branch or town.
- * An older Maps link adds nothing. Rows come newest first.
+ * saved. Keep the newest row, and the links of every older reviewed row. An
+ * older machine search stays off, because its links can belong to another
+ * branch or town. Rows come newest first.
  */
 export function visibleWebResearchRows(rows: WebRow[]): WebRow | WebRow[] {
   const [newest, ...older] = rows;
-  const reviewed = older.filter((row) => isReviewedRow(row) && (row.summary || !MAPS_LINK.test(addressOf(row) ?? "")));
-  const visible = [newest, ...reviewed].map(withReviewedLink);
+  const first = isReviewedRow(newest) ? withReviewedLinks(newest) : newest;
+  const visible = [first, ...older.filter(isReviewedRow).flatMap(linksOnly)];
 
-  return visible.length === 1 ? visible[0] : visible;
+  return visible.length === 1 ? first : visible;
 }
