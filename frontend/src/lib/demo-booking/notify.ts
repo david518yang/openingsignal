@@ -6,12 +6,15 @@ import DemoConfirmation from "@/emails/demo-confirmation";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT } from "@/emails/google-icons";
 import { getResendClient } from "@/lib/resend";
+import { getSalesHubSpot } from "@/lib/hubspot";
 import type { BookingRequest } from "./contract";
 import { eventUrlFor, type DemoEvent } from "./google-calendar";
+import { buildInviteFile } from "./invite-file";
 import { formatDay, formatTime, formatTimeRange, HOST_SCHEDULE } from "./schedule";
 import { DEMO_BOOKED_EVENT } from "./server";
 import { zoneAbbreviation } from "./time-zones";
 
+const MATT_NAME = "Matt Martel";
 const MATT_EMAIL = "matt@openingsignal.com";
 
 function describeTime(start: Date, end: Date, timeZone: string) {
@@ -46,6 +49,17 @@ export async function sendDemoEmails(
     ? [CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT]
     : [CALENDAR_ICON_ATTACHMENT];
 
+  const inviteFile = buildInviteFile({
+    uid: event.uid,
+    title: event.title,
+    description: event.meetUrl ? `Join with Google Meet: ${event.meetUrl}` : "",
+    start,
+    end,
+    location: event.meetUrl,
+    host: { name: MATT_NAME, email: host },
+    guest: { name: request.name, email: request.email },
+  });
+
   // Rendered here, like the site's other emails: Resend's own `react` option fails in this build.
   const [guestHtml, hostHtml] = await Promise.all([
     render(DemoConfirmation({ name: request.name, ...guestTime, meetUrl: event.meetUrl, acceptUrl })),
@@ -65,12 +79,19 @@ export async function sendDemoEmails(
   const [guestResult, hostResult] = await Promise.allSettled([
     resend.emails.send({
       // From Matt, so the guest sees a person and a reply reaches him.
-      from: `Matt Martel <${host}>`,
+      from: `${MATT_NAME} <${host}>`,
       to: request.email,
       replyTo: host,
       subject: `OpeningSignal Demo : ${guestTime.day} at ${formatTime(start, request.timeZone)}`,
       html: guestHtml,
-      attachments,
+      attachments: [
+        ...attachments,
+        {
+          filename: "invite.ics",
+          content: Buffer.from(inviteFile).toString("base64"),
+          contentType: "text/calendar; charset=utf-8; method=REQUEST",
+        },
+      ],
     }),
     resend.emails.send({
       from,
@@ -92,11 +113,16 @@ export async function sendDemoEmails(
   return !failed(guestResult);
 }
 
-/** Stores the booking and syncs the contact to HubSpot. */
-export async function recordDemoBooking(request: BookingRequest, start: Date): Promise<void> {
+/** Stores the booking, then saves the guest and the meeting in our sales HubSpot. */
+export async function recordDemoBooking(
+  request: BookingRequest,
+  start: Date,
+  end: Date,
+  event: DemoEvent,
+): Promise<void> {
   const landing = new URL(request.from, "https://www.openingsignal.com");
 
-  await recordMarketingLeadEvent({
+  const { hubspot: contact } = await recordMarketingLeadEvent({
     eventType: DEMO_BOOKED_EVENT,
     source: landing.searchParams.get("utm_source") ?? "website",
     email: request.email,
@@ -109,5 +135,22 @@ export async function recordDemoBooking(request: BookingRequest, start: Date): P
       territory: request.territory,
       query: landing.search,
     },
+  });
+
+  if (contact.status !== "synced" || !contact.contactId) {
+    const reason = contact.status === "synced" ? "no contact ID" : contact.reason;
+
+    console.error(`Demo not sent to HubSpot: ${reason}`);
+
+    return;
+  }
+
+  await getSalesHubSpot()?.logMeeting({
+    contactId: contact.contactId,
+    title: event.title,
+    notes: `Sales territory: ${request.territory}\nBooked from: ${request.from}`,
+    start,
+    end,
+    location: event.meetUrl,
   });
 }

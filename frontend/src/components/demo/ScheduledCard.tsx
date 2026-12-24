@@ -30,8 +30,8 @@ function BookedDetails({ demo }: { demo: BookedDemo }) {
       <AcceptInvite url={demo.acceptUrl} />
       <p className="mt-6 max-w-[20rem] text-pretty text-sm leading-relaxed text-[#4e584f]">
         {demo.emailSent
-          ? `We sent a calendar invite and a confirmation to ${demo.email}.`
-          : `We sent a calendar invite to ${demo.email}.`}
+          ? `We sent your calendar invite to ${demo.email}.`
+          : `We couldn't email ${demo.email}. Accept the invite here to save the time.`}
       </p>
     </>
   );

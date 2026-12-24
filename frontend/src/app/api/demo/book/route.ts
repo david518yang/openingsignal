@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     // The event exists now. A failed email or CRM sync must not undo it.
     const [emails, record] = await Promise.allSettled([
       sendDemoEmails(booking, start, end, event, acceptUrl),
-      recordDemoBooking(booking, start),
+      recordDemoBooking(booking, start, end, event),
     ]);
 
     const emailSent = emails.status === "fulfilled" && emails.value;

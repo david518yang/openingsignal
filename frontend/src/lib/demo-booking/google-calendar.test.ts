@@ -48,10 +48,10 @@ function fakeGoogle(replies: Reply[]) {
 
 const free: Reply = { body: { calendars: { primary: { busy: [] } } } };
 
-test("a booking invites the guest, asks for a Meet room and waits for its link", async () => {
+test("a booking adds the guest without a Google email, asks for a Meet room and waits for its link", async () => {
   const { calls, calendar } = fakeGoogle([
     free,
-    { body: { id: "e1", htmlLink: "https://calendar.google.com/e1" } },
+    { body: { id: "e1", iCalUID: "e1@google.com" } },
     { body: { id: "e1", hangoutLink: "https://meet.google.com/abc" } },
   ]);
 
@@ -59,7 +59,7 @@ test("a booking invites the guest, asks for a Meet room and waits for its link",
 
   assert.equal(outcome.status, "booked");
   assert.equal(outcome.status === "booked" && outcome.event.meetUrl, "https://meet.google.com/abc");
-  assert.match(calls[1].url, /conferenceDataVersion=1&sendUpdates=all$/);
+  assert.match(calls[1].url, /conferenceDataVersion=1&sendUpdates=none$/);
   assert.match(calls[1].body, /"email":"dana@example.com"/);
   assert.match(calls[1].body, /hangoutsMeet/);
 });
