@@ -1131,6 +1131,24 @@ function dropDuplicateUrlOnlyCards(merged: Record<string, unknown>): void {
   }
 }
 
+/** New York's register dates a place that it has not inspected yet 1900-01-01. */
+const isUninspected = (record: Record<string, unknown>): boolean =>
+  [record.inspection_date, record.source_event_date].some((day) => String(day).startsWith("1900-01-01"));
+
+/** Drops the register's "not inspected yet" lines; null when no real inspection is left. */
+function dropUninspected(payload: unknown): unknown {
+  const record = asRecord(payload);
+
+  if (!record) return payload;
+
+  if (!Array.isArray(record.inspections)) return isUninspected(record) ? null : payload;
+  const inspections = record.inspections.filter((line) => !isUninspected(asRecord(line) ?? {}));
+
+  if (inspections.length === record.inspections.length) return payload;
+
+  return inspections.length > 0 ? { ...record, inspections } : null;
+}
+
 export function mergeEvidenceRows(
   rows: RestaurantEvidenceRow[]
 ): Record<string, unknown> | null {
@@ -1158,7 +1176,8 @@ export function mergeEvidenceRows(
     const parsed = attachEvidenceRecord(parsedRaw, row);
 
     if (parsed === null) continue;
-    const visible = dropPrivatePressPayload(parsed);
+    const pressChecked = dropPrivatePressPayload(parsed);
+    const visible = source === "health_inspection" ? dropUninspected(pressChecked) : pressChecked;
 
     if (visible == null) continue;
 
