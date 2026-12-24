@@ -23,18 +23,18 @@ interface DayGridProps {
   onSelect: (day: string) => void;
 }
 
-/** Four working weeks as one ruled sheet that runs to the modal's edges. */
+/** Four working weeks, one card per day. Days with no open times lose their card. */
 export default function DayGrid({ now, timeZone, openDays, selected, onSelect }: DayGridProps) {
   const today = dayKey(now, timeZone);
 
   return (
-    <div aria-busy={openDays === null}>
-      <div className="grid grid-cols-5 pb-2 text-center text-xs font-medium text-[#6b7268]" aria-hidden>
+    <div aria-busy={openDays === null} className="px-4">
+      <div className="grid grid-cols-5 gap-1.5 pb-2 text-center text-xs font-medium text-[#6b7268]" aria-hidden>
         {WEEKDAYS.map((weekday) => (
           <span key={weekday}>{weekday}</span>
         ))}
       </div>
-      <div className="grid grid-cols-5 gap-px border-y border-[#e6dfd2] bg-[#e6dfd2]">
+      <div className="grid grid-cols-5 gap-1.5">
         {bookingWeekdays(now, timeZone).map((day, index) => {
           const date = dayFromKey(day);
           const dayOfMonth = date.getUTCDate();
@@ -52,11 +52,11 @@ export default function DayGrid({ now, timeZone, openDays, selected, onSelect }:
               aria-label={`${fullDay.format(date)}${isOpen || !openDays ? "" : ", no open times"}`}
               onClick={() => onSelect(day)}
               className={cn(
-                "relative flex h-[4.25rem] items-center justify-center text-[2.125rem] leading-none tracking-[-0.04em] tabular-nums transition-colors duration-150 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#047857] sm:h-[4.75rem] sm:text-[2.5rem]",
+                "relative flex h-[3.75rem] items-center justify-center rounded-xl border text-[2rem] leading-none tracking-[-0.04em] tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] sm:h-[4.25rem] sm:text-[2.375rem]",
                 isOpen
-                  ? "bg-[#fffdf8] font-semibold text-[#17211c] hover:bg-[#eaf1e9] hover:text-[#065f46]"
-                  : "bg-[#f9f5ec] font-normal text-[#cbc4b5]",
-                isSelected && "bg-[#047857] text-[#fffdf8] hover:bg-[#047857] hover:text-[#fffdf8]",
+                  ? "border-[#ded7ca] bg-white font-semibold text-[#17211c] hover:border-[#047857] hover:text-[#065f46]"
+                  : "border-transparent font-normal text-[#c4bcac]",
+                isSelected && "border-[#047857] bg-[#047857] text-[#fffdf8] hover:text-[#fffdf8]",
               )}
             >
               {startsMonth ? (

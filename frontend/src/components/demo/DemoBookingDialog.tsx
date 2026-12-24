@@ -18,6 +18,7 @@ import {
   dayFromKey,
   dayKey,
   formatDay,
+  formatShortDay,
   formatTime,
   formatTimeRange,
   slotEnd,
@@ -227,7 +228,7 @@ export default function DemoBookingDialog() {
                 setDay(next);
                 setMessage(null);
               }} />
-              <div className="flex min-h-[3.25rem] items-center justify-between gap-3 px-2.5 py-2">
+              <div className="flex min-h-[3.25rem] items-center justify-between gap-3 px-2 py-2">
                 <TimeZoneSelect value={timeZone} onChange={changeTimeZone} now={now} />
                 {message ? (
                   <p role="alert" className="pr-2.5 text-right text-[13px] text-[#b42318]">
@@ -251,9 +252,9 @@ export default function DemoBookingDialog() {
             {showsTimes && day ? (
               <div
                 ref={timesRef}
-                className="w-full shrink-0 border-t border-[#e6dfd2] px-4 pb-4 pt-5 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] animate-in fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none sm:w-[14rem] sm:border-l sm:border-t-0 sm:slide-in-from-bottom-0 sm:slide-in-from-right-10"
+                className="w-full shrink-0 bg-[#f6f1e9] px-4 pb-4 pt-5 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] animate-in fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none sm:w-[14rem] sm:slide-in-from-bottom-0 sm:slide-in-from-right-10"
               >
-                <h3 className="mb-3 pr-8 text-[15px] font-semibold leading-6">{formatDay(dayFromKey(day), "UTC")}</h3>
+                <h3 className="mb-3 pr-8 text-[15px] font-semibold leading-6">{formatShortDay(dayFromKey(day), "UTC")}</h3>
                 <div key={day} className="grid grid-cols-4 gap-1.5 duration-200 animate-in fade-in-0 motion-reduce:animate-none sm:grid-cols-2">
                   {times.map((start) => (
                     <button
@@ -263,7 +264,7 @@ export default function DemoBookingDialog() {
                         setSlot(start);
                         setMessage(null);
                       }}
-                      className="h-11 whitespace-nowrap rounded-lg bg-[#eaf1e9] text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8] sm:h-9"
+                      className="h-11 whitespace-nowrap rounded-[0.625rem] border border-[#ded7ca] bg-white text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e9] sm:h-9"
                     >
                       {formatTime(start, timeZone)}
                     </button>

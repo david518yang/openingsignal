@@ -93,6 +93,16 @@ export function formatDay(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
+/** "Tue, Dec 29", for the narrow list of times. */
+export function formatShortDay(instant: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(instant);
+}
+
 export function formatTime(instant: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone,
