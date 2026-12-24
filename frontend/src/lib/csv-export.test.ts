@@ -288,6 +288,14 @@ test("a business registration day is not exported as the opening window", () => 
     opening_date: "2026-11-20",
   };
 
-  const opened = { ...registered, opening_estimate_json: estimate };
-  assert.equal(leadToCsvRow(opened, options).opening_window, "2026-11-20");
+  const exported = (kind: object) => leadToCsvRow(
+    { ...registered, operational_status: "newly_operational", opening_estimate_json: { ...estimate, ...kind } }, options
+  ).opening_window;
+
+  // An open lead exports the day its card shows, or nothing.
+  assert.equal(exported({ opening_date_kind: "stated_opening", opening_date_stated: true }), "2026-11-20");
+  assert.equal(exported({ opening_date_kind: "first_review" }), "by 2026-11");
+  assert.equal(exported({ opening_date_kind: "stated_opening" }), "");
+  assert.equal(exported({ opening_date_kind: "inspection" }), "");
+  assert.equal(exported({}), "");
 });

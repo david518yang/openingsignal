@@ -88,7 +88,7 @@ test("the header and timeline of an open lead name only a day that proves trade"
   const open = (opening_date_kind: string) => ({
     ...prepared("Bagels With Deli"),
     operational_status: "newly_operational",
-    opening_estimate_json: { lead_status: "operational", primary_basis: "inspection-based", already_open: true, opening_date: "2026-09-12", opening_date_kind },
+    opening_estimate_json: { lead_status: "operational", primary_basis: "inspection-based", already_open: true, opening_date: "2026-09-12", opening_date_kind, opening_date_stated: opening_date_kind === "stated_opening" },
   }) as unknown as Restaurant;
 
   const stated = open("stated_opening");

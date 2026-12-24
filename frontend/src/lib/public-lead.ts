@@ -6,6 +6,7 @@ import { OPENING_ESTIMATE_READ_KEYS } from "@/lib/opening-estimate";
 import { PRESENCE_ONLY_FIELDS, PUBLIC_EVIDENCE_FIELDS } from "@/lib/public-lead-evidence-fields";
 import { LIST_LEAD_ANALYSIS_KEYS } from "@/lib/restaurant-db";
 import { filterPublicTags } from "@/lib/restaurant-tags";
+import { provesStatedOpenDay } from "@/lib/stated-open-day";
 
 /**
  * The one gate between a lead row and the browser.
@@ -285,6 +286,14 @@ export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
     const kept = pickColumn(column, value);
 
     if (kept !== undefined) out[column] = kept;
+  }
+
+  // The browser gets a yes for a proven opening day, never the stored proof.
+  // SAFETY: a lead is a row of JSON columns.
+  const estimate = (lead as JsonObject).opening_estimate_json;
+
+  if (isObject(out.opening_estimate_json) && isObject(estimate) && provesStatedOpenDay(estimate)) {
+    out.opening_estimate_json.opening_date_stated = true;
   }
 
   // SAFETY: `out` holds the same columns with the same types; the ones left

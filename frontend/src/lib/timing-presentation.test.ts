@@ -97,12 +97,14 @@ const openLead = (kind: string | null, opening_date = "2026-09-12") => ({
     primary_basis: "inspection-based",
     opening_date,
     opening_date_kind: kind,
+    opening_date_stated: kind === "stated_opening",
     opening_date_source_url: "https://example.com/opening",
   },
 }) as unknown as Restaurant;
 
 test("an open lead names a day only for a stated opening or a first review", () => {
   assert.deepEqual(timingPresentation(openLead("stated_opening"), now).openDay, {
+    day: "2026-09-12",
     label: "Opened",
     date: "Sep 12, 2026",
     detail: "Opening day stated by a source",
@@ -125,6 +127,12 @@ for (const kind of [
     assert.equal(timing.basis, null);
   });
 }
+
+test("a stated day without the server's yes is not shown", () => {
+  const lead = openLead("stated_opening");
+  Object.assign(lead.opening_estimate_json ?? {}, { opening_date_stated: undefined });
+  assert.equal(timingPresentation(lead, now).openDay, null);
+});
 
 test("a future, partial or impossible day of an open lead is not shown", () => {
   for (const day of ["2026-10-01", "2026-09", "2026", "2026-02-31x", "2026-13-01"]) {
