@@ -178,3 +178,25 @@ test("the day of a filings list is not the source's opening day", () => {
 
   assert.equal(statedWindow(window, "https://sunshinefilings.com/florida/tampa"), "estimate");
 });
+
+test("only a quote that speaks of an opening is the source's statement; the rest is our estimate", () => {
+  const kind = (quote: string) =>
+    statedWindow({ quote, basis: "stated_season", start: "2027-01", end: "2027-03" }, "https://example.com/news");
+
+  const statements = [
+    "expected to open in early 2027", "Coming early 2027", "slated for the first quarter of 2027",
+    "hoping to welcome customers in early 2027", "expected in February 2027", "moving to 727 Kingsley Ave. in early 2027",
+    "set to open in February 2027 at 111 E. First St., pending final inspections",
+    "An alcohol license application was filed in November 2026, with an estimated opening in early 2027.",
+  ];
+
+  const estimates = [
+    "early 2027", "Kindred · Sebastopol, California · Early 2027",
+    "2027-02-16 | Pre-Opening Hospitality Plan Review New / Remodel | Status: In process",
+    "Permit type: new restaurant opening, February 2027",
+  ];
+
+  for (const quote of statements) assert.equal(kind(quote), "source", quote);
+
+  for (const quote of estimates) assert.equal(kind(quote), "estimate", quote);
+});

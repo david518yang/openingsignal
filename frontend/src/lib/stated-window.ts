@@ -101,6 +101,17 @@ const FORM_DATE = /\b[a-z]+(?:_[a-z]+)+\s*:|\bfirst[ -]sales\b|\bfirst day of sa
 
 const OPENING_WORD = /open|debut|coming|launch|arriv|welcom|first_sales/i;
 
+/**
+ * A quote of only "Autumn, 2027" does not say what happens then, so the date is not the source's statement.
+ * Words of plans and arrival count too: "expected in April 2027", "coming to Bellingham in spring".
+ */
+const SPEAKS_OF_OPENING =
+  /\b(?:(?:re-?)?open(?:s|ed|ing|ings)?|comes?|coming|doors|projected|ready|slated|moves?|moving|expand(?:s|ing)?|(?:debut|launch|target|expect|plan|aim|hop|welcom|arriv|schedul|anticipat|join|bring|unveil)(?:e|s|es|ed|ned|ing|ning|efully)?|set (?:to|for))\b/i;
+
+/** A row of a filings list ("Plan Review ... Status: In process") tells the state of a permit, never an opening. */
+const FILINGS_TABLE =
+  /\bplan review\b|\bstatus\s*:\s*(?:in process|in review|under review|issued|pending|approved|active|submitted)\b|\bpermit (?:no|number|type|status)\b/i;
+
 const RELATIVE_TIME = /\b(?:weeks?|months?|year|spring|summer|fall|autumn|winter)\b/i;
 
 function monthIndex(day: string | null): number | null {
@@ -229,6 +240,8 @@ export function statedWindow(window: QuotedWindow, sourceUrl: string): StatedWin
   const isEstimate =
     ESTIMATE_HOSTS.some((site) => host === site || host.endsWith(`.${site}`)) ||
     DATA_FILE.test(sourceUrl) ||
+    !SPEAKS_OF_OPENING.test(window.quote) ||
+    FILINGS_TABLE.test(window.quote) ||
     FORM_DATE.test(window.quote) ||
     OWN_ESTIMATE.test(window.quote);
 
