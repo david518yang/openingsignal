@@ -125,6 +125,8 @@ describe("toPublicLead", () => {
     assert.deepEqual(estimateOf(spring, model.opening_window_source_url), { ...window, ...model, opening_window_stated: "estimate" });
     assert.deepEqual(estimateOf("coming soon", story.opening_window_source_url), { ...window, ...story });
     assert.deepEqual(estimateOf(spring, "press_coverage"), window);
+    // No page day is stored here, so a quote without a year states nothing.
+    assert.deepEqual(estimateOf("opens in spring", story.opening_window_source_url), { ...window, ...story });
   });
 
   it("sends the Instagram handle source only as far as the panel acts on it", () => {
