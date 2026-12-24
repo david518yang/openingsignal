@@ -13,7 +13,7 @@ import { getRestaurantOperationalStatusPill } from "../lib/opening-estimate";
 import { hasMappableLocation } from "@/lib/location-quality";
 import { cleanEstablishmentType } from "@/lib/lead-summary";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
-import { timingPresentation } from "@/lib/timing-presentation";
+import { formatPinOpeningDate } from "@/lib/timing-presentation";
 import { useMobile } from "../hooks/useMobile";
 import { Button } from "./ui/button";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -178,36 +178,6 @@ const filterSmallBusinessPoiLabels = (mapInstance: mapboxgl.Map) => {
 
 // Street-level zoom for a selected or deep-linked lead.
 const SELECTED_ZOOM = 15;
-
-// Hoisted formatter: avoids constructing a locale DateTimeFormat per pin across 1,000+ pins.
-const OPENING_DATE_FMT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-});
-
-function formatPinOpeningDate(r: Restaurant | RestaurantPin): string {
-  // Same rule as the detail panel: no window unless its timing is verified.
-  const timing = timingPresentation(r as Restaurant);
-
-  const date =
-    timing.start ||
-    timing.end ||
-    (r.estimated_opening_start || r.estimated_opening_end
-      ? null
-      : r.location_start_date);
-
-  if (!date) return "";
-
-  try {
-    const parsed = new Date(date);
-
-    if (!Number.isFinite(parsed.getTime())) return "";
-
-    return OPENING_DATE_FMT.format(parsed);
-  } catch {
-    return "";
-  }
-}
 
 function normalizePinAddress(address: string | null | undefined): string {
   if (!address) return "";

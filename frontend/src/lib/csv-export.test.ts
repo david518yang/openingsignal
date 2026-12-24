@@ -270,3 +270,24 @@ test("record count ignores line breaks inside quoted cells", () => {
   assert.equal(countCsvRecords('lead_id,name\r\n1,"a\r\nb"\r\n2,c\r\n'), 2);
   assert.equal(countCsvRecords("lead_id\n1\n2"), 2);
 });
+
+test("a business registration day is not exported as the opening window", () => {
+  const { estimated_opening_start: _start, estimated_opening_end: _end, ...lead } = FOOD_LEAD;
+  const registered = { ...lead, location_start_date: "2025-08-07", start_date: "2025-08-07" };
+  const options = { includeContacts: false, origin: "https://app.example.test" };
+  assert.equal(leadToCsvRow(registered, options).opening_window, "");
+
+  const estimate = {
+    estimate_range_start: null,
+    estimate_range_end: null,
+    confidence: "high",
+    primary_basis: "direct_source",
+    reasoning: "",
+    risk_factors: [],
+    already_open: true,
+    opening_date: "2026-11-20",
+  };
+
+  const opened = { ...registered, opening_estimate_json: estimate };
+  assert.equal(leadToCsvRow(opened, options).opening_window, "2026-11-20");
+});

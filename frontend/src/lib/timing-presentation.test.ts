@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { timingPresentation } from "./timing-presentation";
+import { formatPinOpeningDate, timingPresentation } from "./timing-presentation";
 import type { Restaurant } from "./api";
 
 const now = new Date("2026-09-22T00:00:00Z");
@@ -74,4 +74,17 @@ test("FM-FE-242: unverified timing has no window; verified timing keeps its wind
   assert.ok(shown.start&&shown.end);
   assert.doesNotMatch(shown.label,/unverified/);
  }
+});
+
+test("the map popup never shows a business registration day as the opening window", () => {
+  for (const location_start_date of ["2025-08-07", "2027-06-15"]) {
+    for (const operational_status of ["pre_open", "newly_operational"]) {
+      const lead = { id: "registry-only", operational_status, location_start_date } as Restaurant;
+      assert.equal(formatPinOpeningDate(lead), "");
+    }
+  }
+
+  const estimated = { ...base, operational_status: "pre_open", location_start_date: "2025-08-07" } as Restaurant;
+  const window = { estimated_opening_start: "2099-02-15", estimated_opening_end: "2099-04-15" };
+  assert.equal(formatPinOpeningDate({ ...estimated, ...window }), "Feb 2099");
 });

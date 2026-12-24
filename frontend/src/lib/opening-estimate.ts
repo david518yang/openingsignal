@@ -555,7 +555,8 @@ export function deriveLegacyOpeningEstimate(
 }
 
 /**
- * `location_start_date` should hold a real-world registration/opening date.
+ * `location_start_date` should hold a real-world registration date; it is not
+ * an opening date.
  * Legacy analysis runs stamped it with the pipeline run time instead —
  * microsecond timestamps, 1970 epoch zeros, or a copy of
  * `opening_detected_at`. Those are fabrications: rendering one shows the
@@ -584,11 +585,11 @@ export function sanitizeRegistrationDate(
 export function getRestaurantOpeningDateCandidate(restaurant: unknown): string | null {
   const r = isRecord(restaurant) ? restaurant : {};
 
+  // Never location_start_date / start_date: that is a business registration day.
+  // A true opening day is stored in opening_estimate_json.opening_date.
   const directCandidates = [
     r.estimated_opening_start,
     r.estimated_opening_end,
-    sanitizeRegistrationDate(r.location_start_date, r.opening_detected_at),
-    sanitizeRegistrationDate(r.start_date, r.opening_detected_at),
   ];
 
   for (const candidate of directCandidates) {
@@ -701,15 +702,8 @@ export function getRestaurantOpeningWindow(restaurant: unknown): RestaurantOpeni
   const directStart = normalizeEstimateDate(r.estimated_opening_start, "start");
   const directEnd = normalizeEstimateDate(r.estimated_opening_end, "end");
 
-  const registrationDate =
-    sanitizeRegistrationDate(r.location_start_date, r.opening_detected_at) ??
-    sanitizeRegistrationDate(r.start_date, r.opening_detected_at);
-
-  const fallbackStart = normalizeEstimateDate(registrationDate, "start");
-  const fallbackEnd = normalizeEstimateDate(registrationDate, "end");
-
-  const start = directStart ?? derived.estimated_opening_start ?? fallbackStart ?? null;
-  const end = directEnd ?? derived.estimated_opening_end ?? fallbackEnd ?? null;
+  const start = directStart ?? derived.estimated_opening_start;
+  const end = directEnd ?? derived.estimated_opening_end;
 
   return {
     start: start ?? end,
