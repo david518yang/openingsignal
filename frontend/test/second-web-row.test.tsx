@@ -82,6 +82,28 @@ test("the top links read every web row", () => {
   assert.deepEqual(domains.sort(), ["citypaper.example.net", "gazette.example.org"]);
 });
 
+const topOf = (...rows: RestaurantEvidenceRow[]) => getLeadTopLinks({ evidence: evidenceOf(...rows) }).map((top) => top.url);
+
+test("the newest reviewed row gives its links to the top row: results, sources or one bare address", () => {
+  const saved = [{ url: "https://gazette.example.org/story", title: "Gazette" }];
+  const url = "https://gazette.example.org/story";
+
+  for (const raw of [{ results: saved }, { sources: saved }, { sources: saved, results: [] }, { url }]) {
+    assert.deepEqual(topOf(row("newest", "web_research:manual_overlay", "19", raw), research), [url], JSON.stringify(raw));
+  }
+});
+
+test("links by hand do not push the official website or a better page out of the top row", () => {
+  const byHand = row("hand", "web_research:manual_overlay", "05", {
+    sources: ["a", "b", "c", "d", "e"].map((name) => ({ url: `https://${name}.example.org/`, title: name })),
+  });
+
+  const maps = row("maps", "google_maps", "01", { place_id: "p1", website: "https://noodle.example.com/" });
+  const top = topOf(research, byHand, maps);
+  assert.equal(top.length, 4);
+  assert.deepEqual(top.slice(0, 2), ["https://noodle.example.com/", "https://citypaper.example.net/noodle-lease"]);
+});
+
 test("an older reviewed row gives its links, not its sentence, day or phone", () => {
   const old = row("old", "web_research:manual_overlay", "05", {
     summary: "Opens in October.", opening_date: "October 2026", phones: ["619-555-0199"],

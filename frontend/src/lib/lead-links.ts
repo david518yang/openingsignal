@@ -119,7 +119,10 @@ export function getLeadTopLinks(
       // One row, or several rows newest first (see web-research-rows.ts).
       const rows = savedEvidenceRecords(payload);
 
-      for (const entry of rows.flatMap((row) => asArray(row.results ?? row.sources))) {
+      // A reviewed row has its links in `sources` and an empty `results`.
+      const pages = rows.flatMap((row) => asArray(row.results).length > 0 ? asArray(row.results) : asArray(row.sources));
+
+      for (const entry of pages) {
         const item = asRecord(entry);
         const url = normalizeUrl(item.url);
 
