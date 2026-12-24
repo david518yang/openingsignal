@@ -1,11 +1,10 @@
 import Image from "next/image";
 import { DialogTitle } from "@/components/ui/dialog";
 import type { BookedDemo } from "@/lib/demo-booking/contract";
-import { shortMeetUrl } from "@/lib/demo-booking/meet-url";
 import { formatDay, formatTimeRange } from "@/lib/demo-booking/schedule";
 import { zoneAbbreviation } from "@/lib/demo-booking/time-zones";
 
-function MeetLink({ url }: { url: string }) {
+function AcceptInvite({ url }: { url: string }) {
   return (
     <a
       href={url}
@@ -13,8 +12,8 @@ function MeetLink({ url }: { url: string }) {
       rel="noopener noreferrer"
       className="mt-6 inline-flex h-12 items-center gap-3 rounded-xl bg-[#f6f1e9] px-5 text-[15px] font-medium text-[#17211c] transition-colors hover:text-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
     >
-      <Image src="/icons/google-meet.webp" alt="Google Meet" width={25} height={20} unoptimized />
-      {shortMeetUrl(url)}
+      <Image src="/icons/google-calendar.png" alt="" width={20} height={20} unoptimized />
+      Accept Invite
     </a>
   );
 }
@@ -28,7 +27,7 @@ function BookedDetails({ demo }: { demo: BookedDemo }) {
       <p className="mt-0.5 text-[15px] text-[#4e584f]">
         {formatTimeRange(start, new Date(demo.end), demo.timeZone)} {zoneAbbreviation(demo.timeZone, start)}
       </p>
-      {demo.meetUrl ? <MeetLink url={demo.meetUrl} /> : null}
+      <AcceptInvite url={demo.acceptUrl} />
       <p className="mt-6 max-w-[20rem] text-pretty text-sm leading-relaxed text-[#4e584f]">
         {demo.emailSent
           ? `We sent a calendar invite and a confirmation to ${demo.email}.`

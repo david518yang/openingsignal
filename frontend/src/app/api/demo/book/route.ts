@@ -6,7 +6,7 @@ import {
   type BookingErrorBody,
 } from "@/lib/demo-booking/contract";
 import { recordDemoBooking, sendDemoEmails } from "@/lib/demo-booking/notify";
-import { getDemoCalendar, isBookingRateLimited } from "@/lib/demo-booking/server";
+import { demoAcceptUrl, getDemoCalendar, isBookingRateLimited } from "@/lib/demo-booking/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -50,9 +50,14 @@ export async function POST(request: Request) {
 
     const { start, end, event } = outcome;
 
+    const acceptUrl = demoAcceptUrl(new URL(request.url).origin, {
+      eventId: event.id,
+      email: booking.email,
+    });
+
     // The event exists now. A failed email or CRM sync must not undo it.
     const [emails, record] = await Promise.allSettled([
-      sendDemoEmails(booking, start, end, event, new URL(request.url).origin),
+      sendDemoEmails(booking, start, end, event, acceptUrl),
       recordDemoBooking(booking, start),
     ]);
 
@@ -67,7 +72,7 @@ export async function POST(request: Request) {
       end: end.toISOString(),
       timeZone: booking.timeZone,
       email: booking.email,
-      meetUrl: event.meetUrl,
+      acceptUrl,
       emailSent,
     };
 

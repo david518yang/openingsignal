@@ -8,7 +8,6 @@ import { CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT } from "@/emails/google-
 import { getResendClient } from "@/lib/resend";
 import type { BookingRequest } from "./contract";
 import type { DemoEvent } from "./google-calendar";
-import { acceptInviteUrl } from "./invite-link";
 import { formatDay, formatTime, formatTimeRange, HOST_SCHEDULE } from "./schedule";
 import { DEMO_BOOKED_EVENT } from "./server";
 import { zoneAbbreviation } from "./time-zones";
@@ -28,7 +27,7 @@ export async function sendDemoEmails(
   start: Date,
   end: Date,
   event: DemoEvent,
-  origin: string,
+  acceptUrl: string,
 ): Promise<boolean> {
   const resend = getResendClient();
 
@@ -42,12 +41,6 @@ export async function sendDemoEmails(
   const guestTime = describeTime(start, end, request.timeZone);
   const hostTime = describeTime(start, end, HOST_SCHEDULE.timeZone);
   const host = process.env.DEMO_HOST_EMAIL || MATT_EMAIL;
-
-  const secret = process.env.GOOGLE_CALENDAR_CLIENT_SECRET;
-
-  if (!secret) throw new Error("GOOGLE_CALENDAR_CLIENT_SECRET is not set");
-
-  const acceptUrl = acceptInviteUrl(origin, { eventId: event.id, email: request.email }, secret);
 
   const attachments = event.meetUrl
     ? [CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT]

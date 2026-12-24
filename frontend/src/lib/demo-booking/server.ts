@@ -2,6 +2,7 @@ import "server-only";
 
 import { createServiceRoleClient } from "@/lib/supabase-server";
 import { openRefreshToken } from "./calendar-token";
+import { acceptInviteUrl, type Invite } from "./invite-link";
 import { createGoogleCalendar, type DemoCalendar } from "./google-calendar";
 
 export const DEMO_BOOKED_EVENT = "demo.booked";
@@ -23,6 +24,15 @@ export function getDemoCalendar(): DemoCalendar | null {
     refreshToken: openRefreshToken(sealedToken, clientSecret),
     calendarId: process.env.DEMO_CALENDAR_ID || "primary",
   });
+}
+
+/** The link that sets the guest to Yes. Used in their email and in the modal. */
+export function demoAcceptUrl(origin: string, invite: Invite): string {
+  const secret = process.env.GOOGLE_CALENDAR_CLIENT_SECRET;
+
+  if (!secret) throw new Error("GOOGLE_CALENDAR_CLIENT_SECRET is not set");
+
+  return acceptInviteUrl(origin, invite, secret);
 }
 
 async function readBookingCounts(email: string) {

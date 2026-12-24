@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { shortMeetUrl } from "./meet-url";
 import { bookingWeekdays, dayKey, daySlots, formatTimeRange, openSlots, scheduledSlots } from "./schedule";
 import { parseDemoTimeZone, resolveDemoTimeZone, zoneAbbreviation } from "./time-zones";
 
@@ -69,10 +68,6 @@ test("a range names AM or PM once unless it crosses noon", () => {
 
   assert.equal(range("2027-01-04T21:30:00Z", "2027-01-04T22:00:00Z"), "1:30 – 2:00 PM");
   assert.equal(range("2027-01-04T19:30:00Z", "2027-01-04T20:00:00Z"), "11:30 AM – 12:00 PM");
-});
-
-test("the Meet link text shows the host and the first five characters", () => {
-  assert.equal(shortMeetUrl("https://meet.google.com/abc-defg-hij"), "meet.google.com/abc-d...");
 });
 
 test("a day lists every half hour from 9:00 to 4:30, open or not", () => {

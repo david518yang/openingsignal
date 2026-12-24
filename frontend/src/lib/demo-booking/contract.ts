@@ -30,7 +30,7 @@ export const bookedDemoSchema = z.object({
   end: z.iso.datetime(),
   timeZone: z.enum(ZONE_IDS),
   email: z.string(),
-  meetUrl: z.url().nullable(),
+  acceptUrl: z.url(),
   emailSent: z.boolean(),
 });
 
