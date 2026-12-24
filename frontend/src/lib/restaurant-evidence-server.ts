@@ -1149,12 +1149,22 @@ function dropUninspected(payload: unknown): unknown {
   return inspections.length > 0 ? { ...record, inspections } : null;
 }
 
+/** The register's row without its empty visits and days: the place is known and waits for its first visit. */
+function withoutEmptyVisits(payload: unknown): unknown {
+  const entries = Object.entries(asRecord(payload) ?? {});
+
+  return Object.fromEntries(
+    entries.filter(([key, value]) => key !== "inspections" && !String(value).startsWith("1900-01-01"))
+  );
+}
+
 export function mergeEvidenceRows(
   rows: RestaurantEvidenceRow[]
 ): Record<string, unknown> | null {
   if (!rows.length) return null;
 
   const grouped = new Map<string, unknown[]>();
+  let uninspected: unknown = null;
   const sortedRows = sortEvidenceRowsByCollectedAtDesc(rows);
 
   for (const row of sortedRows) {
@@ -1179,12 +1189,18 @@ export function mergeEvidenceRows(
     const pressChecked = dropPrivatePressPayload(parsed);
     const visible = source === "health_inspection" ? dropUninspected(pressChecked) : pressChecked;
 
-    if (visible == null) continue;
+    if (visible == null) {
+      if (pressChecked != null) uninspected ??= withoutEmptyVisits(pressChecked);
+      continue;
+    }
 
     const existing = grouped.get(source) ?? [];
     existing.push(visible);
     grouped.set(source, existing);
   }
+
+  // The only evidence of a place is still an early signal.
+  if (grouped.size === 0 && uninspected !== null) grouped.set("health_inspection", [uninspected]);
 
   if (grouped.size === 0) return null;
 

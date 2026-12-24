@@ -21,8 +21,19 @@ const register = {
 };
 
 test("a place New York has not inspected yet has no inspection row", () => {
-  assert.equal(mergeEvidenceRows([row("1", "2026-12-08", { ...register, inspections: [pending] })]), null);
-  assert.equal(mergeEvidenceRows([row("1", "2026-12-08", register)]), null);
+  const permit = { id: "2", restaurant_id: "r", source: "health_permit", collected_at: "2026-12-08", raw_data: { status: "Pending" } };
+
+  for (const raw of [{ ...register, inspections: [pending] }, register]) {
+    assert.deepEqual(Object.keys(mergeEvidenceRows([row("1", "2026-12-08", raw), permit])), ["health_permit"]);
+  }
+});
+
+// Mandato Fruits & Grocery (296b9412): the register is all that we have, and it is a true early signal.
+test("the only row of a card stays, without the placeholder day", () => {
+  const merged = mergeEvidenceRows([row("1", "2026-12-08", { ...register, inspections: [pending] })]);
+
+  assert.equal(merged.health_inspection.facility_name, "ON LAB");
+  assert.doesNotMatch(JSON.stringify(merged), /1900/);
 });
 
 test("a real visit stays when the placeholder goes", () => {
