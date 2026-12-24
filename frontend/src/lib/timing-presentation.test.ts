@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { formatPinOpeningDate, timingPresentation } from "./timing-presentation";
-import type { Restaurant } from "./api";
+import type { OpeningEstimateJson, Restaurant } from "./api";
 
 const now = new Date("2026-09-22T00:00:00Z");
 const base = {id:"fixture",restaurant_name:"Cafe",opening_estimate_json:{primary_basis:"permit-based",estimate_range_start:"2026-12",estimate_range_end:"2027-03"}} as Restaurant;
@@ -87,4 +87,47 @@ test("the map popup never shows a business registration day as the opening windo
   const estimated = { ...base, operational_status: "pre_open", location_start_date: "2025-08-07" } as Restaurant;
   const window = { estimated_opening_start: "2099-02-15", estimated_opening_end: "2099-04-15" };
   assert.equal(formatPinOpeningDate({ ...estimated, ...window }), "Feb 2099");
+});
+
+const stated = (fields: Partial<OpeningEstimateJson> = {}, operational_status = "pre_open") => ({
+  ...base,
+  operational_status,
+  opening_estimate_json: {
+    primary_basis: "unknown",
+    estimate_range_start: "2027-01",
+    estimate_range_end: "2027-04",
+    opening_window_stated: true,
+    ...fields,
+  },
+}) as Restaurant;
+
+test("a window that its quote states is shown as the source's, whatever method name is stored", () => {
+  for (const primary_basis of ["unknown", "review-based", "press-based", "permit-based", "mixed-signals"]) {
+    const result = timingPresentation(stated({ primary_basis }), now);
+    assert.equal(result.start, "2027-01-01");
+    assert.equal(result.end, "2027-04-30");
+    assert.equal(result.label, "Source-reported timing");
+    assert.equal(result.basis, "Source-reported timing");
+    assert.equal(result.detail, "Reported in press or by the operator");
+    assert.equal(result.sourceUrl, null);
+  }
+
+  const linked = timingPresentation(stated({ opening_window_source_url: "https://example.com/story" }), now);
+  assert.equal(linked.sourceUrl, "https://example.com/story");
+  assert.equal(linked.detail, "Timing reported in the linked source");
+});
+
+test("a stated window that ended, or that an open card holds, is not shown", () => {
+  const ended = { estimate_range_start: "2026-06", estimate_range_end: "2026-08" };
+
+  for (const primary_basis of ["unknown", "permit-based"]) {
+    assert.equal(timingPresentation(stated({ ...ended, primary_basis }), now).start, null);
+    assert.equal(timingPresentation(stated({ primary_basis }, "newly_operational"), now).start, null);
+  }
+});
+
+test("a window that its quote does not state keeps today's rule", () => {
+  const unstated = { opening_window_stated: undefined };
+  assert.equal(timingPresentation(stated(unstated), now).start, null);
+  assert.equal(timingPresentation(stated({ ...unstated, primary_basis: "permit-based" }), now).label, "Estimated opening");
 });

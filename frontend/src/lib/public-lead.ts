@@ -2,10 +2,11 @@ import { plainSourceFromText } from "@/lib/contact-presentation";
 import { publicHandleSource } from "@/lib/instagram-verification";
 import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { isOperatorProfileBasis } from "@/lib/lead-category-filters";
-import { OPENING_ESTIMATE_READ_KEYS } from "@/lib/opening-estimate";
+import { deriveLegacyOpeningEstimate, OPENING_ESTIMATE_READ_KEYS } from "@/lib/opening-estimate";
 import { PRESENCE_ONLY_FIELDS, PUBLIC_EVIDENCE_FIELDS } from "@/lib/public-lead-evidence-fields";
 import { LIST_LEAD_ANALYSIS_KEYS } from "@/lib/restaurant-db";
 import { filterPublicTags } from "@/lib/restaurant-tags";
+import { quoteStatesWindow } from "@/lib/stated-window";
 
 /**
  * The one gate between a lead row and the browser.
@@ -47,6 +48,7 @@ const OPENING_ESTIMATE_FIELDS: Allowed = {
   primary_basis: methodName,
   opening_date_source: linkOnly,
   opening_date_source_url: true,
+  opening_window_source_url: linkOnly,
   source_url: true,
   // The date helpers also read a nested estimate or window under these names.
   opening_estimate: DATE_RANGE_FIELDS,
@@ -276,6 +278,19 @@ function pickColumn(column: string, value: Json): Json {
   return PLAIN_COLUMNS.has(column) ? pickAllowed(value, true) : undefined;
 }
 
+/** A quote can hold a private name or address, so the browser gets only a yes. */
+function hasStatedWindow(lead: JsonObject): boolean {
+  const estimate = lead.opening_estimate_json;
+
+  if (!isObject(estimate)) return false;
+  const { opening_window_quote: quote, opening_window_basis: basis } = estimate;
+
+  if (typeof quote !== "string" || typeof basis !== "string") return false;
+  const { estimated_opening_start: start, estimated_opening_end: end } = deriveLegacyOpeningEstimate(lead, estimate);
+
+  return quoteStatesWindow({ quote, basis, start, end });
+}
+
 /** The lead as the browser may see it. Call it on every lead a route returns. */
 export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
   const out: JsonObject = {};
@@ -284,6 +299,11 @@ export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
     const kept = pickColumn(column, value);
 
     if (kept !== undefined) out[column] = kept;
+  }
+
+  // SAFETY: a lead is a row of JSON columns.
+  if (isObject(out.opening_estimate_json) && hasStatedWindow(lead as JsonObject)) {
+    out.opening_estimate_json.opening_window_stated = true;
   }
 
   // SAFETY: `out` holds the same columns with the same types; the ones left

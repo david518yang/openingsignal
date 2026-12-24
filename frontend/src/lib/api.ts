@@ -17,6 +17,9 @@ export interface OpeningEstimateJson {
   lead_status?: string;
   lead_status_reason?: string;
   manual_lock?: boolean;
+  /** Set by `toPublicLead`: the stored quote itself names this window. */
+  opening_window_stated?: boolean;
+  opening_window_source_url?: string | null;
 }
 
 export interface LeadAnalysisCase {

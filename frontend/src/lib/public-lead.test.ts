@@ -98,6 +98,37 @@ describe("toPublicLead", () => {
     assert.deepEqual(toPublicLead({ id: "1", city: { note: SECRET } }), { id: "1" });
   });
 
+  it("says that a quote states the window, and never sends the quote", () => {
+    const estimateOf = (opening_window_quote: string) =>
+      toPublicLead({
+        id: "1",
+        operational_status: "pre_open",
+        opening_estimate_json: {
+          primary_basis: "unknown",
+          estimate_range_start: "2027-03",
+          estimate_range_end: "2027-05",
+          opening_window_quote,
+          opening_window_basis: "stated_season",
+          opening_window_source: SECRET,
+          opening_window_source_url: "https://example.com/story",
+          opening_window_stated: "yes",
+        },
+      }).opening_estimate_json;
+
+    const window = {
+      primary_basis: "unknown",
+      estimate_range_start: "2027-03",
+      estimate_range_end: "2027-05",
+      opening_window_source_url: "https://example.com/story",
+    };
+
+    assert.deepEqual(estimateOf("Ana Example opens at 12 Home St in spring 2027"), {
+      ...window,
+      opening_window_stated: true,
+    });
+    assert.deepEqual(estimateOf("coming soon"), window);
+  });
+
   it("sends the Instagram handle source only as far as the panel acts on it", () => {
     const sourceOf = (instagram_handle_source: string) =>
       toPublicLead({ id: "1", instagram_handle_source }).instagram_handle_source;
