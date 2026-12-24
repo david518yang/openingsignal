@@ -15,7 +15,9 @@ export const CALENDAR_SCOPES = [
 
 export type DemoGuest = { name: string; email: string; territory: string };
 
-export type DemoEvent = { id: string; meetUrl: string | null };
+export type DemoEvent = { id: string; uid: string; title: string; meetUrl: string | null };
+
+const demoTitle = (guest: DemoGuest) => `OpeningSignal demo: ${guest.name} and Matt`;
 
 export interface DemoCalendar {
   busy(range: TimeRange): Promise<TimeRange[]>;
@@ -46,6 +48,7 @@ const busySchema = z.object({
 
 const eventSchema = z.object({
   id: z.string(),
+  iCalUID: z.string().optional(),
   status: z.string().optional(),
   hangoutLink: z.string().optional(),
   start: z.object({ dateTime: z.string().optional() }).optional(),
@@ -130,7 +133,7 @@ export function createGoogleCalendar(
   }
 
   /** Google makes the Meet room after the event, usually within a second. */
-  async function withMeetLink(token: string, created: GoogleEvent): Promise<DemoEvent> {
+  async function withMeetLink(token: string, created: GoogleEvent, title: string): Promise<DemoEvent> {
     let event = created;
 
     for (let attempt = 0; !event.hangoutLink && attempt < MEET_POLL_ATTEMPTS; attempt++) {
@@ -146,6 +149,8 @@ export function createGoogleCalendar(
 
     return {
       id: created.id,
+      uid: created.iCalUID ?? `${created.id}@google.com`,
+      title,
       meetUrl: event.hangoutLink ?? null,
     };
   }
@@ -183,12 +188,13 @@ export function createGoogleCalendar(
       for (let attempt = 0; attempt < MAX_REUSED_IDS; attempt++) {
         const id = slotEventId(start, attempt);
 
+        // Google stays silent here: our own email carries the invitation (see invite-file.ts).
         const response = await call(
           token,
-          `${events}?conferenceDataVersion=1&sendUpdates=all`,
+          `${events}?conferenceDataVersion=1&sendUpdates=none`,
           JSON.stringify({
             id,
-            summary: `OpeningSignal demo: ${guest.name} and Matt`,
+            summary: demoTitle(guest),
             description: `Sales territory: ${guest.territory}`,
             start: { dateTime: start.toISOString(), timeZone: HOST_SCHEDULE.timeZone },
             end: { dateTime: slotEnd(start).toISOString(), timeZone: HOST_SCHEDULE.timeZone },
@@ -199,7 +205,9 @@ export function createGoogleCalendar(
           }),
         );
 
-        if (response.ok) return withMeetLink(token, eventSchema.parse(await response.json()));
+        if (response.ok) {
+          return withMeetLink(token, eventSchema.parse(await response.json()), demoTitle(guest));
+        }
 
         if (response.status !== 409) throw new Error(`Google event create failed (${response.status})`);
 
