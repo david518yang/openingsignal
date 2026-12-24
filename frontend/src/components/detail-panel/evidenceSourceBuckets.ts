@@ -1091,12 +1091,15 @@ function explicitAgency(record?: Record<string, unknown> | null): string | null 
  * of real permit numbers (`2026050750` reads as a 2034 timestamp), and
  * printing a fabricated date to a customer is worse than printing none, so an
  * unrecognised number yields null.
+ *
+ * 1900-01-01 and 1970-01-01 are how registers write "no day": New York dates a
+ * place it has not inspected yet 1900-01-01.
  */
 export function coerceEvidenceDate(value: unknown): string | null {
   if (typeof value === "string") {
     const text = value.trim();
 
-    if (!text) return null;
+    if (!text || /^19[07]0-01-01/.test(text)) return null;
 
     if (!/^\d+$/.test(text)) return text;
 

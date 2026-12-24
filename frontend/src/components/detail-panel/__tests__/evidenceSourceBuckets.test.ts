@@ -305,6 +305,12 @@ describe("coerceEvidenceDate", () => {
     assert.equal(coerceEvidenceDate(1478), null);
   });
 
+  // Silent H (58830f0a): the permit row of a place New York has not inspected yet.
+  test("a register's placeholder for no day is no date", () => {
+    assert.equal(coerceEvidenceDate("1900-01-01T00:00:00+00:00"), null);
+    assert.equal(coerceEvidenceDate("1970-01-01"), null);
+  });
+
   test("empty and non-date values return null", () => {
     assert.equal(coerceEvidenceDate(null), null);
     assert.equal(coerceEvidenceDate(""), null);
