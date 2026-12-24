@@ -98,35 +98,31 @@ describe("toPublicLead", () => {
     assert.deepEqual(toPublicLead({ id: "1", city: { note: SECRET } }), { id: "1" });
   });
 
-  it("says that a quote states the window, and never sends the quote", () => {
-    const estimateOf = (opening_window_quote: string) =>
+  it("says whose date a stated window is, and never sends the quote", () => {
+    const window = { primary_basis: "unknown", estimate_range_start: "2027-03", estimate_range_end: "2027-05" };
+
+    const estimateOf = (opening_window_quote: string, opening_window_source_url: string) =>
       toPublicLead({
         id: "1",
         operational_status: "pre_open",
         opening_estimate_json: {
-          primary_basis: "unknown",
-          estimate_range_start: "2027-03",
-          estimate_range_end: "2027-05",
+          ...window,
           opening_window_quote,
           opening_window_basis: "stated_season",
           opening_window_source: SECRET,
-          opening_window_source_url: "https://example.com/story",
-          opening_window_stated: "yes",
+          opening_window_source_url,
+          opening_window_stated: "source",
         },
       }).opening_estimate_json;
 
-    const window = {
-      primary_basis: "unknown",
-      estimate_range_start: "2027-03",
-      estimate_range_end: "2027-05",
-      opening_window_source_url: "https://example.com/story",
-    };
+    const spring = "Ana Example opens at 12 Home St in spring 2027";
+    const story = { opening_window_source_url: "https://example.com/story" };
+    const model = { opening_window_source_url: "https://pourwire.com/ana" };
 
-    assert.deepEqual(estimateOf("Ana Example opens at 12 Home St in spring 2027"), {
-      ...window,
-      opening_window_stated: true,
-    });
-    assert.deepEqual(estimateOf("coming soon"), window);
+    assert.deepEqual(estimateOf(spring, story.opening_window_source_url), { ...window, ...story, opening_window_stated: "source" });
+    assert.deepEqual(estimateOf(spring, model.opening_window_source_url), { ...window, ...model, opening_window_stated: "estimate" });
+    assert.deepEqual(estimateOf("coming soon", story.opening_window_source_url), { ...window, ...story });
+    assert.deepEqual(estimateOf(spring, "press_coverage"), window);
   });
 
   it("sends the Instagram handle source only as far as the panel acts on it", () => {

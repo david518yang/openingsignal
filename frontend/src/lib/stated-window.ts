@@ -1,9 +1,11 @@
 /**
- * Does a stored quote itself name the opening window that we show?
+ * Does a stored quote itself name the opening window that we show, and whose date is it?
  *
  * The backend keeps the source's words next to a window (`opening_window_quote`)
  * and how it read them (`opening_window_basis`). A quote that names the time is a
  * source's statement. "Coming soon" beside March 2027 is not: that month is ours.
+ * Two sites and the tax and building forms name a date that nobody announced:
+ * the site worked it out, or an applicant typed it. That stays an estimate.
  * Runs on the server only, because a quote can hold a private name or address.
  */
 
@@ -13,6 +15,9 @@ export interface QuotedWindow {
   start: string | null;
   end: string | null;
 }
+
+/** Who stands behind a window that its quote names. */
+export type StatedWindow = "source" | "estimate";
 
 /** Months as year * 12 + month, January = 0, both ends included. */
 type Span = readonly [from: number, to: number];
@@ -56,6 +61,20 @@ const BUILDING_WORK = /\b(?:complet\w*|finish\w*|construction|renovations?|build
 
 /** Words that hold "open" or "coming" but give no opening time. */
 const NO_OPENING_TIME = /\b(?:no|not)\b[^.,;]*\bopen\w*|\bcoming soon\b/gi;
+
+/** "Listed as coming soon in December 2026" gives the day that someone looked. */
+const LOOK_DATE = String.raw`(?:(?:early|mid|late)[- ])?(?:${MONTH}(?:\s+\d{1,2}(?:st|nd|rd|th)?\b)?(?:,?\s*${YEAR_NUMBER}\b)?|${YEAR_NUMBER}\b)`;
+
+const LOOK_DAY = new RegExp(
+  String.raw`\b(?:(?:listed|seen|checked)\b(?:(?!open|debut|launch|coming|expected)[^.,;\d])*?\b(?:in|on)|as of)\s+${LOOK_DATE}`,
+  "gi"
+);
+
+/** Sites that work a date out from filings, and the state's own tax and building forms. */
+const ESTIMATE_HOST = /(?:^|\.)(?:pourwire\.com|comingsoonproject\.com|texas\.gov)$/i;
+
+/** A form field, such as `commence_date: 2027-01-01`, or the first day of sales on a tax permit. */
+const FORM_DATE = /\b[a-z]+(?:_[a-z]+)+\s*:|\bfirst[ -]sales\b|\bfirst day of sales\b/i;
 
 const OPENING_WORD = /open|debut|coming|launch|arriv|welcom|first_sales/i;
 
@@ -118,20 +137,23 @@ export function quoteStatesWindow({ quote, basis, start, end }: QuotedWindow): b
 
   if (!quote.trim() || !STATED_BASIS.test(basis) || from === null || to === null) return false;
 
-  if (BUILDING_WORK.test(quote) && !OPENING_WORD.test(quote.replace(NO_OPENING_TIME, ""))) return false;
+  const promise = quote.replace(NO_OPENING_TIME, "");
 
-  // The backend counted "in six weeks" from the source's own date.
-  if (basis === "stated_relative") return RELATIVE_TIME.test(quote);
+  if (BUILDING_WORK.test(quote) && !OPENING_WORD.test(promise)) return false;
+  const words = promise.replace(LOOK_DAY, "");
+
+  // The backend counted "in six weeks" from the source's own date, not from the day of a look.
+  if (basis === "stated_relative") return words === promise && RELATIVE_TIME.test(quote);
 
   const windowYears = [Math.floor(from / 12), Math.floor(to / 12)];
-  const quoteYears = Array.from(quote.matchAll(new RegExp(String.raw`\b${YEAR_NUMBER}\b`, "g")), ([year]) => Number(year));
+  const quoteYears = Array.from(words.matchAll(new RegExp(String.raw`\b${YEAR_NUMBER}\b`, "g")), ([year]) => Number(year));
 
   // "Late December 2026 to mid-January" names only the first of its two years.
   const openYears = [windowYears[0] - 1, ...windowYears].filter(
     (year) => quoteYears.length === 0 || quoteYears.includes(year) || quoteYears.includes(year - 1)
   );
 
-  const spans = namedSpans(quote, openYears);
+  const spans = namedSpans(words, openYears);
   // One month of slack: sources and the backend cut seasons at slightly different months.
   const names = (month: number) => spans.some(([first, last]) => month >= first - 1 && month <= last + 1);
 
@@ -140,5 +162,24 @@ export function quoteStatesWindow({ quote, basis, start, end }: QuotedWindow): b
   // A bare "2027" or "next year" supports the whole year, never one month of it.
   const isWholeYear = windowYears[0] === windowYears[1] && to - from + 1 >= WHOLE_YEAR_MONTHS;
 
-  return isWholeYear && (quoteYears.includes(windowYears[0]) || (quoteYears.length === 0 && /\bnext year\b/i.test(quote)));
+  return isWholeYear && (quoteYears.includes(windowYears[0]) || (quoteYears.length === 0 && /\bnext year\b/i.test(words)));
+}
+
+function hostOf(url: string): string | null {
+  try {
+    const { protocol, hostname } = new URL(url);
+
+    return protocol === "https:" || protocol === "http:" ? hostname : null;
+  } catch {
+    return null; // A source label is not a link.
+  }
+}
+
+/** Without a public link the customer cannot check the source, so nothing is stated. */
+export function statedWindow(window: QuotedWindow, sourceUrl: string): StatedWindow | null {
+  const host = hostOf(sourceUrl);
+
+  if (host === null || !quoteStatesWindow(window)) return null;
+
+  return ESTIMATE_HOST.test(host) || FORM_DATE.test(window.quote) ? "estimate" : "source";
 }

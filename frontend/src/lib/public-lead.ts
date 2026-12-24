@@ -6,7 +6,7 @@ import { deriveLegacyOpeningEstimate, OPENING_ESTIMATE_READ_KEYS } from "@/lib/o
 import { PRESENCE_ONLY_FIELDS, PUBLIC_EVIDENCE_FIELDS } from "@/lib/public-lead-evidence-fields";
 import { LIST_LEAD_ANALYSIS_KEYS } from "@/lib/restaurant-db";
 import { filterPublicTags } from "@/lib/restaurant-tags";
-import { quoteStatesWindow } from "@/lib/stated-window";
+import { statedWindow, type StatedWindow } from "@/lib/stated-window";
 
 /**
  * The one gate between a lead row and the browser.
@@ -278,17 +278,17 @@ function pickColumn(column: string, value: Json): Json {
   return PLAIN_COLUMNS.has(column) ? pickAllowed(value, true) : undefined;
 }
 
-/** A quote can hold a private name or address, so the browser gets only a yes. */
-function hasStatedWindow(lead: JsonObject): boolean {
+/** A quote can hold a private name or address, so the browser gets only whose date it is. */
+function statedWindowOf(lead: JsonObject): StatedWindow | null {
   const estimate = lead.opening_estimate_json;
 
-  if (!isObject(estimate)) return false;
-  const { opening_window_quote: quote, opening_window_basis: basis } = estimate;
+  if (!isObject(estimate)) return null;
+  const { opening_window_quote: quote, opening_window_basis: basis, opening_window_source_url: url } = estimate;
 
-  if (typeof quote !== "string" || typeof basis !== "string") return false;
+  if (typeof quote !== "string" || typeof basis !== "string" || typeof url !== "string") return null;
   const { estimated_opening_start: start, estimated_opening_end: end } = deriveLegacyOpeningEstimate(lead, estimate);
 
-  return quoteStatesWindow({ quote, basis, start, end });
+  return statedWindow({ quote, basis, start, end }, url);
 }
 
 /** The lead as the browser may see it. Call it on every lead a route returns. */
@@ -302,9 +302,9 @@ export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
   }
 
   // SAFETY: a lead is a row of JSON columns.
-  if (isObject(out.opening_estimate_json) && hasStatedWindow(lead as JsonObject)) {
-    out.opening_estimate_json.opening_window_stated = true;
-  }
+  const stated = statedWindowOf(lead as JsonObject);
+
+  if (stated && isObject(out.opening_estimate_json)) out.opening_estimate_json.opening_window_stated = stated;
 
   // SAFETY: `out` holds the same columns with the same types; the ones left
   // out are optional for every reader in the browser.

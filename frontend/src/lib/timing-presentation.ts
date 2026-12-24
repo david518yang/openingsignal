@@ -28,8 +28,9 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   const announced = Boolean(sourceUrl && ["web_announcement", "grand_opening_announcement"].includes(token));
   const sourceReported = Boolean(sourceUrl && token === "direct_source");
   // The server read the stored quote and it names this window (stated-window.ts).
-  const stated = estimate.opening_window_stated === true && !announced && !sourceReported;
-  const statedUrl = stated ? publicSourceUrl(estimate, ["opening_window_source_url"]) : null;
+  const statedAs = announced || sourceReported ? null : estimate.opening_window_stated;
+  const statedUrl = statedAs === "source" ? publicSourceUrl(estimate, ["opening_window_source_url"]) : null;
+  const stated = statedUrl !== null;
   const start = derived.estimated_opening_start;
   const end = derived.estimated_opening_end;
   const hasEstimatedDate = Boolean(start || end);
@@ -50,7 +51,9 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   const future = [start, end].some(date => date !== null && date > today);
   const conflictingFuture = (model || stated) && operating && future;
   // A coming-soon place that is past its stated time has no window we can stand behind.
-  const showsStated = stated && !operating && (end ?? start ?? "") >= today;
+  const current = !operating && (end ?? start ?? "") >= today;
+  const showsStated = stated && current;
+  const showsEstimate = model || (statedAs === "estimate" && current);
   const evidence = asRecord(restaurant.evidence);
   // 2026-10-04 audit: primary_basis has 70+ spellings from older writers
   // (review_based, web_research, press_announcement, operator_announcement…)
@@ -69,23 +72,23 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   } else if (token === "license_based") basis = "Licence-based estimate";
   else if (announced) basis = "Source-linked announcement";
   else if (sourceReported) basis = "Source-reported timing";
-  else if (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement") {
+  else if (statedAs !== "estimate"
+    && (token.startsWith("press") || token.startsWith("operator") || token === "web_announcement")) {
     basis = "Reported in press or by the operator";
   }
 
   // FM-FE-242: an unverified window is not shown at all; the status badge stands alone.
-  const verified = announced || sourceReported || showsStated || (model && (!stated || operating));
+  const verified = announced || sourceReported || showsStated || (showsEstimate && (!stated || operating));
   const hidden = conflictingFuture || !verified;
 
   return {
     start: hidden ? null : start,
     end: hidden ? null : end,
     label: announced ? (token === "grand_opening_announcement" ? "Announced grand opening" : "Announced opening")
-      : sourceReported || showsStated ? "Source-reported timing" : model ? "Estimated opening" : "Opening timing",
+      : sourceReported || showsStated ? "Source-reported timing" : showsEstimate ? "Estimated opening" : "Opening timing",
     detail: announced ? "Date reported in the linked announcement"
-      : sourceReported || (showsStated && statedUrl) ? "Timing reported in the linked source"
-      : showsStated ? "Reported in press or by the operator"
-      : model ? "Estimated from available records; not an announced opening date"
+      : sourceReported || showsStated ? "Timing reported in the linked source"
+      : showsEstimate ? "Estimated from available records; not an announced opening date"
       : "Timing origin has not been verified",
     sourceUrl: announced || sourceReported ? sourceUrl : showsStated ? statedUrl : null,
     basis,
