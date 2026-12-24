@@ -2,45 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Check, Copy } from "lucide-react";
 import type { BookedDemo } from "@/lib/demo-booking/contract";
+import { shortMeetUrl } from "@/lib/demo-booking/meet-url";
 import { readBookedDemo } from "@/lib/demo-booking/navigation";
 import { formatDay, formatTimeRange } from "@/lib/demo-booking/schedule";
 import { zoneAbbreviation } from "@/lib/demo-booking/time-zones";
 
 function MeetLink({ url }: { url: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // The link itself still works when the browser blocks the clipboard.
-    }
-  };
-
   return (
-    <div className="mt-6 flex items-center gap-1 rounded-2xl bg-white p-1.5 shadow-[0_10px_30px_rgba(36,42,38,0.08)]">
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex h-11 min-w-0 items-center gap-3 rounded-xl px-3.5 text-[15px] font-medium text-[#17211c] transition-colors hover:bg-[#eaf1e9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
-      >
-        <Image src="/icons/google-meet.webp" alt="Google Meet" width={25} height={20} unoptimized />
-        <span className="truncate">{url.replace("https://", "")}</span>
-      </a>
-      <button
-        type="button"
-        onClick={() => void copy()}
-        aria-label={copied ? "Copied" : "Copy the Google Meet link"}
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#4e584f] transition-colors hover:bg-[#eaf1e9] hover:text-[#17211c] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
-      >
-        {copied ? <Check aria-hidden size={17} className="text-[#047857]" /> : <Copy aria-hidden size={17} />}
-      </button>
-    </div>
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="mt-6 inline-flex h-12 items-center gap-3 rounded-2xl bg-white px-5 text-[15px] font-medium text-[#17211c] shadow-[0_10px_30px_rgba(36,42,38,0.08)] transition-colors hover:text-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857]"
+    >
+      <Image src="/icons/google-meet.webp" alt="Google Meet" width={25} height={20} unoptimized />
+      {shortMeetUrl(url)}
+    </a>
   );
 }
 

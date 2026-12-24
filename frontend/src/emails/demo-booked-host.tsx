@@ -1,4 +1,5 @@
 import React from "react";
+import { shortMeetUrl } from "@/lib/demo-booking/meet-url";
 import { Body, Button, Container, Head, Html, Link, Preview, Text } from "@react-email/components";
 import { anchor, body, button, container, day as dayStyle, meetLink, paragraph, time as timeStyle } from "./demo-styles";
 
@@ -49,7 +50,7 @@ export default function DemoBookedHost({
           {meetUrl ? (
             <Text style={meetLink}>
               <Link href={meetUrl} style={anchor}>
-                {meetUrl.replace("https://", "")}
+                {shortMeetUrl(meetUrl)}
               </Link>
             </Text>
           ) : null}
