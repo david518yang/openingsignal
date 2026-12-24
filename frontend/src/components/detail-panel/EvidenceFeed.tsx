@@ -52,6 +52,7 @@ import {
 import { sourceRecordUrl, sourceLabel, resolvedPublicRecordUrl } from "./sourceUrls";
 import { customerSourceUrl, linkableUrl } from "@/lib/customer-source-links";
 import { fbnFilingDetails } from "./fbnFilingDetails";
+import { daysSinceRead, isPartTime, jobPostingAge, jobPostingDays, parseJobPostings } from "./jobPosting";
 import {
   articleHostFromUrl,
   articlePublicationName,
@@ -7414,20 +7415,15 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
       evidenceJobPostings.url
     )
   ) {
-    const jobs = Array.isArray(evidenceJobPostings.jobs)
-      ? evidenceJobPostings.jobs as Array<{
-      title: string;
-      employment_type: string;
-      posted_days_ago: number;
-    }>
-      : [];
+    const jobs = parseJobPostings(evidenceJobPostings.jobs);
 
     const postings = Array.isArray(evidenceJobPostings.postings) ? evidenceJobPostings.postings : [];
     const jobCount = normalizeNumber(evidenceJobPostings.job_count) ?? (jobs.length || postings.length);
     const entityStatus = firstStringValue(evidenceJobPostings.entity_status) ?? undefined;
     const parentGroup = firstStringValue(evidenceJobPostings.parent_group);
-    const mostRecentDay = Math.min(...jobs.map((j) => j.posted_days_ago));
     const collectedAt = firstStringValue(evidenceJobPostings.collected_at);
+    const sinceRead = daysSinceRead(collectedAt, Date.now());
+    const mostRecentDay = Math.min(...jobs.map((j) => jobPostingDays(j, sinceRead) ?? -1));
 
     const sortDate = jobs.length > 0 && mostRecentDay >= 0
       ? new Date(Date.now() - mostRecentDay * 86400000).toISOString()
@@ -7506,18 +7502,20 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                 key={idx}
                 className={cn(
                   "inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium shadow-sm",
-                  job.employment_type === "part_time"
+                  isPartTime(job)
                     ? "bg-gray-50 text-gray-400 border border-dashed border-gray-300"
                     : "bg-purple-50 text-purple-700 border border-purple-200"
                 )}
               >
                 {job.title}
-                <span className={cn(
-                  "text-[10px] font-normal",
-                  job.employment_type === "part_time" ? "text-gray-400" : "text-purple-400"
-                )}>
-                  {job.posted_days_ago}d ago
-                </span>
+                {jobPostingAge(job, sinceRead) && (
+                  <span className={cn(
+                    "text-[10px] font-normal",
+                    isPartTime(job) ? "text-gray-400" : "text-purple-400"
+                  )}>
+                    {jobPostingAge(job, sinceRead)}
+                  </span>
+                )}
               </span>
               ))}
             </div>
