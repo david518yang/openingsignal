@@ -14,7 +14,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const FIELDS: { name: FieldName; label: string; type: string; autoComplete: string; placeholder?: string }[] = [
   { name: "name", label: "Name", type: "text", autoComplete: "name" },
-  { name: "email", label: "Work email", type: "email", autoComplete: "email" },
+  { name: "email", label: "Email", type: "email", autoComplete: "email" },
   {
     name: "territory",
     label: "Sales territory",
@@ -81,8 +81,8 @@ export default function DemoDetailsForm({
         const error = errors[field.name];
 
         return (
-          <div key={field.name} className="grid grid-cols-[6.5rem_1fr] items-center gap-x-2 gap-y-1.5">
-            <label htmlFor={id} className="text-[13px] font-medium text-[#17211c]">
+          <div key={field.name} className="grid grid-cols-[max-content_1fr] items-center gap-x-3 gap-y-1.5">
+            <label htmlFor={id} className="w-[5.75rem] text-sm font-medium text-[#17211c]">
               {field.label}
             </label>
             <input
@@ -100,7 +100,7 @@ export default function DemoDetailsForm({
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${id}-error` : undefined}
               className={cn(
-                "h-11 w-full min-w-0 rounded-xl border bg-white px-3.5 text-base text-[#17211c] transition-[border-color,box-shadow] placeholder:text-[#7d7a6f] focus:outline-none focus:ring-[3px] sm:text-[15px]",
+                "h-[3.25rem] w-full min-w-0 rounded-xl border bg-white px-4 text-left text-base text-[#17211c] transition-[border-color,box-shadow] placeholder:text-[#7d7a6f] focus:outline-none focus:ring-[3px] sm:text-base",
                 error
                   ? "border-[#b42318] focus:ring-[#b42318]/15"
                   : "border-[#ded7ca] hover:border-[#c9c0b0] focus:border-[#047857] focus:ring-[#047857]/15",
