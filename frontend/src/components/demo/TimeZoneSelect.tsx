@@ -28,7 +28,7 @@ export default function TimeZoneSelect({ value, onChange, now }: TimeZoneSelectP
     <Select value={value} onValueChange={handleChange}>
       <SelectPrimitive.Trigger
         aria-label="Time zone"
-        className="group inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#fffdf8] pl-4 pr-3.5 text-[13px] font-medium text-[#17211c] shadow-[0_8px_24px_rgba(23,33,28,0.24)] transition-colors hover:bg-[#f3ede2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] data-[state=open]:bg-[#f3ede2]"
+        className="group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#fffdf8] pl-4 pr-3.5 text-[13px] font-medium text-[#17211c] shadow-[0_1px_2px_rgba(23,33,28,0.1),0_6px_18px_rgba(23,33,28,0.18)] transition-colors hover:bg-[#f3ede2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] data-[state=open]:bg-[#f3ede2]"
       >
         {zoneAbbreviation(value, now)}
         <ChevronDown

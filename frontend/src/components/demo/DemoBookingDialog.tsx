@@ -184,13 +184,12 @@ export default function DemoBookingDialog() {
         aria-describedby={undefined}
         overlayClassName="bg-[#17211c]/50"
         className={cn(
-          "max-sm:[&>button]:bg-[#fffdf8] [&>button]:top-6 sm:[&>button]:right-5 block w-[calc(100%-1.5rem)] max-w-[25rem] gap-0 rounded-[1.35rem] border-0 bg-transparent p-0 text-[#17211c] shadow-none transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          "[&>button]:top-6 sm:[&>button]:right-5 block max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-[25rem] gap-0 overflow-y-auto overflow-x-hidden rounded-[1.35rem] border-0 bg-[#fffdf8] p-0 text-[#17211c] transition-[max-width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          paperShadow,
           slot && "sm:max-w-[27rem]",
-          showsTimes && "sm:max-w-[47rem]",
+          showsTimes && "sm:max-w-[44rem]",
         )}
       >
-        {/* The height limit leaves room for the time zone button under the card. */}
-        <div className={cn("max-h-[calc(100dvh-7rem)] overflow-y-auto overflow-x-hidden rounded-[1.35rem] bg-[#fffdf8]", paperShadow)}>
         {slot ? (
           <div className="px-5 pb-6 pt-6 duration-300 sm:px-6 animate-in fade-in-0 slide-in-from-right-4 motion-reduce:animate-none">
             <div className="mb-6 flex min-h-6 items-center gap-1.5 pr-8">
@@ -233,7 +232,7 @@ export default function DemoBookingDialog() {
                 setMessage(null);
               }} />
               <div className="mt-4 empty:hidden">
-                                {message ? (
+                {message ? (
                   <p role="alert" className="text-[13px] text-[#b42318]">
                     {message}
                   </p>
@@ -255,10 +254,10 @@ export default function DemoBookingDialog() {
             {showsTimes && day ? (
               <div
                 ref={timesRef}
-                className="flex w-full shrink-0 flex-col bg-[#f6f1e9] px-5 pb-5 pt-5 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] animate-in fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none sm:w-[22rem] sm:px-6 sm:pb-6 sm:pt-6 sm:slide-in-from-bottom-0 sm:slide-in-from-right-10"
+                className="relative flex w-full shrink-0 flex-col bg-[#f6f1e9] px-5 pb-5 pt-5 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] animate-in fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none sm:w-[19rem] sm:px-6 sm:pb-6 sm:pt-6 sm:slide-in-from-bottom-0 sm:slide-in-from-right-10"
               >
                 <h3 className="mb-4 pr-8 text-[15px] font-semibold leading-6 sm:mb-5">{formatShortDay(dayFromKey(day), "UTC")}</h3>
-                <div key={day} className="grid flex-1 auto-rows-fr grid-cols-4 gap-1.5 duration-200 animate-in fade-in-0 motion-reduce:animate-none">
+                <div key={day} className="grid flex-1 auto-rows-fr grid-cols-3 gap-1.5 duration-200 animate-in fade-in-0 motion-reduce:animate-none">
                   {daySlots(day).map((start) => (
                     <button
                       key={start.toISOString()}
@@ -268,22 +267,20 @@ export default function DemoBookingDialog() {
                         setSlot(start);
                         setMessage(null);
                       }}
-                      className="min-h-12 whitespace-nowrap rounded-xl border border-[#ded7ca] bg-white text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e9] disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:font-normal disabled:text-[#a79f8e]"
+                      className="min-h-11 whitespace-nowrap rounded-xl border border-[#ded7ca] bg-white text-[13px] font-medium tabular-nums text-[#17211c] transition-colors hover:border-[#047857] hover:bg-[#047857] hover:text-[#fffdf8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f1e9] disabled:pointer-events-none disabled:border-transparent disabled:bg-transparent disabled:font-normal disabled:text-[#a79f8e]"
                     >
                       {formatTime(start, timeZone)}
                     </button>
                   ))}
                 </div>
+                {/* Floats over the open corner that 16 slots leave in 3 columns. */}
+                <div className="absolute bottom-5 right-5 flex h-11 items-center sm:bottom-6 sm:right-6">
+                  <TimeZoneSelect value={timeZone} onChange={changeTimeZone} now={now} />
+                </div>
               </div>
             ) : null}
           </div>
         )}
-        </div>
-        {showsTimes ? (
-          <div className="absolute right-0 top-full mt-3 duration-300 animate-in fade-in-0 motion-reduce:animate-none">
-            <TimeZoneSelect value={timeZone} onChange={changeTimeZone} now={now} />
-          </div>
-        ) : null}
       </DialogContent>
     </Dialog>
   );
