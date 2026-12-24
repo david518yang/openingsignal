@@ -288,7 +288,9 @@ test("a business registration day is not exported as the opening window", () => 
     opening_date: "2026-11-20",
   };
 
-  const exported = (kind: object) => leadToCsvRow(
+  type OpenDayProof = { opening_date_kind?: string; opening_date_stated?: boolean };
+
+  const exported = (kind: OpenDayProof) => leadToCsvRow(
     { ...registered, operational_status: "newly_operational", opening_estimate_json: { ...estimate, ...kind } }, options
   ).opening_window;
 

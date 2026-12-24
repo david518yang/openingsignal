@@ -3,8 +3,20 @@ import test from "node:test";
 import { provesStatedOpenDay } from "@/lib/stated-open-day";
 import { toPublicLead } from "@/lib/public-lead";
 
+type StoredEstimate = {
+  opening_date: string;
+  opening_date_kind: string;
+  opening_date_basis: string | null;
+  opening_date_source: string;
+  opening_date_evidence_url?: string;
+  opening_date_precision?: string;
+  opening_date_stated?: boolean;
+};
+
 /** Stored rows of visible open leads, read on 2026-12-24. */
-const stated = (opening_date: string, opening_date_basis: string | null, more = {}) => ({
+const stated = (
+  opening_date: string, opening_date_basis: string | null, more: Partial<StoredEstimate> = {}
+): StoredEstimate => ({
   opening_date, opening_date_kind: "stated_opening", opening_date_basis, opening_date_source: "lead_ops", ...more,
 });
 
@@ -42,7 +54,7 @@ for (const [name, estimate] of Object.entries(NOT_PROVEN)) {
 }
 
 test("the browser gets a yes, never the stored proof", () => {
-  const sent = (estimate: object) => toPublicLead({ id: "1", opening_estimate_json: estimate }).opening_estimate_json;
+  const sent = (estimate: StoredEstimate) => toPublicLead({ id: "1", opening_estimate_json: estimate }).opening_estimate_json;
 
   assert.deepEqual(sent(PROVEN["hi'Amba: page without a date"]), {
     opening_date: "2026-10-14", opening_date_kind: "stated_opening", opening_date_stated: true,
