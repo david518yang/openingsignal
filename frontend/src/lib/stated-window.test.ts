@@ -103,3 +103,46 @@ test("a date from an estimator site or a form is an estimate, and no link states
     assert.equal(statedWindow({ ...january, quote }, url), expected, `${quote} | ${url}`);
   }
 });
+
+test("an estimate is known by its site, by our own note or by a data file, never by the word alone", () => {
+  const winter = { basis: "stated_month", start: "2027-01-01", end: "2027-03-31" };
+  const news = "https://example.com/story";
+
+  const cases: (readonly [quote: string, url: string, expected: ReturnType<typeof statedWindow>])[] = [
+    ["likely Jan–Mar 2027", "https://bloomfinch.com/o/the-breakfast-club-at-midtown-san-ramon-120662", "estimate"],
+    ["likely Jan–Mar 2027", "https://www.bloomfinch.com/discover?loc=sf-bay-area&category=Bar", "estimate"],
+    ["Opening ~Jan 2027 to Mar 2027", "https://www.zabalist.com/projects/TABS2027005257", "estimate"],
+    ["planned opening from January to March 2027", "https://mypermitleads.com/for/pos-resellers", "estimate"],
+    ["January 15 to March 2027", "https://texasnewopenings.com/openings/b/bonjuk-381128", "estimate"],
+    ["estimated opening Q1 2027", "https://celinawatch.com/projects/gyro-haus/", "estimate"],
+    // This tracker names the newspaper behind each date.
+    ["Expected Q1 2027", "https://www.whatsopening.com/opening/kunafa-factory-richardson-tx", "source"],
+
+    // A bare window with "(estimated)" is our own note, whatever page it hangs on.
+    ["Jan–Mar 2027 (estimated)", "https://www.wilcosun.com/story", "estimate"],
+    ["Winter 2027 (estimated)", news, "estimate"],
+    ["2027-01 to 2027-03 (estimated)", news, "estimate"],
+    ["Opening Date: Q1 2027 (estimated)", "https://www.coloradobrewerylist.com/brewery/the-barque/", "source"],
+    ["WhatNow's permit-based estimate puts a possible opening in Q1 2027", news, "estimate"],
+
+    // The source's own words may say "estimated", "projected" or "expected".
+    ["projected to open in the first quarter of 2027", news, "source"],
+    ["the owner estimated an opening between January and March 2027", news, "source"],
+    ["Q1 2027 (projected by city quarterly report)", news, "source"],
+
+    ["Jan 2027 – Mar 2027", "https://data.ny.gov/api/views/f8i8-k2gm/rows.csv?accessType=DOWNLOAD", "estimate"],
+    ["opening Q1 2027", "https://data.example.gov/resource/abcd-1234.json", "estimate"],
+    ["opening Q1 2027", "https://city.example.gov/files/licences.csv", "estimate"],
+    ["Opens Q1 2027", "https://www.google.com/maps/?cid=9908055653231560702", "source"],
+
+    // A search redirect dies after some days: no page that a customer can check.
+    ["opening Q1 2027", "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQ", null],
+  ];
+
+  for (const [quote, url, expected] of cases) {
+    assert.equal(statedWindow({ ...winter, quote }, url), expected, `${quote} | ${url}`);
+  }
+
+  const lateYear = { quote: "projected to open in late 2027", basis: "stated_season", start: "2027-09-01", end: "2027-12-31" };
+  assert.equal(statedWindow(lateYear, news), "source");
+});

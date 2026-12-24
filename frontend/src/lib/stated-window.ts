@@ -4,8 +4,8 @@
  * The backend keeps the source's words next to a window (`opening_window_quote`)
  * and how it read them (`opening_window_basis`). A quote that names the time is a
  * source's statement. "Coming soon" beside March 2027 is not: that month is ours.
- * Two sites and the tax and building forms name a date that nobody announced:
- * the site worked it out, or an applicant typed it. That stays an estimate.
+ * Some sites, our own notes and the tax and building forms name a date that nobody
+ * announced: somebody worked it out, or an applicant typed it. That stays an estimate.
  * Runs on the server only, because a quote can hold a private name or address.
  */
 
@@ -70,8 +70,26 @@ const LOOK_DAY = new RegExp(
   "gi"
 );
 
-/** Sites that work a date out from filings, and the state's own tax and building forms. */
-const ESTIMATE_HOST = /(?:^|\.)(?:pourwire\.com|comingsoonproject\.com|texas\.gov)$/i;
+/**
+ * A site belongs here when its pages give a date that the site worked out from filings or
+ * building work, or that an applicant typed on a state form. A site that names the
+ * operator or the press behind its date (whatsopening.com) does not.
+ */
+const ESTIMATE_HOSTS = [
+  "bloomfinch.com", "celinawatch.com", "comingsoonproject.com", "mypermitleads.com",
+  "pourwire.com", "texas.gov", "texasnewopenings.com", "zabalist.com",
+];
+
+/** A raw data file holds typed or computed fields, not a statement of an opening. */
+const DATA_FILE = /^https?:\/\/data\.|\.(?:csv|json)(?:[?#]|$)/i;
+
+/** A search redirect that dies after some days: no page that a customer can check. */
+const REDIRECT_HOST = "vertexaisearch.cloud.google.com";
+
+const WINDOW_WORD = String.raw`(?:${MONTH}|${YEAR_NUMBER}|q[1-4]|spring|summer|fall|autumn|winter|early|mid|late|to|or|[\s\d.,–—-])`;
+
+/** "Jan–Mar 2027 (estimated)" is our own note, and a permit-based estimate is nobody's plan. */
+const OWN_ESTIMATE = new RegExp(String.raw`^${WINDOW_WORD}+\(estimated\)\s*$|\bpermit-based estimate\b`, "i");
 
 /** A form field, such as `commence_date: 2027-01-01`, or the first day of sales on a tax permit. */
 const FORM_DATE = /\b[a-z]+(?:_[a-z]+)+\s*:|\bfirst[ -]sales\b|\bfirst day of sales\b/i;
@@ -169,7 +187,7 @@ function hostOf(url: string): string | null {
   try {
     const { protocol, hostname } = new URL(url);
 
-    return protocol === "https:" || protocol === "http:" ? hostname : null;
+    return (protocol === "https:" || protocol === "http:") && hostname !== REDIRECT_HOST ? hostname : null;
   } catch {
     return null; // A source label is not a link.
   }
@@ -181,5 +199,11 @@ export function statedWindow(window: QuotedWindow, sourceUrl: string): StatedWin
 
   if (host === null || !quoteStatesWindow(window)) return null;
 
-  return ESTIMATE_HOST.test(host) || FORM_DATE.test(window.quote) ? "estimate" : "source";
+  const isEstimate =
+    ESTIMATE_HOSTS.some((site) => host === site || host.endsWith(`.${site}`)) ||
+    DATA_FILE.test(sourceUrl) ||
+    FORM_DATE.test(window.quote) ||
+    OWN_ESTIMATE.test(window.quote);
+
+  return isEstimate ? "estimate" : "source";
 }
