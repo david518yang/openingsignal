@@ -22,6 +22,7 @@ import { businessLicenseTimelineEvent } from "@/lib/business-license-timeline";
 import { sourceRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { hasVerifiedGoogleMapsPlace } from "@/lib/location-quality";
 import { sanitizeRegistrationDate } from "@/lib/opening-estimate";
+import { startDayLabel } from "@/lib/start-day-label";
 import { isPrivatePressPayload } from "@/lib/private-press";
 import {
   isWhatsOpeningPayload,
@@ -1704,6 +1705,11 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   }
 
+  // Long-tail official filings the hand-written extractors above do not own.
+  // Same bucket + alias path the evidence cards use, so a Nashville trade
+  // permit or a TABC Accela row is a rail event the day it lands.
+  const filings = collectBucketedTimelineEvents(evidence).map((event) => toTimelineEvent(event, now));
+
   // Keep inferred timing separate from independently sourced announcements.
   const timing = timingPresentation(restaurant);
 
@@ -1743,25 +1749,29 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
       (restaurant as { opening_detected_at?: string }).opening_detected_at
     );
 
-    if (registrationDate) {
+    const startDay = registrationDate ? formatTimelineDate(registrationDate) : null;
+
+    // The inspection is already on the rail under its own name and day.
+    const isListedInspection = [...events, ...filings].some(
+      (event) => event.date === startDay && /\binspection\b/i.test(event.label)
+    );
+
+    if (registrationDate && startDay && !isListedInspection) {
       const openingTs = new Date(registrationDate).getTime();
+      const { label, detail } = startDayLabel(evidence, restaurant.opening_estimate_json, registrationDate);
+
       events.push({
         id: "opening",
-        label: "Registered Location Start",
-        date: formatTimelineDate(registrationDate),
-        detail: "Business registration; not a confirmed opening",
+        label,
+        date: startDay,
+        detail,
         icon: Calendar,
         status: openingTs <= now ? "completed" : "upcoming",
       });
     }
   }
 
-  // Long-tail official filings the hand-written extractors above do not own.
-  // Same bucket + alias path the evidence cards use, so a Nashville trade
-  // permit or a TABC Accela row is a rail event the day it lands.
-  for (const event of collectBucketedTimelineEvents(evidence)) {
-    events.push(toTimelineEvent(event, now));
-  }
+  events.push(...filings);
 
   // Sort occurrence events chronologically. Soft-pin undated / "listed"
   // operational rows to the end so they don't scramble dated history.
