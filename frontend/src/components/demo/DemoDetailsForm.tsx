@@ -75,13 +75,13 @@ export default function DemoDetailsForm({
   };
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="grid gap-4">
+    <form noValidate onSubmit={handleSubmit} className="grid gap-3">
       {FIELDS.map((field, index) => {
         const id = `demo-${field.name}`;
         const error = errors[field.name];
 
         return (
-          <div key={field.name} className="grid gap-1.5">
+          <div key={field.name} className="grid grid-cols-[6.5rem_1fr] items-center gap-x-2 gap-y-1.5">
             <label htmlFor={id} className="text-[13px] font-medium text-[#17211c]">
               {field.label}
             </label>
@@ -100,14 +100,14 @@ export default function DemoDetailsForm({
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? `${id}-error` : undefined}
               className={cn(
-                "h-12 w-full rounded-xl border bg-white px-3.5 text-base text-[#17211c] transition-[border-color,box-shadow] placeholder:text-[#7d7a6f] focus:outline-none focus:ring-[3px] sm:text-[15px]",
+                "h-11 w-full min-w-0 rounded-xl border bg-white px-3.5 text-base text-[#17211c] transition-[border-color,box-shadow] placeholder:text-[#7d7a6f] focus:outline-none focus:ring-[3px] sm:text-[15px]",
                 error
                   ? "border-[#b42318] focus:ring-[#b42318]/15"
                   : "border-[#ded7ca] hover:border-[#c9c0b0] focus:border-[#047857] focus:ring-[#047857]/15",
               )}
             />
             {error ? (
-              <p id={`${id}-error`} className="text-[13px] text-[#b42318]">
+              <p id={`${id}-error`} className="col-start-2 text-[13px] text-[#b42318]">
                 {error}
               </p>
             ) : null}
@@ -128,7 +128,7 @@ export default function DemoDetailsForm({
         type="submit"
         aria-disabled={isScheduling}
         className={cn(
-          "group mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-[15px] font-semibold text-[#fffdf8] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8]",
+          "group mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#047857] text-[15px] font-semibold text-[#fffdf8] transition-[background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#047857] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fffdf8]",
           isScheduling ? "cursor-progress bg-[#065f46]" : "hover:bg-[#065f46] active:scale-[0.99]",
         )}
       >
