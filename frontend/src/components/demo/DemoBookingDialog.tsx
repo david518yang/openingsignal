@@ -7,7 +7,8 @@ import { ArrowLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
-import { availabilitySchema, bookedDemoSchema, bookingErrorSchema, type BookedDemo } from "@/lib/demo-booking/contract";
+import { demoAvailability } from "@/lib/demo-booking/availability-client";
+import { bookedDemoSchema, bookingErrorSchema, type BookedDemo } from "@/lib/demo-booking/contract";
 import {
   bookingSource,
   demoOpenedFrom,
@@ -51,7 +52,7 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
   );
 
   const [booked, setBooked] = useState<BookedDemo | null>(() => (isScheduled ? readBookedDemo() : null));
-  const [slots, setSlots] = useState<Date[] | null>(null);
+  const [slots, setSlots] = useState<Date[] | null>(() => demoAvailability.recent());
   const [loadFailed, setLoadFailed] = useState(false);
   const [day, setDay] = useState<string | null>(null);
   const [slot, setSlot] = useState<Date | null>(null);
@@ -68,19 +69,15 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
   const [message, setMessage] = useState<string | null>(null);
   const timesRef = useRef<HTMLDivElement>(null);
 
-  const loadSlots = useCallback(async () => {
+  const loadSlots = useCallback(async (force = false) => {
     setLoadFailed(false);
 
     try {
-      const response = await fetch("/api/demo/availability", { cache: "no-store" });
-
-      if (!response.ok) throw new Error(`availability ${response.status}`);
-
-      const body = availabilitySchema.parse(await response.json());
-      setSlots(body.slots.map((start) => new Date(start)));
+      setSlots(await demoAvailability.load(force));
     } catch (error) {
       console.error("Demo times failed to load:", error);
-      setLoadFailed(true);
+      // Preloaded times stay up; the server checks the calendar again before it books.
+      setLoadFailed(!demoAvailability.recent());
     }
   }, []);
 
@@ -152,6 +149,7 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
       if (response.ok) {
         const demo = bookedDemoSchema.parse(await response.json());
         saveBookedDemo(demo);
+        demoAvailability.load(true).catch(() => undefined);
         setBooked(demo);
 
         void trackEvent("Demo Booked", { from: bookingSource() });
@@ -167,7 +165,7 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
       if (failure.code === "slot_taken") {
         backToTimes(SLOT_TAKEN);
         setDay(null);
-        void loadSlots();
+        void loadSlots(true);
       } else if (failure.code === "rate_limited") {
         setMessage(RATE_LIMITED);
       } else {
@@ -246,7 +244,7 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
                 {loadFailed ? (
                   <p role="alert" className="text-[13px] text-[#4e584f]">
                     Times didn&apos;t load.{" "}
-                    <button type="button" onClick={() => void loadSlots()} className="font-medium text-[#047857] underline underline-offset-2">
+                    <button type="button" onClick={() => void loadSlots(true)} className="font-medium text-[#047857] underline underline-offset-2">
                       Retry
                     </button>{" "}
                     or{" "}

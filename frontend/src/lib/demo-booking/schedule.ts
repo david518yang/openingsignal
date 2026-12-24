@@ -6,8 +6,10 @@ export const HOST_SCHEDULE = {
   startHour: 9,
   endHour: 17,
   slotMinutes: 30,
-  minNoticeHours: 4,
+  minNoticeHours: 2,
   weeks: 4,
+  /** Closed every year, as month-day: New Year's Day and Christmas Day. */
+  holidays: ["01-01", "12-25"],
 } as const;
 
 const MINUTE = 60_000;
@@ -70,6 +72,7 @@ export function scheduledSlots(now: Date): Date[] {
   const earliest = now.getTime() + HOST_SCHEDULE.minNoticeHours * 60 * MINUTE;
 
   return bookingWeekdays(now, HOST_SCHEDULE.timeZone)
+    .filter((day) => !HOST_SCHEDULE.holidays.some((holiday) => day.endsWith(holiday)))
     .flatMap(daySlots)
     .filter((slot) => slot.getTime() >= earliest);
 }

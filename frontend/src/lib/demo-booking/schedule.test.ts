@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { shortMeetUrl } from "./meet-url";
-import { bookingWeekdays, daySlots, formatTimeRange, openSlots, scheduledSlots } from "./schedule";
+import { bookingWeekdays, dayKey, daySlots, formatTimeRange, openSlots, scheduledSlots } from "./schedule";
 import { parseDemoTimeZone, resolveDemoTimeZone, zoneAbbreviation } from "./time-zones";
 
 const PACIFIC = "America/Los_Angeles";
@@ -28,10 +28,22 @@ test("slots stay at 9 AM Pacific across the spring clock change", () => {
   assert.ok(!starts.includes("2027-03-12T16:00:00.000Z"));
 });
 
-test("a slot needs four hours of notice", () => {
+test("a slot needs two hours of notice", () => {
   const [first] = scheduledSlots(new Date("2027-01-04T18:10:00Z"));
 
-  assert.equal(first.toISOString(), "2027-01-04T22:30:00.000Z");
+  assert.equal(first.toISOString(), "2027-01-04T20:30:00.000Z");
+});
+
+test("Christmas Day and New Year's Day are closed, the days beside them are open", () => {
+  const days = new Set(
+    scheduledSlots(new Date("2026-12-21T08:00:00Z")).map((slot) => dayKey(slot, PACIFIC)),
+  );
+
+  assert.ok(days.has("2026-12-24"));
+  assert.ok(!days.has("2026-12-25"));
+  assert.ok(days.has("2026-12-28"));
+  assert.ok(!days.has("2027-01-01"));
+  assert.ok(days.has("2027-01-04"));
 });
 
 test("a busy block removes every slot it touches, not the ones beside it", () => {

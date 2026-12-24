@@ -21,7 +21,9 @@ export async function GET() {
 
     return NextResponse.json(
       { slots: openSlots(now, busy).map((slot) => slot.toISOString()) },
-      { headers: { "Cache-Control": "no-store" } },
+      // Every public page preloads this, so Vercel answers most reads instead of Google.
+      // Booking checks the calendar again, so a minute-old list cannot double book.
+      { headers: { "Cache-Control": "public, max-age=0, s-maxage=60" } },
     );
   } catch (error) {
     console.error("Demo availability failed:", error);
