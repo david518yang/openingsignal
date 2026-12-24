@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import test from "node:test";
 import { bookDemo } from "./book-demo";
 import { openRefreshToken, sealRefreshToken } from "./calendar-token";
-import { createGoogleCalendar, guestEventUrl, slotEventId } from "./google-calendar";
+import { createGoogleCalendar, eventUrlFor, slotEventId } from "./google-calendar";
 import { acceptInviteUrl, openInvite } from "./invite-link";
 
 const now = new Date("2027-01-04T04:00:00Z");
@@ -166,9 +166,14 @@ test("an accept link opens only with our secret and when unchanged", () => {
   assert.equal(openInvite("junk", "secret"), null);
 });
 
-test("the event link matches Google's own format", () => {
-  const eid = new URL(guestEventUrl("e1", "dana@example.com")).searchParams.get("eid") ?? "";
+test("the event link opens in the invited account, whichever one is the browser default", () => {
+  const chooser = new URL(eventUrlFor("e1", "dana@example.com"));
+  const event = new URL(chooser.searchParams.get("continue") ?? "");
+  const eid = event.searchParams.get("eid") ?? "";
 
+  assert.equal(chooser.host, "accounts.google.com");
+  assert.equal(chooser.searchParams.get("Email"), "dana@example.com");
+  assert.equal(event.searchParams.get("authuser"), "dana@example.com");
   assert.equal(Buffer.from(eid, "base64").toString(), "e1 dana@example.com");
   assert.doesNotMatch(eid, /=/);
 });

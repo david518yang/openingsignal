@@ -7,7 +7,7 @@ import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT } from "@/emails/google-icons";
 import { getResendClient } from "@/lib/resend";
 import type { BookingRequest } from "./contract";
-import type { DemoEvent } from "./google-calendar";
+import { eventUrlFor, type DemoEvent } from "./google-calendar";
 import { formatDay, formatTime, formatTimeRange, HOST_SCHEDULE } from "./schedule";
 import { DEMO_BOOKED_EVENT } from "./server";
 import { zoneAbbreviation } from "./time-zones";
@@ -57,7 +57,7 @@ export async function sendDemoEmails(
         from: request.from,
         ...hostTime,
         meetUrl: event.meetUrl,
-        calendarUrl: event.calendarUrl,
+        calendarUrl: eventUrlFor(event.id, host),
       }),
     ),
   ]);

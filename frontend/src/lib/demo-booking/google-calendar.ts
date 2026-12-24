@@ -15,7 +15,7 @@ export const CALENDAR_SCOPES = [
 
 export type DemoGuest = { name: string; email: string; territory: string };
 
-export type DemoEvent = { id: string; meetUrl: string | null; calendarUrl: string | null };
+export type DemoEvent = { id: string; meetUrl: string | null };
 
 export interface DemoCalendar {
   busy(range: TimeRange): Promise<TimeRange[]>;
@@ -47,7 +47,6 @@ const busySchema = z.object({
 const eventSchema = z.object({
   id: z.string(),
   status: z.string().optional(),
-  htmlLink: z.string().optional(),
   hangoutLink: z.string().optional(),
   start: z.object({ dateTime: z.string().optional() }).optional(),
   // Google replaces the whole list on a change, so every field must survive the round trip.
@@ -67,11 +66,17 @@ export function slotEventId(start: Date, attempt: number): string {
   return createHash("sha256").update(`demo:${start.toISOString()}:${attempt}`).digest("hex").slice(0, 40);
 }
 
-/** Opens the event on the guest's own calendar, in the format of Google's own event links. */
-export function guestEventUrl(eventId: string, email: string): string {
+/**
+ * Opens the event on one person's own calendar. A plain event link opens in the browser's
+ * default Google account and fails there, so Google's account chooser picks `email` first,
+ * or asks for that sign-in.
+ */
+export function eventUrlFor(eventId: string, email: string): string {
   const eid = Buffer.from(`${eventId} ${email}`).toString("base64").replace(/=+$/, "");
 
-  return `https://www.google.com/calendar/event?${new URLSearchParams({ eid })}`;
+  const event = `https://calendar.google.com/calendar/event?${new URLSearchParams({ eid, authuser: email })}`;
+
+  return `https://accounts.google.com/AccountChooser?${new URLSearchParams({ Email: email, continue: event })}`;
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -142,7 +147,6 @@ export function createGoogleCalendar(
     return {
       id: created.id,
       meetUrl: event.hangoutLink ?? null,
-      calendarUrl: created.htmlLink ?? null,
     };
   }
 

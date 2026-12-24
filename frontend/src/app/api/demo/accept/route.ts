@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { guestEventUrl } from "@/lib/demo-booking/google-calendar";
+import { eventUrlFor } from "@/lib/demo-booking/google-calendar";
 import { openInvite } from "@/lib/demo-booking/invite-link";
 import { getDemoCalendar } from "@/lib/demo-booking/server";
 
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     console.error("Demo invite accept failed:", error);
   }
 
-  return NextResponse.redirect(guestEventUrl(invite.eventId, invite.email), {
+  return NextResponse.redirect(eventUrlFor(invite.eventId, invite.email), {
     headers: { "Cache-Control": "no-store" },
   });
 }
