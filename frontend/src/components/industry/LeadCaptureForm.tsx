@@ -2,7 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import DemoLink from "@/components/demo/DemoLink";
+import { DEMO_PATH } from "@/lib/demo-booking/navigation";
 import { trackEvent } from "@/lib/mixpanel";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,14 +16,15 @@ interface LeadCaptureFormProps {
   placement: "hero" | "footer";
 }
 
-function calendlyUrl(email: string, industry: string): string {
-  const url = new URL(CALENDLY_DEMO_URL);
-  url.searchParams.set("email", email);
-  url.searchParams.set("utm_source", "website");
-  url.searchParams.set("utm_medium", "industry_page");
-  url.searchParams.set("utm_campaign", industry);
+function demoHref(email: string, industry: string): string {
+  const params = new URLSearchParams({
+    email,
+    utm_source: "website",
+    utm_medium: "industry_page",
+    utm_campaign: industry,
+  });
 
-  return url.toString();
+  return `${DEMO_PATH}?${params}`;
 }
 
 export default function LeadCaptureForm({ industry, placement }: LeadCaptureFormProps) {
@@ -108,15 +110,13 @@ export default function LeadCaptureForm({ industry, placement }: LeadCaptureForm
       {status === "sent" && (
         <p className="mt-2 text-xs text-slate-600" role="status">
           Sent. We will email a sample list to {email.trim()}.{" "}
-          <a
-            href={calendlyUrl(email.trim(), industry)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <DemoLink
+            href={demoHref(email.trim(), industry)}
             onClick={() => void trackEvent("CTA Clicked", { cta_text: "Book a walkthrough", cta_location: `industry_${placement}_success` })}
             className="font-medium text-emerald-700 underline-offset-4 hover:underline"
           >
             Book a walkthrough
-          </a>
+          </DemoLink>
         </p>
       )}
       {error && (

@@ -10,8 +10,7 @@ import {
 export const CHECKOUT_REQUIRES_DEMO_MESSAGE =
   "A demo or invite is required before starting a trial. Book a demo to get access.";
 
-export const CHECKOUT_DENIED_CALENDLY_URL =
-  "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
+export const CHECKOUT_DENIED_DEMO_URL = "https://www.openingsignal.com/demo";
 
 /** Admin-issued demo token: 32 lowercase hex. Not utm_source=demo. */
 export function isDemoAccessToken(value: unknown): value is string {
@@ -63,7 +62,7 @@ export type CheckoutEligibilityDecision = {
     | "invite"
     | "denied";
   error?: string;
-  calendlyUrl?: string;
+  demoUrl?: string;
   /** Individual Pro/Max checkout includes a trial when true. */
   trialAllowed?: boolean;
   /**
@@ -104,7 +103,7 @@ export function decideCheckoutAccess(
     allowed: false,
     reason: "denied",
     error: CHECKOUT_REQUIRES_DEMO_MESSAGE,
-    calendlyUrl: CHECKOUT_DENIED_CALENDLY_URL,
+    demoUrl: CHECKOUT_DENIED_DEMO_URL,
   };
 }
 

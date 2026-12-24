@@ -438,3 +438,33 @@
     }
   }
 }
+
+/* /demo/scheduled: the disc lands, then the check draws. */
+@media (prefers-reduced-motion: no-preference) {
+  .demo-check-disc {
+    transform-origin: center;
+    animation: demo-check-land 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .demo-check-mark {
+    stroke-dasharray: 1;
+    animation: demo-check-draw 380ms 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes demo-check-land {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+  }
+
+  @keyframes demo-check-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { Calendar } from "lucide-react";
 import type { Session } from "@supabase/supabase-js";
 import IndustriesDropdown from "./IndustriesDropdown";
 import { Button } from "@/components/ui/button";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import DemoLink from "@/components/demo/DemoLink";
 import { captureWarmLeadEvent } from "@/lib/marketing-capture";
 import {
   Sheet,
@@ -70,10 +70,7 @@ export default function HeaderMobileSheet({
             asChild
             className="h-11 w-full rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white shadow-md shadow-emerald-700/25 hover:bg-emerald-800"
           >
-            <a
-              href={CALENDLY_DEMO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <DemoLink
               onClick={() => {
                 onOpenChange(false);
 
@@ -89,7 +86,7 @@ export default function HeaderMobileSheet({
             >
               <Calendar size={16} />
               Book Demo
-            </a>
+            </DemoLink>
           </Button>
         </div>
       </SheetContent>

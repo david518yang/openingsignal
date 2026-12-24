@@ -14,17 +14,16 @@ import {
 
 interface ReferralInviteProps {
   referrerEmail?: string;
-  /** Where the CTA sends the referred person — the Calendly demo booking page. */
+  /** Where the CTA sends the referred person — the demo booking page. */
   demoUrl?: string;
   openPixelUrl?: string;
 }
 
-const CALENDLY_URL =
-  "https://calendly.com/matt-openingsignal/openingsignal-demo-remote";
+const DEMO_URL = "https://www.openingsignal.com/demo";
 
 export default function ReferralInvite({
   referrerEmail = "colleague@company.com",
-  demoUrl = CALENDLY_URL,
+  demoUrl = DEMO_URL,
   openPixelUrl,
 }: ReferralInviteProps) {
   return (

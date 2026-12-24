@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: eligibility.error,
-          calendly_url: eligibility.calendlyUrl,
+          demo_url: eligibility.demoUrl,
           reason: eligibility.reason,
         },
         { status: 403 }

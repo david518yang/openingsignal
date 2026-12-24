@@ -6,6 +6,7 @@ import JsonLd from "@/components/industry/JsonLd";
 import Footer from "@/components/landing/Footer";
 import CopySetupPromptButton from "@/components/mcp/CopySetupPromptButton";
 import McpFlow from "@/components/mcp/McpFlow";
+import DemoLink from "@/components/demo/DemoLink";
 import { buildPricingDemoUrl } from "@/lib/demo-links";
 import {
   buildAgentSetupGuide,
@@ -88,10 +89,8 @@ export default function McpPage() {
             <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
               OpeningSignal MCP server
             </h1>
-            <a
+            <DemoLink
               href={buildPricingDemoUrl("Enterprise")}
-              target="_blank"
-              rel="noopener noreferrer"
               className="ml-auto inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[0.7rem] bg-[#17211c] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#26342c]"
             >
               Talk to Sales
@@ -99,7 +98,7 @@ export default function McpPage() {
                 className="h-4 w-4 text-[#67d391]"
                 aria-hidden="true"
               />
-            </a>
+            </DemoLink>
           </div>
           <p className="mt-2 text-sm text-[#4e584f]">
             Available on Enterprise plans.

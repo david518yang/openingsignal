@@ -14,7 +14,7 @@ import {
   getSupabaseClient,
   GOOGLE_OAUTH_QUERY_PARAMS,
 } from "@/lib/supabase-client";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import DemoLink from "@/components/demo/DemoLink";
 import { resolveEmailSignupContinuation } from "@/lib/email-signup-continuation";
 import { buildAuthCallbackHref } from "@/lib/oauth-signup-policy";
 import { readOAuthSignupUnlock, rememberSignUpUnlock } from "@/lib/signup-access";
@@ -333,14 +333,11 @@ export function SignUpForm({
                 {isMigration ? null : (
                   <>
                     {" · "}
-                    <a
-                      href={CALENDLY_DEMO_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <DemoLink
                       className="underline underline-offset-4"
                     >
                       Book a demo
-                    </a>
+                    </DemoLink>
                   </>
                 )}
               </div>

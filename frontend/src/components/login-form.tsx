@@ -15,7 +15,7 @@ import {
   getSupabaseClient,
   GOOGLE_OAUTH_QUERY_PARAMS,
 } from "@/lib/supabase-client";
-import { CALENDLY_DEMO_URL } from "@/lib/demo-links";
+import DemoLink from "@/components/demo/DemoLink";
 import {
   buildAuthCallbackHref,
   OAUTH_SIGNUP_BLOCKED_MESSAGE,
@@ -276,8 +276,8 @@ export function LoginForm({
                 </Button></> : null}
                 {!migration ? <p className="text-muted-foreground">
                   New to OpeningSignal?{" "}
-                  <a href={CALENDLY_DEMO_URL} target="_blank" rel="noopener noreferrer"
-                    className="underline underline-offset-4">Book a demo</a>
+                  <DemoLink
+                    className="underline underline-offset-4">Book a demo</DemoLink>
                 </p> : null}
               </div> : null}
             </div>
