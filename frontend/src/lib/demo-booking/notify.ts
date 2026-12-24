@@ -71,7 +71,8 @@ export async function sendDemoEmails(
 
   const [guestResult, hostResult] = await Promise.allSettled([
     resend.emails.send({
-      from,
+      // From Matt, so the guest sees a person and a reply reaches him.
+      from: `Matt from OpeningSignal <${host}>`,
       to: request.email,
       replyTo: host,
       subject: `OpeningSignal Demo : ${guestTime.day} at ${formatTime(start, request.timeZone)}`,

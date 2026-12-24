@@ -38,10 +38,7 @@ export default function DemoConfirmation({
               The Google Meet link is in your calendar invite.
             </Text>
           )}
-          <Text style={{ ...paragraph, margin: "20px 0 0" }}>
-            If the time stops working, reply to this email.
-          </Text>
-          <Text style={{ ...paragraph, color: "#17211c", margin: "16px 0 0" }}>Matt</Text>
+          <Text style={{ ...paragraph, color: "#17211c", margin: "20px 0 0" }}>Matt</Text>
         </Container>
       </Body>
     </Html>
