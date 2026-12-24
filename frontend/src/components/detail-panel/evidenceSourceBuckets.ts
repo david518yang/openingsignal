@@ -526,6 +526,8 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
       "source_event_date",
       "issue_date",
       "date_issued",
+      // The only day of a New York place that waits for its first inspection.
+      "filing_date",
     ],
     // The facts of the visit come from healthRowFacts.
     description: BASE_ALIASES.description.filter((field) => field !== OPENING_SIGNAL),
@@ -686,15 +688,21 @@ export function aliasCandidates(
     : [index.get(lower)];
 }
 
+/** Registers write 1900-01-01 or 1970-01-01 for "no day": New York dates a
+ *  place it has not inspected yet 1900-01-01. */
+const isNoDay = (value: unknown): boolean =>
+  typeof value === "string" && /^\s*19[07]0-01-01/.test(value);
+
 /** First alias present on the record, as a raw value — date coercion needs to
- *  see numbers, so stringification happens at the call site. */
+ *  see numbers, so stringification happens at the call site. A "no day" value
+ *  counts as empty, so a real day under a later alias still shows. */
 export function lookupAliasRaw(
   index: Map<string, unknown>,
   keys: string[]
 ): unknown {
   for (const key of keys) {
     for (const value of aliasCandidates(index, key)) {
-      if (value !== null && value !== undefined && value !== "") return value;
+      if (value !== null && value !== undefined && value !== "" && !isNoDay(value)) return value;
     }
   }
 
@@ -1096,15 +1104,12 @@ function explicitAgency(record?: Record<string, unknown> | null): string | null 
  * of real permit numbers (`2026050750` reads as a 2034 timestamp), and
  * printing a fabricated date to a customer is worse than printing none, so an
  * unrecognised number yields null.
- *
- * 1900-01-01 and 1970-01-01 are how registers write "no day": New York dates a
- * place it has not inspected yet 1900-01-01.
  */
 export function coerceEvidenceDate(value: unknown): string | null {
   if (typeof value === "string") {
     const text = value.trim();
 
-    if (!text || /^19[07]0-01-01/.test(text)) return null;
+    if (!text || isNoDay(text)) return null;
 
     if (!/^\d+$/.test(text)) return text;
 

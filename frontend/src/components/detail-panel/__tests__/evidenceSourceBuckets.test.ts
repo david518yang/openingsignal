@@ -311,6 +311,16 @@ describe("coerceEvidenceDate", () => {
     assert.equal(coerceEvidenceDate("1970-01-01"), null);
   });
 
+  test("a placeholder day does not hide the real day under a later alias", () => {
+    const index = lowercaseFieldIndex({
+      inspection_date: "1900-01-01T00:00:00.000",
+      source_event_date: "1900-01-01T00:00:00+00:00",
+      filing_date: "2026-12-03",
+    });
+
+    assert.equal(lookupAliasRaw(index, aliasesForBucket("health_permit").date), "2026-12-03");
+  });
+
   test("empty and non-date values return null", () => {
     assert.equal(coerceEvidenceDate(null), null);
     assert.equal(coerceEvidenceDate(""), null);
