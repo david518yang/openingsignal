@@ -17,6 +17,7 @@ import { isFieldDump, plainLabel } from "@/lib/plain-label";
 import { isWhatsOpeningPayload } from "@/lib/whatsopening-source";
 import { resolvedPublicRecordUrl } from "@/components/detail-panel/sourceUrls";
 import { austinPermitEventPresentation } from "@/components/detail-panel/austinPermitPresentation";
+import { healthRowFacts, healthVisitType } from "@/components/detail-panel/healthRowFacts";
 import {
   aliasesForBucket,
   baseSource,
@@ -273,7 +274,9 @@ export function collectBucketedTimelineEvents(
       const status = rawStatus && plainLabel(rawStatus);
       const permitPresentation = austinPermitEventPresentation(key, record, status);
       const identifier = lookupDisplay(fields, aliases.identifier);
-      const description = lookupDisplay(fields, aliases.description);
+      const isHealth = bucket === "health_permit";
+      const ownNote = lookupDisplay(fields, aliases.description);
+      const description = isHealth ? [healthRowFacts(record), ownNote].filter(Boolean).join(" · ") : ownNote;
       const kind = humanizeKind(lookupDisplay(fields, aliases.kind));
       const valuation = compactMoney(lookupAliasRaw(fields, aliases.valuation));
       // The date can be a filing date even when the record is now issued.
@@ -284,7 +287,8 @@ export function collectBucketedTimelineEvents(
           : dateType === 'registration' ? 'registered' : status
       );
 
-      const title = isInspectionVisit(bucket, kind) ? "Health inspection" : BUCKET_LABEL[bucket];
+      const visitType = isHealth ? healthVisitType(record) : null;
+      const title = isInspectionVisit(bucket, visitType ?? kind) ? "Health inspection" : BUCKET_LABEL[bucket];
 
       const headline = filingHeadline(title, datedStatus);
       const portal = portalLabel(key, record, url);

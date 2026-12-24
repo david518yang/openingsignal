@@ -527,10 +527,7 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
       "issue_date",
       "date_issued",
     ],
-    // The department's own words only. Our `opening_signal` line called King
-    // County's "Educational Inspection" a "pre-opening educational inspection",
-    // on cards of places that already served guests.
-    kind: ["inspection_type", ...BASE_ALIASES.kind],
+    // The facts of the visit come from healthRowFacts.
     description: BASE_ALIASES.description.filter((field) => field !== OPENING_SIGNAL),
     actorLabel: "Operator",
   },
@@ -786,10 +783,13 @@ export function collectBucketRecords(payload: unknown): Record<string, unknown>[
 
     if (Array.isArray(rows) && rows.some(isPlainRecord)) {
       const { [key]: _rows, ...parent } = merged;
+      // San Francisco lists the newest visit first. The parent holds that
+      // visit's day, and the older ones can be an earlier tenant's.
+      const limit = key === "permit_history" ? 1 : 3;
 
       return rows
         .filter(isPlainRecord)
-        .slice(0, 3)
+        .slice(0, limit)
         .map((row) => ({ ...parent, ...row }));
     }
   }
@@ -857,9 +857,7 @@ export function departmentLabelForSource(source: string): string {
 
 /** A visit by an inspector is no permit, though the same department files both. */
 export function isInspectionVisit(bucket: EvidenceBucket, kind: string | null | undefined): boolean {
-  if (bucket !== "health_permit" || /pending/i.test(kind ?? "")) return false;
-
-  return /(^|[^a-z])inspection([^a-z]|$)/i.test(kind ?? "");
+  return bucket === "health_permit" && /(^|[^a-z])inspection([^a-z]|$)/i.test(kind ?? "");
 }
 
 function departmentSuffixForSource(source: string, bucket: EvidenceBucket): string {
