@@ -527,6 +527,11 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
       "issue_date",
       "date_issued",
     ],
+    // The department's own words only. Our `opening_signal` line called King
+    // County's "Educational Inspection" a "pre-opening educational inspection",
+    // on cards of places that already served guests.
+    kind: ["inspection_type", ...BASE_ALIASES.kind],
+    description: BASE_ALIASES.description.filter((field) => field !== OPENING_SIGNAL),
     actorLabel: "Operator",
   },
   building_permit: {
@@ -852,7 +857,9 @@ export function departmentLabelForSource(source: string): string {
 
 /** A visit by an inspector is no permit, though the same department files both. */
 export function isInspectionVisit(bucket: EvidenceBucket, kind: string | null | undefined): boolean {
-  return bucket === "health_permit" && /(^|[^a-z])inspection([^a-z]|$)/i.test(kind ?? "");
+  if (bucket !== "health_permit" || /pending/i.test(kind ?? "")) return false;
+
+  return /(^|[^a-z])inspection([^a-z]|$)/i.test(kind ?? "");
 }
 
 function departmentSuffixForSource(source: string, bucket: EvidenceBucket): string {

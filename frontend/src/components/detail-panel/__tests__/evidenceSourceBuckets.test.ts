@@ -8,6 +8,7 @@ import {
   bucketForSource,
   collectBucketRecords,
   departmentLabelForSource,
+  isInspectionVisit,
   lookupAliasRaw,
   lowercaseFieldIndex,
   portalLabel,
@@ -704,6 +705,34 @@ describe("commercial_real_estate payloads", () => {
     assert.equal(
       lookupAliasRaw(index, aliases.date),
       "2026-05-07T21:50:01.330128+00:00"
+    );
+  });
+});
+
+describe("health row", () => {
+  // King County row 3b143791 on Sugar and Sweets Bakery (9e99e36f), which
+  // already sold donuts in July. "Pre-opening" was our word, not the county's.
+  test("shows the county's own inspection type, never our sentence", () => {
+    const [record] = collectBucketRecords({
+      opening_signal: "King County pre-opening educational inspection 2026-08-27",
+      record: {
+        inspection_type: "Educational Inspection",
+        inspection_result: "Complete",
+        inspection_date: "2026-08-27T00:00:00.000",
+      },
+    });
+
+    const aliases = aliasesForBucket("health_permit");
+    const index = lowercaseFieldIndex(record);
+    assert.equal(lookupAliasRaw(index, aliases.kind), "Educational Inspection");
+    assert.equal(lookupAliasRaw(index, aliases.description), null);
+  });
+
+  test("a permit that waits for its inspection is no visit", () => {
+    assert.equal(isInspectionVisit("health_permit", "Educational Inspection"), true);
+    assert.equal(
+      isInspectionVisit("health_permit", "Pre-permit (Non-operational) / Pending Initial Inspection"),
+      false
     );
   });
 });
