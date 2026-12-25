@@ -36,7 +36,7 @@ const isObject = (value: Json): value is JsonObject =>
 const isEmail = (text: string): boolean => /^\S+@\S+$/.test(text.trim());
 
 /** Company registers, liquor and business licences, and the tax rolls, which share the business licence's bucket. */
-const FILING_BUCKETS: ReadonlySet<EvidenceBucket> = new Set(["business_entity", "alcohol_license", "business_license"]);
+const FILING_BUCKETS: ReadonlySet<EvidenceBucket> = new Set<EvidenceBucket>(["business_entity", "alcohol_license", "business_license"]);
 
 const isCompanyRegister = (source: string): boolean => FILING_BUCKETS.has(bucketForSource(baseSource(source)));
 
@@ -46,7 +46,7 @@ const COMMON_STREET_WORD =
 
 const NUMBER_WORDS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
 
-const UNIT_ON = /(?:[,\n]|#|\b(?:apt|unit|suites?|ste|floor|fl|bldg|building|space|spc)\b).*$/is;
+const UNIT_ON = /(?:[,\n]|#|\b(?:apt|unit|suites?|ste|floor|fl|bldg|building|space|spc)\b)[\s\S]*$/i;
 
 /** One spelling for a street word: "Third", "3rd" and "03" are 3. */
 function streetWord(word: string): string {
