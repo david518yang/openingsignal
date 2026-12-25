@@ -57,7 +57,7 @@ function streetWord(word: string): string {
 
 /** House number and the words that name the street: "12680 W US Highway 290 Ste 110" → 12680, {290}. */
 function doorWords(address: string): { house: string; words: Set<string> } | null {
-  const [, house, street] = /^\s*(\d+)(?:\s*-\s*\d+)?[a-z]?\b[\s-]*(.*)$/is.exec(address) ?? [];
+  const [, house, street] = /^\s*(\d+)(?:\s*-\s*\d+)?[a-z]?\b[\s-]*([\s\S]*)$/i.exec(address) ?? [];
 
   if (!house || !street) return null;
   const words = street.toLowerCase().replace(UNIT_ON, "").match(/\d+|[a-z]{2,}/g) ?? [];
