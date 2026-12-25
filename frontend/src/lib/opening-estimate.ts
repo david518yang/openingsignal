@@ -1,3 +1,5 @@
+import { openingWindowLabel, wholeYearOf } from "./opening-window-label";
+
 type JsonRecord = Record<string, unknown>;
 
 export interface LegacyOpeningEstimate {
@@ -584,6 +586,10 @@ export function sanitizeRegistrationDate(
 
 export function getRestaurantOpeningDateCandidate(restaurant: unknown): string | null {
   const r = isRecord(restaurant) ? restaurant : {};
+  const window = getRestaurantOpeningWindow(r);
+
+  // "Some time in 2027" is no January opening: it sorts after the leads with a month.
+  if (wholeYearOf(window.start, window.end)) return window.end;
 
   // Never location_start_date / start_date: that is a business registration day.
   // A true opening day is stored in opening_estimate_json.opening_date.
@@ -671,25 +677,6 @@ function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-function formatOpeningWindowForTooltip(start: string | null, end: string | null): string | null {
-  const startDate = parseNormalizedDate(start);
-  const endDate = parseNormalizedDate(end);
-
-  if (!startDate && !endDate) return null;
-
-  const format: Intl.DateTimeFormatOptions = { month: "short", year: "numeric" };
-  const startLabel = startDate ? startDate.toLocaleDateString("en-US", format) : null;
-  const endLabel = endDate ? endDate.toLocaleDateString("en-US", format) : null;
-
-  if (startLabel && endLabel) {
-    if (startLabel === endLabel) return startLabel;
-
-    return `${startLabel} – ${endLabel}`;
-  }
-
-  return startLabel ?? endLabel;
-}
-
 export interface RestaurantOpeningWindow {
   start: string | null;
   end: string | null;
@@ -768,8 +755,10 @@ export function isRestaurantOpeningWithinDays(
 
   if (!windowStart && !windowEnd) return false;
 
-  const rangeStart = startOfDay(windowStart ?? windowEnd!);
   const rangeEnd = startOfDay(windowEnd ?? windowStart!);
+
+  // A whole year does not say "in the next days" before its end is that near.
+  const rangeStart = wholeYearOf(window.start, window.end) ? rangeEnd : startOfDay(windowStart ?? windowEnd!);
   const nowDay = startOfDay(now);
 
   const futureDay = new Date(
@@ -1067,9 +1056,10 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
   if (operationalStatus === "pre-open") {
     const openingWindow = getRestaurantOpeningWindow(restaurant);
 
-    const windowLabel = formatOpeningWindowForTooltip(
+    const windowLabel = openingWindowLabel(
       openingWindow.start,
-      openingWindow.end
+      openingWindow.end,
+      " – "
     );
 
     return {
@@ -1116,9 +1106,10 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
   if (operationalStatus === "opening-soon" || operationalStatus === "imminent") {
     const openingWindow = getRestaurantOpeningWindow(restaurant);
 
-    const windowLabel = formatOpeningWindowForTooltip(
+    const windowLabel = openingWindowLabel(
       openingWindow.start,
-      openingWindow.end
+      openingWindow.end,
+      " – "
     );
 
     return {
@@ -1159,9 +1150,10 @@ export function getRestaurantOpeningPill(restaurant: unknown): RestaurantOpening
 
   const openingWindow = getRestaurantOpeningWindow(restaurant);
 
-  const windowLabel = formatOpeningWindowForTooltip(
+  const windowLabel = openingWindowLabel(
     openingWindow.start,
-    openingWindow.end
+    openingWindow.end,
+    " – "
   );
 
   // A lead with an estimated opening window is still a pre-open prospect, even

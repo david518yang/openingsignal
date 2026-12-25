@@ -1,5 +1,6 @@
 import type { Restaurant, RestaurantPin } from "@/lib/api";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
+import { openingWindowStartLabel } from "@/lib/opening-window-label";
 import { asRecord, toCleanString } from "@/lib/lead-summary";
 
 const DATE_SOURCE_FIELDS = ["source_url", "opening_date_source_url", "opening_date_source"];
@@ -147,29 +148,10 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   };
 }
 
-// Hoisted formatter: avoids constructing a locale DateTimeFormat per pin across 1,000+ pins.
-const OPENING_DATE_FMT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
 export function formatPinOpeningDate(r: Restaurant | RestaurantPin): string {
   // Same rule as the detail panel: no window unless its timing is verified.
   // SAFETY: a pin carries every field that timingPresentation reads.
   const timing = timingPresentation(r as Restaurant);
 
-  const date = timing.start || timing.end;
-
-  if (!date) return "";
-
-  try {
-    const parsed = new Date(date);
-
-    if (!Number.isFinite(parsed.getTime())) return "";
-
-    return OPENING_DATE_FMT.format(parsed);
-  } catch {
-    return "";
-  }
+  return openingWindowStartLabel(timing.start, timing.end);
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import { wholeYearOf } from "@/lib/opening-window-label";
 import { timingPresentation } from "@/lib/timing-presentation";
 import { evidenceUrlKey } from "./detail-panel/evidenceConsolidation";
 import { customerSourceUrl } from "@/lib/customer-source-links";
@@ -1725,9 +1726,10 @@ function getTimelineEvents(restaurant: Restaurant): TimelineEvent[] {
     });
   } else if (timing.start || timing.end) {
     const openingDate = timing.start || timing.end;
-    let dateDisplay = formatTimelineDate(openingDate!);
+    const wholeYear = wholeYearOf(timing.start, timing.end);
+    let dateDisplay = wholeYear ?? formatTimelineDate(openingDate!);
 
-    if (timing.start && timing.end && timing.start !== timing.end) {
+    if (!wholeYear && timing.start && timing.end && timing.start !== timing.end) {
       dateDisplay = `${formatTimelineDate(timing.start)} - ${formatTimelineDate(timing.end)}`;
     }
 
