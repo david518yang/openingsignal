@@ -301,3 +301,11 @@ test("a business registration day is not exported as the opening window", () => 
   assert.equal(exported({ opening_date_kind: "inspection" }), "");
   assert.equal(exported({}), "");
 });
+
+test("a window of one whole year exports as the year", () => {
+  for (const [start, end] of [["2027-01", "2027-12"], ["2027-01-01", "2027-12-31"]] as const) {
+    const lead = { ...FOOD_LEAD, estimated_opening_start: start, estimated_opening_end: end };
+
+    assert.equal(leadToCsvRow(lead, { includeContacts: true, origin: "https://app.example.test" }).opening_window, "2027");
+  }
+});
