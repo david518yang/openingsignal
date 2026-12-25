@@ -43,6 +43,12 @@ const HIDDEN_REASON_TO_RETIRE_REASON: Array<[RegExp, string]> = [
   [/^(duplicate_suppressed|contradiction_duplicate)(:|$)/, "duplicate"],
 ];
 
+/** Holds we can explain. The lead can come back, so the headline must not call it finished. */
+export const HOLD_REASON_LABELS = new Map([
+  ["maps_age_not_measured", "We are checking how long it has been open at this address."],
+  ["maps_all_reviews_young", "It has opened. We are updating its status."],
+]);
+
 const OPERATIONAL_STATUS_TO_RETIRE_REASON: Record<string, string> = {
   established: "already_operational",
   closed: "closed",
@@ -126,6 +132,13 @@ function hiddenReason(row: InactiveLeadRow): string | null {
   return null;
 }
 
+function holdLabel(row: InactiveLeadRow): string | null {
+  const tokens = String(row.display_eligible_reason ?? "").split("|");
+  const held = tokens.find((token) => HOLD_REASON_LABELS.has(token));
+
+  return held ? (HOLD_REASON_LABELS.get(held) ?? null) : null;
+}
+
 /**
  * The public notice for a prod row that is off the map, or null when the row
  * is visible (or missing). Only the name and a reason label come out.
@@ -143,7 +156,7 @@ export function inactiveLeadFromProdRow(
 
   const hidden = hiddenReason(row);
 
-  return { status: "hidden", name, reason_label: hidden ? RETIRE_REASON_LABELS[hidden] : null };
+  return { status: "hidden", name, reason_label: hidden ? RETIRE_REASON_LABELS[hidden] : holdLabel(row) };
 }
 
 /** Looks up a hidden prod row by id. Reads only the columns the notice needs. */
@@ -162,11 +175,12 @@ export async function findInactiveLead(
 
 /**
  * Headline for the map notice. A retired lead, or one hidden for a known
- * reason, is no longer an active opening. A lead hidden for review can come
- * back, so it only says the lead is off the map.
+ * final reason, is no longer an active opening. A lead on hold or hidden for
+ * review can come back, so it only says the lead is off the map.
  */
 export function inactiveLeadHeadline(notice: Pick<InactiveLeadNotice, "status" | "name" | "reason_label">): string {
-  const definite = notice.status === "retired" || Boolean(notice.reason_label);
+  const holdLabels = new Set(HOLD_REASON_LABELS.values());
+  const definite = notice.status === "retired" || (notice.reason_label ? !holdLabels.has(notice.reason_label) : false);
 
   return definite
     ? `${notice.name} is no longer an active opening`

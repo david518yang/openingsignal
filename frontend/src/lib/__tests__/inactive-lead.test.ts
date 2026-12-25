@@ -72,6 +72,27 @@ test("hidden rows get a reason only when the hide reason is final", () => {
   assert.equal(inactiveLeadHeadline(held!), "Taco Spot is no longer on the map");
 });
 
+test("a hold for an unknown or young age is explained, and never called finished", () => {
+  for (const [reason, label] of [
+    ["maps_age_not_measured", "We are checking how long it has been open at this address."],
+    ["no_analysis|maps_all_reviews_young", "It has opened. We are updating its status."],
+  ]) {
+    const held = inactiveLeadFromProdRow({ name: "Taco Spot", display_eligible: false, display_eligible_reason: reason });
+    assert.deepEqual(held, { status: "hidden", name: "Taco Spot", reason_label: label });
+    assert.equal(inactiveLeadHeadline(held!), "Taco Spot is no longer on the map");
+  }
+
+  // A final reason next to the hold wins.
+  assert.equal(
+    inactiveLeadFromProdRow({
+      name: "Old Diner",
+      display_eligible: false,
+      display_eligible_reason: "maps_age_not_measured|established_maps_refiling",
+    })?.reason_label,
+    "It has been open for a while."
+  );
+});
+
 test("visible or missing rows produce no notice; a blank name falls back", () => {
   assert.equal(inactiveLeadFromProdRow(null), null);
   assert.equal(inactiveLeadFromProdRow({ name: "Live", display_eligible: true, tags: ["retired:closed"] }), null);
