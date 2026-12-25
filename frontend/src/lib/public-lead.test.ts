@@ -137,6 +137,28 @@ describe("toPublicLead", () => {
     assert.equal(sourceOf("user_cleared"), "cleared");
     assert.equal(sourceOf("some_tool_batch_20260101"), "other");
   });
+
+  it("never exposes lead_analysis_json.web_presence or _internal_notes links to the browser", () => {
+    // Tazo Taco (480543a5): hijacked domain tazotacoflorida.com stored in internal web_presence note.
+    const raw = {
+      id: "480543a5-97c4-41a0-b41e-3fc5e17d8bc1",
+      lead_analysis_json: {
+        brief: "Tazo Taco is opening on S Military Trl.",
+        web_presence: "Brand website at tazotacoflorida.com (other location)",
+        _internal_notes: {
+          canonical_projection: {
+            lead_analysis_json: {
+              web_presence: "Brand website at tazotacoflorida.com (other location)",
+            },
+          },
+        },
+      },
+    };
+    const pub = toPublicLead(raw);
+
+    assert.deepEqual(pub.lead_analysis_json, { brief: "Tazo Taco is opening on S Military Trl." });
+    assert.equal(JSON.stringify(pub).includes("tazotacoflorida"), false);
+  });
 });
 
 /** Every quoted name in the tables that tell the cards which fields to read. */
