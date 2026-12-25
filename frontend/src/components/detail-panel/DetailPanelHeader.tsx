@@ -1,5 +1,6 @@
 "use client";
 
+import { openingWindowLabel } from "@/lib/opening-window-label";
 import { timingPresentation } from "@/lib/timing-presentation";
 import { memo, useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
@@ -20,7 +21,7 @@ import {
 import { PipelineStageBadge } from "../PipelineStageBadge";
 import { Badge } from "../ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "../ui/tooltip";
-import { formatDate, formatMonthYear, getDisplayName } from "./helpers";
+import { formatDate, getDisplayName } from "./helpers";
 import { retailCategoryOf } from "./retailCategory";
 import { operatorLabel, retailSubcategory, retailSubcategoryLabel } from "@/lib/retail-subcategory";
 import {
@@ -206,10 +207,7 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
 
     if (timing.openDay) return `${timing.openDay.label} ${timing.openDay.date}`;
 
-    const start = formatMonthYear(timing.start);
-    const end = formatMonthYear(timing.end);
-
-    const window = start && end && start !== end ? `${start} - ${end}` : start || end;
+    const window = openingWindowLabel(timing.start, timing.end);
 
     return window ? `${timing.label}: ${window}` : null;
   })();

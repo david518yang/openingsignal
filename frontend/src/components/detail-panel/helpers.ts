@@ -78,20 +78,6 @@ export function formatDate(dateStr: string | null | undefined): string {
   }
 }
 
-export function formatMonthYear(dateStr: string | null | undefined): string | null {
-  if (!dateStr) return null;
-
-  try {
-    return new Date(dateStr).toLocaleDateString("en-US", {
-      month: "short",
-      year: "numeric",
-      timeZone: "UTC",
-    });
-  } catch {
-    return null;
-  }
-}
-
 export function formatPhoneForDisplay(
   phone: string | null | undefined
 ): string | null {
