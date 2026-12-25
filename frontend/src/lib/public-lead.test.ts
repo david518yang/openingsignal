@@ -154,6 +154,7 @@ describe("toPublicLead", () => {
         },
       },
     };
+
     const pub = toPublicLead(raw);
 
     assert.deepEqual(pub.lead_analysis_json, { brief: "Tazo Taco is opening on S Military Trl." });
