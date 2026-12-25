@@ -120,7 +120,7 @@ test("an older reviewed row gives its links, not its sentence, day or phone", ()
 test("a Google search or redirect address is never a source", () => {
   const google = [
     "https://www.google.com/url?q=https://a.example.com", "https://www.google.com/search?q=noodle", "https://share.google/abc",
-    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZ", "https://maps.app.goo.gl/x", "https://www.google.com/maps/search/?api=1&query=noodle",
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZ", "https://goo.gl/x", "https://www.google.com/maps/search/?api=1&query=noodle",
   ];
 
   for (const url of google) {

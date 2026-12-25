@@ -56,14 +56,14 @@ test("a press row that is only a detour gives no link", () => {
 });
 
 test("a tenant directory row keeps its page and loses the detour in the website field", () => {
-  const tenant = { tenant_name: "Noodle", source_url: "https://plaza.example.com/directory", website: "https://goo.gl/maps/y2Mi3Q" };
+  const tenant = { tenant_name: "Noodle", source_url: "https://plaza.example.com/directory", website: "https://goo.gl/y2Mi3Q" };
   const saved = JSON.stringify(evidenceOf("retail_tenant_directory", tenant));
   assert.match(saved, /plaza\.example\.com\/directory/);
   assert.doesNotMatch(saved, DETOUR);
 });
 
 test("a web presence row keeps its real results", () => {
-  const web = { results: [{ title: "Map", url: "https://maps.app.goo.gl/v2vdCP" }, { title: "Order", url: "https://order.example.com/noodle" }] };
+  const web = { results: [{ title: "Map", url: SEARCH }, { title: "Order", url: "https://order.example.com/noodle" }] };
   const saved = JSON.stringify(evidenceOf("web_presence", web));
   assert.match(saved, /order\.example\.com\/noodle/);
   assert.doesNotMatch(saved, DETOUR);
@@ -80,4 +80,31 @@ test("a row saved as a list is cleaned too, and a Google Maps place is no detour
   const saved = JSON.stringify(evidenceOf("web_presence", [{ url: SHORT }, { url: place }]));
   assert.match(saved, /google\.com\/maps\/place\/Noodle/);
   assert.doesNotMatch(saved, DETOUR);
+});
+
+const PLACES = [
+  "https://maps.app.goo.gl/v2vdCP",
+  "https://goo.gl/maps/y2Mi3Q",
+  "https://www.google.com/maps/search/?api=1&query=Noodle&query_place_id=ChIJabc123",
+];
+
+for (const place of PLACES) {
+  test(`the link of one Maps place stays: ${place}`, () => {
+    assert.ok(JSON.stringify(evidenceOf("google_maps", { found: true, url: place })).includes(place));
+
+    const research = JSON.stringify(evidenceOf("web_research", { sources: [{ title: "Map", url: place }, { title: "Gazette", url: ARTICLE }] }));
+    assert.ok(research.includes(place));
+    assert.ok(research.includes(ARTICLE));
+  });
+}
+
+test("a search with an empty place id, a bare goo.gl link and share.google are still detours", () => {
+  const links = [`${SEARCH}&query_place_id=`, "https://goo.gl/y2Mi3Q", SHORT].map((url) => ({ title: "Search", url }));
+  const saved = JSON.stringify(evidenceOf("web_research", { sources: [...links, { title: "Gazette", url: ARTICLE }] }));
+  assert.doesNotMatch(saved, DETOUR);
+  assert.ok(saved.includes(ARTICLE));
+});
+
+test("a reviewed row with only the share link of a Maps place gives no Website link", () => {
+  assert.deepEqual(topUrls("web_research:manual_overlay", { summary: "Seen on the map.", url: PLACES[0] }), []);
 });

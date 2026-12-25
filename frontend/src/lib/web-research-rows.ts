@@ -23,7 +23,8 @@ const hostAndPath = (url: string) => {
 /** The mark a directory puts behind the name of a business that closed: "SABY THAI RESTAURANT - CLOSED - Updated ...". */
 const CLOSED_LISTING_TITLE = /\S\s+[-\u2013\u2014]\s+CLOSED(?=\s+[-\u2013\u2014]\s|,|\s*$)/;
 
-const isMapsListing = (url: string) => /^maps\.google\.|^(?:www\.)?google\.[a-z.]+\/maps\b/.test(hostAndPath(url));
+const isMapsListing = (url: string) =>
+  /^maps\.google\.|^(?:www\.)?google\.[a-z.]+\/maps\b|^maps\.app\.goo\.gl\/|^goo\.gl\/maps\//.test(hostAndPath(url));
 
 /** One page, however it was reached: `m.yelp.com/biz/x?start=4` is `www.yelp.com/biz/x`. A Maps place stands in the query. */
 const pageOf = (url: string) => isMapsListing(url) ? url : hostAndPath(url).replace(/^(?:www|m)\./, "").replace(/\/$/, "");
