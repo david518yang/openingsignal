@@ -1,4 +1,5 @@
 import { plainSourceFromText } from "@/lib/contact-presentation";
+import { withoutCompanyStreets } from "@/lib/company-record-street";
 import { withoutHomeStreet } from "@/lib/home-lead-street";
 import { publicHandleSource } from "@/lib/instagram-verification";
 import { customerEvidenceNote } from "@/lib/internal-evidence-note";
@@ -320,5 +321,5 @@ export function toPublicLead<T extends { id?: string | number }>(lead: T): T {
 
   // SAFETY: `out` holds the same columns with the same types; the ones left
   // out are optional for every reader in the browser.
-  return withoutHomeStreet(out) as T;
+  return withoutHomeStreet(withoutCompanyStreets(out)) as T;
 }

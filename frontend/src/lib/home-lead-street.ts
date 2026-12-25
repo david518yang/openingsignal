@@ -9,7 +9,7 @@ import type { Json, JsonObject } from "@/lib/public-lead";
  */
 
 /** Names of fields that hold a place: `business_address`, `location_street_name`, `lat`. Not `email_address`. */
-const PLACE_FIELD =
+export const PLACE_FIELD =
   /(?<!e-?mail[ _-]?)address|street|place_?id|(?:^|_)(?:lat|lng|lon|long|latitude|longitude|coordinates?|geometry|geocode|geo|apn|ain|block|parcel(?:_\w+)?)$/i;
 
 const MAP_LINK = /maps\.google|google\.[a-z.]+\/maps|goo\.gl\/maps|maps\.app|streetview/i;
@@ -26,7 +26,7 @@ const UNIT = String.raw`(?:,?\s*(?:(?:apt|unit|suite|ste)\b\.?\s*#?\s*[\w-]+|#\s
 const capital = (word: string): string => `${word[0].toUpperCase()}${word.slice(1)}|${word.toUpperCase()}`;
 
 /** "418 N. Alder Street #2" in any text. Capitals only, so "2 trucks in place" stays. */
-const ANY_STREET = new RegExp(
+export const ANY_STREET = new RegExp(
   String.raw`\b\d+[A-Z]?\s+(?:[A-Z0-9][\w.'-]*\s+){1,4}?(?:${SUFFIX.split("|").map(capital).join("|")})\b\.?` +
     UNIT.replace("apt|unit|suite|ste", "[Aa]pt|APT|[Uu]nit|UNIT|[Ss]uite|SUITE|[Ss]te|STE"),
   "g"
