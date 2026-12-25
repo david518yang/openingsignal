@@ -6,7 +6,6 @@ import DemoConfirmation from "@/emails/demo-confirmation";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { CALENDAR_ICON_ATTACHMENT, MEET_ICON_ATTACHMENT } from "@/emails/google-icons";
 import { getResendClient } from "@/lib/resend";
-import { getSalesHubSpot } from "@/lib/hubspot";
 import type { BookingRequest } from "./contract";
 import { eventUrlFor, type DemoEvent } from "./google-calendar";
 import { buildInviteFile } from "./invite-file";
@@ -122,7 +121,7 @@ export async function recordDemoBooking(
 ): Promise<void> {
   const landing = new URL(request.from, "https://www.openingsignal.com");
 
-  const { hubspot: contact } = await recordMarketingLeadEvent({
+  const { hubspot } = await recordMarketingLeadEvent({
     eventType: DEMO_BOOKED_EVENT,
     source: landing.searchParams.get("utm_source") ?? "website",
     email: request.email,
@@ -135,22 +134,14 @@ export async function recordDemoBooking(
       territory: request.territory,
       query: landing.search,
     },
+    meeting: {
+      title: event.title,
+      notes: `Sales territory: ${request.territory}\nBooked from: ${request.from}`,
+      start,
+      end,
+      location: event.meetUrl,
+    },
   });
 
-  if (contact.status !== "synced" || !contact.contactId) {
-    const reason = contact.status === "synced" ? "no contact ID" : contact.reason;
-
-    console.error(`Demo not sent to HubSpot: ${reason}`);
-
-    return;
-  }
-
-  await getSalesHubSpot()?.logMeeting({
-    contactId: contact.contactId,
-    title: event.title,
-    notes: `Sales territory: ${request.territory}\nBooked from: ${request.from}`,
-    start,
-    end,
-    location: event.meetUrl,
-  });
+  if (hubspot.status !== "synced") console.error(`Demo not sent to HubSpot: ${hubspot.reason}`);
 }
