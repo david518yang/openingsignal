@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildLeadsCsv } from "@/lib/csv-export";
+import { withoutCompanyStreets } from "@/lib/company-record-street";
 import type { Json, JsonObject } from "@/lib/public-lead";
 import { toPublicLead } from "@/lib/public-lead";
 
@@ -278,5 +279,68 @@ describe("the same filing copied elsewhere on the lead", () => {
     const csv = buildLeadsCsv([lead as never], { includeContacts: true });
     assert.match(csv, /418 Alder St/);
     assert.doesNotMatch(csv, HOME_WORDS);
+  });
+});
+
+/** The row as the cleaner leaves it, before the list of allowed fields drops more. */
+const cleanedRow = (source: string, row: JsonObject): Json => {
+  const { evidence } = withoutCompanyStreets(leadOf({ [source]: row }));
+
+  return evidence !== null && typeof evidence === "object" && !Array.isArray(evidence) ? evidence[source] : null;
+};
+
+describe("the ways a street hides in a filing", () => {
+  for (const street of ["77 birch lane", "77 BIRCH LOOP", "77 Birch Trace", "77 birch ridge", "77 Birch Hollow", "77 birch path", "77 Avenida Birch"]) {
+    it(`in the text of a filing: ${street}`, () => {
+      const row = sentRecord("ca_sos", { notes: `Agent: Ana Example, ${street}, Shelbyville, IL 62565. Filed 2026-05-01.` });
+      assert.deepEqual(row, { notes: "Agent: Ana Example, a company address, Shelbyville, IL. Filed 2026-05-01." });
+    });
+  }
+
+  it("a field named location", () => {
+    assert.deepEqual(cleanedRow("business_license", { location: HOME, business_location: "77 birch", status: "ACTIVE" }), {
+      location: "Shelbyville, IL",
+      status: "ACTIVE",
+    });
+    assert.deepEqual(cleanedRow("business_license", { location: DOOR, premises: "Springfield" }), { location: DOOR, premises: "Springfield" });
+  });
+
+  it("the liquor licence column of the lead", () => {
+    const { alcohol_license_details } = withoutCompanyStreets(
+      leadOf({}, { alcohol_license_details: { license_number: "47-1", address: DOOR, mailing_address: HOME, owner: `Ana Example, ${HOME}` } })
+    );
+
+    assert.deepEqual(alcohol_license_details, {
+      license_number: "47-1",
+      address: DOOR,
+      mailing_address: "Shelbyville, IL",
+      owner: "Ana Example, a company address, Shelbyville, IL",
+    });
+  });
+
+  for (const source of ["bizapedia", "opencorporates", "ny_dos_active_corporations", "CA SOS", "FBN filing", "b2bhint_ca_sos_lookup", "operator_identity", "chicago_bacp_license_applications"]) {
+    it(`a company directory: ${source}`, () => {
+      assert.deepEqual(sentRecord(source, { name: "Example Tacos LLC", address: HOME }), { name: "Example Tacos LLC", address: "Shelbyville, IL" });
+    });
+  }
+
+  for (const key of ["raw", "text", "value", "display", "formatted", "full", "line1", "line_1", "street1"]) {
+    it(`an address object with the key ${key}`, () => {
+      const row = cleanedRow("ca_sos", { address: { [key]: HOME, zip: "62565", latitude: 39.4064, checked_at: "2026-12-01" } });
+      assert.deepEqual(row, { address: { [key]: "Shelbyville, IL", checked_at: "2026-12-01" } });
+      const own: JsonObject = { address: { [key]: DOOR, line2: "Ste 4", zip: "62704" } };
+      assert.deepEqual(cleanedRow("ca_sos", own), own);
+    });
+  }
+
+  it("keeps words with a number that are no street", () => {
+    const row: JsonObject = {
+      business_name: "5 Points Row Cafe",
+      description: "2,400 square feet with 40 seats and 2 trucks in place; 3 owners on the way",
+      status: "Active since 2026",
+      license_type: "41 On-Sale Beer and Wine - Eating Place",
+    };
+
+    assert.deepEqual(sentRecord("alcohol_license", row), row);
   });
 });
