@@ -23,6 +23,11 @@ const PIN_FIELD = /^(?:zip(?:_?code)?|postal_?code|lat|lon|lng|long|latitude|lon
 /** "418 Alder Street LLC" is a company, not a place. */
 const COMPANY_NAME_NEXT = /^[\s,]*(?:llc|l\.l\.c|inc|corp|lp|llp|ltd|co)\b/i;
 
+/** In a line that names an agent: a street in any letter case, or the part after a comma that starts with a number. */
+const AGENT_STREET = new RegExp(String.raw`${ANY_STREET.source}|(?<=[,\n]\s*)\d+\s+[a-z][^,\n]*`, "gi");
+
+const STATE_ZIP = /\b([A-Z]{2})\s+\d{5}(?:\s*-\s*\d{4})?\b/g;
+
 const CUT_TEXT = "a company address";
 
 const isObject = (value: Json): value is JsonObject =>
@@ -50,12 +55,14 @@ function cityAndState(address: string): string | undefined {
 /** A place field with no number holds a city or a yes/no word, not a street. */
 const namesStreet = (text: string): boolean => /\d/.test(text) && !isEmail(text);
 
-function withoutForeignStreet(text: string, door: string | null): string {
+function withoutForeignStreet(text: string, door: string | null, streets: RegExp): string {
   if (/^\s*https?:\/\//i.test(text)) return text;
 
-  return text.replace(ANY_STREET, (street, offset: number) =>
+  const kept = text.replace(streets, (street, offset: number) =>
     isLeadStreetAddress(street, door) || COMPANY_NAME_NEXT.test(text.slice(offset + street.length)) ? street : CUT_TEXT
   );
+
+  return kept === text ? text : kept.replace(STATE_ZIP, "$1");
 }
 
 function cleanText(name: string, text: string, door: string | null, isRegister: boolean): string | undefined {
@@ -63,8 +70,10 @@ function cleanText(name: string, text: string, door: string | null, isRegister: 
     return namesStreet(text) && !isLeadStreetAddress(text, door) ? cityAndState(text) : text;
   }
 
+  if (isCompanyField(name)) return withoutForeignStreet(text, door, AGENT_STREET);
+
   // An article's words about a person are a quote and stay as they are.
-  return isRegister || isCompanyField(name) ? withoutForeignStreet(text, door) : text;
+  return isRegister ? withoutForeignStreet(text, door, ANY_STREET) : text;
 }
 
 /** A company record without the streets that are not the lead's own door. */

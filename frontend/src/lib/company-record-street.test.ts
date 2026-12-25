@@ -136,6 +136,24 @@ describe("a company record's street", () => {
   });
 });
 
+describe("an agent line", () => {
+  const agentOf = (registered_agent: string): Json => sentRecord("gov_record", { registered_agent });
+
+  it("loses its street in any spelling, and the ZIP with it", () => {
+    for (const street of ["77 birch ln", "77 Birch", "77 BIRCH LANE APT 5"]) {
+      assert.deepEqual(agentOf(`Ana Example, ${street}, Shelbyville, IL 62565`), {
+        registered_agent: "Ana Example, a company address, Shelbyville, IL",
+      });
+    }
+  });
+
+  it("keeps a name with a number in it, and the lead's own door", () => {
+    for (const line of ["1505 Corporation", "Example 1234, LLC", `Ana Example, ${DOOR}`]) {
+      assert.deepEqual(agentOf(line), { registered_agent: line });
+    }
+  });
+});
+
 describe("the same filing copied elsewhere on the lead", () => {
   const person: JsonObject = {
     name: "Ana Example",
