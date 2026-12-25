@@ -1,6 +1,6 @@
 import "server-only";
 
-import { syncHubSpotContact, type HubSpotSyncResult } from "@/lib/hubspot";
+import { syncSalesLead, type HubSpotSyncResult, type SalesMeeting } from "@/lib/hubspot";
 import { notifyWarmLeadEvent } from "@/lib/openclaw-notifications";
 import { createServiceRoleClient } from "@/lib/supabase-server";
 
@@ -16,6 +16,8 @@ export type MarketingLeadEventInput = {
   plan?: string | null;
   intent?: string | null;
   metadata?: Record<string, unknown>;
+  /** A booked demo, logged on the contact in HubSpot. */
+  meeting?: SalesMeeting;
 };
 
 export type MarketingLeadEventResult = {
@@ -88,11 +90,12 @@ export async function recordMarketingLeadEvent(
     console.error("Marketing lead event storage failed:", storageError);
   }
 
-  const hubspot = await syncHubSpotContact({
+  const hubspot = await syncSalesLead({
     email,
     name: input.name,
     companyName: input.companyName,
     phone: input.phone,
+    meeting: input.meeting,
   });
 
   const notificationResults = await notifyWarmLeadEvent({
