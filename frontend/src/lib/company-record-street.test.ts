@@ -1,5 +1,5 @@
 /**
- * The street of a company filing leaves the server only when it is the lead's
+ * The street of a company filing, a licence or a tax row leaves the server only when it is the lead's
  * own door. All names and addresses here are made up.
  */
 import assert from "node:assert/strict";
@@ -134,6 +134,85 @@ describe("a company record's street", () => {
       { entity_name: "77 Birch Lane LLC", filing_agent: "Ana Example, a company address, Shelbyville, IL" }
     );
   });
+});
+
+const LICENCES = [
+  "abc_licenses",
+  "tx_tabc_license",
+  "ma_abcc_on_premise_licenses",
+  "nashville_beer_permit_locations",
+  "tx_sales_tax",
+  "business_license",
+  "phl_li_business_licenses",
+  "la_city_business_tax",
+];
+
+describe("a licence or tax row's street", () => {
+  const licence = (address: string): JsonObject => ({
+    business_name: "Example Tacos",
+    license_type: "On-premises beer and wine",
+    license_number: "L-2026-0001",
+    status: "Active",
+    issue_date: "2026-11-02",
+    address,
+  });
+
+  for (const source of LICENCES) {
+    it(`${source}: a private apartment goes, the rest of the row stays`, () => {
+      assert.deepEqual(sentRecord(source, licence(HOME)), { ...licence(HOME), address: "Shelbyville, IL" });
+    });
+
+    it(`${source}: the lead's own door stays`, () => {
+      assert.deepEqual(sentRecord(source, licence(DOOR)), licence(DOOR));
+    });
+  }
+
+  it("the second row of one source is cleaned too", () => {
+    const sent = toPublicLead(leadOf({ abc_licenses: { license_rows: [licence(DOOR), licence(HOME)] } }));
+    assert.match(JSON.stringify(sent), /418 Alder Street/);
+    assert.doesNotMatch(JSON.stringify(sent), HOME_WORDS);
+  });
+
+  it("a health permit keeps its address", () => {
+    const permit: JsonObject = { facility_name: "Example Tacos", address: "12 Cedar Street, Springfield, IL 62704" };
+    assert.deepEqual(sentRecord("health_permit", permit), permit);
+  });
+});
+
+describe("the lead's own door in another spelling", () => {
+  const sentAddress = (door: string, address: string): Json => {
+    const { evidence } = toPublicLead(leadOf({ tx_sales_tax: { address } }, { address: door }));
+
+    // SAFETY: the lead above holds this one record.
+    return (evidence as { tx_sales_tax: JsonObject }).tx_sales_tax.address;
+  };
+
+  for (const [door, address] of [
+    ["12680 W Us Highway 290 Ste 110", "12680 US-290 suite 110"],
+    ["13735 I-10 W", "13735 W INTERSTATE 10"],
+    ["14300 Ronald Reagan Blvd, #106", "14300 RONALD W REAGAN BLVD STE 106"],
+    ["2055 Union St Unit B", "2055B UNION ST, SPRINGFIELD, IL"],
+    ["149 S Market St", "149-55 S MARKET ST"],
+    ["1819 Grand Blvd", "1819 Grand"],
+    ["1048 3rd Ave", "1048 Third Ave"],
+    ["16393 NW 67 Ave", "16393 NW 67TH AVE"],
+    ["3958 05th Ave", "3958 5TH AVE"],
+    ["15424 Fm 1825 Ste 280", "15424 FM1825 Ste 280"],
+  ]) {
+    it(`"${address}" stays on "${door}"`, () => assert.equal(sentAddress(door, address), address));
+  }
+
+  for (const [door, address] of [
+    ["1625 Alder St", "1625 COURT PLACE"],
+    ["418 Alder St", "420 Alder St"],
+    ["160 W Alder Ave", "160 West Birch Street"],
+    ["418 Alder St, Springfield", "418 Birch St, Springfield"],
+    ["418 Alder St Ste 35", "418 Birch St Ste 35"],
+    ["1740 E 17th Ave", "1740 36TH STREET"],
+    ["149 W 55th St", "149-55 S MARKET ST"],
+  ]) {
+    it(`"${address}" goes on "${door}"`, () => assert.equal(sentAddress(door, address), undefined));
+  }
 });
 
 describe("an agent line", () => {

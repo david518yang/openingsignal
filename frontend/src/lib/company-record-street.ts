@@ -1,12 +1,12 @@
 import { isLeadStreetAddress } from "@/components/detail-panel/evidenceCardText";
-import { baseSource, bucketForSource } from "@/components/detail-panel/evidenceSourceBuckets";
+import { baseSource, bucketForSource, type EvidenceBucket } from "@/components/detail-panel/evidenceSourceBuckets";
 import { ANY_STREET, PLACE_FIELD } from "@/lib/home-lead-street";
 import type { Json, JsonObject } from "@/lib/public-lead";
 
 /**
- * A company filing often names a private home: the principal, mailing, agent or
- * officer address. This takes such a street out before the lead leaves the
- * server. A street stays only when it is the lead's own door; of any other
+ * A company filing, a licence or a tax row often names a private home: the
+ * principal, mailing, agent or officer address, or the place an applicant
+ * wrote down. This takes such a street out before the lead leaves the server. A street stays only when it is the lead's own door; of any other
  * address the city and state stay. Names, numbers and statuses stay.
  */
 
@@ -35,9 +35,44 @@ const isObject = (value: Json): value is JsonObject =>
 
 const isEmail = (text: string): boolean => /^\S+@\S+$/.test(text.trim());
 
-/** The franchise tax roll is Texas's company register; its bucket is the business licence. */
-const isCompanyRegister = (source: string): boolean =>
-  bucketForSource(baseSource(source)) === "business_entity" || /franchise.?tax/i.test(baseSource(source));
+/** Company registers, liquor and business licences, and the tax rolls, which share the business licence's bucket. */
+const FILING_BUCKETS: ReadonlySet<EvidenceBucket> = new Set(["business_entity", "alcohol_license", "business_license"]);
+
+const isCompanyRegister = (source: string): boolean => FILING_BUCKETS.has(bucketForSource(baseSource(source)));
+
+/** Words that many streets share, so they do not say that two streets are one. */
+const COMMON_STREET_WORD =
+  /^(?:[nsew]|[ns][ew]|north|south|east|west|street|st|avenue|ave|av|boulevard|blvd|road|rd|drive|dr|lane|ln|court|ct|circle|cir|way|place|pl|terrace|ter|parkway|pkwy|highway|hwy|crossing|xing|trail|trl|loop|us|nd|th|the|of)$/;
+
+const NUMBER_WORDS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"];
+
+const UNIT_ON = /(?:[,\n]|#|\b(?:apt|unit|suites?|ste|floor|fl|bldg|building|space|spc)\b).*$/is;
+
+/** One spelling for a street word: "Third", "3rd" and "03" are 3. */
+function streetWord(word: string): string {
+  const place = NUMBER_WORDS.indexOf(word);
+
+  return place >= 0 ? String(place + 1) : word.replace(/^0+(?=\d)/, "");
+}
+
+/** House number and the words that name the street: "12680 W US Highway 290 Ste 110" → 12680, {290}. */
+function doorWords(address: string): { house: string; words: Set<string> } | null {
+  const [, house, street] = /^\s*(\d+)(?:\s*-\s*\d+)?[a-z]?\b[\s-]*(.*)$/is.exec(address) ?? [];
+
+  if (!house || !street) return null;
+  const words = street.toLowerCase().replace(UNIT_ON, "").match(/\d+|[a-z]{2,}/g) ?? [];
+
+  return { house, words: new Set(words.flatMap((word) => COMMON_STREET_WORD.test(word) ? [] : [streetWord(word)])) };
+}
+
+/** The lead's own door, also when a filing spells it another way: "12680 US-290" is "12680 W US Highway 290". */
+function isOwnDoor(address: string, door: string | null): boolean {
+  if (isLeadStreetAddress(address, door)) return true;
+  const written = doorWords(address);
+  const own = door ? doorWords(door) : null;
+
+  return Boolean(written && own && written.house === own.house && Array.from(written.words).some((word) => own.words.has(word)));
+}
 
 const isCompanyField = (name: string): boolean => COMPANY_FIELDS.has(name.toLowerCase().replace(/[^a-z0-9]/g, ""));
 
@@ -59,7 +94,7 @@ function withoutForeignStreet(text: string, door: string | null, streets: RegExp
   if (/^\s*https?:\/\//i.test(text)) return text;
 
   const kept = text.replace(streets, (street, offset: number) =>
-    isLeadStreetAddress(street, door) || COMPANY_NAME_NEXT.test(text.slice(offset + street.length)) ? street : CUT_TEXT
+    isOwnDoor(street, door) || COMPANY_NAME_NEXT.test(text.slice(offset + street.length)) ? street : CUT_TEXT
   );
 
   return kept === text ? text : kept.replace(STATE_ZIP, "$1");
@@ -67,7 +102,7 @@ function withoutForeignStreet(text: string, door: string | null, streets: RegExp
 
 function cleanText(name: string, text: string, door: string | null, isRegister: boolean): string | undefined {
   if (PLACE_FIELD.test(name)) {
-    return namesStreet(text) && !isLeadStreetAddress(text, door) ? cityAndState(text) : text;
+    return namesStreet(text) && !isOwnDoor(text, door) ? cityAndState(text) : text;
   }
 
   if (isCompanyField(name)) return withoutForeignStreet(text, door, AGENT_STREET);
@@ -96,7 +131,7 @@ function cleanRecord(value: Json, door: string | null, isRegister: boolean, name
     typeof child === "string" && PLACE_FIELD.test(field) && namesStreet(child) ? [child] : []
   );
 
-  const placeIsCut = streets.length > 0 && !streets.some((street) => isLeadStreetAddress(street, door));
+  const placeIsCut = streets.length > 0 && !streets.some((street) => isOwnDoor(street, door));
 
   return Object.fromEntries(
     Object.entries(value).flatMap(([field, child]) => {
