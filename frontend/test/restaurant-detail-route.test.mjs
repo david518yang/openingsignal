@@ -9,6 +9,7 @@ const MERGED = '882ddc89-95ce-4e92-b499-60eaed2a7a5f';
 const MERGED_TO_HIDDEN = 'f75851d3-b6d9-483d-bec4-9b6eed28d456';
 const MISSING = '0b0b0b0b-0000-4000-8000-000000000000';
 const RETAIL = '7c3aed00-1111-4222-8333-444444444444';
+const BROKEN = 'b20ce000-0000-4000-8000-000000000000';
 
 // Hydration returns the raw row; the route must drop what no page reads.
 const INTERNAL = { lead_status_reason: 'internal words', a_new_column: 'internal words' };
@@ -48,16 +49,20 @@ function fakeServiceRole() {
   return {
     from(table) {
       let rows = table === 'restaurants_prod' ? [...prodRows] : [];
+      let broken = false;
 
       const builder = {
         select: () => builder,
-        eq: (col, value) => { rows = rows.filter((r) => r[col] === value);
+        eq: (col, value) => { broken ||= value === BROKEN;
+          rows = rows.filter((r) => r[col] === value);
 
  return builder; },
         like: () => builder,
         order: () => builder,
         limit: (n) => Promise.resolve({ data: rows.slice(0, n), error: null }),
-        maybeSingle: () => Promise.resolve({ data: rows[0] ?? null, error: null }),
+        maybeSingle: () => Promise.resolve(broken
+          ? { data: null, error: { message: 'column restaurants_prod.tags does not exist' } }
+          : { data: rows[0] ?? null, error: null }),
       };
 
       return builder;
@@ -142,4 +147,14 @@ test('a deep link (vertical=all) keeps the food merge and 410 notices', async ()
   assert.deepEqual(await get(LIVE, '?vertical=all'), { status: 200, body: { id: LIVE, restaurant_name: 'Live Taqueria' } });
   assert.deepEqual(await get(MERGED, '?vertical=all'), { status: 200, body: { id: LIVE, restaurant_name: 'Live Taqueria' } });
   assert.equal((await get(RETIRED, '?vertical=all')).status, 410);
+});
+
+test('a failed database read answers 500 in plain words; its own text goes to the server log only', async () => {
+  const log = mock.method(console, 'error', () => {});
+  const answer = await get(BROKEN);
+  const logged = log.mock.calls.map((call) => call.arguments.map(String).join(' ')).join('\n');
+  log.mock.restore();
+
+  assert.deepEqual(answer, { status: 500, body: { error: 'Could not load this lead. Please try again.' } });
+  assert.match(logged, /column restaurants_prod\.tags does not exist/);
 });

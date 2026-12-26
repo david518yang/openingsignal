@@ -164,11 +164,14 @@ export async function findInactiveLead(
   supabase: SupabaseClient,
   id: string
 ): Promise<InactiveLeadNotice | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("restaurants_prod")
-    .select("name,tags,display_eligible,display_eligible_reason,operational_status,opening_estimate_json")
+    .select("name:restaurant_name,tags,display_eligible,display_eligible_reason,operational_status,opening_estimate_json")
     .eq("id", id)
     .maybeSingle();
+
+  // A failed read is not "no such lead": it would hide the notice behind a plain 404.
+  if (error) throw new Error(`Hidden lead lookup failed: ${error.message}`);
 
   return inactiveLeadFromProdRow(data as InactiveLeadRow | null);
 }

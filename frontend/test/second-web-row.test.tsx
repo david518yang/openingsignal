@@ -120,7 +120,7 @@ test("an older reviewed row gives its links, not its sentence, day or phone", ()
 test("a Google search or redirect address is never a source", () => {
   const google = [
     "https://www.google.com/url?q=https://a.example.com", "https://www.google.com/search?q=noodle", "https://share.google/abc",
-    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZ", "https://maps.app.goo.gl/x", "https://www.google.com/maps/search/?api=1&query=noodle",
+    "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZ", "https://goo.gl/x", "https://www.google.com/maps/search/?api=1&query=noodle",
   ];
 
   for (const url of google) {
@@ -160,4 +160,55 @@ test("a machine search shows no Google redirect either: its text stays, its real
 
   // The reviewed links behind the machine row keep their place.
   assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(only, reviewed) }).map((item) => item.url), ["https://gazette.example.org/new-noodle-shop"]);
+});
+
+/** Titles as the search stored them. The first eight are other businesses, the last two stand at the lead's own door. */
+const closedTitles = [
+  "SABY THAI RESTAURANT - CLOSED - Updated November 2026 - 80 Reviews", "ALANDALE BREWING COMPANY - CLOSED - Updated December 2026 - 105 E Jeff", "LA REYNA AZTECA & BREAKFAST - CLOSED",
+  "The Spot - CLOSED, 3242 Halladay St, Ste 101, Santa Ana, CA 92705, US", "GNC - CLOSED - 165 S Western Ave, Los Angeles", "Reinholz Interiors - CLOSED \u2014 Yelp",
+  "THE CURRY PIZZA COMPANY-GLENDORA - CLOSED", "SCISSORS & COMBS \u2013 CLOSED", "Olmos Perk - CLOSED, 5223 Mccullough Ave, Olmos Park, TX ...", "C4 DELI: THE CURE FOR THE COMMON - CLOSED",
+];
+
+test("the listing of a closed business is never the card's link", () => {
+  const listing = "https://www.yelp.com/biz/before-this-shop";
+  const article = { title: "Noodle shop signs lease", url: "https://citypaper.example.net/noodle-lease", snippet: "Lease signed." };
+
+  for (const title of closedTitles) {
+    const mixed = row("mixed", "web_research", "20", { summary: "Planned for spring.", results: [{ title, url: listing }, article] });
+    assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(mixed) }).map((item) => item.url), [article.url], title);
+    assert.doesNotMatch(cardOf(mixed), /before-this-shop|CLOSED/, title);
+
+    const only = row("only", "web_research", "20", { summary: "Planned for spring.", results: [{ title, url: listing }] });
+    assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(only) }), [], title);
+    assert.match(cardOf(only), /Planned for spring/, "the card and its text stay");
+  }
+});
+
+test("the same closed page under a title without the mark stays off too, in every row", () => {
+  const closed = { title: closedTitles[0], url: "https://www.yelp.com/biz/saby-thai" };
+  const again = { title: "Saby Thai Restaurant - Yelp", url: "https://m.yelp.com/biz/saby-thai?start=4" };
+  const other = { title: "Noodle - Yelp", url: "https://www.yelp.com/biz/noodle" };
+  const machine = row("machine", "web_research", "20", { summary: "Planned.", results: [closed, again, other] });
+  const byHand = row("hand", "web_research:manual_overlay", "05", { url: again.url, sources: [again, { url: "https://gazette.example.org/ok" }] });
+
+  assert.doesNotMatch(cardOf(machine, byHand), /saby-thai/i);
+  assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(machine) }).map((item) => item.url), [other.url]);
+  assert.match(cardOf(machine, byHand), /gazette\.example\.org\/ok/);
+
+  // Two Maps places differ only in the query: one marked place does not close the other.
+  const maps = row("maps", "web_research:manual_overlay", "19", { items: [{ url: "https://maps.google.com/?cid=1", title: "Saby - CLOSED" }, { url: "https://maps.google.com/?cid=2", title: "Noodle" }] });
+  assert.match(cardOf(maps), /cid=2/);
+  assert.doesNotMatch(cardOf(maps), /cid=1/);
+});
+
+test("only the directory's own mark counts, not the word in a name or a headline", () => {
+  const titles = [
+    "Closed Loop Coffee - Yelp", "CLOSED DOOR BAR - Updated May 2026", "Old diner closed, noodle shop to follow", "Noodle - TEMP. CLOSED", "Noodle - Closed Mondays",
+    "Noodle - CLOSED FOR REMODEL", "ROADS CLOSED - city notice",
+  ];
+
+  for (const title of titles) {
+    const url = "https://citypaper.example.net/noodle";
+    assert.deepEqual(getLeadTopLinks({ evidence: evidenceOf(row("web", "web_research", "20", { summary: "S.", results: [{ title, url }] })) }).map((item) => item.url), [url], title);
+  }
 });

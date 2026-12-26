@@ -20,44 +20,65 @@ const hostAndPath = (url: string) => {
   }
 };
 
-/** A Google search page or redirect is no source: it is not about the lead, or it dies and hides where it goes. */
-const isGoogleDetour = (url: string) =>
-  /^(?:[a-z0-9-]+\.)*(?:share\.google|goo\.gl|g\.co|vertexaisearch\.cloud\.google\.com)\/|^(?:www\.|m\.)?google\.[a-z.]+\/(?:search|url|maps\/search)\b/.test(hostAndPath(url));
+/** The mark a directory puts behind the name of a business that closed: "SABY THAI RESTAURANT - CLOSED - Updated ...". */
+const CLOSED_LISTING_TITLE = /\S\s+[-\u2013\u2014]\s+CLOSED(?=\s+[-\u2013\u2014]\s|,|\s*$)/;
 
-const isMapsListing = (url: string) => /^maps\.google\.|^(?:www\.)?google\.[a-z.]+\/maps\b/.test(hostAndPath(url));
+const isMapsListing = (url: string) =>
+  /^maps\.google\.|^(?:www\.)?google\.[a-z.]+\/maps\b|^maps\.app\.goo\.gl\/|^goo\.gl\/maps\//.test(hostAndPath(url));
+
+/** One page, however it was reached: `m.yelp.com/biz/x?start=4` is `www.yelp.com/biz/x`. A Maps place stands in the query. */
+const pageOf = (url: string) => isMapsListing(url) ? url : hostAndPath(url).replace(/^(?:www|m)\./, "").replace(/\/$/, "");
 
 /** The host is the only title a bare address can honestly have. */
 const hostOf = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, "").split(/[/?#]/)[0];
 
 /** The pages a reviewer saved: a list, or one bare address. The card has its own place for a bare Maps link. */
-function reviewedLinks(row: WebRow): WebRow[] {
+function reviewedLinks(row: WebRow, closed: ClosedPages): WebRow[] {
   const saved = webResearchSourceRows(row);
   const bare = [row.source_url, row.url, row.website].find((value) => typeof value === "string" && /^https?:\/\//i.test(value));
   // A plain source: only an accepted operator page may be called official.
   const links = saved.length > 0 ? saved : typeof bare === "string" && !isMapsListing(bare) ? [{ url: bare, source_type: "Website" }] : [];
 
-  return links.flatMap((link) => typeof link.url === "string" && !isGoogleDetour(link.url)
+  return links.flatMap((link) => typeof link.url === "string" && !isClosedListing(link, closed)
     ? [{ ...link, title: link.title || hostOf(link.url) }]
     : []);
 }
 
 const LINK_LISTS = ["sources", "signals", "results", "links", "items", "source_urls"] as const;
 
-const isDetourLink = (link: unknown): boolean => typeof link === "string"
-  ? isGoogleDetour(link)
-  : Boolean(link) && typeof link === "object" && "url" in link! && typeof link.url === "string" && isGoogleDetour(link.url);
+/** Pages that a saved title marks as CLOSED. A later search can store the same page under a title without the mark. */
+type ClosedPages = ReadonlySet<string>;
 
-/** The row without its Google detours. No empty lists: a reader that asks `results ?? sources` must reach the sources. */
-function withoutDetours(row: WebRow): WebRow {
+function closedPagesOf(rows: WebRow[]): ClosedPages {
+  const pages = new Set<string>();
+
+  for (const link of rows.flatMap((row) => LINK_LISTS.flatMap((key) => Array.isArray(row[key]) ? row[key] : []))) {
+    if (!link || typeof link !== "object" || typeof link.url !== "string" || typeof link.title !== "string") continue;
+
+    if (CLOSED_LISTING_TITLE.test(link.title)) pages.add(pageOf(link.url));
+  }
+
+  return pages;
+}
+
+/** The listing of a business that closed: the one before at this door, or a namesake. */
+function isClosedListing(link: unknown, closed: ClosedPages): boolean {
+  const url = typeof link === "string" ? link : link && typeof link === "object" && "url" in link ? link.url : null;
+
+  return typeof url === "string" && closed.has(pageOf(url));
+}
+
+/** The row without closed listings. No empty lists: a reader that asks `results ?? sources` must reach the sources. */
+function withoutClosedListings(row: WebRow, closed: ClosedPages): WebRow {
   const clean = { ...row };
 
-  for (const key of ["source_url", "url", "website"]) if (isDetourLink(row[key])) clean[key] = null;
+  for (const key of ["source_url", "url", "website"]) if (isClosedListing(row[key], closed)) clean[key] = null;
 
   for (const key of LINK_LISTS) {
     const links = row[key];
 
-    if (!Array.isArray(links) || !links.some(isDetourLink)) continue;
-    const kept = links.filter((link) => !isDetourLink(link));
+    if (!Array.isArray(links) || !links.some((link) => isClosedListing(link, closed))) continue;
+    const kept = links.filter((link) => !isClosedListing(link, closed));
     clean[key] = kept.length > 0 ? kept : undefined;
   }
 
@@ -65,15 +86,16 @@ function withoutDetours(row: WebRow): WebRow {
 }
 
 /** The newest reviewed row, with its checked links in place of its own lists and addresses. */
-function withReviewedLinks(row: WebRow): WebRow {
+function withReviewedLinks(row: WebRow, closed: ClosedPages): WebRow {
   return {
-    ...withoutDetours(row), signals: undefined, results: undefined, links: undefined, items: undefined, sources: reviewedLinks(row),
+    ...withoutClosedListings(row, closed), signals: undefined, results: undefined, links: undefined, items: undefined,
+    sources: reviewedLinks(row, closed),
   };
 }
 
 /** An older row gives its links and nothing else: its sentence, day or phone can be out of date. */
-function linksOnly(row: WebRow): WebRow[] {
-  const sources = reviewedLinks(row).map(({ url, title, source_type }) => ({ url, title, source_type }))
+function linksOnly(row: WebRow, closed: ClosedPages): WebRow[] {
+  const sources = reviewedLinks(row, closed).map(({ url, title, source_type }) => ({ url, title, source_type }))
     .filter(({ url }) => !isMapsListing(String(url)));
 
   return sources.length > 0 ? [{ _evidence_record: row._evidence_record, sources }] : [];
@@ -87,8 +109,9 @@ function linksOnly(row: WebRow): WebRow[] {
  */
 export function visibleWebResearchRows(rows: WebRow[]): WebRow | WebRow[] {
   const [newest, ...older] = rows;
-  const first = isReviewedRow(newest) ? withReviewedLinks(newest) : withoutDetours(newest);
-  const visible = [first, ...older.filter(isReviewedRow).flatMap(linksOnly)];
+  const closed = closedPagesOf(rows);
+  const first = isReviewedRow(newest) ? withReviewedLinks(newest, closed) : withoutClosedListings(newest, closed);
+  const visible = [first, ...older.filter(isReviewedRow).flatMap((row) => linksOnly(row, closed))];
 
   return visible.length === 1 ? first : visible;
 }
