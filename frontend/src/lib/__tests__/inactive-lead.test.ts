@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createClient } from "@supabase/supabase-js";
 import {
   RETIRE_REASON_LABELS,
+  findInactiveLead,
   inactiveLeadFromProdRow,
   inactiveLeadHeadline,
   parseInactiveLeadNotice,
@@ -137,4 +139,42 @@ test("api.getRestaurant turns a 410 notice into InactiveLeadError", async () => 
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test("the lookup reads columns that restaurants_prod has, and a failed read is not a missing lead", async () => {
+  // The hidden row as the real table stores it: the name stands in `restaurant_name`.
+  const stored = new Map<string, string | string[] | boolean | null>([
+    ["id", "lead-1"],
+    ["restaurant_name", "Old Diner"],
+    ["tags", ["retired:closed"]],
+    ["display_eligible", false],
+    ["display_eligible_reason", null],
+    ["operational_status", "closed"],
+    ["opening_estimate_json", null],
+  ]);
+
+  // A real client; the database answers as PostgREST does, also for a column that is not there.
+  const client = createClient("https://db.example.test", "key", {
+    global: {
+      fetch: async (url) => {
+        const { searchParams } = new URL(String(url));
+        const columns = (searchParams.get("select") ?? "").split(",").map((part) => part.split(":"));
+        const missing = columns.map((part) => part.at(-1) ?? "").find((column) => !stored.has(column));
+
+        if (missing) {
+          return Response.json({ code: "42703", message: `column restaurants_prod.${missing} does not exist` }, { status: 400 });
+        }
+
+        if (searchParams.get("id") !== "eq.lead-1") return Response.json([]);
+
+        return Response.json([Object.fromEntries(columns.map((part) => [part[0], stored.get(part.at(-1) ?? "")]))]);
+      },
+    },
+  });
+
+  assert.deepEqual(await findInactiveLead(client, "lead-1"), { status: "retired", name: "Old Diner", reason_label: "It has closed." });
+  assert.equal(await findInactiveLead(client, "no-such-lead"), null);
+
+  stored.delete("tags");
+  await assert.rejects(findInactiveLead(client, "lead-1"), /restaurants_prod\.tags does not exist/);
 });
