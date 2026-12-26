@@ -184,3 +184,68 @@ test('a street that only a saved text names is removed too', async () => {
   assert.equal(lead.address, 'Springfield, IL 62704');
   assert.equal(lead.lead_analysis_json.brief, 'Example Tacos cooks at a home address and sells at markets.');
 });
+
+// Each prints the address of a filing: the record, a copy of it, a property page or a map.
+const RECORD_LINKS = [
+  'https://bizfileonline.sos.ca.gov/api/report/GetImageByNum/123',
+  'https://web.archive.org/web/2026/https://bizfileonline.sos.ca.gov/search',
+  'https://www.google.com/url?q=https%3A%2F%2Fsearch.sunbiz.org%2FInquiry',
+  'https://aca-prod.accela.com/SACCO/Cap/CapDetail.aspx?id=1',
+  'https://data.cityofchicago.org/d/abcd-1234',
+  'https://www.smcgov.org/permits/1',
+  'https://www.co.kern.ca.us/permits/1',
+  'https://www.bizapedia.com/ca/example-tacos.html',
+  'https://www.zillow.com/homedetails/1',
+  'https://maps.apple.com/?auid=1',
+];
+
+// The business or the press wrote these.
+const OWN_LINKS = [
+  'https://exampletacos.example.test/menu',
+  'https://www.instagram.com/exampletacos',
+  'https://news.example.test/example-tacos',
+  'https://www.doordash.com/store/example-tacos-1',
+  'https://www.bakery.us/menu',
+];
+
+const linkRow = (link) => ({
+  people: [{ name: 'Ana Example', role: 'Owner', source_url: link, sources: [{ label: 'Record', url: link }] }],
+  lead_analysis_json: { brief: `Ana Example runs it (see ${link}) and sells at markets.` },
+  evidence: {},
+});
+
+for (const kind of ['food', 'retail']) {
+  for (const [name, call] of Object.entries(ROUTES)) {
+    test(`${name}, ${kind}: a home lead links to no public record`, async () => {
+      for (const link of RECORD_LINKS) {
+        use(kind, HOME_TAGS);
+        Object.assign(rows[TABLES[kind].table][0], linkRow(link));
+        const { text } = await call(kind);
+        assert.ok(!text.includes(link.replace('https://', '')), `${link} is still in the answer`);
+      }
+    });
+  }
+}
+
+test('a home lead keeps the owner, the words and the links of the business and the press', async () => {
+  for (const link of OWN_LINKS) {
+    use('food', HOME_TAGS);
+    Object.assign(rows.restaurants_prod[0], linkRow(link));
+    const { lead } = await ROUTES['single lead']('food');
+    assert.equal(lead.people[0].source_url, link);
+    assert.match(lead.lead_analysis_json.brief, /^Ana Example runs it \(see https:.*\) and sells at markets\.$/);
+  }
+
+  use('food', HOME_TAGS);
+  Object.assign(rows.restaurants_prod[0], linkRow(RECORD_LINKS[0]));
+  const { lead } = await ROUTES['single lead']('food');
+  assert.equal(lead.people[0].name, 'Ana Example');
+  assert.equal(lead.lead_analysis_json.brief, 'Ana Example runs it (see ) and sells at markets.');
+});
+
+test('any other lead keeps its record links', async () => {
+  use('food', ['home_based']);
+  Object.assign(rows.restaurants_prod[0], linkRow(RECORD_LINKS[0]));
+  const { lead } = await ROUTES['single lead']('food');
+  assert.equal(lead.people[0].source_url, RECORD_LINKS[0]);
+});
