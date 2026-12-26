@@ -6,6 +6,7 @@ import {
   getPendingCheckout,
   getProfileByStripeCustomerId,
 } from "@/lib/stripe-checkout-sync";
+import { serverFailure } from "@/lib/server-failure";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -74,9 +75,6 @@ export async function GET(req: NextRequest) {
       tags: { route: "stripe/verify-checkout-session" },
     });
 
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("stripe/verify-checkout-session:", e, "We could not check your checkout. Please reload the page.");
   }
 }

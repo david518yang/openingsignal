@@ -37,6 +37,7 @@ import {
   tagLeadSource,
   type LeadKind,
 } from "@/lib/lead-kind";
+import { serverFailure } from "@/lib/server-failure";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -404,10 +405,7 @@ export async function GET(request: NextRequest) {
       includeUserState
     );
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants:", e, "We could not load the leads. Please try again.");
   }
 }
 
@@ -452,10 +450,7 @@ export async function POST(request: NextRequest) {
       includeUserState
     );
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants:", e, "We could not load the leads. Please try again.");
   }
 }
 
@@ -516,10 +511,7 @@ async function handleRestaurantsRequest(
   try {
     pinRows = await getEligiblePinRows(token, Date.now(), vertical, zipCode);
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Failed to load restaurants" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants:", e, "We could not load the leads. Please try again.");
   }
 
   const leadKind = resolveVisibleLeadKind(vertical);
@@ -591,10 +583,7 @@ async function handleRestaurantsRequest(
         : tagLeadSource(pin as PinRow & Record<string, unknown>, kind);
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Failed to load restaurants" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants:", e, "We could not load the leads. Please try again.");
   }
 
   let pipelineMap = new Map<string, { pipeline_stage: string; updated_at: string }>();

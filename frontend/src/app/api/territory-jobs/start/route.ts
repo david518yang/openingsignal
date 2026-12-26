@@ -7,6 +7,7 @@ import {
   normalizeZipcodes,
   postToModalWithCandidates,
 } from "../_lib";
+import { serverFailure } from "@/lib/server-failure";
 
 export async function POST(request: NextRequest) {
   try {
@@ -83,9 +84,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(modalResult.data);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to start territory job" },
-      { status: 500 }
-    );
+    return serverFailure("territory-jobs/start:", error, "We could not start the job. Please try again.");
   }
 }

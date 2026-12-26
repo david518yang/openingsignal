@@ -38,6 +38,7 @@ import {
 import type { SavedContactPhone } from "@/lib/contact-enrichment-access";
 import { leadOutsidePlanResponse, resolvePlanZipScope } from "@/lib/plan-lead-scope";
 import { zipInScope } from "@/lib/plan-zip-scope";
+import { logFailure, serverFailure } from "@/lib/server-failure";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -1898,10 +1899,8 @@ export function createEnrichmentPostHandler(
       try {
         pdlResult = await callPeopleDataLabsEnrichment(enrichmentParams);
       } catch (error) {
-        pdlError =
-          error instanceof Error
-            ? error.message
-            : "People Data Labs enrichment failed";
+        logFailure("[ContactEnrichment] People Data Labs failed:", error);
+        pdlError = "People Data Labs enrichment failed";
       }
     }
 
@@ -2705,12 +2704,7 @@ export function createEnrichmentPostHandler(
       emails: deliveredLists.emails,
     });
     } catch (e) {
-    console.error("Lookup error:", e);
-
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("Lookup error:", e, "We could not look up this contact. Please try again.");
     }
   };
 }

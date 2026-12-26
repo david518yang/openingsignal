@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireRestaurantMapAccess } from "@/lib/server-plan-access";
 import type { PlanZipScope } from "@/lib/plan-zip-scope";
+import { logFailure } from "@/lib/server-failure";
 
 type AuthSuccess = {
   ok: true;
@@ -114,6 +115,12 @@ export async function postToModalWithCandidates(
   let lastError = "Failed to reach Modal backend";
   let lastDetails = "";
 
+  const failed = (): NextResponse => {
+    logFailure("Territory job request failed:", { message: lastDetails });
+
+    return NextResponse.json({ error: lastError }, { status: lastStatus });
+  };
+
   for (let i = 0; i < candidates.length; i += 1) {
     const endpoint = candidates[i];
 
@@ -137,13 +144,7 @@ export async function postToModalWithCandidates(
 
         return {
           ok: false,
-          response: NextResponse.json(
-            {
-              error: lastError,
-              details: lastDetails,
-            },
-            { status: lastStatus }
-          ),
+          response: failed(),
         };
       }
 
@@ -169,9 +170,6 @@ export async function postToModalWithCandidates(
 
   return {
     ok: false,
-    response: NextResponse.json(
-      { error: lastError, details: lastDetails },
-      { status: lastStatus }
-    ),
+    response: failed(),
   };
 }
