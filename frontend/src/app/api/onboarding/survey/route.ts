@@ -22,6 +22,7 @@ import {
   normalizeOperatorTypes,
   normalizeServiceStyles,
 } from "@/lib/lead-preferences";
+import { serverFailure } from "@/lib/server-failure";
 
 interface SurveyData {
   full_name?: string;
@@ -404,7 +405,7 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (upsertError) {
-      return NextResponse.json({ error: upsertError.message }, { status: 500 });
+      return serverFailure("onboarding/survey:", upsertError, "We could not save your answers. Please try again.");
     }
 
     // Direct-checkout customers, Pro, and Matt's Max trials get instant map
@@ -419,7 +420,7 @@ export async function POST(req: NextRequest) {
         .eq("user_id", user.id);
 
       if (mapAccessError) {
-        return NextResponse.json({ error: mapAccessError.message }, { status: 500 });
+        return serverFailure("onboarding/survey:", mapAccessError, "We could not save your answers. Please try again.");
       }
 
       data.map_access_granted_at = mapAccessGrantedAt;
@@ -531,9 +532,6 @@ export async function POST(req: NextRequest) {
       redirect: getPostAuthRedirect({ ...existingProfile, ...data }),
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("onboarding/survey:", e, "We could not save your answers. Please try again.");
   }
 }

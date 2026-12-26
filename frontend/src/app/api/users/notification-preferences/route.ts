@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient, createServiceRoleClient } from "@/lib/supabase-server";
 import { normalizePlanValue } from "@/lib/plan-access";
+import { serverFailure } from "@/lib/server-failure";
 
 const PREFERENCE_KEYS = [
   "morning_lead_brief",
@@ -108,7 +109,7 @@ async function getAuthedProfile(req: NextRequest) {
 
   if (profileError) {
     return {
-      error: NextResponse.json({ error: profileError.message }, { status: 500 }),
+      error: serverFailure("users/notification-preferences:", profileError, "We could not load your settings. Please try again."),
     };
   }
 
@@ -174,7 +175,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverFailure("users/notification-preferences:", error, "We could not save your settings. Please try again.");
   }
 
   return NextResponse.json({

@@ -23,6 +23,7 @@ import {
   MIGRATION_SIGNUP_UTM_SOURCE,
   type SignUpUnlockReason,
 } from "@/lib/signup-access";
+import { serverFailure } from "@/lib/server-failure";
 
 function normalizeSignupUnlock(value: unknown): SignUpUnlockReason | null {
   if (typeof value !== "string") return null;
@@ -236,7 +237,7 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
 
     if (lookupError) {
-      return NextResponse.json({ error: lookupError.message }, { status: 500 });
+      return serverFailure("users/init-profile:", lookupError, "We could not set up your profile. Please try again.");
     }
 
     if (!existingProfile) {
@@ -281,7 +282,7 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ success: true });
         }
 
-        return NextResponse.json({ error: insertError.message }, { status: 500 });
+        return serverFailure("users/init-profile:", insertError, "We could not set up your profile. Please try again.");
       }
 
       try {
@@ -322,7 +323,7 @@ export async function POST(req: NextRequest) {
         .eq("user_id", userId);
 
       if (upsertError) {
-        return NextResponse.json({ error: upsertError.message }, { status: 500 });
+        return serverFailure("users/init-profile:", upsertError, "We could not set up your profile. Please try again.");
       }
     }
 
@@ -345,9 +346,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("users/init-profile:", e, "We could not set up your profile. Please try again.");
   }
 }

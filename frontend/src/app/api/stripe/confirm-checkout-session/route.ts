@@ -7,6 +7,7 @@ import {
   buildCheckoutSessionSnapshot,
   syncProfileFromCheckout,
 } from "@/lib/stripe-checkout-sync";
+import { serverFailure } from "@/lib/server-failure";
 
 export const runtime = "nodejs";
 
@@ -130,9 +131,6 @@ export async function POST(req: NextRequest) {
       tags: { route: "stripe/confirm-checkout-session" },
     });
 
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("stripe/confirm-checkout-session:", e, "We could not confirm your checkout. Please reload the page.");
   }
 }

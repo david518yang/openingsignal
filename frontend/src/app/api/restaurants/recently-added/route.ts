@@ -5,6 +5,7 @@ import { computeRecentlyAdded } from "@/lib/recently-added";
 import { visibleLeadRowsForAccess } from "@/lib/lead-kind";
 import { leadVerticalForAccess } from "@/lib/retail-access";
 import { filterRowsToPlan } from "@/lib/plan-zip-scope";
+import { serverFailure } from "@/lib/server-failure";
 
 export async function GET(request: NextRequest) {
   try {
@@ -30,9 +31,6 @@ export async function GET(request: NextRequest) {
       date_column: "created_at",
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/recently-added:", e, "We could not load the new leads. Please try again.");
   }
 }

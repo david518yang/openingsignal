@@ -7,6 +7,7 @@ import {
   normalizeZipcodes,
   postToModalWithCandidates,
 } from "../_lib";
+import { serverFailure } from "@/lib/server-failure";
 
 export async function POST(request: NextRequest) {
   try {
@@ -66,9 +67,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(modalResult.data);
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to start discovery" },
-      { status: 500 }
-    );
+    return serverFailure("territory-jobs/discover:", error, "We could not start the search. Please try again.");
   }
 }

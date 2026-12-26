@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
 import { isValidPipelineStage, PipelineStage } from "@/types/pipeline";
+import { serverFailure } from "@/lib/server-failure";
 
 export async function PATCH(
   request: NextRequest,
@@ -48,12 +49,7 @@ export async function PATCH(
         .eq('restaurant_id', id);
 
       if (deleteError) {
-        console.error("Failed to delete pipeline entry:", deleteError);
-
-        return NextResponse.json(
-          { error: deleteError.message },
-          { status: 500 }
-        );
+        return serverFailure("Failed to delete pipeline entry:", deleteError, "We could not save the stage. Please try again.");
       }
     } else {
       // Upsert the row for non-'new' stages
@@ -67,12 +63,7 @@ export async function PATCH(
         }, { onConflict: 'user_id,restaurant_id' });
 
       if (upsertError) {
-        console.error("Failed to upsert pipeline stage:", upsertError);
-
-        return NextResponse.json(
-          { error: upsertError.message },
-          { status: 500 }
-        );
+        return serverFailure("Failed to upsert pipeline stage:", upsertError, "We could not save the stage. Please try again.");
       }
     }
 
@@ -83,12 +74,7 @@ export async function PATCH(
       pipeline_stage_updated_at: new Date().toISOString()
     });
   } catch (e) {
-    console.error("Pipeline update error:", e);
-
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("Pipeline update error:", e, "We could not save the stage. Please try again.");
   }
 }
 
@@ -125,10 +111,7 @@ export async function GET(
 
     if (error && error.code !== 'PGRST116') {
       // PGRST116 = no rows returned (which is fine - means 'new')
-      return NextResponse.json(
-        { error: error.message },
-        { status: 500 }
-      );
+      return serverFailure("restaurants/[id]/pipeline:", error, "We could not load the stage. Please try again.");
     }
 
     return NextResponse.json({
@@ -137,9 +120,6 @@ export async function GET(
       pipeline_stage_updated_at: data?.updated_at ?? null
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/[id]/pipeline:", e, "We could not load the stage. Please try again.");
   }
 }

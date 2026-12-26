@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { logFailure } from "@/lib/server-failure";
 
 export async function GET(
   request: NextRequest,
@@ -24,11 +25,10 @@ export async function GET(
       status: 501,
     });
   } catch (error) {
-    console.error("[Stream] Error:", error);
-    const errorMsg = error instanceof Error ? error.message : "Unknown error";
+    logFailure("[Stream] Error:", error);
 
     // Try to return proper SSE error format
-    return new Response(`data: ${JSON.stringify({ error: errorMsg })}\n\n`, {
+    return new Response(`data: ${JSON.stringify({ error: "The job stream stopped." })}\n\n`, {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",

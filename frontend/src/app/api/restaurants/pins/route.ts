@@ -14,6 +14,7 @@ import { filterRowsToPlan, type PlanZipScope } from "@/lib/plan-zip-scope";
 import { toPublicLead } from "@/lib/public-lead";
 import { matchesRetailFilter } from "@/lib/retail-subcategory";
 import { computeRecentlyAdded } from "@/lib/recently-added";
+import { serverFailure } from "@/lib/server-failure";
 
 function getMulti(searchParams: URLSearchParams, key: string): string[] {
   return searchParams
@@ -121,10 +122,7 @@ export async function GET(request: NextRequest) {
       access.zipScope
     );
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/pins:", e, "We could not load the map. Please try again.");
   }
 }
 
@@ -159,10 +157,7 @@ export async function POST(request: NextRequest) {
       access.zipScope
     );
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/pins:", e, "We could not load the map. Please try again.");
   }
 }
 
@@ -189,10 +184,7 @@ async function handlePinsRequest(
   try {
     rows = await getEligiblePinRows(accessToken, Date.now(), vertical, zipCode);
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Failed to load pins" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/pins:", e, "We could not load the map. Please try again.");
   }
 
   const leadKind = resolveVisibleLeadKind(vertical);

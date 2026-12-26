@@ -4,6 +4,7 @@ import { RETAIL_FORMAT_RESTAURANT_TYPE } from "@/lib/lead-kind";
 import { zipsOutsidePlanResponse } from "@/lib/plan-lead-scope";
 import { zipInScope } from "@/lib/plan-zip-scope";
 import { authenticateTerritoryRequest } from "../_lib";
+import { serverFailure } from "@/lib/server-failure";
 
 // The count is the same for every plan holder. Cache per ZIP for 60s to avoid
 // redundant scans. Read with the service role, after the plan gate: with a
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest) {
       .or(`restaurant_type.is.null,restaurant_type.neq.${RETAIL_FORMAT_RESTAURANT_TYPE}`);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverFailure("territory-jobs/zip-count:", error, "We could not load the count. Please try again.");
     }
 
     const value = count ?? 0;
@@ -62,9 +63,6 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "private, max-age=60, stale-while-revalidate=300" } }
     );
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to fetch zip count" },
-      { status: 500 }
-    );
+    return serverFailure("territory-jobs/zip-count:", error, "We could not load the count. Please try again.");
   }
 }

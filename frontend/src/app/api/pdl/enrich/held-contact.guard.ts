@@ -127,7 +127,7 @@ describe("POST /api/pdl/enrich held contact guard", () => {
       })(request(personName));
 
       assert.equal(response.status, 500);
-      assert.equal((await response.json()).error, "quota reached test sentinel");
+      assert.doesNotMatch((await response.json()).error, /sentinel/);
       assert.equal(quotaReads, 1);
     });
   }

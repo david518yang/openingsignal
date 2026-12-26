@@ -17,6 +17,7 @@ import {
   markReferralActiveSubscription,
   markReferralFreeTrial,
 } from "@/lib/referral-server";
+import { serverFailure } from "@/lib/server-failure";
 
 export const runtime = "nodejs";
 
@@ -803,9 +804,6 @@ export async function POST(req: NextRequest) {
       tags: { route: "stripe/webhook" },
     });
 
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("stripe/webhook:", e, "The event was not processed.");
   }
 }

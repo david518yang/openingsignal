@@ -5,6 +5,7 @@ import { filterRowsToPlan } from "@/lib/plan-zip-scope";
 import { toPublicLead } from "@/lib/public-lead";
 import { hydrateRestaurantsByIds } from "@/lib/restaurant-evidence-server";
 import { MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
+import { serverFailure } from "@/lib/server-failure";
 
 // Lead repairs and withdrawn evidence must be visible on the next request.
 export const dynamic = "force-dynamic";
@@ -48,9 +49,6 @@ export async function POST(request: NextRequest) {
 
     return response;
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/hydrate:", e, "We could not load this lead. Please try again.");
   }
 }

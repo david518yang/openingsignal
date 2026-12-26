@@ -9,6 +9,7 @@ import {
   resolveZipLimitOverride,
   resolveZipLimitPolicy,
 } from "@/lib/zip-limits";
+import { serverFailure } from "@/lib/server-failure";
 
 interface ExistingProfileRow {
   email: string | null;
@@ -125,10 +126,7 @@ export async function POST(req: NextRequest) {
 
     if (fetchError && fetchError.code !== "PGRST116") {
       // PGRST116 = row not found, which is fine
-      return NextResponse.json(
-        { error: `Failed to fetch existing profile: ${fetchError.message}` },
-        { status: 500 }
-      );
+      return serverFailure("users/update-zipcodes:", fetchError, "We could not save your ZIP codes. Please try again.");
     }
 
     // The saved ZIPs decide which leads a metro plan can read, so the database
@@ -246,7 +244,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (upsertError) {
-      return NextResponse.json({ error: upsertError.message }, { status: 500 });
+      return serverFailure("users/update-zipcodes:", upsertError, "We could not save your ZIP codes. Please try again.");
     }
 
     return NextResponse.json({
@@ -254,9 +252,6 @@ export async function POST(req: NextRequest) {
       profile: data ? { ...data, total_zips: totalZips } : data,
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("users/update-zipcodes:", e, "We could not save your ZIP codes. Please try again.");
   }
 }

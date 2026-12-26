@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { serverFailure } from "@/lib/server-failure";
 
 export { POST } from "./start/route";
 
@@ -14,9 +15,6 @@ export async function GET(request: NextRequest) {
       { status: 501 }
     );
   } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to list jobs" },
-      { status: 500 }
-    );
+    return serverFailure("territory-jobs:", error, "We could not load the jobs. Please try again.");
   }
 }

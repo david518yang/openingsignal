@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase-server";
+import { serverFailure } from "@/lib/server-failure";
 
 export async function PATCH(
   request: NextRequest,
@@ -40,10 +41,7 @@ export async function PATCH(
         .eq("restaurant_id", id);
 
       if (deleteError) {
-        return NextResponse.json(
-          { error: deleteError.message },
-          { status: 500 }
-        );
+        return serverFailure("restaurants/[id]/saved:", deleteError, "We could not save this lead. Please try again.");
       }
 
       return NextResponse.json({
@@ -66,7 +64,7 @@ export async function PATCH(
       .single();
 
     if (upsertError) {
-      return NextResponse.json({ error: upsertError.message }, { status: 500 });
+      return serverFailure("restaurants/[id]/saved:", upsertError, "We could not save this lead. Please try again.");
     }
 
     return NextResponse.json({
@@ -75,10 +73,7 @@ export async function PATCH(
       saved_at: data?.created_at ?? new Date().toISOString(),
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/[id]/saved:", e, "We could not save this lead. Please try again.");
   }
 }
 
@@ -112,7 +107,7 @@ export async function GET(
       .single();
 
     if (error && error.code !== "PGRST116") {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return serverFailure("restaurants/[id]/saved:", error, "We could not load your saved leads. Please try again.");
     }
 
     return NextResponse.json({
@@ -121,9 +116,6 @@ export async function GET(
       saved_at: data?.created_at ?? null,
     });
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    return serverFailure("restaurants/[id]/saved:", e, "We could not load your saved leads. Please try again.");
   }
 }

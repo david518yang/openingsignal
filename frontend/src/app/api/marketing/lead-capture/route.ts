@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordMarketingLeadEvent } from "@/lib/marketing-events";
 import { createServerClient } from "@/lib/supabase-server";
+import { serverFailure } from "@/lib/server-failure";
 
 export const runtime = "nodejs";
 
@@ -103,11 +104,6 @@ export async function POST(req: NextRequest) {
       notificationStatuses: result.notificationStatuses,
     });
   } catch (error) {
-    console.error("Marketing lead capture failed:", error);
-
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Failed to capture lead" },
-      { status: 500 }
-    );
+    return serverFailure("Marketing lead capture failed:", error, "We could not save this. Please try again.");
   }
 }
