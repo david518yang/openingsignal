@@ -1,5 +1,6 @@
 import { homeLead } from "@/lib/home-based-lead";
 import type { Json, JsonObject } from "@/lib/public-lead";
+import { isRecordLink, withoutRecordLinks } from "@/lib/record-links";
 
 /**
  * Takes a private person's street out of a proven home lead before it leaves
@@ -69,11 +70,11 @@ function cleanText(text: string, streets: readonly RegExp[]): string | undefined
   const cleaned = (from: string): string =>
     streets.reduce((kept, street) => kept.replace(street, HOME_TEXT), from);
 
-  if (!isLinkText(text)) return cleaned(text);
+  if (!isLinkText(text)) return cleaned(withoutRecordLinks(text));
 
   const words = linkWords(text);
 
-  return MAP_LINK.test(text) || cleaned(words) !== words ? undefined : text;
+  return MAP_LINK.test(text) || isRecordLink(text) || cleaned(words) !== words ? undefined : text;
 }
 
 function withoutPlace(value: Json, streets: readonly RegExp[]): Json {
