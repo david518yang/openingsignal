@@ -584,12 +584,20 @@ export function sanitizeRegistrationDate(
   return value;
 }
 
+/** `opening_estimate_json.opening_date`, when it is a full day. */
+function recordedOpeningDay(row: JsonRecord): string | null {
+  const day = isRecord(row.opening_estimate_json) ? row.opening_estimate_json.opening_date : null;
+
+  return typeof day === "string" && /^\d{4}-\d{2}-\d{2}/.test(day) ? normalizeEstimateDate(day, "start") : null;
+}
+
 export function getRestaurantOpeningDateCandidate(restaurant: unknown): string | null {
   const r = isRecord(restaurant) ? restaurant : {};
   const window = getRestaurantOpeningWindow(r);
 
   // "Some time in 2027" is no January opening: it sorts after the leads with a month.
-  if (wholeYearOf(window.start, window.end)) return window.end;
+  // A recorded day is better than both.
+  if (wholeYearOf(window.start, window.end)) return recordedOpeningDay(r) ?? window.end;
 
   // Never location_start_date / start_date: that is a business registration day.
   // A true opening day is stored in opening_estimate_json.opening_date.

@@ -20,14 +20,11 @@ const hostAndPath = (url: string) => {
   }
 };
 
-/** A Google search page or redirect is no source: it is not about the lead, or it dies and hides where it goes. */
-const isGoogleDetour = (url: string) =>
-  /^(?:[a-z0-9-]+\.)*(?:share\.google|goo\.gl|g\.co|vertexaisearch\.cloud\.google\.com)\/|^(?:www\.|m\.)?google\.[a-z.]+\/(?:search|url|maps\/search)\b/.test(hostAndPath(url));
-
 /** The mark a directory puts behind the name of a business that closed: "SABY THAI RESTAURANT - CLOSED - Updated ...". */
 const CLOSED_LISTING_TITLE = /\S\s+[-\u2013\u2014]\s+CLOSED(?=\s+[-\u2013\u2014]\s|,|\s*$)/;
 
-const isMapsListing = (url: string) => /^maps\.google\.|^(?:www\.)?google\.[a-z.]+\/maps\b/.test(hostAndPath(url));
+const isMapsListing = (url: string) =>
+  /^maps\.google\.|^(?:www\.)?google\.[a-z.]+\/maps\b|^maps\.app\.goo\.gl\/|^goo\.gl\/maps\//.test(hostAndPath(url));
 
 /** One page, however it was reached: `m.yelp.com/biz/x?start=4` is `www.yelp.com/biz/x`. A Maps place stands in the query. */
 const pageOf = (url: string) => isMapsListing(url) ? url : hostAndPath(url).replace(/^(?:www|m)\./, "").replace(/\/$/, "");
@@ -42,7 +39,7 @@ function reviewedLinks(row: WebRow, closed: ClosedPages): WebRow[] {
   // A plain source: only an accepted operator page may be called official.
   const links = saved.length > 0 ? saved : typeof bare === "string" && !isMapsListing(bare) ? [{ url: bare, source_type: "Website" }] : [];
 
-  return links.flatMap((link) => typeof link.url === "string" && !isUnfitLink(link, closed)
+  return links.flatMap((link) => typeof link.url === "string" && !isClosedListing(link, closed)
     ? [{ ...link, title: link.title || hostOf(link.url) }]
     : []);
 }
@@ -64,24 +61,24 @@ function closedPagesOf(rows: WebRow[]): ClosedPages {
   return pages;
 }
 
-/** A Google detour, or the listing of a business that closed: the one before at this door, or a namesake. */
-function isUnfitLink(link: unknown, closed: ClosedPages): boolean {
+/** The listing of a business that closed: the one before at this door, or a namesake. */
+function isClosedListing(link: unknown, closed: ClosedPages): boolean {
   const url = typeof link === "string" ? link : link && typeof link === "object" && "url" in link ? link.url : null;
 
-  return typeof url === "string" && (isGoogleDetour(url) || closed.has(pageOf(url)));
+  return typeof url === "string" && closed.has(pageOf(url));
 }
 
-/** The row without its unfit links. No empty lists: a reader that asks `results ?? sources` must reach the sources. */
-function withoutUnfitLinks(row: WebRow, closed: ClosedPages): WebRow {
+/** The row without closed listings. No empty lists: a reader that asks `results ?? sources` must reach the sources. */
+function withoutClosedListings(row: WebRow, closed: ClosedPages): WebRow {
   const clean = { ...row };
 
-  for (const key of ["source_url", "url", "website"]) if (isUnfitLink(row[key], closed)) clean[key] = null;
+  for (const key of ["source_url", "url", "website"]) if (isClosedListing(row[key], closed)) clean[key] = null;
 
   for (const key of LINK_LISTS) {
     const links = row[key];
 
-    if (!Array.isArray(links) || !links.some((link) => isUnfitLink(link, closed))) continue;
-    const kept = links.filter((link) => !isUnfitLink(link, closed));
+    if (!Array.isArray(links) || !links.some((link) => isClosedListing(link, closed))) continue;
+    const kept = links.filter((link) => !isClosedListing(link, closed));
     clean[key] = kept.length > 0 ? kept : undefined;
   }
 
@@ -91,7 +88,7 @@ function withoutUnfitLinks(row: WebRow, closed: ClosedPages): WebRow {
 /** The newest reviewed row, with its checked links in place of its own lists and addresses. */
 function withReviewedLinks(row: WebRow, closed: ClosedPages): WebRow {
   return {
-    ...withoutUnfitLinks(row, closed), signals: undefined, results: undefined, links: undefined, items: undefined,
+    ...withoutClosedListings(row, closed), signals: undefined, results: undefined, links: undefined, items: undefined,
     sources: reviewedLinks(row, closed),
   };
 }
@@ -113,7 +110,7 @@ function linksOnly(row: WebRow, closed: ClosedPages): WebRow[] {
 export function visibleWebResearchRows(rows: WebRow[]): WebRow | WebRow[] {
   const [newest, ...older] = rows;
   const closed = closedPagesOf(rows);
-  const first = isReviewedRow(newest) ? withReviewedLinks(newest, closed) : withoutUnfitLinks(newest, closed);
+  const first = isReviewedRow(newest) ? withReviewedLinks(newest, closed) : withoutClosedListings(newest, closed);
   const visible = [first, ...older.filter(isReviewedRow).flatMap((row) => linksOnly(row, closed))];
 
   return visible.length === 1 ? first : visible;
