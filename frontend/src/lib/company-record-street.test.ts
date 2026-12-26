@@ -174,8 +174,8 @@ describe("a licence or tax row's street", () => {
     assert.doesNotMatch(JSON.stringify(sent), HOME_WORDS);
   });
 
-  it("a health permit keeps its address", () => {
-    const permit: JsonObject = { facility_name: "Example Tacos", address: "12 Cedar Street, Springfield, IL 62704" };
+  it("a health permit keeps the address of the shop's own street", () => {
+    const permit: JsonObject = { facility_name: "Example Tacos", address: "412 Alder Street, Springfield, IL 62704" };
     assert.deepEqual(sentRecord("health_permit", permit), permit);
   });
 });
@@ -268,8 +268,8 @@ describe("the same filing copied elsewhere on the lead", () => {
     });
   });
 
-  it("a permit keeps its address", () => {
-    const permit: JsonObject = { permit_number: "B-1", address: "12 Cedar Street, Springfield, IL 62704", zip_code: "62704" };
+  it("a permit keeps the address of the shop's own street", () => {
+    const permit: JsonObject = { permit_number: "B-1", address: "412 Alder Street, Springfield, IL 62704", zip_code: "62704" };
     assert.deepEqual(sentRecord("building_permits", permit), permit);
   });
 
@@ -342,5 +342,87 @@ describe("the ways a street hides in a filing", () => {
     };
 
     assert.deepEqual(sentRecord("alcohol_license", row), row);
+  });
+});
+
+describe("the owner's own address in a permit", () => {
+  const permit = (more: JsonObject): JsonObject => ({ permit_number: "B-1", address: DOOR, zip_code: "62704", ...more });
+
+  for (const source of ["health_inspection", "building_permits", "health_plan_check", "planning_entitlement"]) {
+    it(`${source}: the text after "Owner:" loses it, the rest stays`, () => {
+      const text = (tail: string): JsonObject => permit({ project_description: `EXAMPLE TACOS FOOD FACILITY PLAN REVIEW${tail}` });
+      assert.deepEqual(cleanedRow(source, text(" Owner: * 77 BIRCH LN APT 5 SHELBYVILLE IL 62565")), text(""));
+      assert.deepEqual(cleanedRow(source, text(" Owner: EXAMPLE ANA * 77 BIRCH LN SHELBYVILLE IL 62565 1) 9 BIRCH LN")), text(" Owner: EXAMPLE ANA"));
+    });
+  }
+
+  it("the shop's phone after the owner's address stays", () => {
+    const row = permit({ project_description: "Owner: EXAMPLE LLC * 77 BIRCH LN SHELBYVILLE IL 62565 Phone: 555-0100" });
+    assert.deepEqual(cleanedRow("martin_county_aca", row), permit({ project_description: "Owner: EXAMPLE LLC Phone: 555-0100" }));
+  });
+
+  it("an owner line without a star, and a mailing address between two fields", () => {
+    const sent = JSON.stringify(cleanedRow("building_permits", permit({
+      description: "RETAIL SHELL, STE 132 Owner: EXAMPLE HOLDING LLC 77 BIRCH LN # 5 SHELBYVILLE IL 62565-5066",
+      note: "Applicant=Ana Example; Mailing Address=77 Birch Ln. #114 Shelbyville IL 62565; Status=Open",
+    })));
+
+    assert.doesNotMatch(sent, HOME_WORDS);
+    assert.match(sent, /STE 132 Owner: EXAMPLE HOLDING LLC/);
+    assert.match(sent, /Applicant=Ana Example; .*; Status=Open/);
+  });
+
+  it("a person whose name is a street loses the name; a company named after one keeps it", () => {
+    const row = permit({
+      owner_name: "77 BIRCH LANE",
+      people: [{ name: "77 BIRCH LANE", role: "property_owner" }, { name: "Ana Example", company: "77 Birch Lane NE" }, { name: "77 BIRCH LANE LLC" }],
+    });
+
+    assert.deepEqual(cleanedRow("atlanta_accela", row), permit({
+      people: [{ role: "property_owner" }, { name: "Ana Example" }, { name: "77 BIRCH LANE LLC" }],
+    }));
+  });
+
+  it("a permit filed under the owner's address says so, without the street and the pin", () => {
+    const row = permit({ address: "77 Birch Ln, Shelbyville, IL 62565", zip_code: "62565", lat: "39.4064", permits: [{ address: "77 Birch Ln", status: "Issued" }], summary: "Certificate issued for 77 BIRCH LN on 2 May" });
+
+    for (const source of ["building_permits", "health_inspection"]) {
+      assert.deepEqual(cleanedRow(source, row), {
+        permit_number: "B-1",
+        address: "another address, Shelbyville, IL",
+        permits: [{ address: "another address", status: "Issued" }],
+        summary: "Certificate issued for another address on 2 May",
+      });
+    }
+  });
+
+  it("the shop's own ZIP, pin and parcel stay when only the owner's address is cut", () => {
+    const row = permit({ lat: "39.78", parcel_number: "14-33 A", owner_address: "77 Birch Ln, Shelbyville, IL 62565" });
+    assert.deepEqual(cleanedRow("building_permits", row), { ...row, owner_address: "Shelbyville, IL" });
+    const pinOnly = { latitude: "39.78", zip: "62704", contractor_address: "77 Birch Ln" };
+    assert.deepEqual(cleanedRow("building_permits", pinOnly), { latitude: "39.78", zip: "62704" });
+  });
+
+  it("the shop's door in the city's own spelling stays: a neighbour number, a misspelt street, a street without a number", () => {
+    for (const address of ["420 Alder St", "418 Alderr St Ste 101", "ALDER STREET", "7 AVENUE", "414-422 Alder St"]) {
+      assert.deepEqual(cleanedRow("building_permits", permit({ address })), permit({ address }));
+    }
+  });
+
+  it("the address of an inspector or a project team keeps only the town", () => {
+    const row = permit({ ras_address: "77 Birch Ln, Shelbyville, IL 62565", project_team: [{ name: "Ana Example", address: "77 Birch Ln" }] });
+    assert.deepEqual(cleanedRow("tx_tdlr_tabs", row), permit({ ras_address: "Shelbyville, IL", project_team: [{ name: "Ana Example" }] }));
+  });
+
+  it("a listing at the door named by its street, and the shops the door probe found, stay", () => {
+    const listing = permit({ door_listings: [{ name: "77 Birch Ln" }] });
+    assert.deepEqual(cleanedRow("building_permits", listing), listing);
+    const probe = { places: [{ name: "Example Books", address: "77 Birch Ln, Shelbyville, IL 62565" }] };
+    assert.deepEqual(cleanedRow("door_occupancy_probe", probe), probe);
+  });
+
+  it("words that are no owner line stay", () => {
+    const row = permit({ project_description: "New owner. 40 seats, 2 trucks in place; suite 12 next to 420 Alder St", name: "5 Points Loop Cafe", location_name: "1953 EXAMPLE KITCHEN", raw_row: "Applicant=; Business Owner=; Status=Open" });
+    assert.deepEqual(cleanedRow("building_permits", row), row);
   });
 });

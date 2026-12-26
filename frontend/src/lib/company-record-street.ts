@@ -62,6 +62,13 @@ const FILING_BUCKETS: ReadonlySet<EvidenceBucket> = new Set<EvidenceBucket>(["bu
 const REGISTER_NAME =
   /bizapedia|open.?corporates|corporation.?wiki|bisprofiles|b2bhint|corporations?\b|corporate|(?:^|[^a-z])(?:sos|fbn|dos)(?:[^a-z]|$)|operator.?(?:identity|ownership)|entity.?research|bacp.?licen[cs]e/i;
 
+/** Rows about work or an inspection at the shop. Their own address stays; the owner's mailing address does not. */
+const PERMIT_BUCKETS: ReadonlySet<EvidenceBucket> = new Set<EvidenceBucket>(["building_permit", "health_permit", "plan_check", "planning"]);
+
+/** The door probe lists the shops around the door, no owner. */
+const isPermit = (source: string): boolean =>
+  PERMIT_BUCKETS.has(bucketForSource(baseSource(source))) && baseSource(source) !== "door_occupancy_probe";
+
 const isCompanyRegister = (source: string): boolean =>
   FILING_BUCKETS.has(bucketForSource(baseSource(source))) || REGISTER_NAME.test(baseSource(source).replace(/_/g, " "));
 
@@ -182,6 +189,109 @@ function cleanRecord(value: Json, door: string | null, isRegister: boolean, name
   );
 }
 
+/** "Owner: Ana Example * 77 Birch Ln Shelbyville IL 62565", up to the end of the line or the next field. */
+const OWNER_LINE = /\b((?:property )?owner|applicant|contractor|mail(?:ing)?(?: address)?)(\s*[:=])([^\n;]*)/gi;
+
+/** "contractor_address", "project_team.address": the row's ZIP and pin do not belong to it. */
+const OF_A_PARTY = /owner|applicant|contractor|mailing|agent|firm|licensee|business|contacts|people|team|(?:^|\.)ras_/i;
+
+/** Some permit offices write the owner's address after a star. */
+const STAR_ADDRESS = /\s*\*\s*\d.*?(?=\s+(?:phone|tel|e-?mail)\b|$)/i;
+
+/** The fields of a permit that name a person or a company: "owner_name", and "name" inside "contacts". */
+const PERSON_FIELD = /^(?:(?:\w+\.)?(?:owner|applicant|contractor|licensee)(?:_?name)?|(?:\w*contacts|people|owners?|applicant|contractor)\.(?:name|company))$/i;
+
+const isOnlyStreet = (text: string): boolean =>
+  /^\s*\d/.test(text) && !withoutForeignStreet(text, null, FILED_STREET).replace(CUT_TEXT, "").replace(/\b[ns][ew]?\b/i, "").match(/\w/);
+
+/** An address with a house number. Not a parcel or pin field, and not `location_name: "5 Points Loop Cafe"`. */
+const isAddress = (name: string, text: string): boolean =>
+  isPlace(name) && /address|street|location|premise/i.test(name) && !/(?:location|premises?)_?name$/i.test(name) && /^\s*\d+[a-z]?(?:\s*-\s*\d+)?\s+\S*[a-z]/i.test(text);
+
+/** The address has no house number and no street word in common with the lead's door. */
+function isElsewhere(address: string, door: string | null): boolean {
+  if (isOwnDoor(address, door)) return false;
+  const written = doorWords(address);
+  const own = door ? doorWords(door) : null;
+
+  return Boolean(written?.words.size && own && written.house !== own.house && !Array.from(written.words).some((word) => own.words.has(word)));
+}
+
+function withoutOwnerAddress(text: string, door: string | null): string {
+  const cut = text.replace(OWNER_LINE, (whole: string, label: string, mark: string, rest: string) => {
+    const kept = [ANY_STREET, FILED_STREET].reduce((line, streets) => withoutForeignStreet(line, door, streets), rest.replace(STAR_ADDRESS, ""));
+
+    if (kept === rest) return whole;
+
+    return kept.trim() ? `${label}${mark}${kept}` : "";
+  });
+
+  return cut === text ? text : cut.trimEnd();
+}
+
+/** Says that the row was filed for another door, so nobody reads it as the shop's own. */
+const ANOTHER_ADDRESS = "another address";
+
+/** The streets of the row itself that are not the shop's: some cities file a permit under the owner's address. */
+function foreignStreets(value: Json, door: string | null, path = ""): string[] {
+  const name = path.split(".").at(-1) ?? "";
+
+  if (typeof value === "string") {
+    return isAddress(name, value) && !OF_A_PARTY.test(path) && isElsewhere(value, door) ? [value.split(/[,\n]/)[0].trim()] : [];
+  }
+
+  if (Array.isArray(value)) return value.flatMap((item) => foreignStreets(item, door, path));
+
+  return isObject(value) ? Object.entries(value).flatMap(([field, child]) => foreignStreets(child, door, name ? `${name}.${field}` : field)) : [];
+}
+
+const withoutStreets = (text: string, streets: string[]): string =>
+  streets.reduce((kept, street) => kept.replace(new RegExp(`\\b${street.replace(/[^\w\s]/g, "\\$&").replace(/\s+/g, "\\s+")}(?!\\w)`, "gi"), ANOTHER_ADDRESS), text);
+
+/**
+ * A permit without the owner's street; an address on another street becomes "another address, Springfield, IL".
+ * `path` is the field with the one that holds it: "contacts.name".
+ */
+function cleanPermit(value: Json, door: string | null, foreign: string[], path = ""): Json {
+  const name = path.split(".").at(-1) ?? "";
+
+  if (typeof value === "string") {
+    if (PERSON_FIELD.test(path) && isOnlyStreet(value) && !isOwnDoor(value, door)) return undefined;
+
+    if (/^\s*https?:/i.test(value)) return value;
+
+    if (!isAddress(name, value) || !isElsewhere(value, door)) return withoutOwnerAddress(withoutStreets(value, foreign), door);
+    const town = cityAndState(value);
+
+    return OF_A_PARTY.test(path) ? town : [ANOTHER_ADDRESS, town].filter(Boolean).join(", ");
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => {
+      const kept = cleanPermit(item, door, foreign, path);
+
+      return kept === undefined ? [] : [kept];
+    });
+  }
+
+  if (!isObject(value)) return value;
+
+  const addresses = Object.entries(value).flatMap(([field, child]) =>
+    typeof child === "string" && isAddress(field, child) && !OF_A_PARTY.test(field) ? [child] : []
+  );
+
+  const placeIsCut = addresses.length > 0 && addresses.every((address) => isElsewhere(address, door));
+
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([field, child]) => {
+      if (placeIsCut && PIN_FIELD.test(field)) return [];
+      const kept = cleanPermit(child, door, foreign, name ? `${name}.${field}` : field);
+
+      return kept === undefined ? [] : [[field, kept]];
+    })
+  );
+}
+
 /** Finds the company records at any depth and cleans them; everything else stays as it is. */
 function cleanCompanyFields(value: Json, door: string | null): Json {
   if (Array.isArray(value)) return value.map((item) => cleanCompanyFields(item, door));
@@ -207,10 +317,12 @@ export function withoutCompanyStreets(lead: JsonObject): JsonObject {
         return [
           column,
           Object.fromEntries(
-            Object.entries(value).map(([source, record]) => [
-              source,
-              isCompanyRegister(source) ? cleanRecord(record, door, true) : cleanCompanyFields(record, door),
-            ])
+            Object.entries(value).map(([source, record]) => {
+              if (isCompanyRegister(source)) return [source, cleanRecord(record, door, true)];
+              const kept = cleanCompanyFields(record, door);
+
+              return [source, isPermit(source) ? cleanPermit(kept, door, foreignStreets(kept, door)) : kept];
+            })
           ),
         ];
       }
