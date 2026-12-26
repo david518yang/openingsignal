@@ -68,9 +68,9 @@ export async function GET(
 
     return NextResponse.json(toPublicLead(restaurant));
   } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Unknown error" },
-      { status: 500 }
-    );
+    // The database's own words name tables and columns: they stay in the server log.
+    console.error("Lead lookup failed:", e);
+
+    return NextResponse.json({ error: "Could not load this lead. Please try again." }, { status: 500 });
   }
 }

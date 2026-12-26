@@ -205,6 +205,13 @@ describe("business registration day vs opening day", () => {
     assert.deepEqual(getRestaurantOpeningWindow(lead), { start: "2026-10-02", end: "2026-10-02" });
   });
 
+  it("lets a recorded day win over a window that is only a year", () => {
+    const year = { estimated_opening_start: "2027-01-01", estimated_opening_end: "2027-12-31" };
+    assert.equal(getRestaurantOpeningDateCandidate({ ...year, opening_estimate_json: { opening_date: "2027-03-14" } }), "2027-03-14");
+    assert.equal(getRestaurantOpeningDateCandidate(year), "2027-12-31");
+    assert.equal(getRestaurantOpeningDateCandidate({ ...year, opening_estimate_json: { opening_date: "2027" } }), "2027-12-31");
+  });
+
   it("uses the recorded opening day or estimate, not an older registry day", () => {
     const opened = { ...registryDay("2025-08-07"), opening_estimate_json: { opening_date: "2026-11-20" } };
     assert.equal(getRestaurantOpeningDateCandidate(opened), "2026-11-20");

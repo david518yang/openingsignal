@@ -23,6 +23,7 @@ import { customerEvidenceNote } from "@/lib/internal-evidence-note";
 import { extractSocialHandle, type SocialPlatform } from "@/lib/social-links";
 import { applyMapsWebsiteToWebPresence } from "@/lib/lead-links";
 import { normalizePhoneNumbers } from "@/lib/restaurant-contacts";
+import { withoutGoogleDetours } from "@/lib/google-detour";
 import { visibleWebResearchRows } from "@/lib/web-research-rows";
 import {
   isRevokedEvidencePayload,
@@ -1186,7 +1187,7 @@ export function mergeEvidenceRows(
     const parsed = attachEvidenceRecord(parsedRaw, row);
 
     if (parsed === null) continue;
-    const pressChecked = dropPrivatePressPayload(parsed);
+    const pressChecked = dropPrivatePressPayload(withoutGoogleDetours(parsed));
     const visible = source === "health_inspection" ? dropUninspected(pressChecked) : pressChecked;
 
     if (visible == null) {
