@@ -74,6 +74,10 @@ test("hide-list filing mirrors and lead sellers are never a link or a press card
     "https://626food.com/arcadia/coming-soon/", "https://liquorlicensefeed.com/states/ca/counties/humboldt-county",
     "https://ribbonleads.com/venue/bts-yoojung-hawaiian-gardens-ca-683791", "https://www.zabalist.com/projects/TABS1",
     "https://texasnewopenings.com/openings/b/bonjuk-381128",
+    "https://pourwire.com/tx/houston/x", "https://floridanewopenings.com/openings/x",
+    "https://kitchenchecked.com/fl/miami/x", "https://data.tallahassee.com/restaurant-inspections/x",
+    "https://barcomps.com/tx/x", "https://boozereports.com/tx/x",
+    "https://permitcore.io/permits/x", "https://txlicense-leads.quietworklabs.workers.dev/x",
   ]) {
     assert.equal(isNoLinkUrl(url), true, url);
     assert.equal(customerSourceUrl(url), null, url);
@@ -81,6 +85,9 @@ test("hide-list filing mirrors and lead sellers are never a link or a press card
 
   // whatnow.com sells leads but is real local press: it stays.
   assert.equal(isNoLinkUrl("https://whatnow.com/sacramento/restaurants/x/"), false);
+  // Official government permit/licensing portals are never echo hosts.
+  assert.equal(isNoLinkUrl("https://mybuildingpermit.com/permit/123"), false);
+  assert.equal(isNoLinkUrl("https://www.myfloridalicense.com/LicenseDetail.asp?SID=&id=123"), false);
 
   const rows = presentPressArticles([
     { url: "https://ribbonleads.com/venue/bts-yoojung-hawaiian-gardens-ca-683791", title: "BTS Yoojung" },
