@@ -74,6 +74,7 @@ test("hide-list filing mirrors and lead sellers are never a link or a press card
     "https://626food.com/arcadia/coming-soon/", "https://liquorlicensefeed.com/states/ca/counties/humboldt-county",
     "https://ribbonleads.com/venue/bts-yoojung-hawaiian-gardens-ca-683791", "https://www.zabalist.com/projects/TABS1",
     "https://texasnewopenings.com/openings/b/bonjuk-381128",
+    "https://www.distryb.com/directory/new-york/license/0524-26-52969", "https://permitcore.io/boston/permits/53640052",
   ]) {
     assert.equal(isNoLinkUrl(url), true, url);
     assert.equal(customerSourceUrl(url), null, url);
