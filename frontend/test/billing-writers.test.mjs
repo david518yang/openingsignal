@@ -481,12 +481,35 @@ test('a Local plan keeps its metro cap in a team that is not Enterprise', async 
   assert.equal((await swap.json()).code, 'METRO_LIMIT_REACHED');
 });
 
-test('update-zipcodes: National holds any ZIPs; Max keeps no cap', async () => {
-  for (const tier of ['national', 'max']) {
-    log = [];
-    profile = { user_id: 'user-1', tier, subscription_status: 'active', zipcodes: [], total_zips: [] };
-    const res = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: [...BOSTON, ...CHICAGO, '99999'] })));
-    assert.equal(res.status, 200, tier);
+test('update-zipcodes: National holds any ZIPs', async () => {
+  profile = { user_id: 'user-1', tier: 'national', subscription_status: 'active', zipcodes: [], total_zips: [] };
+  const res = await quiet(() => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes: [...BOSTON, ...CHICAGO, '99999'] })));
+  assert.equal(res.status, 200);
+});
+
+test('Max saves at most 100 ZIPs on both routes, even with unlimited_zipcodes set', async () => {
+  const zips = Array.from({ length: 101 }, (_, i) => String(10001 + i));
+
+  const saves = [
+    (zipcodes) => updateZipcodes(request('/api/users/update-zipcodes', { zipcodes })),
+    (zipcodes) => survey(request('/api/onboarding/survey', surveyBody({ zipcodes }))),
+  ];
+
+  for (const unlimited_zipcodes of [false, true]) {
+    for (const save of saves) {
+      const reset = () => {
+        log = [];
+        profile = { user_id: 'user-1', tier: 'max', subscription_status: 'active', unlimited_zipcodes, zipcodes: [], total_zips: [] };
+      };
+
+      reset();
+      assert.equal((await quiet(() => save(zips))).status, 400);
+      assert.deepEqual(profileWrites(), []);
+
+      reset();
+      assert.equal((await quiet(() => save(zips.slice(0, 100)))).status, 200);
+      assert.equal(profile.zipcodes.length, 100);
+    }
   }
 });
 

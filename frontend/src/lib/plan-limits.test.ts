@@ -36,7 +36,7 @@ test("old plans keep their enrichment caps", () => {
 
 test("old plans keep their ZIP caps and basis", () => {
   assert.deepEqual(resolveZipLimitPolicy({ tier: "pro" }), { limit: 30, basis: "lifetime", tier: "pro" });
-  assert.deepEqual(resolveZipLimitPolicy({ tier: "max" }), { limit: Infinity, basis: "current", tier: "max" });
+  assert.deepEqual(resolveZipLimitPolicy({ tier: "max" }), { limit: 100, basis: "current", tier: "max" });
   assert.equal(resolveZipLimit({ tier: "basic" }), 30);
   assert.equal(resolveZipLimit({ tier: "trial" }), 10);
 });
