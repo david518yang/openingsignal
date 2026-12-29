@@ -8,7 +8,7 @@ export type ZipLimitTier = Exclude<PlanTier, "free">;
 export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
   basic: 30,
   pro: 30,
-  max: Infinity,
+  max: 100,
   trial: 10,
   team: Infinity,
   admin: Infinity,
@@ -27,8 +27,7 @@ export const ZIP_LIMITS: Record<ZipLimitTier, number> = {
  * - "current": only the ZIPs held right now. Max reps can swap territories
  *   at any time; the cap limits how many they hold at once (Matt, 2026-09-30:
  *   "switch their zips anytime ... just you cant insert more than [the cap]
- *   at the same time"). Max is uncapped today (#228), so this only bites if
- *   ZIP_LIMITS.max is made finite again.
+ *   at the same time").
  */
 export type ZipLimitBasis = "lifetime" | "current";
 
@@ -109,11 +108,18 @@ export interface AllZipAccessProfile {
  * profiles.unlimited_zipcodes, or the plan is National. National is decided
  * by profiles.tier alone (never by writing unlimited_zipcodes), so it ends by
  * itself when the plan changes.
+ *
+ * Max is the exception: its cap always holds. Checkout set unlimited_zipcodes
+ * on older Max accounts, so on Max the flag does not lift the cap.
  */
 export function hasAllZipAccess(profile: AllZipAccessProfile | null | undefined): boolean {
   if (!profile) return false;
 
-  return profile.unlimited_zipcodes === true || parsePlanTier(profile.tier) === "national";
+  const tier = parsePlanTier(profile.tier);
+
+  if (tier === "max") return false;
+
+  return profile.unlimited_zipcodes === true || tier === "national";
 }
 
 export function resolveZipLimit(opts: {

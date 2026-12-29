@@ -5,9 +5,22 @@ import { checkZipCap, hasAllZipAccess, resolveZipLimit, resolveZipLimitPolicy } 
 const zips = (start: number, count: number) =>
   Array.from({ length: count }, (_, i) => String(start + i).padStart(5, "0"));
 
-test("max tier has no unique ZIP cap", () => {
-  assert.equal(resolveZipLimit({ tier: "max" }), Infinity);
-  assert.equal(resolveZipLimit({ tier: " MAX " }), Infinity);
+test("max tier holds at most 100 ZIPs, even with unlimited_zipcodes set", () => {
+  assert.equal(resolveZipLimit({ tier: "max" }), 100);
+  assert.equal(resolveZipLimit({ tier: " MAX " }), 100);
+  assert.equal(resolveZipLimit({ tier: "max", unlimitedZipcodes: true }), 100);
+});
+
+test("a Max account saved with 300 ZIPs can shrink but not grow", () => {
+  const { limit, basis } = resolveZipLimitPolicy({ tier: "max", unlimitedZipcodes: true });
+  const held = zips(10001, 300);
+
+  const save = (requestedZips: string[]) =>
+    checkZipCap({ limit, basis, currentZips: held, priorTotalZips: [], requestedZips }).allowed;
+
+  assert.equal(save(held.slice(0, 100)), true);
+  assert.equal(save(held.slice(1)), true);
+  assert.equal(save([...held, "75001"]), false);
 });
 
 test("pro and basic keep their unique ZIP caps", () => {
@@ -20,7 +33,7 @@ test("a paid plan in its Stripe trial gets that plan's cap, not the trial cap", 
   // tier=max, subscription_status=trialing, unlimited_zipcodes not yet set.
   assert.equal(
     resolveZipLimit({ tier: "max", subscriptionStatus: "trialing" }),
-    Infinity,
+    100,
   );
   assert.equal(
     resolveZipLimit({ tier: "pro", subscriptionStatus: "trialing" }),
@@ -125,5 +138,6 @@ test("hasAllZipAccess: unlimited_zipcodes or the National tier, nothing else", (
   assert.equal(hasAllZipAccess({ tier: "pro", unlimited_zipcodes: true }), true);
   assert.equal(hasAllZipAccess({ tier: "regional" }), false);
   assert.equal(hasAllZipAccess({ tier: "max" }), false);
+  assert.equal(hasAllZipAccess({ tier: "max", unlimited_zipcodes: true }), false);
   assert.equal(hasAllZipAccess(null), false);
 });
