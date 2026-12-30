@@ -53,7 +53,7 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
 
   const [booked, setBooked] = useState<BookedDemo | null>(() => (isScheduled ? readBookedDemo() : null));
   const [slots, setSlots] = useState<Date[] | null>(() => demoAvailability.recent());
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [opensCalendly, setOpensCalendly] = useState(false);
   const [day, setDay] = useState<string | null>(null);
   const [slot, setSlot] = useState<Date | null>(null);
 
@@ -68,17 +68,29 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
   const [fieldErrors, setFieldErrors] = useState<DemoFieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const timesRef = useRef<HTMLDivElement>(null);
+  const isOpen = useRef(true);
 
   const loadSlots = useCallback(async (force = false) => {
-    setLoadFailed(false);
-
     try {
-      setSlots(await demoAvailability.load(force));
+      setSlots(await demoAvailability.load(force).catch(() => demoAvailability.load(true)));
     } catch (error) {
       console.error("Demo times failed to load:", error);
+
       // Preloaded times stay up; the server checks the calendar again before it books.
-      setLoadFailed(!demoAvailability.recent());
+      if (demoAvailability.recent() || !isOpen.current) return;
+
+      setOpensCalendly(true);
+      // Replaces /demo, so Back returns to the page the visitor came from.
+      window.location.replace(CALENDLY_DEMO_URL);
     }
+  }, []);
+
+  useEffect(() => {
+    isOpen.current = true;
+
+    return () => {
+      isOpen.current = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -241,15 +253,11 @@ export default function DemoBookingDialog({ isScheduled }: { isScheduled: boolea
                     {message}
                   </p>
                 ) : null}
-                {loadFailed ? (
-                  <p role="alert" className="text-[13px] text-[#4e584f]">
-                    Times didn&apos;t load.{" "}
-                    <button type="button" onClick={() => void loadSlots(true)} className="font-medium text-[#047857] underline underline-offset-2">
-                      Retry
-                    </button>{" "}
-                    or{" "}
+                {opensCalendly ? (
+                  <p role="status" className="text-[13px] text-[#4e584f]">
+                    Opening{" "}
                     <a href={CALENDLY_DEMO_URL} className="font-medium text-[#047857] underline underline-offset-2">
-                      use Calendly
+                      Calendly
                     </a>
                   </p>
                 ) : null}

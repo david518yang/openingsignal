@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import {
   BadgeCheck,
   Building2,
@@ -5,6 +6,7 @@ import {
   Phone,
   Users,
 } from "lucide-react";
+import { buildIn, buildInPart } from "./buildIn";
 
 const contacts = [
   {
@@ -25,7 +27,7 @@ const contacts = [
 
 export default function EnrichmentAnimation() {
   return (
-    <div className="w-full max-w-3xl overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
+    <motion.div {...buildIn} className="w-full max-w-3xl overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
       <div className="flex flex-col gap-4 border-b border-[#e8e1d5] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.85rem] border border-[#d9e0d4] bg-[#edf3ea]">
@@ -70,22 +72,22 @@ export default function EnrichmentAnimation() {
             </div>
 
             <div className="mt-4 space-y-2.5">
-              <div className="flex items-center gap-2 text-sm text-[#344138]">
+              <motion.div variants={buildInPart} className="flex items-center gap-2 text-sm text-[#344138]">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#e2dbcf] bg-white">
                   <Phone className="h-3.5 w-3.5 text-[#667267]" />
                 </span>
                 <span className="truncate font-medium">{contact.phone}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm text-[#344138]">
+              </motion.div>
+              <motion.div variants={buildInPart} className="flex items-center gap-2 text-sm text-[#344138]">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[0.55rem] border border-[#e2dbcf] bg-white">
                   <Mail className="h-3.5 w-3.5 text-[#667267]" />
                 </span>
                 <span className="truncate font-medium">{contact.email}</span>
-              </div>
+              </motion.div>
             </div>
           </article>
         ))}
       </div>
-    </div>
+    </motion.div>
   );
 }

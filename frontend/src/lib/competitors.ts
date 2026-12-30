@@ -55,7 +55,7 @@ const US_SOURCES = `${PROOF.sourceFeeds} source feeds: state and county business
 const US_ACCURACY = `AI agents check each new record against the lead before it attaches, re-verify pre-opens that go quiet, and remove leads that turn out closed, established, non-food or refiled, with the evidence logged.`;
 
 const US_PRICE =
-  "Flat monthly price. Pro is $50/month for 30 ZIP codes, Max is $199/month for 100. Every lead in your ZIPs is included.";
+  "Flat monthly price. Local is $99/month for one metro, Regional is $299/month for five, National is $499/month nationwide. Every lead in your coverage is included.";
 
 const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot export.";
 
@@ -63,7 +63,7 @@ const US_ANALYSIS =
   "AI research agents read every record, search the web and social posts, and write a brief on every lead: the concept, the operator's other locations, alcohol program, build size, what the space used to be, and which record drives the opening estimate.";
 
 const US_CONTACTS =
-  "Owner names from filings, plus on-demand enrichment that finds the owner's direct phone (with line type) and email. 10 lookups on Pro, 30 on Max.";
+  "Owner names from filings, plus on-demand enrichment that finds the owner's direct phone (with line type) and email. 10 lookups on Local, 50 on Regional, 100 on National.";
 
 const COVERAGE_REASON = {
   title: `${PROOF.states} states, ${PROOF.sourceFeeds} source feeds`,
@@ -97,7 +97,7 @@ export const COMPETITORS: Competitor[] = [
       "OpeningSignal vs DineTracer for restaurant sales reps: flat pricing vs per-lead credits, merged leads vs filing records, sources, coverage and contacts.",
     h1: "OpeningSignal vs DineTracer",
     answer:
-      "DineTracer sells restaurant filing records on credits: about 25 credits, or $0.25 to $0.50, to unlock each lead, and plans start at $150 a month. OpeningSignal covers 48 states to their 23, charges a flat $50 a month for every lead in 30 ZIP codes, and has AI agents check and brief every lead.",
+      "DineTracer sells restaurant filing records on credits: about 25 credits, or $0.25 to $0.50, to unlock each lead, and plans start at $150 a month. OpeningSignal covers 48 states to their 23, charges a flat monthly price with every lead in your coverage included, and has AI agents check and brief every lead.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A filing or permit record you search and unlock. Monitors email new matching records." },
       { topic: "Coverage", us: US_COVERAGE, them: "23 states plus Washington, D.C." },
@@ -106,21 +106,21 @@ export const COMPETITORS: Competitor[] = [
       { topic: "AI analysis", us: US_ANALYSIS, them: "Filing data and a POS technology lookup. No written analysis per lead." },
       { topic: "Contacts", us: US_CONTACTS, them: "Owner or registered agent from filings, with phone and email when a data match exists. Each unlock costs credits." },
       { topic: "Pricing", us: US_PRICE, them: "Credits. Unlocking a restaurant costs 25 credits. Each lead a Monitor delivers costs 25 credits. Plans from $150/month for 10,000 credits; subscription credits reset monthly." },
-      { topic: "Cost per lead", us: "None. Open every lead in your ZIPs as often as you like.", them: "About $0.25 to $0.50 per unlocked lead, depending on plan." },
-      { topic: "Free start", us: "Pro includes a 14-day free trial.", them: "50 free credits, enough for 2 unlocks." },
+      { topic: "Cost per lead", us: "None. Open every lead in your coverage as often as you like.", them: "About $0.25 to $0.50 per unlocked lead, depending on plan." },
+      { topic: "Free start", us: "Local and Regional include a 14-day free trial.", them: "50 free credits, enough for 2 unlocks." },
       { topic: "Delivery", us: US_DELIVERY, them: "Search, CSV, email Monitors and webhooks." },
     ],
     reasons: [
       COVERAGE_REASON,
       { title: "One checked lead per restaurant", detail: `Raw filings repeat the same business and include renewals, transfers and established places. We merge them into one lead and our agents remove the ones that aren't real openings.` },
       AI_REASON,
-      { title: "No credits to ration", detail: "Every lead in your territory is included, at $50 a month instead of plans from $150. Reps don't have to guess which leads are worth a credit before they see them." },
+      { title: "No credits to ration", detail: "Every lead in your coverage is included at a flat monthly price. Reps don't have to guess which leads are worth a credit before they see them." },
     ],
     faqs: [
       {
         question: "Is OpeningSignal cheaper than DineTracer?",
         answer:
-          "For a rep working one territory, usually yes. OpeningSignal Pro is $50 a month with every lead in 30 ZIP codes included. DineTracer plans start at $150 a month, and each unlocked lead costs 25 credits.",
+          "For a rep working one territory, usually yes. OpeningSignal Local is $99 a month with every lead in one metro included. DineTracer plans start at $150 a month, and each unlocked lead costs 25 credits.",
       },
       {
         question: "What is the main difference between OpeningSignal and DineTracer?",
@@ -193,7 +193,7 @@ export const COMPETITORS: Competitor[] = [
       AI_REASON,
       ACCURACY_REASON,
       { title: "Daily, not weekly", detail: `New leads appear the day we find them, not in next week's list. ${PROOF.newLast30Days} were added in the last 30 days.` },
-      { title: "Transparent, predictable pricing", detail: "Published plans at a flat monthly price, self-serve, with a 14-day free trial. You know the cost before you talk to anyone." },
+      { title: "Transparent, predictable pricing", detail: "Published plans at a flat monthly price. You know the cost before you talk to anyone." },
     ],
     faqs: [
       {
@@ -210,10 +210,10 @@ export const COMPETITORS: Competitor[] = [
     domain: "pourwire.com",
     metaTitle: "OpeningSignal vs PourWire: Pre-Opening Restaurant Leads Compared | OpeningSignal",
     metaDescription:
-      "OpeningSignal vs PourWire for restaurant sales reps: price per metro vs per ZIP, sources beyond liquor licenses, coverage and contacts.",
+      "OpeningSignal vs PourWire for restaurant sales reps: price per metro, sources beyond liquor licenses, coverage and contacts.",
     h1: "OpeningSignal vs PourWire",
     answer:
-      "PourWire watches liquor licenses, food permits and building permits in 22 metros and charges $149 to $249 per metro each month. OpeningSignal starts at $50 a month for 30 ZIP codes and adds business registrations, press, websites and social posts, which catch restaurants that never file for a liquor license.",
+      "PourWire watches liquor licenses, food permits and building permits in 22 metros and charges $149 to $249 per metro each month. OpeningSignal adds business registrations, press, websites and social posts, which catch restaurants that never file for a liquor license.",
     rows: [
       { topic: "What a lead is", us: US_LEAD, them: "A venue matched across filings, with a confidence score and opening window." },
       { topic: "Coverage", us: US_COVERAGE, them: "22 metros, with up to 5 subscribers per category in each." },
@@ -229,14 +229,14 @@ export const COMPETITORS: Competitor[] = [
       COVERAGE_REASON,
       ACCURACY_REASON,
       AI_REASON,
-      { title: "Lower price for a territory", detail: "$50 a month covers 30 ZIP codes, compared with $149 or more per metro, and no cap on how many reps in your category can subscribe." },
+      { title: "Lower price for a territory", detail: "Local covers one metro for $99 a month, compared with $149 or more per metro, and no cap on how many reps in your category can subscribe." },
       ENRICH_REASON,
     ],
     faqs: [
       {
         question: "How much does PourWire cost compared with OpeningSignal?",
         answer:
-          "PourWire lists $149 to $249 per metro per month. OpeningSignal Pro is $50 a month for 30 ZIP codes and Max is $199 a month for 100 ZIP codes.",
+          "PourWire lists $149 to $249 per metro per month. OpeningSignal Local is $99 a month for one metro and Regional is $299 a month for five.",
       },
     ],
     checked: "2026-11-13",
@@ -262,7 +262,7 @@ export const COMPETITORS: Competitor[] = [
       { topic: "AI analysis", us: US_ANALYSIS, them: "A short summary of the business." },
       { topic: "Contacts", us: US_CONTACTS, them: "Contact name, phone, email and address for subscribers." },
       { topic: "Pricing", us: US_PRICE, them: "$50/month per standard zone, $25 for low-volume states, $300/month for all 50 states." },
-      { topic: "Free start", us: "Pro includes a 14-day free trial.", them: "No free trial listed. All purchases are non-refundable." },
+      { topic: "Free start", us: "Local and Regional include a 14-day free trial.", them: "No free trial listed. All purchases are non-refundable." },
       { topic: "Delivery", us: US_DELIVERY, them: "A weekly batch in a member account. Export and CRM options are not listed." },
     ],
     reasons: [
