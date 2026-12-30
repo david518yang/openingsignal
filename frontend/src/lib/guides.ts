@@ -63,7 +63,7 @@ export const GUIDES: Guide[] = [
         paragraphs: [
           `${PROOF.sourceFeeds} source feeds, read daily. ${PROOF.leads} leads in ${PROOF.states} states, ${PROOF.newLast30Days} of them added in the last 30 days.`,
           "AI agents merge each restaurant's records into one lead, write a brief on the concept and operator, and re-check it against live sources until it opens.",
-          "One flat monthly price per set of ZIP codes. Weekly email, map, and Salesforce or HubSpot export.",
+          "Flat monthly plans by coverage area. Weekly email, map, and Salesforce or HubSpot export.",
         ],
       },
     ],

@@ -272,7 +272,7 @@ export function metroFaqs(metro: CoverageMetro): { question: string; answer: str
     },
     {
       question: `Can I get new restaurant leads for my ZIP codes in ${place}?`,
-      answer: "Yes. Pro is $50 a month for 30 ZIP codes, with a 14-day free trial. You choose the ZIP codes, and new openings in them arrive as we find them.",
+      answer: "Yes. You choose the ZIP codes, and new openings in them arrive as we find them.",
     },
   ];
 
