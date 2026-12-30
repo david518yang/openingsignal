@@ -21,6 +21,7 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -28,9 +29,9 @@ import {
   useState,
 } from "react";
 
-// Below-the-fold interactive section pulls framer-motion + MechanismDiagram + showcaseLeads.
-const WhatItDoesSection = dynamic(
-  () => import("@/components/landing/WhatItDoesSection"),
+// Below the fold: keep the scroll story, map data and framer-motion out of the first chunk.
+const LandingSections = dynamic(
+  () => import("@/components/landing/LandingSections"),
   {
     loading: () => <div className="min-h-[42rem]" aria-hidden="true" />,
   },
@@ -327,7 +328,7 @@ function OpeningSignalHeroWordmark() {
 
 function LiveCoverageBanner() {
   return (
-    <div className="fixed inset-x-0 top-0 z-[60] border-b border-[#ddd6ca] bg-[#f8f4ed]/96 text-[#3a403a] backdrop-blur">
+    <div className="fixed inset-x-0 top-0 z-[60] border-b border-[#ddd6ca] bg-[#f8f4ed] text-[#3a403a]">
       <div className="mx-auto flex min-h-8 max-w-[1180px] items-center justify-center px-4 py-1.5 text-center sm:px-6 lg:px-10 xl:px-0">
         <p className="flex min-w-0 items-center justify-center gap-2 text-[0.75rem] font-medium leading-snug sm:text-[0.82rem]">
           <Radio
@@ -461,7 +462,7 @@ export default function LandingPage() {
   return (
     <div
       id="landing-page"
-      className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#f6f1e9] text-[#18211c]"
+      className="relative flex min-h-screen flex-col overflow-x-clip bg-[#f6f1e9] text-[#18211c]"
     >
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[46rem] bg-[linear-gradient(180deg,#fbf8f2_0%,#f6f1e9_62%,rgba(246,241,233,0)_100%)]" />
       <LiveCoverageBanner />
@@ -565,13 +566,15 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <WhatItDoesSection />
+        <LandingSections />
         <section className="px-4 py-14 sm:px-6 sm:py-16 lg:px-10 xl:px-14">
           <div className="mx-auto flex max-w-4xl flex-col items-center gap-6 overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] px-5 py-8 text-center text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:px-8 sm:py-10">
             <h2 className="max-w-3xl text-2xl font-semibold leading-tight tracking-normal sm:text-4xl">
-              Turn early restaurant activity into sales opportunities that did
-              not exist in your pipeline before.
+              The next restaurant in your territory is still paperwork.
             </h2>
+            <p className="max-w-[46ch] text-pretty text-base leading-relaxed text-[#4e584f] sm:text-lg">
+              Book a demo and we&rsquo;ll show you what is on the way near you.
+            </p>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Button
                 asChild
@@ -598,6 +601,18 @@ export default function LandingPage() {
                   Book a Demo
                 </DemoLink>
               </Button>
+              <Link
+                href="/pricing"
+                onClick={() =>
+                  trackEvent("CTA Clicked", {
+                    cta_text: "See pricing",
+                    cta_location: "final",
+                  })
+                }
+                className="inline-flex w-full items-center justify-center rounded-[0.9rem] border border-[#cfc6b6] px-6 py-3 text-sm font-semibold text-[#17211c] transition-colors hover:bg-white sm:w-auto"
+              >
+                See pricing
+              </Link>
             </div>
           </div>
         </section>
