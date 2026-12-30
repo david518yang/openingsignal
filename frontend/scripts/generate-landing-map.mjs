@@ -14,6 +14,8 @@
  *   group by 1, 2;
  *
  * METROS holds the same read, counted within 40 miles of each city center.
+ * Keep the longitude and latitude bounds in that read: without them, a lead with
+ * no coordinates counts in every metro, because least() skips nulls.
  * Refresh those counts on the same day as cells.csv.
  *
  * The outline in leadsAddedMapOutline.ts uses the same projection (us-atlas
@@ -31,16 +33,26 @@ if (!csvPath || !/^\d{4}-\d{2}-\d{2}$/.test(asOf ?? "")) {
 }
 
 const METROS = [
-  { name: "Los Angeles", lon: -118.24, lat: 34.05, count: 459 },
-  { name: "New York", lon: -74.0, lat: 40.71, count: 418 },
-  { name: "Chicago", lon: -87.63, lat: 41.88, count: 257 },
-  { name: "San Francisco", lon: -122.42, lat: 37.77, count: 252 },
-  { name: "Denver", lon: -104.99, lat: 39.74, count: 212 },
-  { name: "Houston", lon: -95.37, lat: 29.76, count: 170 },
-  { name: "Dallas", lon: -96.8, lat: 32.78, count: 167 },
-  { name: "Miami", lon: -80.19, lat: 25.76, count: 142 },
-  { name: "San Diego", lon: -117.16, lat: 32.72, count: 140 },
-  { name: "Seattle", lon: -122.33, lat: 47.61, count: 136 },
+  { name: "Los Angeles", lon: -118.24, lat: 34.05, count: 417 },
+  { name: "New York", lon: -74.0, lat: 40.71, count: 378 },
+  { name: "Chicago", lon: -87.63, lat: 41.88, count: 218 },
+  { name: "San Francisco", lon: -122.42, lat: 37.77, count: 210 },
+  { name: "Denver", lon: -104.99, lat: 39.74, count: 170 },
+  { name: "Houston", lon: -95.37, lat: 29.76, count: 128 },
+  { name: "Dallas", lon: -96.8, lat: 32.78, count: 125 },
+  { name: "Miami", lon: -80.19, lat: 25.76, count: 100 },
+  { name: "San Diego", lon: -117.16, lat: 32.72, count: 98 },
+  { name: "Seattle", lon: -122.33, lat: 47.61, count: 94 },
+  { name: "Washington, D.C.", lon: -77.04, lat: 38.91, count: 84 },
+  { name: "Orlando", lon: -81.38, lat: 28.54, count: 76 },
+  { name: "Tampa", lon: -82.46, lat: 27.95, count: 76 },
+  { name: "Phoenix", lon: -112.07, lat: 33.45, count: 68 },
+  { name: "Boston", lon: -71.06, lat: 42.36, count: 67 },
+  { name: "Philadelphia", lon: -75.17, lat: 39.95, count: 66 },
+  { name: "Hartford", lon: -72.68, lat: 41.76, count: 59 },
+  { name: "Las Vegas", lon: -115.14, lat: 36.17, count: 57 },
+  { name: "Atlanta", lon: -84.39, lat: 33.75, count: 52 },
+  { name: "Austin", lon: -97.74, lat: 30.27, count: 49 },
 ];
 
 const RAD = Math.PI / 180;
