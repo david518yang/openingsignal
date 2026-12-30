@@ -569,7 +569,7 @@ export default function LandingPage() {
         <section className="px-4 py-14 sm:px-6 sm:py-16 lg:px-10 xl:px-14">
           <div className="mx-auto flex max-w-4xl flex-col items-center gap-6 overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] px-5 py-8 text-center text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:px-8 sm:py-10">
             <h2 className="max-w-3xl text-2xl font-semibold leading-tight tracking-normal sm:text-4xl">
-              See what is opening in your territory
+              See what&rsquo;s opening in your territory
             </h2>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Button
