@@ -1,17 +1,13 @@
-import DeliverySection from "./DeliverySection";
 import LandingFaq from "./LandingFaq";
-import PreOpenMapSection from "./PreOpenMapSection";
-import VendorWindowsSection from "./VendorWindowsSection";
-import LeadStorySection from "./story/LeadStorySection";
+import LeadsAddedMapSection from "./LeadsAddedMapSection";
+import WhatItDoesSection from "./WhatItDoesSection";
 
 /** Everything between the hero and the final call to action. */
 export default function LandingSections() {
   return (
     <>
-      <LeadStorySection />
-      <VendorWindowsSection />
-      <PreOpenMapSection />
-      <DeliverySection />
+      <WhatItDoesSection />
+      <LeadsAddedMapSection />
       <LandingFaq />
     </>
   );

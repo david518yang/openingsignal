@@ -2,6 +2,7 @@ import { FreshworksLogo } from "@/components/integrations/FreshworksLogo";
 import { HubSpotLogo } from "@/components/integrations/HubSpotLogo";
 import { SalesforceLogo } from "@/components/integrations/SalesforceLogo";
 import { TwentyLogo } from "@/components/integrations/TwentyLogo";
+import { motion } from "framer-motion";
 import {
   ArrowUpRight,
   CalendarClock,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon, LucideProps } from "lucide-react";
 import type { ReactNode } from "react";
+import { buildIn, buildInPart } from "./buildIn";
 
 type CrmLogoItem = {
   logo: ReactNode;
@@ -117,7 +119,7 @@ function LeadCard() {
 
 function FlowArrow({ Arrow, className }: { Arrow: (props: LucideProps) => ReactNode; className: string }) {
   return (
-    <div className={`flex-col items-center gap-1.5 ${className}`}>
+    <motion.div variants={buildInPart} className={`flex-col items-center gap-1.5 ${className}`}>
       <div className="flex items-center -space-x-1.5">
         {crmLogos.map((crm) => (
           <span
@@ -130,13 +132,13 @@ function FlowArrow({ Arrow, className }: { Arrow: (props: LucideProps) => ReactN
         ))}
       </div>
       <Arrow className="h-8 w-8 text-[#315748]" strokeWidth={1.75} />
-    </div>
+    </motion.div>
   );
 }
 
 function CrmRecord() {
   return (
-    <div className={cardClass}>
+    <motion.div variants={buildInPart} className={cardClass}>
       <div className="flex items-center justify-between border-b border-[#efe9df] px-4 py-2.5">
         <p className="text-[10px] font-semibold uppercase text-[#8a867c]">CRM record</p>
         <span className="inline-flex items-center gap-1 rounded-full bg-[#e3f6e9] px-2 py-0.5 text-[9.5px] font-semibold text-[#246545]">
@@ -163,26 +165,26 @@ function CrmRecord() {
           <Stat Icon={CalendarClock} label="Est. opening" value="Feb-Mar 2027" />
         </div>
 
-        <div className="mt-3.5 rounded-xl border border-dashed border-[#e3dccf] p-3">
+        <motion.div variants={buildInPart} className="mt-3.5 rounded-xl border border-dashed border-[#e3dccf] p-3">
           <p className="mb-2 text-[9.5px] font-semibold uppercase text-[#8a867c]">New contact</p>
           <OwnerRow showRole={false} />
           <div className="mt-2 flex flex-wrap gap-1.5">
             <ContactChip Icon={Phone} value="(310) 555-0182" />
             <ContactChip Icon={Mail} value="kenji@kozo.la" />
           </div>
-        </div>
+        </motion.div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
 export default function CrmSyncAnimation() {
   return (
-    <div className="grid w-full items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
+    <motion.div {...buildIn} className="grid w-full items-center gap-4 sm:grid-cols-[1fr_auto_1fr]">
       <LeadCard />
       <FlowArrow Arrow={MoveRight} className="hidden sm:flex" />
       <FlowArrow Arrow={MoveDown} className="flex sm:hidden" />
       <CrmRecord />
-    </div>
+    </motion.div>
   );
 }

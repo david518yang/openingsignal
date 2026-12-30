@@ -102,7 +102,7 @@
   }
 
   /* `hidden` makes body a scroll container, which stops the landing page's
-     sticky storefront. `clip` cuts sideways overflow without that. */
+     pinned feature list. `clip` cuts sideways overflow without that. */
   body:has(#landing-page) {
     overflow-x: clip;
   }

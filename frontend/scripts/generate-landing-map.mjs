@@ -1,5 +1,5 @@
 /**
- * Writes src/components/landing/preOpenMap.generated.json, the dot map on the
+ * Writes src/components/landing/leadsAddedMap.generated.json, the dot map on the
  * landing page.
  *
  *   node scripts/generate-landing-map.mjs cells.csv 2026-12-30
@@ -9,14 +9,14 @@
  *
  *   select round((longitude*2)::numeric)::int x, round((latitude*2.5)::numeric)::int y, count(*) n
  *   from restaurants_prod
- *   where display_eligible and operational_status = 'pre_open'
+ *   where display_eligible and first_display_eligible_at > now() - interval '30 days'
  *     and longitude between -125 and -66.5 and latitude between 24.3 and 49.5
  *   group by 1, 2;
  *
  * METROS holds the same read, counted within 40 miles of each city center.
  * Refresh those counts on the same day as cells.csv.
  *
- * The outline in preOpenMapOutline.ts uses the same projection (us-atlas
+ * The outline in leadsAddedMapOutline.ts uses the same projection (us-atlas
  * states-albers-10m, 975 x 610), so the dots land on it.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -31,18 +31,16 @@ if (!csvPath || !/^\d{4}-\d{2}-\d{2}$/.test(asOf ?? "")) {
 }
 
 const METROS = [
-  { name: "Los Angeles", lon: -118.24, lat: 34.05, count: 1053 },
-  { name: "New York", lon: -74.0, lat: 40.71, count: 665 },
-  { name: "San Francisco", lon: -122.42, lat: 37.77, count: 536 },
-  { name: "Dallas", lon: -96.8, lat: 32.78, count: 392 },
-  { name: "Houston", lon: -95.37, lat: 29.76, count: 343 },
-  { name: "San Diego", lon: -117.16, lat: 32.72, count: 341 },
-  { name: "Chicago", lon: -87.63, lat: 41.88, count: 316 },
-  { name: "Miami", lon: -80.19, lat: 25.76, count: 264 },
-  { name: "Boston", lon: -71.06, lat: 42.36, count: 225 },
-  { name: "Atlanta", lon: -84.39, lat: 33.75, count: 186 },
-  { name: "Denver", lon: -104.99, lat: 39.74, count: 184 },
-  { name: "Seattle", lon: -122.33, lat: 47.61, count: 161 },
+  { name: "Los Angeles", lon: -118.24, lat: 34.05, count: 459 },
+  { name: "New York", lon: -74.0, lat: 40.71, count: 418 },
+  { name: "Chicago", lon: -87.63, lat: 41.88, count: 257 },
+  { name: "San Francisco", lon: -122.42, lat: 37.77, count: 252 },
+  { name: "Denver", lon: -104.99, lat: 39.74, count: 212 },
+  { name: "Houston", lon: -95.37, lat: 29.76, count: 170 },
+  { name: "Dallas", lon: -96.8, lat: 32.78, count: 167 },
+  { name: "Miami", lon: -80.19, lat: 25.76, count: 142 },
+  { name: "San Diego", lon: -117.16, lat: 32.72, count: 140 },
+  { name: "Seattle", lon: -122.33, lat: 47.61, count: 136 },
 ];
 
 const RAD = Math.PI / 180;
@@ -86,7 +84,7 @@ const metros = METROS.map(({ name, lon, lat, count }) => {
 });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const out = join(root, "src/components/landing/preOpenMap.generated.json");
+const out = join(root, "src/components/landing/leadsAddedMap.generated.json");
 
 writeFileSync(out, `${JSON.stringify({ asOf, metros, cells })}\n`);
 

@@ -29,7 +29,7 @@ import {
   useState,
 } from "react";
 
-// Below the fold: keep the scroll story, map data and framer-motion out of the first chunk.
+// Below the fold: keep the product visuals, map data and framer-motion out of the first chunk.
 const LandingSections = dynamic(
   () => import("@/components/landing/LandingSections"),
   {

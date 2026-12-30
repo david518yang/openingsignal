@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import {
   CalendarClock,
   Dumbbell,
@@ -10,6 +11,7 @@ import {
   Wine,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { buildIn, buildInPart } from "./buildIn";
 
 type RetailKind = {
   Icon: LucideIcon;
@@ -119,9 +121,10 @@ export default function RetailLeadsAnimation() {
         </div>
       </div>
 
-      <ul className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
+      <motion.ul {...buildIn} className="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
         {retailLeads.map((lead) => (
-          <li
+          <motion.li
+            variants={buildInPart}
             className="flex min-w-0 gap-3 rounded-[0.9rem] border border-[#e6dfd3] bg-white p-3"
             key={lead.name}
           >
@@ -154,9 +157,9 @@ export default function RetailLeadsAnimation() {
                 </p>
               </div>
             </div>
-          </li>
+          </motion.li>
         ))}
-      </ul>
+      </motion.ul>
     </div>
   );
 }

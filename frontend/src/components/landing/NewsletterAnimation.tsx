@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import {
   BadgeCheck,
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import type { ComponentType } from "react";
+import { buildIn, buildInPart } from "./buildIn";
 
 type EvidenceItem = {
   brand?: "instagram" | "yelp";
@@ -186,9 +188,10 @@ export default function NewsletterAnimation() {
         </div>
       </div>
 
-      <div className="grid gap-1.5 p-2.5 sm:p-3">
+      <motion.div {...buildIn} className="grid gap-1.5 p-2.5 sm:p-3">
         {newsletterLeads.map((lead) => (
-          <article
+          <motion.article
+            variants={buildInPart}
             className="relative overflow-hidden rounded-[0.8rem] border border-[#dedbd3] bg-[#f6f5f1] px-3 py-2 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset]"
             key={lead.id}
           >
@@ -220,9 +223,9 @@ export default function NewsletterAnimation() {
             <div className="mt-1.5">
               <EvidenceLine item={lead.evidence} />
             </div>
-          </article>
+          </motion.article>
         ))}
-      </div>
+      </motion.div>
     </div>
   );
 }
