@@ -1,5 +1,5 @@
 import { SITE_FAQS } from "@/lib/site-faq";
-import { Plus } from "lucide-react";
+import { MoreHorizontal, Plus } from "lucide-react";
 import Link from "next/link";
 
 /** The questions a buyer asks before a demo. The rest are on /faq. */
@@ -8,7 +8,6 @@ const QUESTIONS = [
   "Can I get the owner's phone number and email?",
   "What geographies do you cover?",
   "How much does OpeningSignal cost?",
-  "How is OpeningSignal different from DineTracer or a lead list?",
 ];
 
 const faqs = SITE_FAQS.filter((faq) => QUESTIONS.includes(faq.question));
@@ -19,14 +18,8 @@ export default function LandingFaq() {
       <div className="mx-auto grid max-w-[1160px] gap-8 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-4">
           <h2 id="landing-faq-heading" className="text-3xl font-semibold leading-[1.1] text-[#17211c] sm:text-4xl">
-            Before you book
+            FAQ
           </h2>
-          <Link
-            href="/faq"
-            className="mt-3 inline-block text-base font-medium text-[#047857] underline decoration-[#047857]/40 underline-offset-4 hover:decoration-[#047857]"
-          >
-            Read all questions
-          </Link>
         </div>
         <div className="lg:col-span-8">
           {faqs.map((faq) => (
@@ -41,6 +34,13 @@ export default function LandingFaq() {
               <p className="max-w-[68ch] text-pretty pb-5 text-base leading-relaxed text-[#4e584f]">{faq.answer}</p>
             </details>
           ))}
+          <Link
+            href="/faq"
+            aria-label="See all questions"
+            className="mt-2 inline-flex h-11 items-center text-[#047857] outline-offset-2 hover:text-[#065f46] focus-visible:outline-2 focus-visible:outline-[#047857]"
+          >
+            <MoreHorizontal className="h-7 w-7" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </section>

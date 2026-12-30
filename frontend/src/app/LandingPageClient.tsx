@@ -21,7 +21,6 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -570,11 +569,8 @@ export default function LandingPage() {
         <section className="px-4 py-14 sm:px-6 sm:py-16 lg:px-10 xl:px-14">
           <div className="mx-auto flex max-w-4xl flex-col items-center gap-6 overflow-hidden rounded-[1.35rem] border border-[#ded7ca] bg-[#fffdf8] px-5 py-8 text-center text-[#17211c] shadow-[0_24px_70px_rgba(36,42,38,0.08)] sm:px-8 sm:py-10">
             <h2 className="max-w-3xl text-2xl font-semibold leading-tight tracking-normal sm:text-4xl">
-              The next restaurant in your territory is still paperwork.
+              See what is opening in your territory
             </h2>
-            <p className="max-w-[46ch] text-pretty text-base leading-relaxed text-[#4e584f] sm:text-lg">
-              Book a demo and we&rsquo;ll show you what is on the way near you.
-            </p>
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Button
                 asChild
@@ -601,18 +597,6 @@ export default function LandingPage() {
                   Book a Demo
                 </DemoLink>
               </Button>
-              <Link
-                href="/pricing"
-                onClick={() =>
-                  trackEvent("CTA Clicked", {
-                    cta_text: "See pricing",
-                    cta_location: "final",
-                  })
-                }
-                className="inline-flex w-full items-center justify-center rounded-[0.9rem] border border-[#cfc6b6] px-6 py-3 text-sm font-semibold text-[#17211c] transition-colors hover:bg-white sm:w-auto"
-              >
-                See pricing
-              </Link>
             </div>
           </div>
         </section>

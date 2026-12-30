@@ -42,9 +42,6 @@ export default function LeadTimes() {
           </div>
         ))}
       </dl>
-      <p className="mt-4 text-pretty text-center text-[13px] leading-relaxed text-[#6f685d]">
-        Median time from each record to opening day, for leads that opened August to December 2026.
-      </p>
     </div>
   );
 }

@@ -107,8 +107,7 @@ export default function RetailLeadsAnimation() {
   return (
     <div className="w-full max-w-[42rem] overflow-hidden rounded-[1.2rem] border border-[#ded7ca] bg-[#fffdf8] shadow-[0_18px_46px_rgba(36,42,38,0.07)]">
       <div className="border-b border-[#e8e1d5] bg-[#fbf8f2] px-4 py-3">
-        <p className="text-base font-semibold text-[#1d271f]">Retail openings</p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {kindChips.map((chip) => (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-[#ded7ca] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#5c625a]"
@@ -134,14 +133,7 @@ export default function RetailLeadsAnimation() {
               <lead.kind.Icon className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 items-start justify-between gap-2">
-                <p className="min-w-0 truncate text-sm font-semibold text-[#1d271f]">
-                  {lead.name}
-                </p>
-                <span className="shrink-0 rounded-full border border-[#b8dfc8] bg-[#e3f6e9] px-1.5 py-0.5 text-[9px] font-semibold text-[#246545]">
-                  Pre-opening
-                </span>
-              </div>
+              <p className="truncate text-sm font-semibold text-[#1d271f]">{lead.name}</p>
               <p className={`mt-0.5 text-[10.5px] font-semibold ${lead.kind.text}`}>
                 {lead.kind.label}
                 <span className="font-medium text-[#8a867c]"> · {lead.operator}</span>

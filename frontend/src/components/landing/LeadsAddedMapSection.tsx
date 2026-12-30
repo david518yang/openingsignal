@@ -7,10 +7,6 @@ import { cn } from "@/lib/utils";
 import leadsAddedMap from "./leadsAddedMap.generated.json";
 import { MAP_VIEW_BOX, NATION_PATH, STATE_BORDERS_PATH } from "./leadsAddedMapOutline";
 
-const AS_OF = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(
-  new Date(leadsAddedMap.asOf),
-);
-
 /** 40 miles at the map's scale. */
 const METRO_RADIUS = 13;
 
@@ -20,19 +16,9 @@ export default function LeadsAddedMapSection() {
   const labelLeft = active.x > 700;
 
   return (
-    <section className="bg-[#16281d] px-4 py-20 text-[#f6f1e9] sm:px-6 sm:py-28 lg:px-10 xl:px-14" aria-labelledby="leads-added-heading">
+    <section className="bg-[#16281d] px-4 py-16 text-[#f6f1e9] sm:px-6 sm:py-20 lg:px-10 xl:px-14" aria-label="Leads added in the last 30 days">
       <div className="mx-auto max-w-[1160px]">
-        <h2
-          id="leads-added-heading"
-          className="max-w-[20ch] text-balance text-[2rem] font-semibold leading-[1.06] sm:text-5xl"
-        >
-          4,500+ leads added in the last 30 days.
-        </h2>
-        <p className="mt-4 max-w-[56ch] text-pretty text-base leading-relaxed text-[#c9d6cc] sm:text-lg">
-          Bigger dots mean more new leads in that area. See how your territory is doing.
-        </p>
-
-        <div className="mt-8 grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+        <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
           <svg
             viewBox={MAP_VIEW_BOX}
             className="h-auto w-full lg:col-span-9"
@@ -104,9 +90,6 @@ export default function LeadsAddedMapSection() {
             </Link>
           </div>
         </div>
-        <p className="mt-6 text-[13px] text-[#a9bbaf]">
-          Leads added within 40 miles of each city in the 30 days to {AS_OF}.
-        </p>
       </div>
     </section>
   );
