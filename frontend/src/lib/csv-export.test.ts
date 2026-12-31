@@ -23,8 +23,9 @@ const FOOD_LEAD: Restaurant = {
   restaurant_name: "Wild Roots Kitchen",
   business_entity_name: "Wild Roots LLC",
   operational_status: "pre_open",
-  estimated_opening_start: "2027-02-01",
-  estimated_opening_end: "2027-04-30",
+  estimated_opening_start: "2099-02-01",
+  estimated_opening_end: "2099-04-30",
+  opening_estimate_method: "permit_based",
   concept_type: "Fast Casual",
   address: "123 Main St, Oakland, CA, 94612",
   city: "Oakland",
@@ -160,7 +161,7 @@ test("food lead row: Toast/CRM columns are filled from the list row", () => {
   assert.equal(row.name, "Wild Roots Kitchen");
   assert.equal(row.business_entity_name, "Wild Roots LLC");
   assert.equal(row.operational_status, "pre_open");
-  assert.equal(row.opening_window, "2027-02-01 to 2027-04-30");
+  assert.equal(row.opening_window, "2099-02-01 to 2099-04-30");
   assert.equal(row.concept, "Fast Casual");
   assert.equal(row.address, "123 Main St");
   assert.equal(row.city, "Oakland");
@@ -303,9 +304,17 @@ test("a business registration day is not exported as the opening window", () => 
 });
 
 test("a window of one whole year exports as the year", () => {
-  for (const [start, end] of [["2027-01", "2027-12"], ["2027-01-01", "2027-12-31"]] as const) {
+  for (const [start, end] of [["2099-01", "2099-12"], ["2099-01-01", "2099-12-31"]] as const) {
     const lead = { ...FOOD_LEAD, estimated_opening_start: start, estimated_opening_end: end };
 
-    assert.equal(leadToCsvRow(lead, { includeContacts: true, origin: "https://app.example.test" }).opening_window, "2027");
+    assert.equal(leadToCsvRow(lead, { includeContacts: true, origin: "https://app.example.test" }).opening_window, "2099");
   }
+});
+
+test("a pre-open lead exports only a window that its card shows", () => {
+  const windowOf = (fields: Partial<Restaurant>) => leadToCsvRow({ ...FOOD_LEAD, ...fields }, { includeContacts: false }).opening_window;
+
+  assert.equal(windowOf({ estimated_opening_start: "2026-03-01", estimated_opening_end: "2026-05-31" }), "");
+  assert.equal(windowOf({ opening_estimate_method: "review_based" }), "");
+  assert.equal(windowOf({}), "2099-02-01 to 2099-04-30");
 });

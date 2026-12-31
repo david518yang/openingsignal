@@ -11,7 +11,6 @@ import { sanitizeCustomerAnalysisText } from "@/lib/customer-analysis-text";
 import { customerSourceUrl } from "@/lib/customer-source-links";
 import { asRecord, toCleanString } from "@/lib/lead-summary";
 import { extractStreetAddress } from "@/lib/location-quality";
-import { getRestaurantOpeningWindow } from "@/lib/opening-estimate";
 import { wholeYearOf } from "@/lib/opening-window-label";
 import { collectNormalizedPersonContacts } from "@/lib/person-contacts";
 import {
@@ -138,9 +137,9 @@ function openingWindow(lead: Restaurant): string {
     return timing.openDay.label === "Opened" ? timing.openDay.day : `by ${timing.openDay.day.slice(0, 7)}`;
   }
 
-  const window = timing.open ? timing : getRestaurantOpeningWindow(lead);
-  const start = window.start?.slice(0, 10) ?? "";
-  const end = window.end?.slice(0, 10) ?? "";
+  // The card's own rule: no window that is unverified or already over.
+  const start = timing.start?.slice(0, 10) ?? "";
+  const end = timing.end?.slice(0, 10) ?? "";
   const wholeYear = wholeYearOf(start, end);
 
   if (wholeYear) return wholeYear;

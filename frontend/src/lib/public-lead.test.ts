@@ -96,6 +96,17 @@ describe("toPublicLead", () => {
     });
   }
 
+  it("sends the days that say how fresh a lead is", () => {
+    const fresh = {
+      id: "1",
+      analysis_generated_at: "2026-12-20T08:00:00Z",
+      signals_updated_at: "2026-12-22T08:00:00Z",
+      latest_official_filing_date: "2026-12-18",
+    };
+
+    assert.deepEqual(toPublicLead(fresh), fresh);
+  });
+
   it("drops an object under a plain column", () => {
     assert.deepEqual(toPublicLead({ id: "1", city: { note: SECRET } }), { id: "1" });
   });

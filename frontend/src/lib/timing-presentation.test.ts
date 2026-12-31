@@ -220,3 +220,40 @@ test("a window that its quote does not state, or that has no link, keeps today's
     assert.equal(timingPresentation(stated({ ...unstated, primary_basis: "permit-based" }), now).label, "Estimated opening");
   }
 });
+
+const ENDED = { estimate_range_start: "2026-03", estimate_range_end: "2026-08" };
+
+const LINKED = { source_url: "https://example.com/opening" };
+
+for (const [name, fields] of Object.entries({
+  "model": { primary_basis: "permit-based" },
+  "announced": { primary_basis: "web-announcement", ...LINKED },
+  "announced grand opening": { primary_basis: "grand-opening-announcement", ...LINKED },
+  "source-reported": { primary_basis: "direct-source", ...LINKED },
+})) {
+  test(`a ${name} window that ended is not shown on a lead that is not open`, () => {
+    for (const operational_status of ["pre_open", "opening_soon", "unknown"]) {
+      for (const already_open of [false, true]) {
+        // SAFETY: a fixture holds only the fields that the rule reads.
+        const lead = { ...base, operational_status, opening_estimate_json: { ...fields, ...ENDED, already_open } } as unknown as Restaurant;
+        const timing = timingPresentation(lead, now);
+        assert.deepEqual([timing.start, timing.end, timing.basis], [null, null, null], `${operational_status} ${already_open}`);
+        assert.equal(formatPinOpeningDate(lead, now), "");
+      }
+    }
+  });
+
+  test(`a ${name} window is shown through its last day`, () => {
+    // SAFETY: a fixture holds only the fields that the rule reads.
+    const lead = { ...base, operational_status: "pre_open", opening_estimate_json: { ...fields, ...ENDED } } as unknown as Restaurant;
+    assert.equal(timingPresentation(lead, new Date("2026-08-31T12:00:00Z")).end, "2026-08-31");
+    assert.equal(timingPresentation(lead, new Date("2026-09-01T12:00:00Z")).end, null);
+  });
+}
+
+test("the map popup names the end of a window in progress, never only a month that is over", () => {
+  // SAFETY: a fixture holds only the fields that the rule reads.
+  const lead = { ...base, operational_status: "pre_open", opening_estimate_json: { primary_basis: "permit-based", estimate_range_start: "2026-07", estimate_range_end: "2026-11" } } as Restaurant;
+  assert.equal(formatPinOpeningDate(lead, now), "Jul 2026 - Nov 2026");
+  assert.equal(formatPinOpeningDate(lead, new Date("2026-07-20T00:00:00Z")), "Jul 2026");
+});

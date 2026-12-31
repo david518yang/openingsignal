@@ -5,6 +5,8 @@ import {
   isLeadStreetAddress,
   isOpaqueRecordId,
   monthTokenDisplay,
+  openingChipText,
+  openingTargetText,
   streetKey,
 } from "./evidenceCardText";
 
@@ -55,4 +57,30 @@ test("monthTokenDisplay spells out ISO months only", () => {
   assert.equal(monthTokenDisplay("Opens 2026-06"), "Opens Jun 2026");
   assert.equal(monthTokenDisplay("Opens 2026"), "Opens 2026");
   assert.equal(monthTokenDisplay("Opened 2026-06-15"), "Opened 2026-06-15");
+});
+
+const today = new Date("2026-12-31T12:00:00Z");
+
+test("openingTargetText never says that a lead opens at a time that is over", () => {
+  for (const past of [
+    "2026-08", "2026-12-30", "August 2026", "Aug. 5, 2026", "Aug 5th 2026", "Q3 2026", "summer 2026", "Fall of 2026", "2025",
+    "June 2026 to September 2026",
+  ]) {
+    assert.equal(openingTargetText(past, today), `Earlier target: ${past}`);
+  }
+});
+
+test("openingTargetText keeps a time that is still open, or that names no year", () => {
+  for (const open of [
+    "2026-12-31", "2026-12", "December 2026", "2026", "late 2026", "winter 2026", "2027-02", "Spring 2027", "Fall 2026 or early 2027",
+    "soon", "this fall", "in May", "2026-08-01 to 2027-01-31",
+  ]) {
+    assert.equal(openingTargetText(open, today), `Opens ${open}`);
+  }
+});
+
+test("openingChipText rewords only an Opens chip", () => {
+  assert.equal(openingChipText("Opens 2026-06", today), "Earlier target: 2026-06");
+  assert.equal(openingChipText("Opens 2027-06", today), "Opens 2027-06");
+  assert.equal(openingChipText("Opened 2026-06-15", today), "Opened 2026-06-15");
 });

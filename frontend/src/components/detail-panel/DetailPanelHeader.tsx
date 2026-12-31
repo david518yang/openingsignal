@@ -5,6 +5,7 @@ import { timingPresentation } from "@/lib/timing-presentation";
 import { memo, useState, type ReactNode } from "react";
 import { Restaurant, RestaurantAPI } from "@/lib/api";
 import { homeLead } from "@/lib/home-based-lead";
+import { leadFreshness } from "@/lib/lead-freshness";
 import { isRetailDisplay } from "@/lib/lead-kind";
 import { getSupabaseClient } from "@/lib/supabase-client";
 import { PipelineStage } from "@/types/pipeline";
@@ -201,6 +202,7 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
   const zoningMeta = getZoningMeta(restaurant);
 
   const timing = timingPresentation(restaurant);
+  const freshAt = leadFreshness(restaurant);
 
   const openingTimingText = (() => {
     if (isPermanentlyClosed) return null;
@@ -313,9 +315,9 @@ export const DetailPanelHeader = memo(function DetailPanelHeader({
             </span>
           ))}
         </div>
-        {restaurant.updated_at && (
+        {freshAt && (
           <span className="flex-shrink-0 whitespace-nowrap text-right text-[10px] font-medium leading-none text-gray-400">
-            Updated {formatDate(restaurant.updated_at)}
+            Updated {formatDate(freshAt)}
           </span>
         )}
       </div>

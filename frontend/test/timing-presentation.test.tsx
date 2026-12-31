@@ -62,13 +62,19 @@ test("an independently represented announcement survives suppression of conflict
  assert.doesNotMatch(html,/Estimated opening/);
 });
 
-test("a past inferred window is not represented as a completed opening",()=>{
+test("a window that ended is shown neither as a target nor as a completed opening",()=>{
  const r=prepared("Bagels With Deli");
  r.estimated_opening_start="2026-01-01";r.estimated_opening_end="2026-03-31";
- const html=timeline(r);
- assert.match(html,/Estimated opening/);
- assert.match(html,/not an announced opening date/);
- assert.doesNotMatch(html,/Est\. Opening/);
+
+ for (const html of [header(r),timeline(r)]) assert.doesNotMatch(html,/Estimated opening|Est\. Opening|Jan 2026|Mar 2026/);
+
+ assert.match(header(r),/Pre Open/);
+});
+
+test("the header dates a lead by its newest signal, brief or filing, not by a row sync",()=>{
+ const r={...prepared("Bagels With Deli"),updated_at:"2026-09-21T00:00:00Z"};
+ assert.match(header({...r,signals_updated_at:"2026-08-02T00:00:00Z",analysis_generated_at:"2026-08-09T00:00:00Z"}),/Updated Aug 9, 2026/);
+ assert.match(header({...r,signals_updated_at:null,analysis_generated_at:null}),/Updated Sep 21, 2026/);
 });
 
 test("raw source-linked announcement timing remains visible beside operating status",()=>{

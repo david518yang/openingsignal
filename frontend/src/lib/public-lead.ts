@@ -117,6 +117,7 @@ const RECORD_COLUMNS = new Set([
 /** Plain columns the map, list, panel, filters and CSV read. */
 const PLAIN_COLUMNS = new Set([
   "address",
+  "analysis_generated_at",
   "business_description",
   "business_entity_name",
   "category_keys",
@@ -135,6 +136,7 @@ const PLAIN_COLUMNS = new Set([
   "instagram_url",
   "is_saved",
   "lat",
+  "latest_official_filing_date",
   "latest_permit_date",
   "latest_permit_type",
   "lead_kind",
@@ -163,6 +165,7 @@ const PLAIN_COLUMNS = new Set([
   "signal_web_presence",
   "signal_website",
   "signal_yelp",
+  "signals_updated_at",
   "source_table",
   "start_date",
   "state",
