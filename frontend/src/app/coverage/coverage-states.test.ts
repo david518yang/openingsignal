@@ -91,11 +91,14 @@ test("metro ZIP rows list every area ZIP once, catch-all last", () => {
   }
 });
 
-test("metro FAQ count question needs counts", () => {
-  const metro = coverageMetros()[0];
-  const without = metroFaqs({ ...metro, area: { ...metro.area, leads: undefined } });
+test("metro FAQ never states a lead count", () => {
+  for (const metro of coverageMetros()) {
+    const leads = { visible: 0, new30: 0, asOf: "2026-12-31" };
+    const faqs = metroFaqs({ ...metro, area: { ...metro.area, leads } });
 
-  assert.ok(without.every((faq) => !faq.question.startsWith("How many")));
+    assert.ok(faqs.length > 0);
+    assert.ok(faqs.every((faq) => !faq.question.startsWith("How many")));
+  }
 });
 
 test("titles carry the year", () => {
