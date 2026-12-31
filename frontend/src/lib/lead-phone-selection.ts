@@ -1,6 +1,8 @@
 import { attributeContacts, isHeldContact, type AttributedContact, type ContactSource } from "@/lib/contact-attribution";
 import { contactChannelLabel, contactRolePresentation } from "@/lib/contact-presentation";
 import { collectNormalizedPersonContacts, type NormalizedPersonContact } from "@/lib/person-contacts";
+import type { ContactRoleClass } from "@/lib/contact-roles";
+import { isTollFreePhone } from "@/lib/phone-gate";
 import { normalizePhoneNumberText } from "@/lib/restaurant-contacts";
 import { resolveVerifiedLeadWebsites } from "@/lib/web-presence-resolved";
 
@@ -63,7 +65,30 @@ function personConfidence(person: NormalizedPersonContact): number | null {
   return Number.isFinite(confidence) ? Math.max(0, Math.min(1, confidence)) : null;
 }
 
-/** Business number from a verified site, else the best internal person's number, else the first channel. */
+const THIRD_PARTY_CLASSES: ReadonlySet<ContactRoleClass> = new Set<ContactRoleClass>([
+  "registered_agent", "expediter", "architect", "contractor", "landlord", "realtor", "prior_tenant",
+]);
+
+const THIRD_PARTY_ROLE = /\b(?:architect|attorney|city|consultant|contractor|county|engineer|expedit\w*|landlord|lawyer|licensed professional|municipal|planner|prior tenant|property owner|registered agent|agent for service(?: of process)?)\b/i;
+
+/**
+ * Whether a line may stand as the lead's phone on a card. A held, unverified,
+ * other-location, toll-free or third-party line stays in the detail panel under
+ * its own label. A filer or permit applicant is often the owner, so that line
+ * may still lead, with its filing label.
+ */
+function mayBeLeadPhone(channel: AttributedContact): boolean {
+  if (isHeldContact(channel) || channel.unverified || isTollFreePhone(channel.value)) return false;
+
+  if (channel.roles.includes("Other location")) return false;
+  const roleClass = channel.contactRole?.roleClass;
+
+  if (roleClass) return !THIRD_PARTY_CLASSES.has(roleClass);
+
+  return !channel.roles.some((role) => THIRD_PARTY_ROLE.test(role.replace(/_/g, " ")));
+}
+
+/** Business number from a verified site, else the best internal person's number, else the first line that may be the lead's. */
 export function selectLeadPhone(
   input: LeadPhoneInput,
   people: NormalizedPersonContact[] = collectNormalizedPersonContacts(input),
@@ -74,7 +99,7 @@ export function selectLeadPhone(
   const business = channels.find((channel) => {
     const role = contactRolePresentation(channel.roles);
 
-    return !role.external && !role.uncertain
+    return !role.external && !role.uncertain && mayBeLeadPhone(channel)
       && channel.sources.some((source) => isVerifiedWebsiteUrl(source.url, verifiedWebsites));
   });
 
@@ -101,8 +126,7 @@ export function selectLeadPhone(
 
   if (bestPerson) return { ...bestPerson, channel: null, verifiedWebsites };
 
-  // A number held back from outreach upstream is never the lead's phone.
-  const fallback = channels.find((channel) => !isHeldContact(channel)) ?? null;
+  const fallback = channels.find(mayBeLeadPhone) ?? null;
 
   return { phone: fallback?.value ?? null, confidence: null, channel: fallback, verifiedWebsites };
 }

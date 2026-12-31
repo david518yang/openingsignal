@@ -1,5 +1,6 @@
 import { articleHostFromUrl } from "@/lib/article-source";
-import { contactRoleFields, type ContactRoleClass } from "@/lib/contact-roles";
+import { contactRoleFields, isContactRoleClass, type ContactRoleClass } from "@/lib/contact-roles";
+import { isDialablePhone, isRejectedPhone, nationalDigits, publishablePhones, type PhoneObservation } from "@/lib/phone-gate";
 
 /** Backend role label carried on a channel (contact_roles.label_channel); absent on older rows. */
 type ChannelRoleFields = {
@@ -209,11 +210,7 @@ export function normalizePhoneNumberText(value: unknown): string | null {
 
   if (NON_PHONE_NUMBER_LABELS.has(labelKey)) return null;
 
-  const digits = number.replace(/\D/g, "");
-
-  if (digits.length < 7) return null;
-
-  return number;
+  return isDialablePhone(number) ? number : null;
 }
 
 function phoneKey(value: string): string {
@@ -630,11 +627,10 @@ export function shouldDisplayPhoneNotes(phone: RestaurantPhoneNumber): boolean {
   return true;
 }
 
-export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
-  const rows = parseArray(raw);
-  const merged = new Map<string, RestaurantPhoneNumber>();
+type PhoneRow = { number: string; record: Record<string, unknown> | null; observation: PhoneObservation };
 
-  for (const row of rows) {
+function phoneRows(raw: unknown): PhoneRow[] {
+  return parseArray(raw).flatMap((row) => {
     const record = asRecord(row);
 
     const number =
@@ -644,8 +640,45 @@ export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
           normalizePhoneNumberText(record?.phone) ||
           normalizePhoneNumberText(record?.phone_number);
 
-    if (!number) continue;
+    if (!number) return [];
 
+    const observation: PhoneObservation = {
+      number,
+      sources: normalizeSourceList(record?.source, record?.sources, record?.source_type),
+      roleClass: isContactRoleClass(record?.role_class) ? record.role_class : null,
+      descriptions: normalizeSourceList(
+        record?.role, record?.roles, record?.contact_role, record?.contact_type, record?.company_name,
+        record?.person_name, record?.person, record?.name, record?.label, record?.type, record?.notes
+      ),
+      verificationStatus: cleanString(record?.verification_status),
+      rejected: Boolean(record?.revoked_at || record?.rejected_at || record?.rejected_reason || record?.accepted === false),
+      candidate: record?.candidate === true,
+    };
+
+    return [{ number, record, observation }];
+  });
+}
+
+/** Ten-digit numbers with an explicit rejection that no trusted observation clears. */
+export function rejectedPhoneDigits(raw: unknown): Set<string> {
+  const rows = phoneRows(raw);
+  const kept = new Set(publishablePhones(rows).map(({ number }) => nationalDigits(number)));
+
+  return new Set(rows.flatMap(({ number, observation }) => {
+    const digits = nationalDigits(number);
+
+    return digits && isRejectedPhone(observation) && !kept.has(digits) ? [digits] : [];
+  }));
+}
+
+/**
+ * The phones a customer may see, one per number. See `phone-gate.ts` for what
+ * is left out. Safe to run twice: the server and the browser both call it.
+ */
+export function normalizePhoneNumbers(raw: unknown): RestaurantPhoneNumber[] {
+  const merged = new Map<string, RestaurantPhoneNumber>();
+
+  for (const { number, record } of publishablePhones(phoneRows(raw))) {
     const key = phoneKey(number) || number.toLowerCase();
     const existing = merged.get(key);
 

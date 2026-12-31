@@ -1,3 +1,6 @@
+import { savedEvidenceRecords } from "@/lib/saved-evidence";
+import { withPublicWebsiteCandidates } from "@/lib/web-presence-resolved";
+
 /**
  * Soft-revoked evidence handling.
  *
@@ -50,6 +53,50 @@ export function stripRevokedEvidence(evidence: unknown): unknown {
     }
 
     if (!excluded(payload)) out[source] = payload;
+  }
+
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** The records of an Instagram payload that the resolver did not match to another business. */
+function matchedInstagramRecords(payload: unknown): unknown {
+  const records = savedEvidenceRecords(payload);
+  const matched = records.filter((record) => record.resolver_verdict !== false);
+
+  if (matched.length === records.length) return payload;
+
+  return matched.length > 1 ? matched : matched[0];
+}
+
+function narrowCandidates(payload: unknown): unknown {
+  if (Array.isArray(payload)) return payload.map(narrowCandidates);
+
+  if (!payload || typeof payload !== "object") return payload;
+
+  return withPublicWebsiteCandidates(Object.fromEntries(Object.entries(payload)));
+}
+
+/**
+ * Evidence for one lead, after the drops that only the server can make.
+ *
+ * `toPublicLead` strips `resolver_verdict`, so the browser cannot tell that an
+ * Instagram record was rejected: drop the record here. It also narrows
+ * `website_candidates` to the site the card presents.
+ */
+export function publicEvidenceRecords(evidence: unknown): unknown {
+  const active = stripRevokedEvidence(evidence);
+
+  if (!active || typeof active !== "object" || Array.isArray(active)) return active;
+  const out: Record<string, unknown> = {};
+
+  for (const [source, payload] of Object.entries(active)) {
+    const lane = source.split(":")[0];
+    let kept = payload;
+
+    if (lane.startsWith("instagram")) kept = matchedInstagramRecords(payload);
+    else if (lane === "web_presence" || lane === "web_research") kept = narrowCandidates(payload);
+
+    if (kept !== undefined) out[source] = kept;
   }
 
   return Object.keys(out).length > 0 ? out : null;

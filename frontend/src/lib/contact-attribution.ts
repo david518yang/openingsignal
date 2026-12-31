@@ -18,6 +18,8 @@ export type AttributedContact = {
   origins?: string[];
   /** Stored `contact_type` values, for the line's contact type. */
   contactTypes?: string[];
+  /** A phone that no observation confirms: every one is stored as `verification_status: unverified`. */
+  unverified?: boolean;
   /** Backend role class, confidence and provenance of the first labelled entry. */
   contactRole?: ContactRole;
 };
@@ -203,6 +205,8 @@ export function attributeContacts(input: {
       if (origin && !item.origins?.includes(origin)) (item.origins ??= []).push(origin);
     }
 
+    const unverified = text(raw.verification_status).toLowerCase() === "unverified";
+    item.unverified = unverified && item.unverified !== false;
     const role = readContactRole(raw);
 
     if (role && !item.contactRole) item.contactRole = role;
@@ -224,10 +228,16 @@ export function attributeContacts(input: {
     );
   }
 
+  // One rejected observation blocks a number, so judge the whole list first.
+  const publishable = new Set(
+    normalizePhoneNumbers(input.phone_numbers).map((phone) => contactKey("phone", phone.number)),
+  );
+
   // Read each entry separately so deduplication cannot discard its second URL.
   for (const raw of array(input.phone_numbers))
     for (const phone of normalizePhoneNumbers([raw]))
-      attached("phone", phone.number, { ...record(raw), ...phone });
+      if (publishable.has(contactKey("phone", phone.number)))
+        attached("phone", phone.number, { ...record(raw), ...phone });
 
   for (const email of normalizeOutreachEmails(input.emails))
     if (email.address)

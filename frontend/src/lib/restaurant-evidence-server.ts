@@ -27,7 +27,7 @@ import { withoutGoogleDetours } from "@/lib/google-detour";
 import { visibleWebResearchRows } from "@/lib/web-research-rows";
 import {
   isRevokedEvidencePayload,
-  stripRevokedEvidence,
+  publicEvidenceRecords,
 } from "@/lib/evidence-revocation";
 import { MAX_RESTAURANT_HYDRATE_IDS } from "@/lib/restaurant-hydration";
 import { tagLeadSource, type LeadKind } from "@/lib/lead-kind";
@@ -1297,12 +1297,11 @@ export function normalizeRestaurantRow(row: any, evidenceOverride?: unknown) {
   const zip = (row.zip_code ?? row.zipCode ?? "") as string;
   const computedAddress = formatDisplayAddress(rawStreet, city, state, zip);
 
-  const fallbackEvidence = stripRevokedEvidence(
-    parseJsonSafe(row.evidence) ?? row.evidence ?? null
+  const evidence = publicEvidenceRecords(
+    evidenceOverride === undefined
+      ? parseJsonSafe(row.evidence) ?? row.evidence ?? null
+      : evidenceOverride
   );
-
-  const evidence =
-    evidenceOverride === undefined ? fallbackEvidence : evidenceOverride;
 
   const emails = safeArray(row.emails);
   const phoneNumbers = normalizePhoneNumbers(row.phone_numbers);

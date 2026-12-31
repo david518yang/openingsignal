@@ -5,7 +5,13 @@
  * `issue_date` also allows `Issue Date` and `issueDate`.
  *
  * Do not add a field that holds our own work: a reviewer, a reason, a model, a
- * query, a cost or a run id.
+ * query, a score, a cost or a run id. Do not add a field for an unverified
+ * candidate, or for the landlord or broker of the building.
+ * `public-lead-evidence-contract.test.ts` holds the list of blocked names.
+ *
+ * A field that only hides a rejected record needs a server-side drop before it
+ * leaves this list, or the browser shows that record: see
+ * `publicEvidenceRecords` in `evidence-revocation.ts`.
  */
 export const PUBLIC_EVIDENCE_FIELDS: readonly string[] = `
   abc abc_export_report_date abc_license abc_licenses about account account_num account_number
@@ -26,8 +32,8 @@ export const PUBLIC_EVIDENCE_FIELDS: readonly string[] = `
   burbank_econdev business business_address business_description business_entity
   business_entity_name business_filings business_license business_name business_owner
   business_owner_operator business_phone business_registration business_status business_type
-  business_unit business_website businesses businessstartdate ca_sos cafes candidate candidate_name
-  candidate_urls candidates canonical_url capabilities caption cards carrier carrier_type case
+  business_unit business_website businesses businessstartdate ca_sos cafes
+  canonical_url capabilities caption cards carrier carrier_type case
   case_manager case_number case_numbers case_status case_subtype case_type cases catalog_key
   categories category center center_name ceqa ceqa_cup ceqa_exemption chain change_of_use channel
   channels checked_at chef chef_or_owner chips chula_vista_building chula_vista_planning cid city
@@ -70,19 +76,19 @@ export const PUBLIC_EVIDENCE_FIELDS: readonly string[] = `
   image_urls images in_window inactive independent index index_urls infatuation
   initial_dos_filing_date initial_filing_date inspected inspection inspection_date
   inspection_records inspection_result inspection_type inspections inspections_in_window instagram
-  instagram_candidates instagram_community_feed instagram_handle instagram_page_summary
+  instagram_community_feed instagram_handle instagram_page_summary
   instagram_post instagram_press_post instagram_profile instagram_url instagram_version
   interpretation is_change_of_use is_new_construction is_operational is_outreach_contact
   is_pre_open is_primary is_residential is_same_location is_venue_account issue_date issued
   issued_date issued_date_time item items job job_count job_description job_postings job_title
   job_value jobs jurisdiction key_excerpt key_quote key_quotes key_signals key_urls keys kind
-  la_city_planning_case la_city_planning_hearing la_county_fbn label land_use landing_page landlord
+  la_city_planning_case la_city_planning_hearing la_county_fbn label land_use landing_page
   landmark last last_inspection_date last_name last_seen last_updated lat latest latest_inspection
   latest_inspection_date latest_permit_date latest_soi_date latest_status lead_agency legal
   legal_entity legal_entity_match legalname lic_or_app license license_address license_date
   license_id license_no license_number license_rows license_start_date license_status
   license_sub_type license_type license_type_description license_type_label licensed_professional
-  licensee licensenum licenses licensing link linkedin links liquor_license listed listed_by
+  licensee licensenum licenses licensing link linkedin links liquor_license listed
   listing listings location location_city location_direction location_name location_scope
   location_start_date location_state location_street_name location_street_number
   location_street_type location_zip_code locations lon long loopnet m mall_tenant_directory manager
@@ -115,23 +121,23 @@ export const PUBLIC_EVIDENCE_FIELDS: readonly string[] = `
   primary primary_basis primary_document primary_owner primary_phone principal principal_address
   principal_owner_first_name principal_owner_last_name prior_tenant profile profile_url program
   program_element project_address project_desc project_description project_name project_number
-  project_scope project_valuation property property_owner proposed_use provenance public_url
+  project_scope project_valuation property proposed_use provenance public_url
   publication published published_at published_by published_date publisher publisher_handle purpose
-  pv_blogs qsr quote range_end range_start rating raw raw_data raw_name realtor realtor_com
-  reasoning receipt received_date recon record record_id record_num record_number record_status
+  pv_blogs qsr quote range_end range_start rating raw raw_data raw_name realtor_com
+  receipt received_date recon record record_id record_num record_number record_status
   record_subtype record_type record_url records reel reels reference registered_agent
   registered_owner registrant registration registration_date registry rejected
   rejected_as_irrelevant related related_case_numbers related_cases related_documents
-  related_permits relationship relevance relevance_confidence relevance_score relocation renewed
+  related_permits relationship relevance relocation renewed
   renewed_date report_date representative request_summary requested_action requester reservations
-  resolved_address resolved_name resolver_verdict restaurant restaurant_id restaurant_name
+  resolved_address resolved_name restaurant restaurant_id restaurant_name
   restaurant_type result results results_summary resy retail_category retail_subcategory
   retrieved_at review_count review_date review_type reviewed_control_number reviews revision
   right_to_transact_date rlps_id rlps_record_type role role_basis role_class role_confidence
   role_evidence role_filled role_scope role_verified roles row rows sale same_location saved
-  saved_images sb_county_official scale schedule scope scope_of_work score scout_v1 scrape
+  saved_images sb_county_official scale schedule scope scope_of_work score scrape
   scraped_at sd_city_dev_permit sd_county_deh_aca seating seats section segment
-  serper_address_predecessor service_categories sf short_notes sign signage signal signal_date
+  service_categories sf short_notes sign signage signal signal_date
   signal_type signals site site_location size size_sqft slug snapchat snippet snippets social
   social_links social_media social_media_pages social_platforms social_urls_found soft_opening sos
   sos_entity_number sos_filing_date sos_principal_address sos_status source
@@ -144,11 +150,11 @@ export const PUBLIC_EVIDENCE_FIELDS: readonly string[] = `
   status_description status_label status_line status_phrase status_text status_unknown statusdesc
   storefront stories street street_address structure style subject submission_date submitted
   submitted_by submitted_date substack subtype success suffix summary takeaway taken_at target
-  tavily taxpayer taxpayer_name taxpayer_number team technologies telephone tenant tenant_name text
+  taxpayer taxpayer_name taxpayer_number team technologies telephone tenant tenant_name text
   the_infatuation threads thumbnail_url ticket tier tiktok tiktok_url time timestamp timing title
   toast trade trade_name tradename_status transfer tripadvisor twitter tx_austin_building_permit
   tx_sales_tax tx_tabc_license tx_tabc_pending tx_tdlr tx_tdlr_tabs type type_status ubereats
-  ucd_description updated_at url urls usage use use_code_description use_desc user_id
+  ucd_description updated_at url urls usage use use_code_description use_desc
   user_rating_count username valuation value venue verdict verification verification_grade
   verification_status verified verified_sources vertical video web_presence web_research website
   website_candidates website_scrape website_url whatnow whatnow_article whatnow_press whatsopening
