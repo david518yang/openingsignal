@@ -49,7 +49,7 @@ export const SITE_FAQS: SiteFaq[] = [
   {
     question: "Can I get the owner's phone number and email?",
     answer:
-      "Yes. Filings usually name the owner. Contact enrichment then looks up the owner's direct phone, with line type, and email. Local includes 10 lookups, Regional 50, and National 100.",
+      "Yes. Filings usually name the owner. Contact enrichment then looks up the owner's direct phone, with line type, and email. Local includes 10 lookups, Regional 50, and Enterprise a custom number.",
   },
   {
     question: "Do you find restaurants that don't serve alcohol?",
@@ -59,7 +59,7 @@ export const SITE_FAQS: SiteFaq[] = [
   {
     question: "How much does OpeningSignal cost?",
     answer:
-      "Local is $99 a month for one metro and 10 contact enrichments. Regional is $299 a month for five metros, 50 enrichments and 100 leads a month in CSV exports. National is $499 a month for nationwide coverage, 100 enrichments and 250 leads a month in CSV exports. Enterprise pricing is custom and adds team access and CRM integrations. Every lead in your coverage is included; there are no per-lead credits.",
+      "Local is $99 a month for one metro and 10 contact enrichments. Regional is $199 a month for up to five metros, 50 enrichments and 100 leads a month in CSV exports. Enterprise pricing is custom and adds nationwide coverage, team access and CRM integrations. Every lead in your coverage is included; there are no per-lead credits.",
   },
   ...LANDING_FAQS,
   {

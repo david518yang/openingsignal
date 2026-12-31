@@ -29,7 +29,7 @@ Restaurants are the core product. Retail leads (retail stores, salons) are a sec
 - The customer feed is the leads in the rep's ZIP codes that pass the display gate (`display_eligible`: the lead is shown to customers).
 - Delivery: the lead map (`/restaurantmap`), daily updates, a weekly email, and export to Salesforce and HubSpot.
 - Deep link to one lead: `/restaurantmap?id=<lead id>`.
-- Pricing is a flat monthly price by coverage: Local $99/month for one metro, Regional $299/month for five, National $499/month nationwide, Enterprise custom (source: `frontend/src/components/landing/PricingCard.tsx`).
+- Pricing is a flat monthly price by coverage: Local $99/month for one metro, Regional $199/month for up to five, Enterprise custom with nationwide coverage (source: `frontend/src/components/landing/PricingCard.tsx`).
 - Marketing surfaces: landing, pricing, coverage by market, industry pages, guides for sales reps, competitor comparisons, FAQ.
 
 ## Capabilities and Constraints

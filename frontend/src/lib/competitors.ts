@@ -55,7 +55,7 @@ const US_SOURCES = `${PROOF.sourceFeeds} source feeds: state and county business
 const US_ACCURACY = `AI agents check each new record against the lead before it attaches, re-verify pre-opens that go quiet, and remove leads that turn out closed, established, non-food or refiled, with the evidence logged.`;
 
 const US_PRICE =
-  "Flat monthly price. Local is $99/month for one metro, Regional is $299/month for five, National is $499/month nationwide. Every lead in your coverage is included.";
+  "Flat monthly price. Local is $99/month for one metro, Regional is $199/month for up to five, and nationwide coverage is on Enterprise. Every lead in your coverage is included.";
 
 const US_DELIVERY = "Map, daily updates, weekly email, Salesforce and HubSpot export.";
 
@@ -63,7 +63,7 @@ const US_ANALYSIS =
   "AI research agents read every record, search the web and social posts, and write a brief on every lead: the concept, the operator's other locations, alcohol program, build size, what the space used to be, and which record drives the opening estimate.";
 
 const US_CONTACTS =
-  "Owner names from filings, plus on-demand enrichment that finds the owner's direct phone (with line type) and email. 10 lookups on Local, 50 on Regional, 100 on National.";
+  "Owner names from filings, plus on-demand enrichment that finds the owner's direct phone (with line type) and email. 10 lookups on Local, 50 on Regional, custom on Enterprise.";
 
 const COVERAGE_REASON = {
   title: `${PROOF.states} states, ${PROOF.sourceFeeds} source feeds`,
@@ -236,7 +236,7 @@ export const COMPETITORS: Competitor[] = [
       {
         question: "How much does PourWire cost compared with OpeningSignal?",
         answer:
-          "PourWire lists $149 to $249 per metro per month. OpeningSignal Local is $99 a month for one metro and Regional is $299 a month for five.",
+          "PourWire lists $149 to $249 per metro per month. OpeningSignal Local is $99 a month for one metro and Regional is $199 a month for up to five.",
       },
     ],
     checked: "2026-11-13",

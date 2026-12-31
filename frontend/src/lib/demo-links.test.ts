@@ -61,12 +61,12 @@ describe("demo / signup link builders", () => {
 describe("pricing demo links", () => {
   it("names the plan the prospect clicked", () => {
     assert.equal(
-      buildPricingDemoUrl("National"),
-      "/demo?plan=national",
+      buildPricingDemoUrl("Regional"),
+      "/demo?plan=regional",
     );
   });
 
   it("gives each plan its own link", () => {
-    assert.notEqual(buildPricingDemoUrl("Enterprise"), buildPricingDemoUrl("National"));
+    assert.notEqual(buildPricingDemoUrl("Enterprise"), buildPricingDemoUrl("Regional"));
   });
 });

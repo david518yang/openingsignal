@@ -360,7 +360,7 @@ function PricingContent() {
 
           {/* Pricing Cards - Grid */}
           <div className="mx-auto mt-8 max-w-[1000px] overflow-hidden rounded-[1.35rem] border border-[#d8d0c3] bg-[#fffdf8] shadow-[0_24px_70px_rgba(36,42,38,0.08)]">
-            <div className="grid grid-cols-1 items-stretch md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 items-stretch lg:grid-cols-3">
               <PricingCard
                 tier="pro"
                 isAnnual={isAnnual}
@@ -394,25 +394,6 @@ function PricingContent() {
                   showIndividualCheckout
                     ? () => {
                         void handleStartCheckout("regional");
-                      }
-                    : undefined
-                }
-                offerTrial={showTrialCheckout}
-                trialDays={maxTrialDays}
-              />
-              <PricingCard
-                tier="national"
-                isAnnual={isAnnual}
-                loading={loading && checkoutTier === "national"}
-                isPaid={isPaid}
-                userTier={userTier}
-                currentBillingCycle={billingCycle}
-                subscriptionStatus={subscriptionStatus}
-                onManageSubscription={handleManageSubscription}
-                onCheckout={
-                  showIndividualCheckout
-                    ? () => {
-                        void handleStartCheckout("national");
                       }
                     : undefined
                 }

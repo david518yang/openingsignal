@@ -55,6 +55,14 @@ export async function POST(req: NextRequest) {
     // Parse tier, billing cycle, and seats from request body
     const body = await req.json().catch(() => ({}));
     const plan = checkoutPlanFromRequest(typeof body.tier === "string" ? body.tier : undefined);
+
+    if (!plan) {
+      return NextResponse.json(
+        { error: "Nationwide coverage is part of Enterprise. Book a demo to get access." },
+        { status: 400 }
+      );
+    }
+
     const tier = profileTierForPlan[plan];
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
     const seats = tier === "team" ? Math.max(5, Math.min(99, body.seats || 5)) : 1;

@@ -140,6 +140,12 @@ test('create-checkout-session stores the new Stripe customer with the service ro
   assert.deepEqual(write.filters, { user_id: 'user-1' });
 });
 
+test('create-checkout-session refuses National: it is sold only in Enterprise', async () => {
+  const res = await quiet(() => createCheckout(request('/api/stripe/create-checkout-session', { tier: 'national' })));
+  assert.equal(res.status, 400);
+  assert.deepEqual(profileWrites(), []);
+});
+
 test('confirm-checkout-session takes the tier from the subscription price, not metadata', async () => {
   const res = await quiet(() => confirmCheckout(request('/api/stripe/confirm-checkout-session', { session_id: 'cs_1' })));
   assert.deepEqual(await res.json(), { confirmed: true, tier: 'regional', redirect: '/onboarding/survey' });

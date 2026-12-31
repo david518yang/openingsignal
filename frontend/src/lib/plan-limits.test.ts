@@ -55,6 +55,6 @@ test("plan keys parse case-insensitively and reject unknown values", () => {
   assert.equal(parsePlanTier("enterprise"), null);
   assert.equal(parsePlanTier(null), null);
   assert.equal(nextMetroPlan("local"), "regional");
-  assert.equal(nextMetroPlan("regional"), "national");
+  assert.equal(nextMetroPlan("regional"), null);
   assert.equal(nextMetroPlan("national"), null);
 });

@@ -266,8 +266,7 @@ function upgradeOffer(tier: ZipLimitTier | null): UpgradeOffer | null {
 /**
  * Shown when the ZIP or metro limit is reached.
  * Pro (and other finite non-Max tiers) upsell Max via Stripe checkout;
- * Local upsells Regional and Regional upsells National.
- * Max and National point at sales via /demo.
+ * Local upsells Regional. Regional, Max and National point at sales via /demo.
  */
 function ZipLimitNotice({ tier }: { tier: ZipLimitTier | null }) {
   const [isRedirecting, setIsRedirecting] = useState(false);
