@@ -4,7 +4,8 @@ import { customerSourceUrl } from "@/lib/customer-source-links";
  * Can we prove "Opened <day>" for an open lead?
  *
  * Only a day that a source states, with a public page behind it that is not a
- * map listing and was not published before the day (such a page is a plan).
+ * map listing, not an official record (a licence visit is no opening), and was
+ * not published before the day (such a page is a plan).
  * Runs on the server only: the stored proof is a free-text field, so the
  * browser gets a yes, never the text.
  */
@@ -15,6 +16,21 @@ const PROOF_FIELDS = [
 ];
 
 const MAP_LINK = /^https?:\/\/(?:(?:www\.)?google\.[a-z.]+\/maps\b|maps\.google\.|maps\.app\.goo\.gl\/|goo\.gl\/maps\b|maps\.apple\.com\/)/i;
+
+/**
+ * Licence, permit, inspection and tax records. They give the day of an official act,
+ * and no source states there that the place opened. A town's own news page is no record.
+ */
+const RECORD_HOST = /^(?:open)?data\.|(?:^|\.)(?:arcgis|accela|myfloridalicense|myhealthdepartment|healthspace)\.com$|^(?:inspections?|permits?|licen[cs]\w*)\./i;
+
+/** A whole path part: /licensing/ is a register, /town-approves-liquor-license is an article. */
+const RECORD_PATH = /\/(?:[a-z]+-)?(?:licen[cs](?:es?|ing)|license-lookup|permits?|inspections?|facilityrecord\.aspx)(?:\/|$)|\.(?:csv|tsv|xlsx?)$/i;
+
+function isOfficialRecord(url: string): boolean {
+  const { hostname, pathname } = new URL(url);
+
+  return RECORD_HOST.test(hostname) || RECORD_PATH.test(pathname);
+}
 
 /** /2026/08/06/, /2026-08-06-name or /2026/08/. Other pages carry no date that we can read. */
 const PAGE_DATE = /[/_-](20\d\d)([/-])(0[1-9]|1[0-2])(?:\2(0[1-9]|[12]\d|3[01]))?(?!\d)/;
@@ -40,6 +56,6 @@ export function provesStatedOpenDay(estimate: Readonly<Record<string, unknown>>)
   return PROOF_FIELDS.some((field) => {
     const url = customerSourceUrl(estimate[field]);
 
-    return url !== null && !MAP_LINK.test(url) && !publishedBefore(url, day);
+    return url !== null && !MAP_LINK.test(url) && !isOfficialRecord(url) && !publishedBefore(url, day);
   });
 }
