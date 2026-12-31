@@ -11,11 +11,11 @@ import {
   stateMetaDescription,
   stateMetaTitle,
 } from "../coverage-states";
-import { buildCoveragePageProps } from "../live-lead-counts";
+import { buildCoveragePageProps } from "../coverage-page-props";
 
 export const dynamicParams = false;
 
-// Lead counts come from prod once a day; areas and geometry stay static.
+// Rebuilt daily so the year in titles turns over.
 export const revalidate = 86400;
 
 type Params = { params: { state: string } };
@@ -38,12 +38,12 @@ export function generateMetadata({ params }: Params): Metadata {
 }
 
 /** The coverage map with this state selected; its text sits below the map. */
-export default async function CoverageStatePage({ params }: Params) {
+export default function CoverageStatePage({ params }: Params) {
   const state = getCoverageState(params.state);
 
   if (!state) notFound();
 
-  const props = await buildCoveragePageProps(state.id);
+  const props = buildCoveragePageProps(state.id);
 
   const structuredData = {
     "@context": "https://schema.org",

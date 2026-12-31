@@ -15,19 +15,15 @@ import type { Session } from "@supabase/supabase-js";
 import { ArrowDown, ArrowRight, X } from "lucide-react";
 import Header from "@/components/landing/Header";
 import { hasStoredSupabaseSession } from "@/lib/client-profile-cache";
-import type { AreaLeadCounts } from "@/lib/coverage-live-counts";
 import {
   coverageStatusCopy,
-  leadCountLine,
   type ClientCoverageArea,
   type ComingSoonState,
-  clientStateLeadTotals,
   coverageStatePath,
   stateH1,
   stateMetaTitle,
   stateSlug,
   type CoverageTerritory,
-  type StateLeadTotals,
   type StateTabItem,
 } from "./coverage-ui-helpers";
 import CoverageStateDetails from "./CoverageStateDetails";
@@ -71,17 +67,6 @@ function fetchStateAreasJson(stateId: string): Promise<ClientCoverageArea[]> {
   stateAreasFetchCache.set(stateId, req);
 
   return req;
-}
-
-function applyLiveLeadCounts(
-  areas: ClientCoverageArea[],
-  leadCounts?: AreaLeadCounts,
-): ClientCoverageArea[] {
-  if (!leadCounts) return areas;
-
-  return areas.map((area) =>
-    leadCounts[area.id] ? { ...area, leads: leadCounts[area.id] } : area,
-  );
 }
 
 // public/icons/states/outline-<state>.svg (scripts/generate-state-outlines.mjs);
@@ -469,20 +454,14 @@ export default function CoverageMarketingPage({
   initialAreas,
   initialStateId,
   routeStateId: initialRouteStateId = null,
-  leadCounts,
   stateTabs,
-  stateTotals,
 }: {
   comingSoonStates: ComingSoonState[];
   initialAreas: ClientCoverageArea[];
   initialStateId: string;
   /** Set on /coverage/<state>: heading names the state and the URL tracks the tab. */
   routeStateId?: string | null;
-  /** Live per-area counts from page.tsx; static coverage-data counts when absent. */
-  leadCounts?: AreaLeadCounts;
   stateTabs: StateTabItem[];
-  /** Per-state totals computed on the server, where each lead counts once. */
-  stateTotals?: Record<string, StateLeadTotals>;
 }) {
   const [session, setSession] = useState<Session | null>(null);
   const [selectedStateId, setSelectedStateId] = useState(initialStateId);
@@ -592,16 +571,15 @@ export default function CoverageMarketingPage({
 
       void fetchStateAreasJson(group.id).then((rawAreas) => {
         if (rawAreas.length === 0) return;
-        const enriched = applyLiveLeadCounts(rawAreas, leadCounts);
-        areasByStateRef.current[group.id] = enriched;
+        areasByStateRef.current[group.id] = rawAreas;
 
         if (selectedStateIdRef.current === group.id) {
-          setStateAreas(enriched);
-          setSelectedAreaName(enriched[0].name);
+          setStateAreas(rawAreas);
+          setSelectedAreaName(rawAreas[0].name);
         }
       });
     },
-    [leadCounts],
+    [],
   );
 
   /** Tab click: select the state and move the URL to its page, without a reload. */
@@ -859,7 +837,6 @@ export default function CoverageMarketingPage({
     <CoverageStateDetails
       allStates={stateTabs}
       state={detailsState}
-      totals={stateTotals?.[selectedState.id] ?? clientStateLeadTotals(stateAreas)}
     />
     </>
   );
@@ -1196,13 +1173,10 @@ const CoverageAreaGrid = memo(function CoverageAreaGrid({
     [area],
   );
 
-  const leadCounts = leadCountLine(area);
-
-  const description = useMemo(() => {
-    const desc = areaDescription(area, orderedTerritories);
-
-    return leadCounts ? `${leadCounts} · ${desc}` : desc;
-  }, [area, orderedTerritories, leadCounts]);
+  const description = useMemo(
+    () => areaDescription(area, orderedTerritories),
+    [area, orderedTerritories],
+  );
 
   const hasOverflow =
     areaTruncatesCities(area) && orderedTerritories.length > PREVIEW_TERRITORY_COUNT;
@@ -1246,11 +1220,7 @@ const CoverageAreaGrid = memo(function CoverageAreaGrid({
       >
         <span className={styles.localeGroupHeaderText}>
           <span title={area.name}>{area.name}</span>
-          <strong
-            title={area.leads ? `${description} (as of ${area.leads.asOf})` : description}
-          >
-            {description}
-          </strong>
+          <strong title={description}>{description}</strong>
         </span>
         <span
           className={styles.statusBadge}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import CoverageMarketingPage from "./CoverageMarketingPage";
-import { buildCoveragePageProps } from "./live-lead-counts";
+import { buildCoveragePageProps } from "./coverage-page-props";
 import { createPageMetadata } from "@/lib/site-metadata";
 
 export const metadata: Metadata = createPageMetadata({
@@ -11,11 +11,11 @@ export const metadata: Metadata = createPageMetadata({
   openGraphTitle: "OpeningSignal Coverage",
 });
 
-// Lead counts come from prod once a day; areas and geometry stay static.
+// Rebuilt daily so the year in titles turns over.
 export const revalidate = 86400;
 
-export default async function CoveragePage() {
-  const props = await buildCoveragePageProps(null);
+export default function CoveragePage() {
+  const props = buildCoveragePageProps(null);
 
   return <CoverageMarketingPage {...props} />;
 }

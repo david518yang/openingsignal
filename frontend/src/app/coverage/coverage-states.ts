@@ -1,5 +1,4 @@
 import type { CoverageArea } from "@/components/landing/coverage-data";
-import { countLeadsByArea, type AreaLeadCounts, type VisibleLeadRow } from "@/lib/coverage-live-counts";
 import { areasForState, resolvedStateGroups } from "./coverage-groups";
 
 /**
@@ -14,8 +13,6 @@ export type CoverageState = {
   slug: string;
   areas: CoverageArea[];
 };
-
-export type StateLeadTotals = { visible: number; new30: number; asOf: string | null };
 
 /** The catch-all territory the generator adds; it is a ZIP list, not a city. */
 const REMAINDER_TERRITORY_NAME = "Surrounding ZIPs";
@@ -87,69 +84,6 @@ export function getCoverageState(slug: string): CoverageState | undefined {
   return coverageStates().find((state) => state.slug === slug);
 }
 
-/** Live daily counts when page.tsx has them, else the committed counted run. */
-export function withLiveCounts(areas: readonly CoverageArea[], live?: AreaLeadCounts): CoverageArea[] {
-  return areas.map((area) => {
-    const counts = live?.[area.id];
-
-    return counts ? { ...area, leads: counts } : area;
-  });
-}
-
-/** True when no ZIP sits in two of the given areas (LA and Orange County share some). */
-export function areasAreDisjoint(areas: readonly CoverageArea[]): boolean {
-  const owners = new Map<string, string>();
-
-  for (const area of areas) {
-    for (const { zip } of area.zipPoints) {
-      const owner = owners.get(zip);
-
-      if (owner !== undefined && owner !== area.id) return false;
-
-      owners.set(zip, area.id);
-    }
-  }
-
-  return true;
-}
-
-/**
- * State totals. With live rows, each lead counts once across the state's ZIPs.
- * Without them, area counts are summed only when no ZIP is shared; otherwise
- * the page shows per-area counts and no state total, so nothing is double counted.
- */
-export function stateLeadTotals(
-  areas: readonly CoverageArea[],
-  rows?: readonly VisibleLeadRow[],
-  now: Date = new Date(),
-): StateLeadTotals {
-  if (rows) {
-    const zipPoints = areas.flatMap((area) => area.zipPoints);
-    const counts = countLeadsByArea([{ id: "state", zipPoints }], rows, now).state;
-
-    return { visible: counts.visible, new30: counts.new30, asOf: counts.asOf };
-  }
-
-  const none: StateLeadTotals = { visible: 0, new30: 0, asOf: null };
-
-  if (!areasAreDisjoint(areas)) return none;
-
-  let visible = 0;
-  let new30 = 0;
-  let asOf: string | null = null;
-
-  for (const area of areas) {
-    if (!area.leads) return none;
-
-    visible += area.leads.visible;
-    new30 += area.leads.new30;
-
-    if (asOf === null || area.leads.asOf > asOf) asOf = area.leads.asOf;
-  }
-
-  return { visible, new30, asOf };
-}
-
 /** Named cities in an area, largest first by ZIP count, without the ZIP catch-all. */
 export function areaCities(area: CoverageArea): string[] {
   const cities: { name: string; zips: number }[] = [];
@@ -171,10 +105,6 @@ function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")}, and ${names[names.length - 1]}`;
 }
 
-function formatCount(value: number): string {
-  return value.toLocaleString("en-US");
-}
-
 /** Year for titles. Pages revalidate daily, so it turns over within a day of New Year. */
 export function coverageYear(now: Date = new Date()): number {
   return now.getUTCFullYear();
@@ -193,12 +123,6 @@ export function stateMetaDescription(state: CoverageState): string {
 /** H1 stays short so the map heading fits one line; titles carry the year. */
 export function stateH1(state: Pick<CoverageState, "label">): string {
   return `New restaurants opening in ${state.label}`;
-}
-
-export function stateCountLine(totals: StateLeadTotals): string | null {
-  if (totals.asOf === null) return null;
-
-  return `${formatCount(totals.visible)} pre-opening and newly opened restaurants listed · ${formatCount(totals.new30)} added in the last 30 days · updated ${totals.asOf}`;
 }
 
 /** Area name, plus its market when the name does not already say it ("Broward County (Fort Lauderdale)"). */
@@ -229,12 +153,6 @@ export function metroIntro(metro: CoverageMetro): string {
   const where = cities.length > 0 ? ` We cover ${joinNames(cities)}, and nearby ZIP codes.` : "";
 
   return `OpeningSignal finds restaurants opening in ${metroPlace(metro.area)}, ${metro.state.label}, before they open, from building and health permits, liquor license applications and business filings.${where}`;
-}
-
-export function metroCountLine(area: CoverageArea): string | null {
-  if (!area.leads) return null;
-
-  return stateCountLine({ visible: area.leads.visible, new30: area.leads.new30, asOf: area.leads.asOf });
 }
 
 /** City | ZIP codes rows, header first. The generator's catch-all becomes "Other ZIP codes", last. */

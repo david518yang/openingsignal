@@ -12,7 +12,6 @@ import {
   areaForName,
   areasForState,
   comingSoonByState,
-  leadCountLine,
   metroLine,
   resolvedStateGroups,
   stateGroups,
@@ -224,9 +223,6 @@ describe("coverage areas from the 2026-10-06 review", () => {
       const row = rows.get(listed.id) as { vis: number; new30: number };
       assert.deepEqual(listed.leads, { visible: row.vis, new30: row.new30, asOf: "2026-12-07" }, listed.name);
     }
-
-    assert.equal(leadCountLine(area("Los Angeles County")), "1,521 leads · 142 added in 30 days");
-    assert.equal(leadCountLine({ ...area("Chicago"), leads: undefined }), null);
   });
 
   it("splits Chicago city from the suburbs without moving any ZIP", () => {
