@@ -18,7 +18,8 @@ export type ClientCoverageZipPoint = {
   lat: number;
 };
 
-export type ClientCoverageArea = Omit<CoverageArea, "zipPoints"> & {
+/** No `leads`: coverage pages do not show lead counts. */
+export type ClientCoverageArea = Omit<CoverageArea, "zipPoints" | "leads"> & {
   zipPoints: ClientCoverageZipPoint[];
 };
 
@@ -28,12 +29,6 @@ export type StateTabItem = {
   slug: string;
   areaNames: string[];
   metroLine: string;
-};
-
-export type StateLeadTotals = {
-  visible: number;
-  new30: number;
-  asOf: string | null;
 };
 
 export function stateSlug(label: string): string {
@@ -85,45 +80,6 @@ export function clientAreaCities(
   return cities.slice(0, maxCities).map((city) => city.name);
 }
 
-export function clientAreasAreDisjoint(
-  areas: readonly Pick<ClientCoverageArea, "id" | "zipPoints">[],
-): boolean {
-  const owners = new Map<string, string>();
-
-  for (const area of areas) {
-    for (const { zip } of area.zipPoints) {
-      const owner = owners.get(zip);
-
-      if (owner !== undefined && owner !== area.id) return false;
-      owners.set(zip, area.id);
-    }
-  }
-
-  return true;
-}
-
-export function clientStateLeadTotals(
-  areas: readonly Pick<ClientCoverageArea, "id" | "zipPoints" | "leads">[],
-): StateLeadTotals {
-  const none: StateLeadTotals = { visible: 0, new30: 0, asOf: null };
-
-  if (!clientAreasAreDisjoint(areas)) return none;
-
-  let visible = 0;
-  let new30 = 0;
-  let asOf: string | null = null;
-
-  for (const area of areas) {
-    if (!area.leads) return none;
-    visible += area.leads.visible;
-    new30 += area.leads.new30;
-
-    if (asOf === null || area.leads.asOf > asOf) asOf = area.leads.asOf;
-  }
-
-  return { visible, new30, asOf };
-}
-
 export type ComingSoonState = {
   state: string;
   stateLabel: string;
@@ -135,13 +91,6 @@ export const coverageStatusCopy: Record<CoverageStatus, string> = {
   Expanding: "Expanding: growing coverage with fresh leads",
   Early: "Early: coverage is thin and new leads arrive less often",
 };
-
-export function leadCountLine(area: Pick<ClientCoverageArea, "leads">): string | null {
-  if (!area.leads) return null;
-  const { visible, new30 } = area.leads;
-
-  return `${visible.toLocaleString("en-US")} leads · ${new30.toLocaleString("en-US")} added in 30 days`;
-}
 
 const REMAINDER_TERRITORY_NAME = "Surrounding ZIPs";
 const MAX_MAP_CITY_LABELS = 8;

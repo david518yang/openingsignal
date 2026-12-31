@@ -16,7 +16,6 @@ import {
   coverageMetros,
   coverageStatePath,
   getCoverageMetro,
-  metroCountLine,
   metroFaqs,
   metroH1,
   metroIntro,
@@ -25,14 +24,12 @@ import {
   metroPlace,
   metroZipRows,
   metrosForState,
-  withLiveCounts,
 } from "../../coverage-states";
-import { liveLeadCounts } from "../../live-lead-counts";
 import { absoluteUrl, createPageMetadata } from "@/lib/site-metadata";
 
 export const dynamicParams = false;
 
-// Lead counts come from prod once a day; areas stay static.
+// Rebuilt daily so the year in titles turns over.
 export const revalidate = 86400;
 
 type Params = { params: { state: string; metro: string } };
@@ -54,13 +51,12 @@ export function generateMetadata({ params }: Params): Metadata {
   });
 }
 
-export default async function CoverageMetroPage({ params }: Params) {
-  const baseMetro = getCoverageMetro(params.state, params.metro);
+export default function CoverageMetroPage({ params }: Params) {
+  const metro = getCoverageMetro(params.state, params.metro);
 
-  if (!baseMetro) notFound();
+  if (!metro) notFound();
 
-  const [area] = withLiveCounts([baseMetro.area], await liveLeadCounts());
-  const metro = { ...baseMetro, area };
+  const { area } = metro;
   const place = metroPlace(area);
   const faqs = metroFaqs(metro);
   const statePath = coverageStatePath(metro.state.slug);
@@ -97,7 +93,7 @@ export default async function CoverageMetroPage({ params }: Params) {
 
   return (
     <ContentShell structuredData={structuredData}>
-      <PageIntro h1={metroH1(metro)} answer={metroIntro(metro)} meta={metroCountLine(area) ?? undefined} />
+      <PageIntro h1={metroH1(metro)} answer={metroIntro(metro)} />
 
       <section className="mt-12 flow-root">
         <h2 className="text-[1.375rem] font-semibold tracking-tight">Cities and ZIP codes we cover in {place}</h2>

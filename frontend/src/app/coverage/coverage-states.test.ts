@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { coverageAreas } from "@/components/landing/coverage-data";
 import { resolvedStateGroups } from "./coverage-groups";
+import { buildCoveragePageProps } from "./coverage-page-props";
 import {
   areaCities,
-  areasAreDisjoint,
   coverageMetros,
   coveragePagePaths,
   getCoverageMetro,
@@ -15,9 +14,7 @@ import {
   stateMetaTitle,
   coverageStates,
   getCoverageState,
-  stateLeadTotals,
   stateSlug,
-  withLiveCounts,
 } from "./coverage-states";
 
 test("state slugs are full lowercase names", () => {
@@ -108,47 +105,14 @@ test("titles carry the year", () => {
   );
 });
 
-test("live totals count a lead in a shared ZIP once", () => {
-  const [first, second] = coverageAreas;
-  const shared = first.zipPoints[0];
-  const areas = [first, { ...second, zipPoints: [...second.zipPoints, shared] }];
-
-  assert.equal(areasAreDisjoint(areas), false);
-
-  const totals = stateLeadTotals(
-    areas,
-    [
-      { zip_code: shared.zip, first_display_eligible_at: "2026-11-29T00:00:00Z" },
-      { zip_code: second.zipPoints[0].zip, first_display_eligible_at: "2026-01-01T00:00:00Z" },
-      { zip_code: "00000", first_display_eligible_at: null },
-    ],
-    new Date("2026-11-30T00:00:00Z"),
-  );
-
-  assert.deepEqual(totals, { visible: 2, new30: 1, asOf: "2026-11-30" });
-});
-
-test("static totals sum disjoint areas and keep the newest as-of date", () => {
-  const [first, second] = coverageAreas;
-
-  const areas = withLiveCounts([first, second], {
-    [first.id]: { visible: 10, new30: 2, asOf: "2026-11-01" },
-    [second.id]: { visible: 5, new30: 1, asOf: "2026-11-30" },
-  });
-
-  assert.ok(areasAreDisjoint(areas));
-  assert.deepEqual(stateLeadTotals(areas), { visible: 15, new30: 3, asOf: "2026-11-30" });
-});
-
-test("static totals are withheld when areas share a ZIP", () => {
-  const [first, second] = coverageAreas;
-  const overlapping = [first, { ...second, zipPoints: [...second.zipPoints, first.zipPoints[0]] }];
-
-  assert.equal(stateLeadTotals(overlapping).asOf, null);
-});
-
 test("area cities never include the ZIP catch-all", () => {
   for (const state of coverageStates()) {
     for (const area of state.areas) assert.ok(!areaCities(area).includes("Surrounding ZIPs"));
+  }
+});
+
+test("coverage page props carry no lead counts", () => {
+  for (const state of coverageStates()) {
+    for (const area of buildCoveragePageProps(state.id).initialAreas) assert.ok(!("leads" in area), area.name);
   }
 });
