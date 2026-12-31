@@ -42,7 +42,7 @@ export default function BillingToggle({ isAnnual, onChange }: BillingToggleProps
           >
             Annual
             <span className="rounded-full bg-emerald-100 px-1.5 py-px text-[9px] font-semibold text-emerald-700 leading-tight">
-              Save 20%
+              Save 17%
             </span>
           </button>
         </div>

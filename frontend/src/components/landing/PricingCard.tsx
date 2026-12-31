@@ -52,8 +52,8 @@ type TierConfig = {
   description: string;
   /** Quoted tiers have no listed price. */
   monthlyPrice?: number;
-  /** Annual plan, shown per month; billed as 12x this. */
-  annualPerMonth?: number;
+  /** Annual plan total, as Stripe bills it. Shown per month, rounded. */
+  annualPrice?: number;
   /** Only these tiers have a Stripe price for self-serve checkout. */
   selfServe: boolean;
   details: PlanDetail[];
@@ -114,7 +114,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     name: "Local",
     description: "For hyperlocal sales reps",
     monthlyPrice: 99,
-    annualPerMonth: 79,
+    annualPrice: 948,
     selfServe: true,
     details: [
       { label: "coverage", value: "1 metro", filled: 1 },
@@ -131,7 +131,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     name: "Regional",
     description: "For multi-territory reps",
     monthlyPrice: 199,
-    annualPerMonth: 159,
+    annualPrice: 1999,
     selfServe: true,
     details: [
       { label: "coverage", value: "Up to 5 metros", filled: 5 },
@@ -206,13 +206,14 @@ export default function PricingCard({
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
 
-  const displayPrice = isAnnual
-    ? (tierData.annualPerMonth ?? tierData.monthlyPrice)
-    : tierData.monthlyPrice;
+  const displayPrice =
+    isAnnual && tierData.annualPrice
+      ? Math.round(tierData.annualPrice / 12)
+      : tierData.monthlyPrice;
 
   const billedText =
-    isAnnual && tierData.annualPerMonth
-      ? `Billed $${(tierData.annualPerMonth * 12).toLocaleString()}/yr`
+    isAnnual && tierData.annualPrice
+      ? `Billed $${tierData.annualPrice.toLocaleString()}/yr`
       : "Billed monthly";
 
   const currentRank =
