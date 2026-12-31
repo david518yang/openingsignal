@@ -9,9 +9,9 @@ import { buildPricingDemoUrl } from "@/lib/demo-links";
 import { cn } from "@/lib/utils";
 import type { PlanTier } from "@/lib/plan-limits";
 
-// Internal keys stay pro/max/team: Stripe prices, profiles and checkout use
-// them. National has no self-serve price yet, so it books a demo.
-type PricingTier = "pro" | "max" | "national" | "team";
+// The Local card is keyed "pro", Regional "max" and Enterprise "team".
+// Nationwide coverage is sold only in Enterprise, which books a demo.
+type PricingTier = "pro" | "max" | "team";
 
 interface PricingCardProps {
   tier: PricingTier;
@@ -52,8 +52,8 @@ type TierConfig = {
   description: string;
   /** Quoted tiers have no listed price. */
   monthlyPrice?: number;
-  /** Annual plan, shown per month; billed as 12x this. */
-  annualPerMonth?: number;
+  /** Annual plan total, as Stripe bills it. Shown per month, rounded. */
+  annualPrice?: number;
   /** Only these tiers have a Stripe price for self-serve checkout. */
   selfServe: boolean;
   details: PlanDetail[];
@@ -106,8 +106,7 @@ function FeatureIcon({ feature }: { feature: string }) {
 const tierRank: Record<PricingTier, number> = {
   pro: 1,
   max: 2,
-  national: 3,
-  team: 4,
+  team: 3,
 };
 
 const tiers: Record<PricingTier, TierConfig> = {
@@ -115,7 +114,7 @@ const tiers: Record<PricingTier, TierConfig> = {
     name: "Local",
     description: "For hyperlocal sales reps",
     monthlyPrice: 99,
-    annualPerMonth: 79,
+    annualPrice: 948,
     selfServe: true,
     details: [
       { label: "coverage", value: "1 metro", filled: 1 },
@@ -131,29 +130,17 @@ const tiers: Record<PricingTier, TierConfig> = {
   max: {
     name: "Regional",
     description: "For multi-territory reps",
-    monthlyPrice: 299,
-    annualPerMonth: 249,
+    monthlyPrice: 199,
+    annualPrice: 1999,
     selfServe: true,
     details: [
-      { label: "coverage", value: "5 metros", filled: 5 },
+      { label: "coverage", value: "Up to 5 metros", filled: 5 },
       { label: "contact enrichments", value: "50", filled: 9 },
     ],
     included: [
       "Everything in Local",
       "Export 100 leads to CSV",
     ],
-  },
-  national: {
-    name: "National",
-    description: "For reps selling nationwide",
-    monthlyPrice: 499,
-    annualPerMonth: 399,
-    selfServe: true,
-    details: [
-      { label: "coverage", value: "Nationwide", filled: 18 },
-      { label: "contact enrichments", value: "100", filled: 18 },
-    ],
-    included: ["Everything in Regional", "Export 250 leads to CSV"],
   },
   team: {
     name: "Enterprise",
@@ -219,13 +206,14 @@ export default function PricingCard({
   const isSwitchingBillingCycle =
     isPaid && tierMatchesProfile && hasActiveSubscription && hasBillingMismatch;
 
-  const displayPrice = isAnnual
-    ? (tierData.annualPerMonth ?? tierData.monthlyPrice)
-    : tierData.monthlyPrice;
+  const displayPrice =
+    isAnnual && tierData.annualPrice
+      ? Math.round(tierData.annualPrice / 12)
+      : tierData.monthlyPrice;
 
   const billedText =
-    isAnnual && tierData.annualPerMonth
-      ? `Billed $${(tierData.annualPerMonth * 12).toLocaleString()}/yr`
+    isAnnual && tierData.annualPrice
+      ? `Billed $${tierData.annualPrice.toLocaleString()}/yr`
       : "Billed monthly";
 
   const currentRank =

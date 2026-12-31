@@ -1,40 +1,42 @@
 import type Stripe from "stripe";
 
-export type CheckoutPlan = "local" | "regional" | "national" | "team";
+export type CheckoutPlan = "local" | "regional" | "team";
 
 export type CheckoutBillingCycle = "monthly" | "annual";
 
 const checkoutPriceEnvNames: Record<CheckoutPlan, Record<CheckoutBillingCycle, string>> = {
   local: { monthly: "STRIPE_LOCAL_MONTHLY_PRICE_ID", annual: "STRIPE_LOCAL_ANNUAL_PRICE_ID" },
   regional: { monthly: "STRIPE_REGIONAL_MONTHLY_PRICE_ID", annual: "STRIPE_REGIONAL_ANNUAL_PRICE_ID" },
-  national: { monthly: "STRIPE_NATIONAL_MONTHLY_PRICE_ID", annual: "STRIPE_NATIONAL_ANNUAL_PRICE_ID" },
   team: {
     monthly: "NEXT_PUBLIC_STRIPE_TEAM_MONTHLY_PRICE_ID",
     annual: "NEXT_PUBLIC_STRIPE_TEAM_ANNUAL_PRICE_ID",
   },
 };
 
-// The profiles.tier each checkout plan stores. Local, Regional and National
-// are their own keys with their own limits (plan-limits.ts).
+// The profiles.tier each checkout plan stores. Local and Regional are
+// their own keys with their own limits (plan-limits.ts).
 export const profileTierForPlan = {
   local: "local",
   regional: "regional",
-  national: "national",
   team: "team",
 } as const satisfies Record<CheckoutPlan, string>;
 
 const checkoutPlanAliases: Record<string, CheckoutPlan> = {
   local: "local",
   regional: "regional",
-  national: "national",
   team: "team",
   // Older clients (the in-app upgrade button) still send the old keys.
   pro: "local",
   max: "regional",
 };
 
-export function checkoutPlanFromRequest(value: string | null | undefined): CheckoutPlan {
-  return checkoutPlanAliases[value?.trim().toLowerCase() ?? ""] ?? "local";
+/** Null for National: it is no longer sold, and must not fall back to Local. */
+export function checkoutPlanFromRequest(value: string | null | undefined): CheckoutPlan | null {
+  const key = value?.trim().toLowerCase() ?? "";
+
+  if (key === "national") return null;
+
+  return checkoutPlanAliases[key] ?? "local";
 }
 
 export function checkoutPriceId(plan: CheckoutPlan, cycle: CheckoutBillingCycle) {
@@ -43,7 +45,8 @@ export function checkoutPriceId(plan: CheckoutPlan, cycle: CheckoutBillingCycle)
 
 // Every price a subscription can hold, by the profile tier it grants. The
 // *_LEGACY_PRICE_IDS variables list grandfathered prices, comma separated, so
-// existing Pro and Max subscribers keep their price and their plan.
+// existing Pro and Max subscribers keep their price and their plan. National is
+// no longer sold; its prices stay here so an existing subscription still maps.
 const tierPriceEnvNames = {
   local: ["STRIPE_LOCAL_MONTHLY_PRICE_ID", "STRIPE_LOCAL_ANNUAL_PRICE_ID"],
   regional: ["STRIPE_REGIONAL_MONTHLY_PRICE_ID", "STRIPE_REGIONAL_ANNUAL_PRICE_ID"],

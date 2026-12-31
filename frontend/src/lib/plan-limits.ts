@@ -1,7 +1,8 @@
 /**
  * Plan keys stored in profiles.tier and the limits each one sets.
  *
- * local / regional / national are the metro plans (December 2026 pricing).
+ * local / regional are the metro plans on sale. national is no longer sold
+ * (nationwide coverage is Enterprise only); the key stays for existing accounts.
  * pro / max are the older plans: current subscribers keep their limits.
  */
 
@@ -110,11 +111,7 @@ export const PLAN_LABELS: Record<PlanTier, string> = {
   free: "Free",
 };
 
-/** The next metro plan up, for upgrade prompts. National has none. */
+/** The next metro plan up, for upgrade prompts. After Regional comes Enterprise, through sales. */
 export function nextMetroPlan(tier: MetroPlanTier): MetroPlanTier | null {
-  if (tier === "local") return "regional";
-
-  if (tier === "regional") return "national";
-
-  return null;
+  return tier === "local" ? "regional" : null;
 }
