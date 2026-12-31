@@ -80,3 +80,56 @@ export function monthTokenDisplay(label: string): string {
     })} ${year}`
   );
 }
+
+const MONTH_STARTS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** The last month of each part of a year. Winter runs on into the next year. */
+const PART_ENDS = new Map([
+  ["q1", 3], ["q2", 6], ["q3", 9], ["q4", 12],
+  ["spring", 5], ["summer", 8], ["fall", 11], ["autumn", 11], ["winter", 14],
+]);
+
+const NAMED_TIME = new RegExp(
+  [
+    String.raw`\b(20[23]\d-\d\d(?:-\d\d)?)\b`,
+    String.raw`\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b\.?(?:\s+(\d{1,2})(?:st|nd|rd|th)?\b)?,?\s+(20[23]\d)\b`,
+    String.raw`\b(q[1-4]|spring|summer|fall|autumn|winter)\b,?\s+(?:of\s+)?(20[23]\d)\b`,
+    String.raw`\b(20[23]\d)\b`,
+  ].join("|"),
+  "gi"
+);
+
+function monthEnd(year: number, month: number, day = "31"): string {
+  const carried = month > 12 ? 1 : 0;
+
+  return `${year + carried}-${String(month - carried * 12).padStart(2, "0")}-${day.padStart(2, "0")}`;
+}
+
+/** The latest day that the text can mean, or null when it names no year. A bare year lasts until December. */
+function lastDayNamed(text: string): string | null {
+  const days = Array.from(text.matchAll(NAMED_TIME), ([, iso, month, day, monthYear, part, partYear, year]) => {
+    if (iso) return iso.length === 7 ? `${iso}-31` : iso;
+
+    if (month) return monthEnd(Number(monthYear), MONTH_STARTS.indexOf(month.slice(0, 3).toLowerCase()) + 1, day);
+
+    if (part) return monthEnd(Number(partYear), PART_ENDS.get(part.toLowerCase()) ?? 12);
+
+    return `${year}-12-31`;
+  });
+
+  return days.sort().at(-1) ?? null;
+}
+
+/** "Opens Aug 2027", or "Earlier target: Aug 2026" once that time is over. */
+export function openingTargetText(target: string, now = new Date()): string {
+  const last = lastDayNamed(target);
+
+  return last !== null && last < now.toISOString().slice(0, 10) ? `Earlier target: ${target}` : `Opens ${target}`;
+}
+
+/** The same rule for a chip whose stored label already says "Opens ...". */
+export function openingChipText(label: string, now = new Date()): string {
+  const target = /^opens\s+(.+)$/i.exec(label)?.[1];
+
+  return target ? openingTargetText(target, now) : label;
+}

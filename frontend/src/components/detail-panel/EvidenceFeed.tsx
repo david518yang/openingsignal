@@ -82,7 +82,7 @@ import {
 } from "@/lib/evidence-phrasing";
 import { healthRowFacts, healthVisitType } from "./healthRowFacts";
 import { austinPermitEventPresentation } from "./austinPermitPresentation";
-import { isEmptyResearchSummary, isLeadStreetAddress, isOpaqueRecordId, monthTokenDisplay } from "./evidenceCardText";
+import { isEmptyResearchSummary, isLeadStreetAddress, isOpaqueRecordId, monthTokenDisplay, openingChipText, openingTargetText } from "./evidenceCardText";
 import {
   alcoholRecordIdentifier,
   evidenceRecordIdentifier,
@@ -4695,9 +4695,11 @@ function SocialPostChips({
                   ? `${chipBase} ${themeKind === "press" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : themeKind === "rss" ? "bg-rose-50 text-rose-700 border border-rose-100" : "bg-pink-50 text-pink-700 border border-pink-100"}`
                   : `${chipBase} bg-slate-100 text-slate-700`;
 
+        const label = chip.kind === "opening_date" ? openingChipText(chip.label) : chip.label;
+
         return (
-          <span key={`${chip.kind}-${idx}`} className={cls} title={chip.label}>
-            <span className="truncate tabular-nums">{monthTokenDisplay(chip.label)}</span>
+          <span key={`${chip.kind}-${idx}`} className={cls} title={label}>
+            <span className="truncate tabular-nums">{monthTokenDisplay(label)}</span>
           </span>
         );
       })}
@@ -5416,7 +5418,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
                       {anticipatedOpening && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-indigo-100 bg-indigo-50 px-1.5 py-0.5 text-[10px] text-indigo-700">
                           <Calendar className="h-2.5 w-2.5" />
-                          Opens {anticipatedOpening}
+                          {openingTargetText(anticipatedOpening)}
                         </span>
                       )}
                     </div>
@@ -7976,7 +7978,7 @@ export function buildEvidenceFeed(restaurant: Restaurant): EvidenceCard[] {
             {openingWindow && (
               <div className="flex items-center gap-1 text-[11px] text-gray-700 mb-0.5">
                 <Calendar className="w-3 h-3 shrink-0 text-gray-400" />
-                <span>Opens {openingWindow}</span>
+                <span>{openingTargetText(openingWindow)}</span>
               </div>
             )}
             {(phone || email) && (

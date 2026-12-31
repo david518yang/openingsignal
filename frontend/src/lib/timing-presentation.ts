@@ -1,6 +1,6 @@
 import type { Restaurant, RestaurantPin } from "@/lib/api";
 import { deriveLegacyOpeningEstimate } from "@/lib/opening-estimate";
-import { openingWindowStartLabel } from "@/lib/opening-window-label";
+import { openingWindowLabel, openingWindowStartLabel } from "@/lib/opening-window-label";
 import { asRecord, toCleanString } from "@/lib/lead-summary";
 
 const DATE_SOURCE_FIELDS = ["source_url", "opening_date_source_url", "opening_date_source"];
@@ -94,8 +94,9 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   const today = now.toISOString().slice(0, 10);
   const future = [start, end].some(date => date !== null && date > today);
   const conflictingFuture = (model || stated) && operating && future;
-  // A coming-soon place that is past its stated time has no window we can stand behind.
-  const current = !operating && (end ?? start ?? "") >= today;
+  // A coming-soon place that is past its target has no window we can stand behind, whoever named it.
+  const ended = (end ?? start ?? "") < today;
+  const current = !operating && !ended;
   const showsStated = stated && current;
   const showsEstimate = model || (statedAs === "estimate" && current);
   const evidence = asRecord(restaurant.evidence);
@@ -127,8 +128,9 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
   // FM-FE-242: an unverified window is not shown at all; the status badge stands alone.
   // An open lead shows `openDay` or nothing. Only a linked event that is still to
   // come, such as a grand opening after a soft opening, keeps its window.
+  // Any other lead loses its window when the window ends: a delay is not a target.
   const verified = announced || sourceReported || showsStated || (showsEstimate && (!stated || operating));
-  const hidden = (open && !future) || conflictingFuture || !verified;
+  const hidden = (open ? !future : ended) || conflictingFuture || !verified;
 
   return {
     start: hidden ? null : start,
@@ -140,18 +142,23 @@ export function timingPresentation(restaurant: Restaurant, now = new Date()) {
       : showsEstimate ? "Estimated from available records; not an announced opening date"
       : "Timing origin has not been verified",
     sourceUrl: announced || sourceReported ? sourceUrl : showsStated ? statedUrl : null,
-    // The basis explains an estimated window, which an open lead does not have.
-    basis: open && hidden ? null : basis,
+    // The basis explains a window, which an open lead or an ended window does not have.
+    basis: hidden && (open || (hasEstimatedDate && ended)) ? null : basis,
     conflictingFuture,
     open,
     openDay: open ? openDayPresentation(estimate, today) : null,
   };
 }
 
-export function formatPinOpeningDate(r: Restaurant | RestaurantPin): string {
+export function formatPinOpeningDate(r: Restaurant | RestaurantPin, now = new Date()): string {
   // Same rule as the detail panel: no window unless its timing is verified.
   // SAFETY: a pin carries every field that timingPresentation reads.
-  const timing = timingPresentation(r as Restaurant);
+  const timing = timingPresentation(r as Restaurant, now);
+
+  // A window in progress names its end too: its first month alone reads as a missed date.
+  if (timing.start && timing.start.slice(0, 7) < now.toISOString().slice(0, 7)) {
+    return openingWindowLabel(timing.start, timing.end) ?? "";
+  }
 
   return openingWindowStartLabel(timing.start, timing.end);
 }

@@ -246,3 +246,22 @@ test("accepted reviewed citation never exposes nested audit URLs or unreviewed c
   assert.match(html,/https:\/\/operator.example\/castle-rock/);
   assert.doesNotMatch(html,/private.example|candidate.example/);
 });
+
+test("press coverage and signal cards never say that a lead opens on a day that is over", () => {
+  const feed = (when: string) => {
+    // SAFETY: a fixture holds only the fields that the cards read.
+    const restaurant = { ...consolidationFixture, evidence: {
+      press_coverage: [{ title: "New cafe", url: "https://news.example/cafe", anticipated_opening: when }],
+      media_feed: [{ normalized: { cards: [{ kind: "rss_article", source: { label: "News" }, posted_at: null, post_url: "https://news.example/one",
+        title: "First article", caption: "First story", images: [], meta: {}, chips: [{ kind: "opening_date", label: `Opens ${when}` }] }] } }],
+    } } as unknown as Restaurant;
+
+    return buildEvidenceFeed(restaurant).map((card) => renderToStaticMarkup(<>{card.render()}</>)).join("");
+  };
+
+  const past = feed("2025-08");
+  assert.match(past, /Earlier target: 2025-08/);
+  assert.match(past, /Earlier target: Aug 2025/);
+  assert.doesNotMatch(past, /Opens (?:Aug )?2025/);
+  assert.match(feed("2099-08"), /Opens 2099-08[\s\S]*Opens Aug 2099|Opens Aug 2099[\s\S]*Opens 2099-08/);
+});
