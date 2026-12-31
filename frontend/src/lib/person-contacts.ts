@@ -1,4 +1,4 @@
-import { formatContactProvenance, normalizePhoneNumbers, normalizeOutreachEmails, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
+import { formatContactProvenance, normalizePhoneNumberText, normalizePhoneNumbers, normalizeOutreachEmails, rejectedPhoneDigits, type RestaurantPhoneNumber, type RestaurantEmail } from "@/lib/restaurant-contacts";
 import { contactSourceUrl, type ContactSource } from "@/lib/contact-attribution";
 import type { ContactRoleContext } from "@/lib/contact-presentation";
 import { isLikelyEntityName } from "@/lib/entity-detection";
@@ -9,6 +9,7 @@ import {
   type UnverifiedPossibleMatch,
 } from "@/lib/people-search-match";
 import { contactRoleFields, type ContactRoleClass } from "@/lib/contact-roles";
+import { nationalDigits } from "@/lib/phone-gate";
 
 export const UNKNOWN_PERSON_NAME = "Unknown Person";
 
@@ -458,7 +459,7 @@ export function normalizePersonContact(
         : "non_name_text")
     : nameIssue(rawName);
 
-  const phone = normalizePhoneText(raw.phone ?? raw.phone_number ?? raw.number);
+  const phone = normalizePhoneNumberText(normalizePhoneText(raw.phone ?? raw.phone_number ?? raw.number));
   const directEmail = normalizeEmailText(raw.email ?? raw.email_address);
 
   // A bare scalar copied beside an explicitly held nested observation must
@@ -769,6 +770,17 @@ export function collectHeldPersonContacts(restaurant: { people?: unknown }): Nor
     .map(contact => ({ ...contact, is_outreach_contact: false }));
 }
 
+/** A number the lead's phone list rejects does not come back on a person. */
+function withoutRejectedPhones(contact: NormalizedPersonContact, rejected: Set<string>): NormalizedPersonContact {
+  const isKept = (number: string | null | undefined): boolean => !number || !rejected.has(nationalDigits(number) ?? "");
+
+  return {
+    ...contact,
+    phone: isKept(contact.phone) ? contact.phone : null,
+    phone_numbers: contact.phone_numbers?.filter((phone) => isKept(phone.number)),
+  };
+}
+
 export function collectNormalizedPersonContacts(restaurant: {
   people?: unknown;
   /** Already-normalized held people (detail API); keeps them from re-entering via a channel's person_name. */
@@ -814,6 +826,9 @@ export function collectNormalizedPersonContacts(restaurant: {
   }
 
   for (const raw of safeJsonArray(restaurant.phone_numbers)) {
+    // A phone entry that may not be shown does not name a contact either.
+    if (normalizePhoneNumbers([raw]).length === 0) continue;
+
     const personName =
       compactString(raw.person_name) ||
       compactString(raw.name) ||
@@ -837,7 +852,9 @@ export function collectNormalizedPersonContacts(restaurant: {
     seeds.push({ raw, source: "abc_key_people" });
   }
 
-  return mergePersonContacts(
+  const rejectedPhones = rejectedPhoneDigits(restaurant.phone_numbers);
+
+  const contacts = mergePersonContacts(
     seeds.flatMap((seed) =>
       normalizePersonContactCandidates(seed.raw, {
         defaultRole: seed.defaultRole,
@@ -845,4 +862,6 @@ export function collectNormalizedPersonContacts(restaurant: {
       }).filter((contact) => contact.is_outreach_contact !== false && !heldIdentities.has(contactKey(contact)))
     )
   );
+
+  return contacts.map((contact) => withoutRejectedPhones(contact, rejectedPhones));
 }

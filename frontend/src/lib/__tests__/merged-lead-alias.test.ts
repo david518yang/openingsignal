@@ -15,10 +15,14 @@ const STARS = "f75851d3-b6d9-483d-bec4-9b6eed28d456";
 
 type Tables = Record<string, Array<Record<string, unknown>>>;
 
-// Minimal PostgREST stand-in: eq/like/order/limit/maybeSingle over rows.
+const CUSTOMER_TABLES = ["restaurants_prod", "killed_leads_registry"];
+
+// Minimal PostgREST stand-in: eq/like/order/limit/maybeSingle over rows. Any
+// other table, such as the staging table `restaurants`, fails the test.
 function fakeClient(tables: Tables): SupabaseClient {
   return {
     from(table: string) {
+      assert.ok(CUSTOMER_TABLES.includes(table), `customer route read ${table}`);
       let rows = [...(tables[table] ?? [])];
 
       const builder = {
@@ -76,6 +80,41 @@ test("uses the registry alias when the emailed row no longer exists", async () =
   });
 
   assert.equal(await resolveMergedLeadId(sb, GONE), STARS);
+});
+
+test("reads both registry spellings, and only for a duplicate", async () => {
+  for (const reason of [`duplicate_merged_into:${STARS}`, `duplicate_of_${STARS}`, `duplicate_of:${STARS}`, `duplicate_of_${STARS}: same door`]) {
+    assert.equal(survivorFromRegistryReason(reason), STARS, reason);
+  }
+
+  for (const reason of [`not_duplicate_of_${STARS}`, "duplicate_of_unknown", `duplicate_of_${STARS.slice(0, 20)}`, null]) {
+    assert.equal(survivorFromRegistryReason(reason), null, String(reason));
+  }
+
+  const sb = fakeClient({
+    killed_leads_registry: [
+      { restaurant_id: GONE, kill_reason: "duplicate_unknown" },
+      { restaurant_id: GONE, kill_reason: `duplicate_of_${STARS}` },
+    ],
+    restaurants_prod: [{ id: STARS, tags: [], display_eligible: true }],
+  });
+
+  assert.equal(await resolveMergedLeadId(sb, GONE), STARS);
+});
+
+test("a hidden prod row without a pointer uses the registry; a live one never does", async () => {
+  const killed_leads_registry = [{ restaurant_id: A, kill_reason: `duplicate_merged_into:${B}` }];
+  const hidden = fakeClient({ killed_leads_registry, restaurants_prod: [{ id: A, tags: [], display_eligible: false }] });
+  const live = fakeClient({ killed_leads_registry, restaurants_prod: [{ id: A, tags: [], display_eligible: true }] });
+
+  assert.equal(await resolveMergedLeadId(hidden, A), B);
+  assert.equal(await resolveMergedLeadId(live, A), null);
+});
+
+test("a pointer that only staging holds resolves to nothing", async () => {
+  const sb = fakeClient({ restaurants: [{ id: A, tags: [`duplicate_of:${B}`] }] });
+
+  assert.equal(await resolveMergedLeadId(sb, A), null);
 });
 
 test("stops on a pointer cycle instead of looping", async () => {

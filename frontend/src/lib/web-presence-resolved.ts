@@ -175,6 +175,36 @@ export type WebsitePresentation = {
 };
 
 /**
+ * `website_candidates` as the browser may have it: only the entries for a site
+ * we already present, which prove or veto that site. Every other entry is an
+ * unverified search guess and stays on the server. If the site we would pick is
+ * itself a rejected guess, only the rejection goes out: it stops the card from
+ * calling the Maps website official.
+ */
+export function withPublicWebsiteCandidates(record: Record<string, unknown>): Record<string, unknown> {
+  const { website_candidates: candidates, ...rest } = record;
+
+  if (!Array.isArray(candidates)) return record;
+  const firstGuess = resolvedWebsiteUrl(record);
+
+  if (firstGuess && !stringOrNull(record.best_website_url) && websitePresentationVetoed(record)) {
+    return { ...rest, website_candidates: [{ url: firstGuess, same_location: false }] };
+  }
+
+  const presented = [stringOrNull(record.best_website_url), stringOrNull(asRecord(record.official_website)?.url)];
+
+  if (firstGuess && resolveWebsitePresentation(record)) presented.push(firstGuess);
+
+  const kept = candidates.filter((value) => {
+    const candidate = asRecord(value);
+
+    return candidate !== null && presented.some((url) => url !== null && selectedUrlMatchesCandidate(candidate, url));
+  });
+
+  return kept.length > 0 ? { ...rest, website_candidates: kept } : rest;
+}
+
+/**
  * A same-location source can be useful press or directory evidence without
  * being the business site. Only an explicitly verified operator-site candidate
  * receives the official label or contact authority.

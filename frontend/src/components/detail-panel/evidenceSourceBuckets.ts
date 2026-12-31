@@ -580,10 +580,11 @@ const BUCKET_ALIASES: Partial<Record<EvidenceBucket, Partial<BucketFieldAliases>
     // the centre is the new fact, so it leads.
     headline: ["center_name", "business_name", "title", "name", "property", "address"],
     description: [OPENING_SIGNAL, "snippet", "summary", "description", "page_title"],
-    actor: ["operator", "landlord"],
+    // The listing's landlord or broker is not a customer fact; `toPublicLead` drops both.
+    actor: ["operator"],
     // Broad-enrichment listings date themselves by when we pulled them.
     date: [...COMMON_DATE_ALIASES, "extracted_at"],
-    actorLabel: "Listed by",
+    actorLabel: "Operator",
   },
   press_media: {
     headline: ["article_title", "title", "headline"],
