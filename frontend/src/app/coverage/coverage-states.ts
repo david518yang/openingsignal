@@ -261,7 +261,7 @@ export function metroFaqs(metro: CoverageMetro): { question: string; answer: str
   const cities = areaCities(metro.area);
   const zipCount = new Set(metro.area.zipPoints.map((point) => point.zip)).size;
 
-  const faqs = [
+  return [
     {
       question: `Which cities and ZIP codes in ${place} do you cover?`,
       answer: `We cover ${zipCount.toLocaleString("en-US")} ZIP codes${cities.length > 0 ? `, including ${joinNames(cities)}` : ""}. The full list is on this page and on the coverage map.`,
@@ -274,15 +274,5 @@ export function metroFaqs(metro: CoverageMetro): { question: string; answer: str
       question: `Can I get new restaurant leads for my ZIP codes in ${place}?`,
       answer: "Yes. You choose the ZIP codes, and new openings in them arrive as we find them.",
     },
-  ];
-
-  if (!metro.area.leads) return faqs;
-
-  return [
-    {
-      question: `How many new restaurants are opening in ${place}?`,
-      answer: `OpeningSignal lists ${formatCount(metro.area.leads.visible)} pre-opening and newly opened restaurants in ${place} today, and added ${formatCount(metro.area.leads.new30)} in the last 30 days. The count updates daily.`,
-    },
-    ...faqs,
   ];
 }
